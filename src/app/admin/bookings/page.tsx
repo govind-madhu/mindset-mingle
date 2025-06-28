@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Search, Calendar, User, CreditCard, CheckCircle, XCircle } from 'lucide-react';
 
+
 // Mock data for bookings
 const mockBookings = [
   {
@@ -43,8 +44,28 @@ const mockBookings = [
 
 export default function BookingsPage() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedBooking, setSelectedBooking] = useState(null);
+const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+type Booking = {
+  id: number;
+  experience: {
+    id: number;
+    title: string;
+    image: string;
+  };
+  user: {
+    id: number;
+    name: string;
+    email: string;
+  };
+  date: string;
+  status: 'pending' | 'confirmed' | 'cancelled';
+  totalAmount: number;
+  paymentStatus: 'pending' | 'paid' | 'refunded';
+};
+
+
 
   const filteredBookings = mockBookings.filter(booking =>
     booking.experience.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -178,7 +199,7 @@ export default function BookingsPage() {
                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                   <button
                     onClick={() => {
-                      setSelectedBooking(booking);
+                 setSelectedBooking(booking);
                       setIsModalOpen(true);
                     }}
                     className="text-indigo-600 hover:text-indigo-900"
