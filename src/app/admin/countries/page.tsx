@@ -134,7 +134,7 @@ export default function CountriesPage() {
                     <Edit className="h-5 w-5" />
                   </button>
                   <button
-                    onClick={() => handleDelete(country.id)}
+                    onClick={() => handleDelete(Number(country.id))}
                     className="text-red-600 hover:text-red-900"
                   >
                     <Trash2 className="h-5 w-5" />
