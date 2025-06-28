@@ -52,12 +52,12 @@ export default function BookingsPage() {
     booking.user.email.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleStatusChange = async (bookingId: string, newStatus: string) => {
+  const handleStatusChange = async (bookingId: any, newStatus: any) => {
     // TODO: Implement status update functionality
     console.log('Update booking status:', bookingId, newStatus);
   };
 
-  const handlePaymentStatusChange = async (bookingId: string, newStatus: string) => {
+  const handlePaymentStatusChange = async (bookingId: any, newStatus: any) => {
     // TODO: Implement payment status update functionality
     console.log('Update payment status:', bookingId, newStatus);
   };
