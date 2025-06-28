@@ -1,0 +1,194 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  Users,
+  Globe,
+  MapPin,
+  Calendar,
+  CreditCard,
+  BarChart3,
+  Package,
+} from 'lucide-react';
+
+export default function AdminDashboard() {
+  const router = useRouter();
+  const [stats, setStats] = useState({
+    totalUsers: 0,
+    totalExperiences: 0,
+    totalBookings: 0,
+    totalRevenue: 0,
+  });
+
+  useEffect(() => {
+    // Check if user is authenticated
+    const isAuthenticated = localStorage.getItem('isAuthenticated');
+    const userRole = localStorage.getItem('userRole');
+
+    if (!isAuthenticated || userRole !== 'admin') {
+      router.push('/auth/login');
+    }
+
+    // In a real app, this would fetch data from your API
+    setStats({
+      totalUsers: 150,
+      totalExperiences: 45,
+      totalBookings: 320,
+      totalRevenue: 25000,
+    });
+  }, [router]);
+
+  const dashboardItems = [
+    {
+      title: 'Users',
+      value: stats.totalUsers,
+      icon: Users,
+      color: 'bg-blue-500',
+      href: '/admin/users',
+    },
+    {
+      title: 'Experiences',
+      value: stats.totalExperiences,
+      icon: Package,
+      color: 'bg-green-500',
+      href: '/admin/experiences',
+    },
+    {
+      title: 'Countries',
+      value: 12,
+      icon: Globe,
+      color: 'bg-purple-500',
+      href: '/admin/countries',
+    },
+    {
+      title: 'Sub-locations',
+      value: 24,
+      icon: MapPin,
+      color: 'bg-yellow-500',
+      href: '/admin/sublocations',
+    },
+    {
+      title: 'Bookings',
+      value: stats.totalBookings,
+      icon: Calendar,
+      color: 'bg-red-500',
+      href: '/admin/bookings',
+    },
+    {
+      title: 'Commissions',
+      value: '$2,500',
+      icon: CreditCard,
+      color: 'bg-indigo-500',
+      href: '/admin/commissions',
+    },
+    {
+      title: 'Analytics',
+      value: 'View',
+      icon: BarChart3,
+      color: 'bg-pink-500',
+      href: '/admin/analytics',
+    },
+  ];
+
+  return (
+    <div className="p-6">
+      <h1 className="text-2xl font-bold mb-6">Admin Dashboard</h1>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        {dashboardItems.map((item) => (
+          <div
+            key={item.title}
+            className="bg-white rounded-lg shadow-md p-6 cursor-pointer hover:shadow-lg transition-shadow"
+            onClick={() => router.push(item.href)}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-gray-500 text-sm">{item.title}</p>
+                <p className="text-2xl font-semibold mt-1">{item.value}</p>
+              </div>
+              <div className={`${item.color} p-3 rounded-full`}>
+                <item.icon className="w-6 h-6 text-white" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-lg shadow-md p-6">
+          <h2 className="text-lg font-semibold mb-4">Recent Activity</h2>
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="bg-blue-100 p-2 rounded-full">
+                  <Users className="w-4 h-4 text-blue-500" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium">New user registered</p>
+                  <p className="text-xs text-gray-500">2 minutes ago</p>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="bg-green-100 p-2 rounded-full">
+                  <Package className="w-4 h-4 text-green-500" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium">New experience added</p>
+                  <p className="text-xs text-gray-500">1 hour ago</p>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-3">
+                <div className="bg-yellow-100 p-2 rounded-full">
+                  <Calendar className="w-4 h-4 text-yellow-500" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium">New booking received</p>
+                  <p className="text-xs text-gray-500">3 hours ago</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow-md p-6">
+          <h2 className="text-lg font-semibold mb-4">Quick Actions</h2>
+          <div className="grid grid-cols-2 gap-4">
+            <button
+              onClick={() => router.push('/admin/experiences/new')}
+              className="flex items-center justify-center space-x-2 bg-indigo-500 text-white px-4 py-2 rounded-md hover:bg-indigo-600 transition-colors"
+            >
+              <Package className="w-4 h-4" />
+              <span>Add Experience</span>
+            </button>
+            <button
+              onClick={() => router.push('/admin/users/new')}
+              className="flex items-center justify-center space-x-2 bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 transition-colors"
+            >
+              <Users className="w-4 h-4" />
+              <span>Add User</span>
+            </button>
+            <button
+              onClick={() => router.push('/admin/countries/new')}
+              className="flex items-center justify-center space-x-2 bg-purple-500 text-white px-4 py-2 rounded-md hover:bg-purple-600 transition-colors"
+            >
+              <Globe className="w-4 h-4" />
+              <span>Add Country</span>
+            </button>
+            <button
+              onClick={() => router.push('/admin/sublocations/new')}
+              className="flex items-center justify-center space-x-2 bg-yellow-500 text-white px-4 py-2 rounded-md hover:bg-yellow-600 transition-colors"
+            >
+              <MapPin className="w-4 h-4" />
+              <span>Add Location</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+} 

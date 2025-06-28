@@ -1,0 +1,54 @@
+import { NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+export async function GET() {
+  try {
+    const experiences = await prisma.experience.findMany({
+      where: {
+        isFeatured: true,
+        status: 'ACTIVE',
+      },
+      include: {
+        host: {
+          select: {
+            name: true,
+            imageUrl: true,
+          },
+        },
+        reviews: {
+          select: {
+            rating: true,
+          },
+        },
+      },
+      take: 10,
+    });
+
+    const formattedExperiences = experiences.map(experience => ({
+      id: experience.id,
+      title: experience.title,
+      location: experience.location,
+      imageUrl: experience.imageUrl,
+      host: {
+        name: experience.host.name,
+        imageUrl: experience.host.imageUrl,
+      },
+      rating: experience.reviews.reduce((acc, review) => acc + review.rating, 0) / experience.reviews.length || 0,
+      reviewCount: experience.reviews.length,
+      price: experience.price,
+      duration: experience.duration,
+      category: experience.category,
+      includes: experience.includes,
+    }));
+
+    return NextResponse.json(formattedExperiences);
+  } catch (error) {
+    console.error('Error fetching featured experiences:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch featured experiences' },
+      { status: 500 }
+    );
+  }
+} 

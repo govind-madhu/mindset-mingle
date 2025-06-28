@@ -1,0 +1,114 @@
+import { NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+import { z } from 'zod';
+
+const prisma = new PrismaClient();
+
+// Schema for creating a booking
+const createBookingSchema = z.object({
+  experienceId: z.string(),
+  date: z.string().refine((date) => {
+    const selectedDate = new Date(date);
+    const today = new Date();
+    return selectedDate >= today;
+  }, 'Booking date must be in the future'),
+  guests: z.number().min(1),
+});
+
+export async function GET() {
+  try {
+    // Get the user ID from the session (you'll need to implement authentication)
+    const userId = 'user-id'; // Replace with actual user ID from session
+
+    const bookings = await prisma.booking.findMany({
+      where: {
+        userId,
+      },
+      include: {
+        experience: {
+          select: {
+            id: true,
+            title: true,
+            imageUrl: true,
+            location: true,
+          },
+        },
+      },
+      orderBy: {
+        date: 'desc',
+      },
+    });
+
+    return NextResponse.json(bookings);
+  } catch (error) {
+    console.error('Error fetching bookings:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch bookings' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const validatedData = createBookingSchema.parse(body);
+
+    // Get the user ID from the session (you'll need to implement authentication)
+    const userId = 'user-id'; // Replace with actual user ID from session
+
+    // Get the experience to calculate the total price
+    const experience = await prisma.experience.findUnique({
+      where: {
+        id: validatedData.experienceId,
+      },
+    });
+
+    if (!experience) {
+      return NextResponse.json(
+        { error: 'Experience not found' },
+        { status: 404 }
+      );
+    }
+
+    // Calculate total price
+    const totalPrice = experience.price * validatedData.guests;
+
+    // Create the booking
+    const booking = await prisma.booking.create({
+      data: {
+        userId,
+        experienceId: validatedData.experienceId,
+        date: new Date(validatedData.date),
+        guests: validatedData.guests,
+        totalPrice,
+        status: 'PENDING',
+      },
+      include: {
+        experience: {
+          select: {
+            id: true,
+            title: true,
+            imageUrl: true,
+            location: true,
+          },
+        },
+      },
+    });
+
+    return NextResponse.json(booking);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: 'Invalid input', details: error.errors },
+        { status: 400 }
+      );
+    }
+
+    console.error('Error creating booking:', error);
+    return NextResponse.json(
+      { error: 'Failed to create booking' },
+      { status: 500 }
+    );
+  }
+} 

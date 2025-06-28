@@ -1,0 +1,112 @@
+export interface Experience {
+  id: string;
+  title: string;
+  description: string;
+  price: string;
+  duration: string;
+  host: string;
+  image: string;
+  category: string;
+  includes: string[];
+  rating: number;
+  reviewCount: number;
+  location: string;
+}
+
+export interface Location {
+  id: string;
+  name: string;
+  experiences: Experience[];
+}
+
+export interface Country {
+  id: string;
+  name: string;
+  image: string;
+  locations: Location[];
+}
+
+export const countries: Country[] = [
+  {
+    id: 'india',
+    name: 'India',
+    image: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=800&h=600&fit=crop',
+    locations: [
+      {
+        id: 'kerala',
+        name: 'Kerala',
+        experiences: [
+          {
+            id: 'kerala-cooking',
+            title: 'Traditional Kerala Cooking Class',
+            description: 'Learn authentic Kerala cuisine from local chefs',
+            price: '$45',
+            duration: '3 hours',
+            host: 'Chef Rajesh',
+            image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&h=600&fit=crop',
+            category: 'Food & Drink',
+            includes: ['Market tour', 'Cooking class', 'Meal'],
+            rating: 4.9,
+            reviewCount: 127,
+            location: 'Kerala, India'
+          },
+          {
+            id: 'kerala-backwater-stay',
+            title: 'Luxury Houseboat Stay',
+            description: 'Experience the serene backwaters of Kerala in a traditional houseboat',
+            price: '$200',
+            duration: '2 days',
+            host: 'Backwater Retreats',
+            image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&h=600&fit=crop',
+            category: 'Experiential Stay',
+            includes: ['Private houseboat', 'All meals', 'Sunset cruise', 'Fishing experience'],
+            rating: 4.8,
+            reviewCount: 89,
+            location: 'Kerala, India'
+          }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'thailand',
+    name: 'Thailand',
+    image: 'https://images.unsplash.com/photo-1508009603885-50cf7c579365?w=800&h=600&fit=crop',
+    locations: [
+      {
+        id: 'bangkok',
+        name: 'Bangkok',
+        experiences: [
+          {
+            id: 'bangkok-temple',
+            title: 'Temple Tour & Meditation',
+            description: 'Explore ancient temples and learn meditation',
+            price: '$35',
+            duration: '4 hours',
+            host: 'Monk Somchai',
+            image: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=800&h=600&fit=crop',
+            category: 'Culture & History',
+            includes: ['Temple visits', 'Meditation session', 'Traditional tea'],
+            rating: 4.8,
+            reviewCount: 98,
+            location: 'Bangkok, Thailand'
+          },
+          {
+            id: 'bangkok-floating-market-stay',
+            title: 'Floating Market Homestay',
+            description: 'Stay with a local family in the heart of Bangkok\'s famous floating market',
+            price: '$150',
+            duration: '2 days',
+            host: 'Thai Family Homestay',
+            image: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=800&h=600&fit=crop',
+            category: 'Experiential Stay',
+            includes: ['Traditional homestay', 'Market tour', 'Cooking class', 'Boat rides'],
+            rating: 4.9,
+            reviewCount: 112,
+            location: 'Bangkok, Thailand'
+          }
+        ]
+      }
+    ]
+  }
+]; 
