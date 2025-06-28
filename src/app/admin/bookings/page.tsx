@@ -1,86 +1,94 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Search, Calendar, User, CreditCard, CheckCircle, XCircle } from 'lucide-react';
-
-
-// Mock data for bookings
-const mockBookings = [
-  {
-    id: 1,
-    experience: {
-      id: 1,
-      title: 'Traditional Cooking Class',
-      image: '/images/experiences/kerala-cooking.jpg'
-    },
-    user: {
-      id: 1,
-      name: 'John Doe',
-      email: 'john@example.com'
-    },
-    date: '2024-03-15',
-    status: 'confirmed',
-    totalAmount: 75,
-    paymentStatus: 'paid'
-  },
-  {
-    id: 2,
-    experience: {
-      id: 2,
-      title: 'Temple Tour',
-      image: '/images/experiences/bangkok-temple.jpg'
-    },
-    user: {
-      id: 2,
-      name: 'Jane Smith',
-      email: 'jane@example.com'
-    },
-    date: '2024-03-20',
-    status: 'pending',
-    totalAmount: 50,
-    paymentStatus: 'pending'
-  }
-];
+import { useState } from "react";
+import {
+  Search,
+  Calendar,
+  User,
+  CreditCard,
+  CheckCircle,
+  XCircle,
+} from "lucide-react";
 
 export default function BookingsPage() {
-  const [searchQuery, setSearchQuery] = useState('');
-const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-type Booking = {
-  id: number;
-  experience: {
+  type BookingStatus = "pending" | "confirmed" | "cancelled";
+  type PaymentStatus = "pending" | "paid" | "refunded";
+
+  type Booking = {
     id: number;
-    title: string;
-    image: string;
+    experience: {
+      id: number;
+      title: string;
+      image: string;
+    };
+    user: {
+      id: number;
+      name: string;
+      email: string;
+    };
+    date: string;
+    status: BookingStatus;
+    totalAmount: number;
+    paymentStatus: PaymentStatus;
   };
-  user: {
-    id: number;
-    name: string;
-    email: string;
-  };
-  date: string;
-  status: 'pending' | 'confirmed' | 'cancelled';
-  totalAmount: number;
-  paymentStatus: 'pending' | 'paid' | 'refunded';
-};
+  const mockBookings: Booking[] = [
+    {
+      id: 1,
+      experience: {
+        id: 1,
+        title: "Traditional Cooking Class",
+        image: "/images/experiences/kerala-cooking.jpg",
+      },
+      user: {
+        id: 1,
+        name: "John Doe",
+        email: "john@example.com",
+      },
+      date: "2024-03-15",
+      status: "confirmed",
+      totalAmount: 75,
+      paymentStatus: "paid",
+    },
+    {
+      id: 2,
+      experience: {
+        id: 2,
+        title: "Temple Tour",
+        image: "/images/experiences/bangkok-temple.jpg",
+      },
+      user: {
+        id: 2,
+        name: "Jane Smith",
+        email: "jane@example.com",
+      },
+      date: "2024-03-20",
+      status: "pending",
+      totalAmount: 50,
+      paymentStatus: "pending",
+    },
+  ];
 
-
-
-  const filteredBookings = mockBookings.filter(booking =>
-    booking.experience.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    booking.user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    booking.user.email.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredBookings = mockBookings.filter(
+    (booking) =>
+      booking.experience.title
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase()) ||
+      booking.user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      booking.user.email.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleStatusChange = async (bookingId: any, newStatus: any) => {
     // TODO: Implement status update functionality
-    console.log('Update booking status:', bookingId, newStatus);
+    console.log("Update booking status:", bookingId, newStatus);
   };
 
   const handlePaymentStatusChange = async (bookingId: any, newStatus: any) => {
     // TODO: Implement payment status update functionality
-    console.log('Update payment status:', bookingId, newStatus);
+    console.log("Update payment status:", bookingId, newStatus);
   };
 
   return (
@@ -149,8 +157,12 @@ type Booking = {
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm text-gray-900">{booking.user.name}</div>
-                  <div className="text-sm text-gray-500">{booking.user.email}</div>
+                  <div className="text-sm text-gray-900">
+                    {booking.user.name}
+                  </div>
+                  <div className="text-sm text-gray-500">
+                    {booking.user.email}
+                  </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="text-sm text-gray-900 flex items-center">
@@ -160,20 +172,22 @@ type Booking = {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="text-sm text-gray-900 flex items-center">
-                    <CreditCard className="h-4 w-4 mr-2 text-gray-400" />
-                    ${booking.totalAmount}
+                    <CreditCard className="h-4 w-4 mr-2 text-gray-400" />$
+                    {booking.totalAmount}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <select
                     value={booking.status}
-                    onChange={(e) => handleStatusChange(booking.id, e.target.value)}
+                    onChange={(e) =>
+                      handleStatusChange(booking.id, e.target.value)
+                    }
                     className={`text-sm rounded-full px-2 py-1 font-semibold ${
-                      booking.status === 'confirmed'
-                        ? 'bg-green-100 text-green-800'
-                        : booking.status === 'cancelled'
-                        ? 'bg-red-100 text-red-800'
-                        : 'bg-yellow-100 text-yellow-800'
+                      booking.status === "confirmed"
+                        ? "bg-green-100 text-green-800"
+                        : booking.status === "cancelled"
+                        ? "bg-red-100 text-red-800"
+                        : "bg-yellow-100 text-yellow-800"
                     }`}
                   >
                     <option value="pending">Pending</option>
@@ -184,11 +198,13 @@ type Booking = {
                 <td className="px-6 py-4 whitespace-nowrap">
                   <select
                     value={booking.paymentStatus}
-                    onChange={(e) => handlePaymentStatusChange(booking.id, e.target.value)}
+                    onChange={(e) =>
+                      handlePaymentStatusChange(booking.id, e.target.value)
+                    }
                     className={`text-sm rounded-full px-2 py-1 font-semibold ${
-                      booking.paymentStatus === 'paid'
-                        ? 'bg-green-100 text-green-800'
-                        : 'bg-yellow-100 text-yellow-800'
+                      booking.paymentStatus === "paid"
+                        ? "bg-green-100 text-green-800"
+                        : "bg-yellow-100 text-yellow-800"
                     }`}
                   >
                     <option value="pending">Pending</option>
@@ -199,7 +215,7 @@ type Booking = {
                 <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                   <button
                     onClick={() => {
-                 setSelectedBooking(booking);
+                      setSelectedBooking(booking);
                       setIsModalOpen(true);
                     }}
                     className="text-indigo-600 hover:text-indigo-900"
@@ -221,17 +237,23 @@ type Booking = {
             <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500">Experience</h3>
+                  <h3 className="text-sm font-medium text-gray-500">
+                    Experience
+                  </h3>
                   <p className="mt-1 text-sm text-gray-900">
                     {selectedBooking.experience.title}
                   </p>
                 </div>
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Date</h3>
-                  <p className="mt-1 text-sm text-gray-900">{selectedBooking.date}</p>
+                  <p className="mt-1 text-sm text-gray-900">
+                    {selectedBooking.date}
+                  </p>
                 </div>
                 <div>
-                  <h3 className="text-sm font-medium text-gray-500">Customer</h3>
+                  <h3 className="text-sm font-medium text-gray-500">
+                    Customer
+                  </h3>
                   <p className="mt-1 text-sm text-gray-900">
                     {selectedBooking.user.name}
                   </p>
@@ -261,4 +283,4 @@ type Booking = {
       )}
     </div>
   );
-} 
+}
