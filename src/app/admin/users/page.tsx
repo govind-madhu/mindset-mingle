@@ -6,6 +6,7 @@ import { Plus, Edit, Trash2, Search, Mail, Phone } from 'lucide-react';
 interface User {
   id: number;
   name: string;
+  email: string;
   phone: string;
   role: 'user' | 'host' | 'admin';
   status: 'active' | 'inactive' | 'suspended';
