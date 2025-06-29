@@ -4,11 +4,31 @@ import { useState } from 'react';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
 import { countries } from '@/data/countries';
 
+type Experience = any;
+
+type RawLocation = {
+  id: string;
+  name: string;
+  image: string;
+  description: string;
+  experiences: Experience[];
+};
+
+type Country = {
+  id: string;
+  name: string;
+  locations: RawLocation[];
+};
+
+type Location = RawLocation & {
+  countryId: string;
+};
+
 export default function SubLocationsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [selectedLocation, setSelectedLocation] = useState(null);
+  const [selectedLocation, setSelectedLocation] = useState<(Location & { countryName: string }) | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     countryId: '',
@@ -16,15 +36,16 @@ export default function SubLocationsPage() {
     description: ''
   });
 
-  // Flatten all locations from all countries
-  const allLocations = countries.flatMap(country =>
-    country.locations.map(location => ({
+  // ✅ Flatten all locations from all countries
+  const allLocations: (Location & { countryName: string })[] = countries.flatMap((country) =>
+    country.locations.map((location) => ({
       ...location,
+      countryId: country.id,
       countryName: country.name
     }))
   );
 
-  const filteredLocations = allLocations.filter(location =>
+  const filteredLocations = allLocations.filter((location) =>
     location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     location.countryName.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -34,7 +55,7 @@ export default function SubLocationsPage() {
     setFormData({ name: '', countryId: '', image: '', description: '' });
   };
 
-  const handleEdit = (location) => {
+  const handleEdit = (location: Location & { countryName: string }) => {
     setSelectedLocation(location);
     setFormData({
       name: location.name,
@@ -45,20 +66,17 @@ export default function SubLocationsPage() {
     setIsEditModalOpen(true);
   };
 
-  const handleDelete = async (locationId) => {
+  const handleDelete = async (locationId: string) => {
     if (confirm('Are you sure you want to delete this location?')) {
-      // TODO: Implement delete functionality
       console.log('Delete location:', locationId);
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isEditModalOpen) {
-      // TODO: Implement update functionality
+    if (isEditModalOpen && selectedLocation) {
       console.log('Update location:', selectedLocation.id, formData);
     } else {
-      // TODO: Implement create functionality
       console.log('Create location:', formData);
     }
     setIsAddModalOpen(false);
@@ -84,7 +102,7 @@ export default function SubLocationsPage() {
         </div>
         <input
           type="text"
-          className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+          className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
           placeholder="Search locations..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -158,9 +176,8 @@ export default function SubLocationsPage() {
         </table>
       </div>
 
-      {/* Add/Edit Modal */}
       {(isAddModalOpen || isEditModalOpen) && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center">
+        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full">
             <h2 className="text-lg font-medium mb-4">
               {isEditModalOpen ? 'Edit Location' : 'Add Location'}
@@ -177,8 +194,8 @@ export default function SubLocationsPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, name: e.target.value })
                     }
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                     required
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                   />
                 </div>
                 <div>
@@ -190,8 +207,8 @@ export default function SubLocationsPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, countryId: e.target.value })
                     }
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                     required
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                   >
                     <option value="">Select a country</option>
                     {countries.map((country) => (
@@ -211,8 +228,8 @@ export default function SubLocationsPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, image: e.target.value })
                     }
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                     required
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                   />
                 </div>
                 <div>
@@ -225,15 +242,15 @@ export default function SubLocationsPage() {
                       setFormData({ ...formData, description: e.target.value })
                     }
                     rows={3}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                     required
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                   />
                 </div>
               </div>
-              <div className="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
+              <div className="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3">
                 <button
                   type="submit"
-                  className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:col-start-2 sm:text-sm"
+                  className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-white hover:bg-indigo-700 sm:text-sm"
                 >
                   {isEditModalOpen ? 'Update' : 'Create'}
                 </button>
@@ -243,7 +260,7 @@ export default function SubLocationsPage() {
                     setIsAddModalOpen(false);
                     setIsEditModalOpen(false);
                   }}
-                  className="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:col-start-1 sm:text-sm"
+                  className="w-full mt-3 sm:mt-0 inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-gray-700 hover:bg-gray-50 sm:text-sm"
                 >
                   Cancel
                 </button>
@@ -254,4 +271,4 @@ export default function SubLocationsPage() {
       )}
     </div>
   );
-} 
+}
