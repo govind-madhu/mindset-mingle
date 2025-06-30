@@ -25,14 +25,15 @@ export interface Country {
   id: string;
   name: string;
   image: string;
+  description: string; // 🌟 Added this
   locations: Location[];
 }
-
 export const countries: Country[] = [
   {
     id: 'india',
     name: 'India',
     image: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=800&h=600&fit=crop',
+    description: 'India is a land of vibrant traditions, diverse landscapes, and rich cultural heritage.', // 🌟 New
     locations: [
       {
         id: 'kerala',
@@ -76,6 +77,7 @@ export const countries: Country[] = [
     id: 'thailand',
     name: 'Thailand',
     image: 'https://images.unsplash.com/photo-1508009603885-50cf7c579365?w=800&h=600&fit=crop',
+    description: 'Thailand offers exotic beaches, ornate temples, and a rich street food culture.', // 🌟 New
     locations: [
       {
         id: 'bangkok',
