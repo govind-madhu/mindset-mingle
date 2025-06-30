@@ -11,6 +11,7 @@ const events = {
     id: 'travel-meetup-southeast-asia',
     title: 'Travel Meetup: Southeast Asia',
     date: 'June 15, 2024',
+     country: 'thailand', 
     location: 'Bangkok',
     description: 'Join us for an evening of travel stories, tips, and networking with fellow travelers who have explored Southeast Asia.',
     price: 'Free',
