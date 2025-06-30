@@ -16,6 +16,8 @@ export interface Experience {
 export interface Location {
   id: string;
   name: string;
+  image: string;
+  description: string;
   experiences: Experience[];
 }
 
@@ -35,6 +37,8 @@ export const countries: Country[] = [
       {
         id: 'kerala',
         name: 'Kerala',
+        image: 'https://images.unsplash.com/photo-1600666833854-d0b3e3dd8eac?w=800&h=600&fit=crop',
+        description: 'Kerala is famous for its tranquil backwaters, lush greenery, and vibrant culture.',
         experiences: [
           {
             id: 'kerala-cooking',
@@ -76,6 +80,8 @@ export const countries: Country[] = [
       {
         id: 'bangkok',
         name: 'Bangkok',
+        image: 'https://images.unsplash.com/photo-1584143989740-5d6b5f5c262b?w=800&h=600&fit=crop',
+        description: 'Bangkok is a vibrant city known for its street life, temples, and floating markets.',
         experiences: [
           {
             id: 'bangkok-temple',
@@ -109,4 +115,4 @@ export const countries: Country[] = [
       }
     ]
   }
-]; 
+];

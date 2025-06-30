@@ -1,20 +1,28 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, ChangeEvent, FormEvent } from 'react';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
 import { countries } from '@/data/countries';
+
+// 🌍 Define Country Type (based on usage)
+type Country = {
+  id: string;
+  name: string;
+  image: string;
+  locations: any[]; // You can replace `any` with a more specific Location type if known
+};
 
 export default function CountriesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [selectedCountry, setSelectedCountry] = useState(null);
-  const [formData, setFormData] = useState({
+  const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
+  const [formData, setFormData] = useState<{ name: string; image: string }>({
     name: '',
     image: ''
   });
 
-  const filteredCountries = countries.filter(country =>
+  const filteredCountries = countries.filter((country: Country) =>
     country.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
@@ -23,22 +31,22 @@ export default function CountriesPage() {
     setFormData({ name: '', image: '' });
   };
 
-  const handleEdit = (country) => {
+  const handleEdit = (country: Country) => {
     setSelectedCountry(country);
     setFormData({ name: country.name, image: country.image });
     setIsEditModalOpen(true);
   };
 
-  const handleDelete = async (countryId) => {
+  const handleDelete = async (countryId: number) => {
     if (confirm('Are you sure you want to delete this country?')) {
       // TODO: Implement delete functionality
       console.log('Delete country:', countryId);
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (isEditModalOpen) {
+    if (isEditModalOpen && selectedCountry) {
       // TODO: Implement update functionality
       console.log('Update country:', selectedCountry.id, formData);
     } else {
@@ -47,6 +55,10 @@ export default function CountriesPage() {
     }
     setIsAddModalOpen(false);
     setIsEditModalOpen(false);
+  };
+
+  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   return (
@@ -122,7 +134,7 @@ export default function CountriesPage() {
                     <Edit className="h-5 w-5" />
                   </button>
                   <button
-                    onClick={() => handleDelete(country.id)}
+                    onClick={() => handleDelete(Number(country.id))}
                     className="text-red-600 hover:text-red-900"
                   >
                     <Trash2 className="h-5 w-5" />
@@ -136,7 +148,7 @@ export default function CountriesPage() {
 
       {/* Add/Edit Modal */}
       {(isAddModalOpen || isEditModalOpen) && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center">
+        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full">
             <h2 className="text-lg font-medium mb-4">
               {isEditModalOpen ? 'Edit Country' : 'Add Country'}
@@ -144,29 +156,23 @@ export default function CountriesPage() {
             <form onSubmit={handleSubmit}>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Name
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700">Name</label>
                   <input
                     type="text"
+                    name="name"
                     value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
+                    onChange={handleInputChange}
                     className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Image URL
-                  </label>
+                  <label className="block text-sm font-medium text-gray-700">Image URL</label>
                   <input
                     type="url"
+                    name="image"
                     value={formData.image}
-                    onChange={(e) =>
-                      setFormData({ ...formData, image: e.target.value })
-                    }
+                    onChange={handleInputChange}
                     className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                     required
                   />
@@ -196,4 +202,4 @@ export default function CountriesPage() {
       )}
     </div>
   );
-} 
+}
