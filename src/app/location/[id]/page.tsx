@@ -6,88 +6,130 @@ import Image from 'next/image';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
 
+// Define the Location type
+interface Location {
+  name: string;
+  description: string;
+  image: string;
+  highlights: {
+    title: string;
+    icon: string;
+    description: string;
+  }[];
+  experiences: {
+    id: string;
+    title: string;
+    description: string;
+    image: string;
+    duration: string;
+    price: string;
+    rating: number;
+    reviews: number;
+  }[];
+  upcomingEvents: {
+    id: string;
+    title: string;
+    date: string;
+    description: string;
+    image: string;
+  }[];
+}
+
 // This would typically come from a database or API
-const locationData = {
-  'delhi': {
+export const locationData: Record<string, Location> = {
+  delhi: {
     name: 'Delhi',
-    description: 'The heart of India, where ancient traditions meet modern life. Experience the perfect blend of historical monuments, vibrant markets, and contemporary culture.',
-    image: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?w=1200&h=600&fit=crop',
+    description:
+      'The heart of India, where ancient traditions meet modern life. Experience the perfect blend of historical monuments, vibrant markets, and contemporary culture.',
+    image:
+      'https://images.unsplash.com/photo-1587474260584-136574528ed5?w=1200&h=600&fit=crop',
     highlights: [
       {
         title: 'Historical Monuments',
         icon: '🏛️',
-        description: 'Explore ancient forts and monuments'
+        description: 'Explore ancient forts and monuments',
       },
       {
         title: 'Street Food',
         icon: '🍽️',
-        description: 'Taste authentic local cuisine'
+        description: 'Taste authentic local cuisine',
       },
       {
         title: 'Shopping',
         icon: '🛍️',
-        description: 'Discover traditional markets'
+        description: 'Discover traditional markets',
       },
       {
         title: 'Cultural Heritage',
         icon: '🎭',
-        description: 'Experience rich traditions'
-      }
+        description: 'Experience rich traditions',
+      },
     ],
     experiences: [
       {
         id: 'delhi-food-tour',
         title: 'Old Delhi Food Tour',
-        description: 'Explore the culinary delights of Old Delhi with our expert guide. Taste authentic street food and learn about the city\'s rich food culture.',
-        image: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&h=600&fit=crop',
+        description:
+          "Explore the culinary delights of Old Delhi with our expert guide. Taste authentic street food and learn about the city's rich food culture.",
+        image:
+          'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&h=600&fit=crop',
         duration: '3 hours',
         price: '$25',
         rating: 4.8,
-        reviews: 156
+        reviews: 156,
       },
       {
         id: 'delhi-heritage-walk',
         title: 'Heritage Walk',
-        description: 'Discover the historical monuments of Delhi, including Red Fort, Jama Masjid, and Chandni Chowk. Learn about the city\'s rich history and architecture.',
-        image: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=800&h=600&fit=crop',
+        description:
+          "Discover the historical monuments of Delhi, including Red Fort, Jama Masjid, and Chandni Chowk. Learn about the city's rich history and architecture.",
+        image:
+          'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=800&h=600&fit=crop',
         duration: '4 hours',
         price: '$30',
         rating: 4.7,
-        reviews: 203
+        reviews: 203,
       },
       {
         id: 'delhi-shopping-tour',
         title: 'Shopping Tour',
-        description: 'Experience Delhi\'s famous markets, from traditional bazaars to modern shopping malls. Find unique souvenirs and local crafts.',
-        image: 'https://images.unsplash.com/photo-1587474260584-136574528ed5?w=800&h=600&fit=crop',
+        description:
+          "Experience Delhi's famous markets, from traditional bazaars to modern shopping malls. Find unique souvenirs and local crafts.",
+        image:
+          'https://images.unsplash.com/photo-1587474260584-136574528ed5?w=800&h=600&fit=crop',
         duration: '5 hours',
         price: '$35',
         rating: 4.6,
-        reviews: 178
-      }
+        reviews: 178,
+      },
     ],
     upcomingEvents: [
       {
         id: 'delhi-food-festival',
         title: 'Delhi Food Festival',
         date: 'July 15, 2024',
-        description: 'A celebration of Delhi\'s diverse culinary heritage featuring top chefs and street food vendors.',
-        image: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&h=600&fit=crop'
+        description:
+          "A celebration of Delhi's diverse culinary heritage featuring top chefs and street food vendors.",
+        image:
+          'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&h=600&fit=crop',
       },
       {
         id: 'delhi-cultural-show',
         title: 'Cultural Show',
         date: 'July 20, 2024',
-        description: 'Experience traditional dance, music, and art performances showcasing Delhi\'s rich cultural heritage.',
-        image: 'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=800&h=600&fit=crop'
-      }
-    ]
-  }
+        description:
+          "Experience traditional dance, music, and art performances showcasing Delhi's rich cultural heritage.",
+        image:
+          'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=800&h=600&fit=crop',
+      },
+    ],
+  },
 };
 
 export default function LocationPage() {
   const params = useParams();
-  const location = locationData[params.id as string];
+  const id = typeof params.id === 'string' ? params.id : '';
+  const location = locationData[id];
 
   if (!location) {
     return (
@@ -106,7 +148,7 @@ export default function LocationPage() {
   return (
     <div className="min-h-screen bg-white">
       <Navigation />
-      
+
       {/* Hero Section */}
       <div className="relative h-[60vh] w-full">
         <Image
@@ -218,4 +260,4 @@ export default function LocationPage() {
       <Footer />
     </div>
   );
-} 
+}
