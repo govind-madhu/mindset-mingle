@@ -16,6 +16,13 @@ export async function POST(request: Request) {
 
     const user = await prisma.user.findUnique({
       where: { email },
+      include: {
+        role: {
+          select: {
+            name: true,
+          },
+        },
+      },
     });
 
     if (!user) {
@@ -26,7 +33,7 @@ export async function POST(request: Request) {
     }
 
     // In a real app, you would hash the password and compare hashes
-    if (user.password !== password) {
+    if (user.passwordHash !== password) {
       return NextResponse.json(
         { message: 'Invalid email or password' },
         { status: 401 }
@@ -41,7 +48,7 @@ export async function POST(request: Request) {
       user: {
         id: user.id,
         email: user.email,
-        name: user.name,
+        name: user.firstName,
         role: user.role,
       },
     });

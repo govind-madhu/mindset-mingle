@@ -184,6 +184,7 @@ model Booking {
   event         Event?     @relation(fields: [eventId], references: [id])
   package       ExperiencePackage? @relation(fields: [packageId], references: [id])
   payment       Payment?
+  totalPrice    Float?
   commission    Commission?
   affiliateTrack AffiliateTracking[]
 }
