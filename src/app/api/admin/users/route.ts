@@ -10,7 +10,7 @@ export async function GET() {
     const users = await prisma.user.findMany({
       select: {
         id: true,
-        name: true,
+        firstName: true,
         email: true,
         role: true,
         createdAt: true,
@@ -58,14 +58,17 @@ export async function POST(request: Request) {
     // Create new user
     const user = await prisma.user.create({
       data: {
-        name: validatedData.name,
+        firstName: validatedData.name,
+        lastName: validatedData.name,
         email: validatedData.email,
-        password: validatedData.password, // Note: In production, hash the password
-        role: validatedData.role,
+        passwordHash: validatedData.password, // Note: In production, hash the password
+        role: {
+          connect: { name: validatedData.role }, // ✅ use connect
+        },
       },
       select: {
         id: true,
-        name: true,
+        firstName: true,
         email: true,
         role: true,
         createdAt: true,
@@ -91,7 +94,8 @@ export async function POST(request: Request) {
 
 // PUT /api/admin/users/:id
 const updateUserSchema = z.object({
-  name: z.string().min(2).optional(),
+  firstName: z.string().min(2).optional(),
+  lastName: z.string().min(2).optional(),
   email: z.string().email().optional(),
   role: z.enum(['ADMIN', 'CUSTOMER', 'HOST']).optional(),
 });
@@ -104,6 +108,10 @@ export async function PUT(
     const body = await request.json();
     const validatedData = updateUserSchema.parse(body);
 
+    const updateData: any = {
+      ...validatedData,
+    };
+    
     // Check if user exists
     const existingUser = await prisma.user.findUnique({
       where: { id: params.id },
@@ -118,16 +126,17 @@ export async function PUT(
 
     // Update user
     const user = await prisma.user.update({
-      where: { id: params.id },
-      data: validatedData,
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-      },
-    });
+    where: { id: params.id },
+    data: updateData,
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      role: true,
+      createdAt: true,
+    },
+  });
 
     return NextResponse.json(user);
   } catch (error) {
