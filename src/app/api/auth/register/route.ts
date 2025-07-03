@@ -31,10 +31,27 @@ export async function POST(request: Request) {
     // In a real app, you would hash the password here
     const user = await prisma.user.create({
       data: {
-        name,
+        firstName: name,
+        lastName: name,
         email,
-        password,
-        role: role as UserRole,
+        passwordHash: password,
+        role: {
+          connect: {
+            name: role, 
+          },
+        },
+        status: 'ACTIVE',
+      },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: {
+          select: {
+            name: true,
+          },
+        },
       },
     });
 
@@ -43,7 +60,7 @@ export async function POST(request: Request) {
       user: {
         id: user.id,
         email: user.email,
-        name: user.name,
+        name: user.firstName,
         role: user.role,
       },
     });

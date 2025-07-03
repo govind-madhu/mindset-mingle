@@ -21,7 +21,7 @@ export async function GET(
           select: {
             id: true,
             title: true,
-            imageUrl: true,
+            // imageUrl: true,
             location: true,
           },
         },
@@ -89,7 +89,7 @@ export async function DELETE(
           select: {
             id: true,
             title: true,
-            imageUrl: true,
+            // imageUrl: true,
             location: true,
           },
         },
@@ -153,7 +153,7 @@ export async function PATCH(
           select: {
             id: true,
             title: true,
-            imageUrl: true,
+            // imageUrl: true,
             location: true,
           },
         },

@@ -29,7 +29,7 @@ export async function GET() {
           select: {
             id: true,
             title: true,
-            imageUrl: true,
+            // imageUrl: true,
             location: true,
           },
         },
@@ -80,8 +80,9 @@ export async function POST(request: Request) {
         userId,
         experienceId: validatedData.experienceId,
         date: new Date(validatedData.date),
-        guests: validatedData.guests,
-        totalPrice,
+        participants: validatedData.guests,
+        time: '09:00',
+        // totalPrice,
         status: 'PENDING',
       },
       include: {
@@ -89,7 +90,7 @@ export async function POST(request: Request) {
           select: {
             id: true,
             title: true,
-            imageUrl: true,
+            // imageUrl: true,
             location: true,
           },
         },

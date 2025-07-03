@@ -6,43 +6,55 @@ const prisma = new PrismaClient();
 export async function GET() {
   try {
     const events = await prisma.event.findMany({
-      where: {
-        date: {
-          gte: new Date(),
-        },
-        status: 'ACTIVE',
+  where: {
+    dateTime: {
+      gte: new Date(),
+    },
+    status: 'ACTIVE',
+  },
+  include: {
+    host: {
+      select: {
+        firstName: true,
+        lastName: true,
       },
-      include: {
-        organizer: {
-          select: {
-            name: true,
-          },
-        },
-        bookings: {
-          select: {
-            id: true,
-          },
-        },
+    },
+    location: {
+      select: {
+        name: true, // or any other fields you want from Location
       },
-      orderBy: {
-        date: 'asc',
+    },
+    bookings: {
+      select: {
+        id: true,
       },
-      take: 4,
-    });
+    },
+  },
+  orderBy: {
+    dateTime: 'asc',
+  },
+  take: 4,
+});
+
 
     const formattedEvents = events.map(event => ({
       id: event.id,
       title: event.title,
-      date: event.date.toLocaleDateString('en-US', {
+      date: event.dateTime.toLocaleDateString('en-US', {
         weekday: 'long',
         month: 'long',
         day: 'numeric',
       }),
       location: event.location,
-      organizer: event.organizer.name,
+      host: {
+        select: {
+          firstName: true,
+          lastName: true,
+        },
+      },
       price: event.price,
-      spotsLeft: event.maxCapacity - event.bookings.length,
-      imageUrl: event.imageUrl,
+      spotsLeft: event.maxParticipants - event.bookings.length,
+      // imageUrl: event.imageUrl,
     }));
 
     return NextResponse.json(formattedEvents);
