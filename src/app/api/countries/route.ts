@@ -6,14 +6,15 @@ const prisma = new PrismaClient();
 export async function GET() {
   try {
     const countries = await prisma.country.findMany({
-      include: {
+      select: {
+        id: true,
+        name: true,
+        // imageUrl: true,
+        // flagUrl: true,
+        // tagline: true,
         _count: {
           select: {
-            experiences: {
-              where: {
-                status: 'ACTIVE',
-              },
-            },
+            experiences: true,
           },
         },
       },
@@ -25,13 +26,14 @@ export async function GET() {
       take: 12,
     });
 
+
     const formattedCountries = countries.map(country => ({
       id: country.id,
       name: country.name,
-      imageUrl: country.imageUrl,
-      flagUrl: country.flagUrl,
+      // imageUrl: country.imageUrl,
+      // flagUrl: country.flagUrl,
       experienceCount: country._count.experiences,
-      tagline: country.tagline,
+      // tagline: country.tagline,
     }));
 
     return NextResponse.json(formattedCountries);
