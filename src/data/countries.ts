@@ -4,7 +4,11 @@ export interface Experience {
   description: string;
   price: string;
   duration: string;
-  host: string;
+  host: {
+    name: string;
+    avatar: string;
+    bio: string;
+  };
   image: string;
   category: string;
   includes: string[];
@@ -47,7 +51,11 @@ export const countries: Country[] = [
             description: 'Learn authentic Kerala cuisine from local chefs',
             price: '$45',
             duration: '3 hours',
-            host: 'Chef Rajesh',
+            host: {
+              name: 'Chef Rajesh',
+              avatar: '/images/avatars/rajesh.jpg',
+              bio: 'Expert in traditional Kerala cuisine.',
+            },
             image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&h=600&fit=crop',
             category: 'Food & Drink',
             includes: ['Market tour', 'Cooking class', 'Meal'],
@@ -61,7 +69,11 @@ export const countries: Country[] = [
             description: 'Experience the serene backwaters of Kerala in a traditional houseboat',
             price: '$200',
             duration: '2 days',
-            host: 'Backwater Retreats',
+            host: {
+              name: 'Chef Rajesh',
+              avatar: '/images/avatars/rajesh.jpg',
+              bio: 'Expert in traditional Kerala cuisine.',
+            },
             image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&h=600&fit=crop',
             category: 'Experiential Stay',
             includes: ['Private houseboat', 'All meals', 'Sunset cruise', 'Fishing experience'],
@@ -91,7 +103,11 @@ export const countries: Country[] = [
             description: 'Explore ancient temples and learn meditation',
             price: '$35',
             duration: '4 hours',
-            host: 'Monk Somchai',
+            host: {
+              name: 'Chef Rajesh',
+              avatar: '/images/avatars/rajesh.jpg',
+              bio: 'Expert in traditional Kerala cuisine.',
+            },
             image: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=800&h=600&fit=crop',
             category: 'Culture & History',
             includes: ['Temple visits', 'Meditation session', 'Traditional tea'],
@@ -105,7 +121,11 @@ export const countries: Country[] = [
             description: 'Stay with a local family in the heart of Bangkok\'s famous floating market',
             price: '$150',
             duration: '2 days',
-            host: 'Thai Family Homestay',
+            host: {
+              name: 'Chef Rajesh',
+              avatar: '/images/avatars/rajesh.jpg',
+              bio: 'Expert in traditional Kerala cuisine.',
+            },
             image: 'https://images.unsplash.com/photo-1552465011-b4e21bf6e79a?w=800&h=600&fit=crop',
             category: 'Experiential Stay',
             includes: ['Traditional homestay', 'Market tour', 'Cooking class', 'Boat rides'],

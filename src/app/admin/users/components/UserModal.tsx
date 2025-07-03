@@ -43,7 +43,15 @@ export default function UserModal({
     reset,
   } = useForm<UserFormData>({
     resolver: zodResolver(userSchema),
-    defaultValues: initialData,
+    defaultValues: initialData
+      ? {
+          name: initialData.name,
+          email: initialData.email,
+          role: ['ADMIN', 'CUSTOMER', 'HOST'].includes(initialData.role)
+            ? initialData.role as 'ADMIN' | 'CUSTOMER' | 'HOST'
+            : 'CUSTOMER', // fallback or handle accordingly
+        }
+      : undefined,
   });
 
   const handleFormSubmit = async (data: UserFormData) => {

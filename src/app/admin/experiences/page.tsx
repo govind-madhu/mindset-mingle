@@ -87,9 +87,9 @@ export default function ExperiencesPage() {
                       <div className="text-sm font-medium text-gray-900">
                         {experience.title}
                       </div>
-                      <div className="text-sm text-gray-500">
+                      {/* <div className="text-sm text-gray-500">
                         {experience.host}
-                      </div>
+                      </div> */}
                     </div>
                   </div>
                 </td>
