@@ -714,3 +714,7 @@
 //     </div>
 //   );
 // } 
+
+export default function ExperiencePage({ params }: { params: { id: string } }) {
+  return <div>Experience: {params.id}</div>;
+}
