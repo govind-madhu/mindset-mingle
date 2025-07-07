@@ -5,15 +5,54 @@ import { User, Mail, Phone, MapPin, Camera, Save, X } from 'lucide-react';
 
 export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
-  const [userData, setUserData] = useState({
-    name: 'John Doe',
-    email: 'john@example.com',
-    phone: '+1 234 567 890',
-    location: 'New York, USA',
-    bio: 'Travel enthusiast and adventure seeker',
-    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80'
-  });
-  const [editedData, setEditedData] = useState(userData);
+  // const [userData, setUserData] = useState({
+  //   name: 'John Doe',
+  //   email: 'john@example.com',
+  //   phone: '+1 234 567 890',
+  //   location: 'New York, USA',
+  //   bio: 'Travel enthusiast and adventure seeker',
+  //   avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80'
+  // });
+  // const [editedData, setEditedData] = useState(userData);
+  const [userData, setUserData] = useState<any>(null);
+  const [editedData, setEditedData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await fetch('/api/account/profile');
+        if (!res.ok) throw new Error('Failed to fetch profile');
+        const data = await res.json();
+        console.log('Profile data:', data);
+        setUserData({
+          name: `${data.firstName} ${data.lastName}`,
+          email: data.email,
+          phone: data.phone || '',
+          location: data.address || '',
+          bio: data.bio || '',
+          avatar: data.profilePicture || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(`${data.firstName} ${data.lastName}`)
+        });
+        setEditedData({
+          name: `${data.firstName} ${data.lastName}`,
+          email: data.email,
+          phone: data.phone || '',
+          location: data.address || '',
+          bio: data.bio || '',
+          avatar: data.profilePicture || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(`${data.firstName} ${data.lastName}`)
+        });
+      } catch (err) {
+        // handle error
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProfile();
+  }, []);
+
+  if (loading || !userData) {
+    return <div>Loading...</div>;
+  }
 
   const handleSave = () => {
     setUserData(editedData);

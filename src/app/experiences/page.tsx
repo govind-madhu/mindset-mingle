@@ -25,11 +25,12 @@ export default function ExperiencesPage() {
 
   const fetchExperiences = async () => {
     try {
-      const response = await fetch('/api/experiences');
+      const response = await fetch('/api/experiences/featured');
       if (!response.ok) {
         throw new Error('Failed to fetch experiences');
       }
       const data = await response.json();
+      console.log(`Here is response:`, data);
       setExperiences(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');

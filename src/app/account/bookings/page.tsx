@@ -1,52 +1,79 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Calendar, MapPin, Clock, Users } from 'lucide-react';
 
 export default function BookingsPage() {
   const [activeTab, setActiveTab] = useState('upcoming');
+  const [bookings, setBookings] = useState<{ upcoming: any[]; past: any[] }>({ upcoming: [], past: [] });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const bookings = {
-    upcoming: [
-      {
-        id: 1,
-        experience: 'Kerala Cooking Class',
-        location: 'Kochi, India',
-        date: '2024-07-15',
-        time: '10:00 AM',
-        participants: 2,
-        status: 'confirmed',
-      },
-      {
-        id: 2,
-        experience: 'Bangkok Temple Tour',
-        location: 'Bangkok, Thailand',
-        date: '2024-08-20',
-        time: '9:00 AM',
-        participants: 4,
-        status: 'confirmed',
-      },
-    ],
-    past: [
-      {
-        id: 3,
-        experience: 'Tokyo Sushi Making',
-        location: 'Tokyo, Japan',
-        date: '2024-03-10',
-        time: '2:00 PM',
-        participants: 2,
-        status: 'completed',
-      },
-    ],
-  };
+  useEffect(() => {
+    const fetchBookings = async () => {
+      try {
+        const res = await fetch('/api/bookings');
+        if (!res.ok) throw new Error('Failed to fetch bookings');
+        const data = await res.json();
+        console.log('Bookings fetched:', data);
+
+        // Split into upcoming and past
+        const now = new Date();
+        const upcoming = data.filter((b: any) => new Date(b.date) >= now);
+        const past = data.filter((b: any) => new Date(b.date) < now);
+
+        setBookings({ upcoming, past });
+      } catch (err: any) {
+        setError(err.message || 'Error fetching bookings');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchBookings();
+  }, []);
+
+  // const bookings = {
+  //   upcoming: [
+  //     {
+  //       id: 1,
+  //       experience: 'Kerala Cooking Class',
+  //       location: 'Kochi, India',
+  //       date: '2024-07-15',
+  //       time: '10:00 AM',
+  //       participants: 2,
+  //       status: 'confirmed',
+  //     },
+  //     {
+  //       id: 2,
+  //       experience: 'Bangkok Temple Tour',
+  //       location: 'Bangkok, Thailand',
+  //       date: '2024-08-20',
+  //       time: '9:00 AM',
+  //       participants: 4,
+  //       status: 'confirmed',
+  //     },
+  //   ],
+  //   past: [
+  //     {
+  //       id: 3,
+  //       experience: 'Tokyo Sushi Making',
+  //       location: 'Tokyo, Japan',
+  //       date: '2024-03-10',
+  //       time: '2:00 PM',
+  //       participants: 2,
+  //       status: 'completed',
+  //     },
+  //   ],
+  // };
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'confirmed':
+      case 'CONFIRMED':
         return 'bg-green-100 text-green-800';
-      case 'completed':
+      case 'COMPLETED':
         return 'bg-gray-100 text-gray-800';
-      case 'cancelled':
+      case 'CANCELLED':
         return 'bg-red-100 text-red-800';
       default:
         return 'bg-gray-100 text-gray-800';
@@ -56,7 +83,7 @@ export default function BookingsPage() {
   return (
     <div>
       <div className="md:flex md:items-center md:justify-between mb-6">
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 mt-6 ml-6">
           <h2 className="text-2xl font-bold leading-7 text-gray-900 sm:text-3xl sm:truncate">
             My Bookings
           </h2>
@@ -65,24 +92,22 @@ export default function BookingsPage() {
 
       {/* Tabs */}
       <div className="border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+        <nav className="-mb-px flex space-x-8 ml-6" aria-label="Tabs">
           <button
             onClick={() => setActiveTab('upcoming')}
-            className={`${
-              activeTab === 'upcoming'
+            className={`${activeTab === 'upcoming'
                 ? 'border-blue-500 text-blue-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+              } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
           >
             Upcoming
           </button>
           <button
             onClick={() => setActiveTab('past')}
-            className={`${
-              activeTab === 'past'
+            className={`${activeTab === 'past'
                 ? 'border-blue-500 text-blue-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+              } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
           >
             Past
           </button>
@@ -111,7 +136,7 @@ export default function BookingsPage() {
                 <div className="px-4 py-5 sm:px-6">
                   <div className="flex items-center justify-between">
                     <h3 className="text-lg leading-6 font-medium text-gray-900">
-                      {booking.experience}
+                      {booking.experience.title}
                     </h3>
                     <span
                       className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(
@@ -129,7 +154,7 @@ export default function BookingsPage() {
                         <MapPin className="mr-1.5 h-4 w-4 text-gray-400" />
                         Location
                       </dt>
-                      <dd className="mt-1 text-sm text-gray-900">{booking.location}</dd>
+                      <dd className="mt-1 text-sm text-gray-900">{booking.experience.location}</dd>
                     </div>
                     <div className="sm:col-span-1">
                       <dt className="text-sm font-medium text-gray-500 flex items-center">

@@ -18,11 +18,11 @@ const createBookingSchema = z.object({
 export async function GET() {
   try {
     // Get the user ID from the session (you'll need to implement authentication)
-    const userId = 'user-id'; // Replace with actual user ID from session
+    // const userId = 'user-id'; // Replace with actual user ID from session
 
     const bookings = await prisma.booking.findMany({
       where: {
-        userId,
+        // userId,
       },
       include: {
         experience: {
@@ -30,7 +30,18 @@ export async function GET() {
             id: true,
             title: true,
             // imageUrl: true,
-            location: true,
+            price: true,
+            location: {
+              select: { name: true }
+            },
+            media: {
+              where: { type: 'IMAGE' },
+              select: { url: true },
+              take: 1
+            },
+            reviews: {
+              select: { rating: true }
+            },
           },
         },
       },
@@ -39,7 +50,20 @@ export async function GET() {
       },
     });
 
-    return NextResponse.json(bookings);
+    // Transform for frontend
+    const formatted = bookings.map(b => ({
+      ...b,
+      experience: b.experience && {
+        ...b.experience,
+        imageUrl: b.experience.media[0]?.url ?? '',
+        location: b.experience.location?.name ?? '',
+        rating: b.experience.reviews.length
+          ? b.experience.reviews.reduce((a, r) => a + r.rating, 0) / b.experience.reviews.length
+          : 0
+      }
+    }));
+
+    return NextResponse.json(formatted);
   } catch (error) {
     console.error('Error fetching bookings:', error);
     return NextResponse.json(
@@ -91,7 +115,18 @@ export async function POST(request: Request) {
             id: true,
             title: true,
             // imageUrl: true,
-            location: true,
+            price: true,
+            location: {
+              select: { name: true }
+            },
+            media: {
+              where: { type: 'IMAGE' },
+              select: { url: true },
+              take: 1
+            },
+            reviews: {
+              select: { rating: true }
+            },
           },
         },
       },

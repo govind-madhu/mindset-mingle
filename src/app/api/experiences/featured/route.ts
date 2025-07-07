@@ -23,6 +23,13 @@ export async function GET() {
             rating: true,
           },
         },
+
+        media: {
+          select: {
+            url: true,
+          },
+          take: 1,
+        },
       },
       take: 10,
     });
@@ -31,7 +38,7 @@ export async function GET() {
       id: experience.id,
       title: experience.title,
       location: experience.locationId,
-      // imageUrl: experience.imageUrl,
+      imageUrl: experience.media[0]?.url ?? '',
       host: {
         name: `${experience.host.firstName} ${experience.host.lastName}`,
         // imageUrl: experience.host.imageUrl,
@@ -41,7 +48,7 @@ export async function GET() {
       price: experience.price,
       duration: experience.duration,
       category: experience.category,
-      // includes: experience.includes,
+      includes: experience.includes,
     }));
 
     return NextResponse.json(formattedExperiences);
