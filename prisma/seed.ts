@@ -1,4 +1,4 @@
-const { PrismaClient, Status, BookingStatus, MediaType } = require('@prisma/client');
+const { PrismaClient, Status, BookingStatus, MediaType, PartnerStatus } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 async function main() {
@@ -15,6 +15,7 @@ async function main() {
   await prisma.event.deleteMany();
   await prisma.location.deleteMany();
   await prisma.country.deleteMany();
+  await prisma.partner.deleteMany(); // ✅ Clear existing partners
   await prisma.user.deleteMany();
   await prisma.role.deleteMany();
 
@@ -32,12 +33,11 @@ async function main() {
     )
   );
 
-  // Get role IDs
   const adminRole = await prisma.role.findUnique({ where: { name: 'ADMIN' } });
   const hostRole = await prisma.role.findUnique({ where: { name: 'HOST' } });
   const customerRole = await prisma.role.findUnique({ where: { name: 'CUSTOMER' } });
 
-  // Seed country and admin
+  // Seed admin user
   const adminUser = await prisma.user.upsert({
     where: { email: 'admin@mindsetmingle.com' },
     update: {},
@@ -51,7 +51,7 @@ async function main() {
     },
   });
 
-  console.log("Country head ID to connect:", adminUser.id);
+  console.log("🌱 Country head ID:", adminUser.id);
 
   const indonesia = await prisma.country.create({
     data: {
@@ -59,20 +59,16 @@ async function main() {
       code: 'ID',
       description: "The world's largest archipelago, home to Bali and rich culture.",
       countryHead: {
-        connect: { id: adminUser.id } // ✅ Correct way
+        connect: { id: adminUser.id }
       }
     }
   });
 
-
-
-  // Seed locations and location heads
   const ubud = await prisma.location.create({
     data: {
       name: 'Ubud',
-      country: {
-        connect: { id: indonesia.id }
-      },
+      description: 'A cultural heartland of Bali',
+      country: { connect: { id: indonesia.id } },
       locationHead: {
         create: {
           email: 'made@host.com',
@@ -87,29 +83,25 @@ async function main() {
     include: { locationHead: true }
   });
 
-
-
   const jatiluwih = await prisma.location.create({
-  data: {
-    name: 'Jatiluwih',
-    country: {
-      connect: { id: indonesia.id }
-    },
-    locationHead: {
-      create: {
-        email: 'ketut@host.com',
-        passwordHash: 'password123',
-        firstName: 'Ketut',
-        lastName: 'Ayu',
-        roleId: hostRole.id,
-        status: Status.ACTIVE,
+    data: {
+      name: 'Jatiluwih',
+      description: 'Beautiful rice terraces',
+      country: { connect: { id: indonesia.id } },
+      locationHead: {
+        create: {
+          email: 'ketut@host.com',
+          passwordHash: 'password123',
+          firstName: 'Ketut',
+          lastName: 'Ayu',
+          roleId: hostRole.id,
+          status: Status.ACTIVE
+        }
       }
-    }
-  },
-  include: { locationHead: true }
-});
+    },
+    include: { locationHead: true }
+  });
 
-  // Create customer
   const customer = await prisma.user.create({
     data: {
       email: 'customer@mindsetmingle.com',
@@ -118,6 +110,29 @@ async function main() {
       lastName: 'Doe',
       roleId: customerRole.id,
       status: Status.ACTIVE
+    }
+  });
+
+  // Seed Partner user
+  const partnerUser = await prisma.user.create({
+    data: {
+      email: 'partner@mindsetmingle.com',
+      passwordHash: 'partnerpass',
+      firstName: 'Partner',
+      lastName: 'Smith',
+      roleId: adminRole.id, // Or a specific role if you have one for Partner
+      status: Status.ACTIVE
+    }
+  });
+
+  // Seed Partner record
+  await prisma.partner.create({
+    data: {
+      userId: partnerUser.id,
+      businessName: 'Mindset Mingle Ventures',
+      gstNumber: '27ABCDE1234F2Z5',
+      website: 'https://mindsetmingle.com',
+      approvalStatus: PartnerStatus.APPROVED
     }
   });
 
@@ -194,6 +209,31 @@ async function main() {
       status: BookingStatus.PENDING
     }
   });
+// Create or get a Country Head User
+const countryHead = await prisma.user.upsert({
+  where: { email: 'countryhead@mindsetmingle.com' },
+  update: {},
+  create: {
+    email: 'countryhead@mindsetmingle.com',
+    passwordHash: 'password123', // 🔥 use hashed password in real seeds
+    firstName: 'Country',
+    lastName: 'Head',
+    role: { connect: { name: 'ADMIN' } },
+    status: Status.ACTIVE,
+  },
+});
+
+// Get or create a Country (India)
+const india = await prisma.country.upsert({
+  where: { code: 'IN' },
+  update: {},
+  create: {
+    name: 'India',
+    code: 'IN',
+    description: 'The vibrant and diverse country of India',
+    countryHead: { connect: { id: countryHead.id } },
+  },
+});
 
   console.log('✅ Seed completed successfully.');
 }

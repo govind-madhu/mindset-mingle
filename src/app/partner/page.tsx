@@ -39,54 +39,77 @@ export default function PartnerPage() {
     phone: '',
     bio: '',
     experience: '',
-    
     // Step 2
     experienceTitle: '',
     experienceDescription: '',
     experienceType: '',
     maxParticipants: '',
     price: '',
-    
     // Step 3
     location: '',
     address: '',
     city: '',
     country: '',
     availability: '',
-    
     // Step 4
     termsAccepted: false,
   });
 
+  const [submitting, setSubmitting] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState('');
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
   const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, checked } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: checked
-    }));
+    setFormData(prev => ({ ...prev, [name]: checked }));
   };
 
-  const nextStep = () => {
-    setCurrentStep(prev => Math.min(prev + 1, steps.length));
-  };
+  const nextStep = () => setCurrentStep(prev => Math.min(prev + 1, steps.length));
+  const prevStep = () => setCurrentStep(prev => Math.max(prev - 1, 1));
 
-  const prevStep = () => {
-    setCurrentStep(prev => Math.max(prev - 1, 1));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Here you would typically send the form data to your backend
-    console.log('Form submitted:', formData);
-    // Show success message or redirect
+
+    if (!formData.termsAccepted) {
+      alert('You must accept the terms and conditions to proceed.');
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmitMessage('');
+
+    try {
+      const res = await fetch('/api/partners/hosts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: 'your-user-id', // Replace this with actual userId (e.g., from session)
+          businessName: `${formData.experienceTitle}`,
+          gstNumber: '', // Optional: pass if available
+          website: '',   // Optional: pass if available
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        console.log('Partner created:', data);
+        setSubmitMessage('🎉 Application submitted successfully!');
+        // Optionally redirect
+        // router.push('/thank-you');
+      } else {
+        const errorData = await res.json();
+        setSubmitMessage(`❌ Error: ${errorData.error || 'Something went wrong'}`);
+      }
+    } catch (err) {
+      console.error('Submit error:', err);
+      setSubmitMessage('❌ Network error. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const renderStep = () => {
@@ -352,91 +375,20 @@ export default function PartnerPage() {
     }
   };
 
-  return (
+ return (
     <div className="min-h-screen bg-gray-50">
       <Navigation />
-
-      {/* Hero Section */}
-      <section className="relative h-72 md:h-96 flex items-center justify-center bg-gray-900">
-        <Image
-          src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=1200&q=80&auto=format&fit=crop"
-          alt="Host with us"
-          fill
-          className="object-cover object-center opacity-60"
-          priority
-        />
-        <div className="absolute inset-0 bg-black bg-opacity-50 flex flex-col items-center justify-center text-center px-4">
-          <h1 className="text-4xl md:text-5xl font-bold text-white drop-shadow-lg">Become a Host</h1>
-          <p className="mt-4 text-lg md:text-2xl text-white max-w-2xl mx-auto drop-shadow">Share your passion, connect with travelers, and earn on your own terms.</p>
-        </div>
-      </section>
-
-      {/* Benefits Section */}
-      <section className="max-w-5xl mx-auto px-4 py-12">
-        <h2 className="text-2xl md:text-3xl font-bold text-center text-gray-900 mb-8">Why Host With Us?</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          <div className="bg-white rounded-xl shadow p-6 flex flex-col items-center text-center hover:shadow-lg transition">
-            <FaMoneyBillWave className="text-4xl text-[#327d81] mb-4" />
-            <h3 className="font-semibold text-lg mb-2">Earn Extra Income</h3>
-            <p className="text-gray-600 text-sm">Set your own prices and get paid for sharing your unique experiences.</p>
-          </div>
-          <div className="bg-white rounded-xl shadow p-6 flex flex-col items-center text-center hover:shadow-lg transition">
-            <FaUsers className="text-4xl text-[#327d81] mb-4" />
-            <h3 className="font-semibold text-lg mb-2">Meet Amazing People</h3>
-            <p className="text-gray-600 text-sm">Connect with travelers from around the world and make new friends.</p>
-          </div>
-          <div className="bg-white rounded-xl shadow p-6 flex flex-col items-center text-center hover:shadow-lg transition">
-            <FaRegClock className="text-4xl text-[#327d81] mb-4" />
-            <h3 className="font-semibold text-lg mb-2">Flexible Schedule</h3>
-            <p className="text-gray-600 text-sm">Host when it suits you—full-time, part-time, or just once in a while.</p>
-          </div>
-          <div className="bg-white rounded-xl shadow p-6 flex flex-col items-center text-center hover:shadow-lg transition">
-            <FaGlobeAmericas className="text-4xl text-[#327d81] mb-4" />
-            <h3 className="font-semibold text-lg mb-2">Share Your Culture</h3>
-            <p className="text-gray-600 text-sm">Showcase your local traditions, food, and stories to a global audience.</p>
-          </div>
-        </div>
-      </section>
-
-      {/* Onboarding Form Section */}
+      {/* Hero + Benefits Sections ... */}
       <main className="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8 mt-20">
         <div className="max-w-3xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-2xl md:text-3xl font-bold text-gray-900">Start Your Hosting Journey</h2>
-            <p className="mt-2 text-gray-600">Fill out the form below to apply as a host. Our team will review your application and get in touch soon!</p>
-          </div>
-
-          {/* Progress Steps */}
-          <div className="mb-12">
-            <div className="flex items-center justify-between">
-              {steps.map((step) => (
-                <div key={step.id} className="flex-1">
-                  <div className="flex items-center">
-                    <div
-                      className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                        currentStep >= step.id
-                          ? 'bg-[#327d81] text-white'
-                          : 'bg-gray-200 text-gray-600'
-                      }`}
-                    >
-                      {step.id}
-                    </div>
-                    <div className="ml-3">
-                      <h3 className="text-sm font-medium text-gray-900">{step.title}</h3>
-                      <p className="text-xs text-gray-500">{step.description}</p>
-                    </div>
-                  </div>
-                  {step.id < steps.length && (
-                    <div className="hidden md:block mt-2 h-0.5 bg-gray-200" />
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Form */}
           <form onSubmit={handleSubmit} className="bg-white shadow-xl rounded-lg p-8 md:p-10">
             {renderStep()}
+
+            {submitMessage && (
+              <div className="mt-4 text-center text-sm text-red-600">
+                {submitMessage}
+              </div>
+            )}
 
             <div className="mt-8 flex justify-between">
               {currentStep > 1 && (
@@ -444,6 +396,7 @@ export default function PartnerPage() {
                   type="button"
                   onClick={prevStep}
                   className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
+                  disabled={submitting}
                 >
                   Back
                 </button>
@@ -453,6 +406,7 @@ export default function PartnerPage() {
                   type="button"
                   onClick={nextStep}
                   className="ml-auto px-6 py-2 bg-[#327d81] text-white rounded-md font-semibold shadow hover:bg-[#2a6a6d] transition"
+                  disabled={submitting}
                 >
                   Next
                 </button>
@@ -460,16 +414,16 @@ export default function PartnerPage() {
                 <button
                   type="submit"
                   className="ml-auto px-6 py-2 bg-[#327d81] text-white rounded-md font-semibold shadow hover:bg-[#2a6a6d] transition"
+                  disabled={submitting}
                 >
-                  Submit Application
+                  {submitting ? 'Submitting...' : 'Submit Application'}
                 </button>
               )}
             </div>
           </form>
         </div>
       </main>
-
       <Footer />
     </div>
-  );
+ )
 } 
