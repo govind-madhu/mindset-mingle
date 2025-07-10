@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Search,
   Calendar,
@@ -12,73 +12,29 @@ import {
 
 export default function BookingsPage() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [selectedBooking, setSelectedBooking] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [bookings, setBookings] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  type BookingStatus = "pending" | "confirmed" | "cancelled";
+  type BookingStatus = "PENDING" | "CONFIRMED" | "CANCELLED" | "COMPLETED";
   type PaymentStatus = "pending" | "paid" | "refunded";
 
-  type Booking = {
-    id: number;
-    experience: {
-      id: number;
-      title: string;
-      image: string;
+  useEffect(() => {
+    const fetchBookings = async () => {
+      const res = await fetch("/api/bookings");
+      const data = await res.json();
+      setBookings(data);
+      setLoading(false);
     };
-    user: {
-      id: number;
-      name: string;
-      email: string;
-    };
-    date: string;
-    status: BookingStatus;
-    totalAmount: number;
-    paymentStatus: PaymentStatus;
-  };
-  const mockBookings: Booking[] = [
-    {
-      id: 1,
-      experience: {
-        id: 1,
-        title: "Traditional Cooking Class",
-        image: "/images/experiences/kerala-cooking.jpg",
-      },
-      user: {
-        id: 1,
-        name: "John Doe",
-        email: "john@example.com",
-      },
-      date: "2024-03-15",
-      status: "confirmed",
-      totalAmount: 75,
-      paymentStatus: "paid",
-    },
-    {
-      id: 2,
-      experience: {
-        id: 2,
-        title: "Temple Tour",
-        image: "/images/experiences/bangkok-temple.jpg",
-      },
-      user: {
-        id: 2,
-        name: "Jane Smith",
-        email: "jane@example.com",
-      },
-      date: "2024-03-20",
-      status: "pending",
-      totalAmount: 50,
-      paymentStatus: "pending",
-    },
-  ];
+    fetchBookings();
+  }, []);
 
-  const filteredBookings = mockBookings.filter(
+  const filteredBookings = bookings.filter(
     (booking) =>
-      booking.experience.title
-        .toLowerCase()
-        .includes(searchQuery.toLowerCase()) ||
-      booking.user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      booking.user.email.toLowerCase().includes(searchQuery.toLowerCase())
+      booking.experience?.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      `${booking.user?.firstName ?? ''} ${booking.user?.lastName ?? ''}`.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (booking.user?.email ?? '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleStatusChange = async (bookingId: any, newStatus: any) => {
@@ -91,12 +47,13 @@ export default function BookingsPage() {
     console.log("Update payment status:", bookingId, newStatus);
   };
 
+  if (loading) return <div>Loading...</div>;
+
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-semibold text-gray-900">Bookings</h1>
       </div>
-
       <div className="relative">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
           <Search className="h-5 w-5 text-gray-400" />
@@ -109,7 +66,6 @@ export default function BookingsPage() {
           onChange={(e) => setSearchQuery(e.target.value)}
         />
       </div>
-
       <div className="bg-white shadow overflow-hidden sm:rounded-md">
         <table className="min-w-full divide-y divide-gray-200">
           <thead className="bg-gray-50">
@@ -145,23 +101,23 @@ export default function BookingsPage() {
                     <div className="h-10 w-10 flex-shrink-0">
                       <img
                         className="h-10 w-10 rounded-full object-cover"
-                        src={booking.experience.image}
-                        alt={booking.experience.title}
+                        src={booking.experience?.imageUrl || "/images/experiences/placeholder.jpg"}
+                        alt={booking.experience?.title}
                       />
                     </div>
                     <div className="ml-4">
                       <div className="text-sm font-medium text-gray-900">
-                        {booking.experience.title}
+                        {booking.experience?.title}
                       </div>
                     </div>
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="text-sm text-gray-900">
-                    {booking.user.name}
+                    {booking.user?.firstName} {booking.user?.lastName}
                   </div>
                   <div className="text-sm text-gray-500">
-                    {booking.user.email}
+                    {booking.user?.email}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
@@ -173,19 +129,17 @@ export default function BookingsPage() {
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="text-sm text-gray-900 flex items-center">
                     <CreditCard className="h-4 w-4 mr-2 text-gray-400" />$
-                    {booking.totalAmount}
+                    {booking.totalPrice ?? booking.payment?.amount ?? 0}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <select
-                    value={booking.status}
-                    onChange={(e) =>
-                      handleStatusChange(booking.id, e.target.value)
-                    }
+                    value={booking.status?.toLowerCase()}
+                    onChange={(e) => handleStatusChange(booking.id, e.target.value)}
                     className={`text-sm rounded-full px-2 py-1 font-semibold ${
-                      booking.status === "confirmed"
+                      booking.status === "CONFIRMED"
                         ? "bg-green-100 text-green-800"
-                        : booking.status === "cancelled"
+                        : booking.status === "CANCELLED"
                         ? "bg-red-100 text-red-800"
                         : "bg-yellow-100 text-yellow-800"
                     }`}
@@ -197,12 +151,10 @@ export default function BookingsPage() {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <select
-                    value={booking.paymentStatus}
-                    onChange={(e) =>
-                      handlePaymentStatusChange(booking.id, e.target.value)
-                    }
+                    value={booking.payment?.status || "pending"}
+                    onChange={(e) => handlePaymentStatusChange(booking.id, e.target.value)}
                     className={`text-sm rounded-full px-2 py-1 font-semibold ${
-                      booking.paymentStatus === "paid"
+                      booking.payment?.status === "paid"
                         ? "bg-green-100 text-green-800"
                         : "bg-yellow-100 text-yellow-800"
                     }`}
@@ -228,7 +180,6 @@ export default function BookingsPage() {
           </tbody>
         </table>
       </div>
-
       {/* Booking Details Modal */}
       {isModalOpen && selectedBooking && (
         <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center">
@@ -241,7 +192,7 @@ export default function BookingsPage() {
                     Experience
                   </h3>
                   <p className="mt-1 text-sm text-gray-900">
-                    {selectedBooking.experience.title}
+                    {selectedBooking.experience?.title}
                   </p>
                 </div>
                 <div>
@@ -255,16 +206,22 @@ export default function BookingsPage() {
                     Customer
                   </h3>
                   <p className="mt-1 text-sm text-gray-900">
-                    {selectedBooking.user.name}
+                    {selectedBooking.user?.firstName} {selectedBooking.user?.lastName}
                   </p>
                   <p className="text-sm text-gray-500">
-                    {selectedBooking.user.email}
+                    {selectedBooking.user?.email}
                   </p>
                 </div>
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Amount</h3>
                   <p className="mt-1 text-sm text-gray-900">
-                    ${selectedBooking.totalAmount}
+                    ${selectedBooking.totalPrice ?? selectedBooking.payment?.amount ?? 0}
+                  </p>
+                </div>
+                <div>
+                  <h3 className="text-sm font-medium text-gray-500">Payment Status</h3>
+                  <p className="mt-1 text-sm text-gray-900">
+                    {selectedBooking.payment?.status || "pending"}
                   </p>
                 </div>
               </div>

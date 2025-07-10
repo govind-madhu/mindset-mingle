@@ -1,26 +1,47 @@
 'use client';
 
-import { useState, ChangeEvent, FormEvent } from 'react';
+import { useState, useEffect, ChangeEvent, FormEvent } from 'react';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
-import { countries } from '@/data/countries';
 
-// 🌍 Define Country Type (based on usage)
+// 🌍 Define Country Type (based on API response)
 type Country = {
   id: string;
   name: string;
-  image: string;
-  locations: any[]; // You can replace `any` with a more specific Location type if known
+  imageUrl?: string;
+  flagUrl?: string;
+  tagline?: string;
+  experienceCount: number;
 };
 
 export default function CountriesPage() {
+  const [countries, setCountries] = useState<Country[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
-  const [formData, setFormData] = useState<{ name: string; image: string }>({
+  const [formData, setFormData] = useState<{ name: string; imageUrl: string }>({
     name: '',
-    image: ''
+    imageUrl: ''
   });
+  const [loading, setLoading] = useState(true);
+
+  // Fetch countries from API
+  useEffect(() => {
+    const fetchCountries = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch('/api/countries');
+        const data = await res.json();
+        console.log('Fetched countries:', data);
+        setCountries(data);
+      } catch (error) {
+        console.error('Failed to fetch countries:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCountries();
+  }, []);
 
   const filteredCountries = countries.filter((country: Country) =>
     country.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -28,16 +49,16 @@ export default function CountriesPage() {
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
-    setFormData({ name: '', image: '' });
+    setFormData({ name: '', imageUrl: '' });
   };
 
   const handleEdit = (country: Country) => {
     setSelectedCountry(country);
-    setFormData({ name: country.name, image: country.image });
+    setFormData({ name: country.name, imageUrl: country.imageUrl || '' });
     setIsEditModalOpen(true);
   };
 
-  const handleDelete = async (countryId: number) => {
+  const handleDelete = async (countryId: string) => {
     if (confirm('Are you sure you want to delete this country?')) {
       // TODO: Implement delete functionality
       console.log('Delete country:', countryId);
@@ -88,62 +109,71 @@ export default function CountriesPage() {
       </div>
 
       <div className="bg-white shadow overflow-hidden sm:rounded-md">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Country
-              </th>
-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Locations
-              </th>
-              <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {filteredCountries.map((country) => (
-              <tr key={country.id}>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="flex items-center">
-                    <div className="h-10 w-10 flex-shrink-0">
-                      <img
-                        className="h-10 w-10 rounded-full object-cover"
-                        src={country.image}
-                        alt={country.name}
-                      />
-                    </div>
-                    <div className="ml-4">
-                      <div className="text-sm font-medium text-gray-900">
-                        {country.name}
+        {loading ? (
+          <div className="p-6 text-center text-gray-500">Loading countries...</div>
+        ) : (
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Country
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Experiences
+                </th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {filteredCountries.map((country) => (
+                <tr key={country.id}>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="flex items-center">
+                      {country.imageUrl && (
+                        <div className="h-10 w-10 flex-shrink-0">
+                          <img
+                            className="h-10 w-10 rounded-full object-cover"
+                            src={country.imageUrl}
+                            alt={country.name}
+                          />
+                        </div>
+                      )}
+                      <div className={country.imageUrl ? 'ml-4' : ''}>
+                        <div className="text-sm font-medium text-gray-900">
+                          {country.name}
+                        </div>
+                        {country.tagline && (
+                          <div className="text-xs text-gray-500">{country.tagline}</div>
+                        )}
                       </div>
                     </div>
-                  </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm text-gray-900">
-                    {country.locations.length} locations
-                  </div>
-                </td>
-                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                  <button
-                    onClick={() => handleEdit(country)}
-                    className="text-indigo-600 hover:text-indigo-900 mr-4"
-                  >
-                    <Edit className="h-5 w-5" />
-                  </button>
-                  <button
-                    onClick={() => handleDelete(Number(country.id))}
-                    className="text-red-600 hover:text-red-900"
-                  >
-                    <Trash2 className="h-5 w-5" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="text-sm text-gray-900">
+                      {country.experienceCount} experiences
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <button
+                      onClick={() => handleEdit(country)}
+                      className="text-indigo-600 hover:text-indigo-900 mr-4"
+                    >
+                      <Edit className="h-5 w-5" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(country.id)}
+                      className="text-red-600 hover:text-red-900"
+                    >
+                      <Trash2 className="h-5 w-5" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       {/* Add/Edit Modal */}
@@ -170,11 +200,10 @@ export default function CountriesPage() {
                   <label className="block text-sm font-medium text-gray-700">Image URL</label>
                   <input
                     type="url"
-                    name="image"
-                    value={formData.image}
+                    name="imageUrl"
+                    value={formData.imageUrl}
                     onChange={handleInputChange}
                     className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                    required
                   />
                 </div>
               </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Search, CreditCard, Calendar } from 'lucide-react';
 
 // 💡 Types
@@ -27,50 +27,42 @@ type Commission = {
   payoutDate: string | null;
 };
 
-// 🧪 Mock Data
-const mockCommissions: Commission[] = [
-  {
-    id: 1,
-    host: { id: 1, name: 'John Doe', email: 'john@example.com' },
-    experience: { id: 1, title: 'Traditional Cooking Class' },
-    booking: { id: 1, date: '2024-03-15', amount: 75 },
-    commissionAmount: 15,
-    status: 'pending',
-    payoutDate: null,
-  },
-  {
-    id: 2,
-    host: { id: 2, name: 'Jane Smith', email: 'jane@example.com' },
-    experience: { id: 2, title: 'Temple Tour' },
-    booking: { id: 2, date: '2024-03-20', amount: 50 },
-    commissionAmount: 10,
-    status: 'paid',
-    payoutDate: '2024-03-25',
-  },
-];
-
 export default function CommissionsPage() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCommission, setSelectedCommission] = useState<Commission | null>(null);
+  const [selectedCommission, setSelectedCommission] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [commissions, setCommissions] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  // 💡 Handlers
-  const handleStatusChange = async (commissionId: number, newStatus: CommissionStatus) => {
+  useEffect(() => {
+    const fetchCommissions = async () => {
+      const res = await fetch('/api/admin/commissions');
+      const data = await res.json();
+      setCommissions(data);
+      setLoading(false);
+    };
+    fetchCommissions();
+  }, []);
+
+  const handleStatusChange = async (commissionId: string, newStatus: string) => {
+    // TODO: Implement status update functionality
     console.log('Update commission status:', commissionId, newStatus);
   };
 
-  const filteredCommissions = mockCommissions.filter((commission) =>
+  const filteredCommissions = commissions.filter((commission) =>
     commission.host.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     commission.experience.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const totalPendingAmount = mockCommissions
+  const totalPendingAmount = commissions
     .filter((commission) => commission.status === 'pending')
     .reduce((sum, commission) => sum + commission.commissionAmount, 0);
 
-  const totalPaidAmount = mockCommissions
+  const totalPaidAmount = commissions
     .filter((commission) => commission.status === 'paid')
     .reduce((sum, commission) => sum + commission.commissionAmount, 0);
+
+  if (loading) return <div>Loading...</div>;
 
   return (
     <div className="space-y-6">
@@ -146,9 +138,7 @@ export default function CommissionsPage() {
                 <td className="px-6 py-4">
                   <select
                     value={commission.status}
-                    onChange={(e) =>
-                      handleStatusChange(commission.id, e.target.value as CommissionStatus)
-                    }
+                    onChange={(e) => handleStatusChange(commission.id, e.target.value)}
                     className={`text-sm rounded-full px-2 py-1 font-semibold ${
                       commission.status === 'paid'
                         ? 'bg-green-100 text-green-800'

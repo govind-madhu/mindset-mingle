@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   Users, 
   Calendar, 
@@ -10,66 +10,22 @@ import {
   Star 
 } from 'lucide-react';
 
-// Mock data for analytics
-const mockAnalytics = {
-  overview: {
-    totalUsers: 1250,
-    totalBookings: 450,
-    totalRevenue: 25000,
-    totalExperiences: 75,
-    totalLocations: 12,
-    averageRating: 4.8
-  },
-  recentBookings: [
-    {
-      id: 1,
-      experience: 'Traditional Cooking Class',
-      user: 'John Doe',
-      date: '2024-03-15',
-      amount: 75
-    },
-    {
-      id: 2,
-      experience: 'Temple Tour',
-      user: 'Jane Smith',
-      date: '2024-03-14',
-      amount: 50
-    },
-    {
-      id: 3,
-      experience: 'Luxury Houseboat Stay',
-      user: 'Mike Johnson',
-      date: '2024-03-13',
-      amount: 200
-    }
-  ],
-  topExperiences: [
-    {
-      id: 1,
-      title: 'Traditional Cooking Class',
-      bookings: 45,
-      revenue: 3375,
-      rating: 4.9
-    },
-    {
-      id: 2,
-      title: 'Temple Tour',
-      bookings: 38,
-      revenue: 1900,
-      rating: 4.8
-    },
-    {
-      id: 3,
-      title: 'Luxury Houseboat Stay',
-      bookings: 25,
-      revenue: 5000,
-      rating: 4.9
-    }
-  ]
-};
-
 export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState('month');
+  const [analytics, setAnalytics] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchAnalytics = async () => {
+      const res = await fetch('/api/admin/analytics');
+      const data = await res.json();
+      setAnalytics(data);
+      setLoading(false);
+    };
+    fetchAnalytics();
+  }, []);
+
+  if (loading || !analytics) return <div>Loading...</div>;
 
   return (
     <div className="space-y-6">
@@ -101,7 +57,7 @@ export default function AnalyticsPage() {
                   </dt>
                   <dd className="flex items-baseline">
                     <div className="text-2xl font-semibold text-gray-900">
-                      {mockAnalytics.overview.totalUsers}
+                      {analytics.overview.totalUsers}
                     </div>
                   </dd>
                 </dl>
@@ -123,7 +79,7 @@ export default function AnalyticsPage() {
                   </dt>
                   <dd className="flex items-baseline">
                     <div className="text-2xl font-semibold text-gray-900">
-                      {mockAnalytics.overview.totalBookings}
+                      {analytics.overview.totalBookings}
                     </div>
                   </dd>
                 </dl>
@@ -145,7 +101,7 @@ export default function AnalyticsPage() {
                   </dt>
                   <dd className="flex items-baseline">
                     <div className="text-2xl font-semibold text-gray-900">
-                      ${mockAnalytics.overview.totalRevenue}
+                      ${analytics.overview.totalRevenue}
                     </div>
                   </dd>
                 </dl>
@@ -167,7 +123,7 @@ export default function AnalyticsPage() {
                   </dt>
                   <dd className="flex items-baseline">
                     <div className="text-2xl font-semibold text-gray-900">
-                      {mockAnalytics.overview.totalExperiences}
+                      {analytics.overview.totalExperiences}
                     </div>
                   </dd>
                 </dl>
@@ -189,7 +145,7 @@ export default function AnalyticsPage() {
                   </dt>
                   <dd className="flex items-baseline">
                     <div className="text-2xl font-semibold text-gray-900">
-                      {mockAnalytics.overview.totalLocations}
+                      {analytics.overview.totalLocations}
                     </div>
                   </dd>
                 </dl>
@@ -211,7 +167,7 @@ export default function AnalyticsPage() {
                   </dt>
                   <dd className="flex items-baseline">
                     <div className="text-2xl font-semibold text-gray-900">
-                      {mockAnalytics.overview.averageRating}
+                      {analytics.overview.averageRating}
                     </div>
                   </dd>
                 </dl>
@@ -247,7 +203,7 @@ export default function AnalyticsPage() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {mockAnalytics.recentBookings.map((booking) => (
+              {analytics.recentBookings.map((booking: any) => (
                 <tr key={booking.id}>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {booking.experience}
@@ -294,7 +250,7 @@ export default function AnalyticsPage() {
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {mockAnalytics.topExperiences.map((experience) => (
+              {analytics.topExperiences.map((experience: any) => (
                 <tr key={experience.id}>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {experience.title}
@@ -316,4 +272,4 @@ export default function AnalyticsPage() {
       </div>
     </div>
   );
-} 
+}
