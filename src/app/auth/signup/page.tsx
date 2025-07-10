@@ -15,6 +15,7 @@ export default function SignupPage() {
     email: '',
     password: '',
     confirmPassword: '',
+    role: 'CUSTOMER',
   });
   const [error, setError] = useState('');
 
@@ -27,22 +28,31 @@ export default function SignupPage() {
       // Validate form data
       if (!formData.name || !formData.email || !formData.password || !formData.confirmPassword) {
         setError('Please fill in all fields');
+        setIsLoading(false);
         return;
       }
-
       if (formData.password !== formData.confirmPassword) {
         setError('Passwords do not match');
+        setIsLoading(false);
         return;
       }
-
-      // For demo purposes, we'll just store the user data
-      // In a real app, you would send this to your backend
-      localStorage.setItem('user', JSON.stringify({
-        name: formData.name,
-        email: formData.email,
-        role: 'user'
-      }));
-
+      // Call register API
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          password: formData.password,
+          role: formData.role,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setError(data.message || 'Registration failed');
+        setIsLoading(false);
+        return;
+      }
       // Redirect to login page
       router.push('/auth/login');
     } catch (err) {
@@ -75,7 +85,6 @@ export default function SignupPage() {
                 {error}
               </div>
             )}
-
             <div>
               <label htmlFor="name" className="block text-sm font-medium text-gray-700">
                 Full name
@@ -195,6 +204,26 @@ export default function SignupPage() {
             </div>
 
             <div>
+              <label htmlFor="role" className="block text-sm font-medium text-gray-700">
+                Role
+              </label>
+              <select
+                id="role"
+                name="role"
+                value={formData.role}
+                onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                disabled={isLoading}
+                className="block w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              >
+                <option value="CUSTOMER">Customer</option>
+                <option value="HOST">Host</option>
+                <option value="ADMIN">Admin</option>
+                <option value="COUNTRY_HEAD">Country Head</option>
+                <option value="SUBLOCATION_PARTNER">Sublocation Partner</option>
+              </select>
+            </div>
+
+            <div>
               <button
                 type="submit"
                 disabled={isLoading}
@@ -208,4 +237,4 @@ export default function SignupPage() {
       </div>
     </div>
   );
-} 
+}

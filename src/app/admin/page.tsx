@@ -20,6 +20,7 @@ export default function AdminDashboard() {
     totalBookings: 0,
     totalRevenue: 0,
   });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     // Check if user is authenticated
@@ -30,13 +31,25 @@ export default function AdminDashboard() {
       router.push('/auth/login');
     }
 
-    // In a real app, this would fetch data from your API
-    setStats({
-      totalUsers: 150,
-      totalExperiences: 45,
-      totalBookings: 320,
-      totalRevenue: 25000,
-    });
+    // Fetch analytics overview from API
+    const fetchStats = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch('/api/admin/analytics');
+        const data = await res.json();
+        setStats({
+          totalUsers: data.overview.totalUsers,
+          totalExperiences: data.overview.totalExperiences,
+          totalBookings: data.overview.totalBookings,
+          totalRevenue: data.overview.totalRevenue,
+        });
+      } catch (error) {
+        console.error('Failed to fetch analytics:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchStats();
   }, [router]);
 
   const dashboardItems = [
@@ -94,26 +107,29 @@ export default function AdminDashboard() {
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-6">Admin Dashboard</h1>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {dashboardItems.map((item) => (
-          <div
-            key={item.title}
-            className="bg-white rounded-lg shadow-md p-6 cursor-pointer hover:shadow-lg transition-shadow"
-            onClick={() => router.push(item.href)}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-gray-500 text-sm">{item.title}</p>
-                <p className="text-2xl font-semibold mt-1">{item.value}</p>
-              </div>
-              <div className={`${item.color} p-3 rounded-full`}>
-                <item.icon className="w-6 h-6 text-white" />
+      {loading ? (
+        <div className="text-center text-gray-500 py-10">Loading dashboard...</div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+          {dashboardItems.map((item) => (
+            <div
+              key={item.title}
+              className="bg-white rounded-lg shadow-md p-6 cursor-pointer hover:shadow-lg transition-shadow"
+              onClick={() => router.push(item.href)}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-gray-500 text-sm">{item.title}</p>
+                  <p className="text-2xl font-semibold mt-1">{item.value}</p>
+                </div>
+                <div className={`${item.color} p-3 rounded-full`}>
+                  <item.icon className="w-6 h-6 text-white" />
+                </div>
               </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       <div className="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-lg shadow-md p-6">
@@ -191,4 +207,4 @@ export default function AdminDashboard() {
       </div>
     </div>
   );
-} 
+}

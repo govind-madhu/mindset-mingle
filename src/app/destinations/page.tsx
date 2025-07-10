@@ -1,20 +1,48 @@
 'use client';
 
-import { countries } from '@/data/countries';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
 
+interface Location {
+  id: string;
+  name: string;
+  image: string;
+  description: string;
+  experiences: any[];
+  country: string;
+  countryId: string;
+}
+
 export default function DestinationsPage() {
-  // Flatten all locations from all countries
-  const allLocations = countries.flatMap(country => 
-    country.locations.map(location => ({
-      ...location,
-      country: country.name,
-      countryId: country.id
-    }))
-  );
+  const [allLocations, setAllLocations] = useState<Location[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchCountries = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch('/api/countries-with-locations');
+        const data = await res.json();
+        // Flatten all locations from all countries
+        const locations = data.countries.flatMap((country: any) =>
+          (country.locations || []).map((location: any) => ({
+            ...location,
+            country: country.name,
+            countryId: country.id
+          }))
+        );
+        setAllLocations(locations);
+      } catch (error) {
+        setAllLocations([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCountries();
+  }, []);
 
   return (
     <main className="min-h-screen bg-white">
@@ -87,39 +115,43 @@ export default function DestinationsPage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {allLocations.map((location) => (
-              <div key={location.id} className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
-                <div className="relative h-64">
-                  <Image
-                    src={location.image}
-                    alt={location.name}
-                    fill
-                    className="object-cover"
-                  />
-                </div>
-                <div className="p-6">
-                  <div className="flex justify-between items-start mb-3">
-                    <h3 className="text-2xl font-semibold">{location.name}</h3>
-                    <span className="text-[#327d81] font-medium">{location.country}</span>
+          {loading ? (
+            <div className="text-center text-gray-500 py-10">Loading destinations...</div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {allLocations.map((location) => (
+                <div key={location.id} className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+                  <div className="relative h-64">
+                    <Image
+                      src={location.image}
+                      alt={location.name}
+                      fill
+                      className="object-cover"
+                    />
                   </div>
-                  <p className="text-gray-600 mb-4">{location.description}</p>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-500">{location.experiences.length} experiences</span>
-                    <Link
-                      href={`/country/${location.countryId}#${location.id}`}
-                      className="inline-flex items-center text-[#327d81] font-medium hover:text-[#3d8d91] transition-colors"
-                    >
-                      Explore
-                      <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                      </svg>
-                    </Link>
+                  <div className="p-6">
+                    <div className="flex justify-between items-start mb-3">
+                      <h3 className="text-2xl font-semibold">{location.name}</h3>
+                      <span className="text-[#327d81] font-medium">{location.country}</span>
+                    </div>
+                    <p className="text-gray-600 mb-4">{location.description}</p>
+                    <div className="flex justify-between items-center">
+                      <span className="text-gray-500">{location.experiences.length} experiences</span>
+                      <Link
+                        href={`/country/${location.countryId}#${location.id}`}
+                        className="inline-flex items-center text-[#327d81] font-medium hover:text-[#3d8d91] transition-colors"
+                      >
+                        Explore
+                        <svg className="w-4 h-4 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                        </svg>
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -150,4 +182,4 @@ export default function DestinationsPage() {
       <Footer />
     </main>
   );
-} 
+}

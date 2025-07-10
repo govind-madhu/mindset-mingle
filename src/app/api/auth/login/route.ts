@@ -24,6 +24,7 @@ export async function POST(request: Request) {
         },
       },
     });
+    console.log('User found:', user);
 
     if (!user) {
       return NextResponse.json(

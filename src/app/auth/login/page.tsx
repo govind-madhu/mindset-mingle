@@ -22,33 +22,34 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      // Simulate authentication
-      if (formData.email === 'admin@mindset-mingle.com' && formData.password === 'admin123') {
-        const authData = {
-          isAuthenticated: true,
-          role: 'admin',
-          user: {
-            name: 'Admin User',
-            email: formData.email,
-          }
-        };
-        localStorage.setItem('auth', JSON.stringify(authData));
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: formData.email, password: formData.password })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.message || 'Invalid email or password');
+        setIsLoading(false);
+        return;
+      }
+      // Save auth data to localStorage
+      const authData = {
+        isAuthenticated: true,
+        role: data.user.role?.name || data.user.role,
+        user: {
+          id: data.user.id,
+          name: data.user.name,
+          email: data.user.email,
+        },
+        token: data.token
+      };
+      localStorage.setItem('auth', JSON.stringify(authData));
+      // Redirect based on role
+      if (authData.role && authData.role !== 'CUSTOMER') {
         router.push('/admin/dashboard');
-      } else if (formData.email === 'customer@mindset-mingle.com' && formData.password === 'customer123') {
-        const authData = {
-          isAuthenticated: true,
-          role: 'customer',
-          user: {
-            name: 'John Doe',
-            email: formData.email,
-            phone: '+1234567890',
-            location: 'New York, USA'
-          }
-        };
-        localStorage.setItem('auth', JSON.stringify(authData));
-        router.push('/');
       } else {
-        setError('Invalid email or password');
+        router.push('/');
       }
     } catch (err) {
       setError('An error occurred. Please try again.');
@@ -163,4 +164,4 @@ export default function LoginPage() {
       </div>
     </div>
   );
-} 
+}

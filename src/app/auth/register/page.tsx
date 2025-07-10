@@ -10,7 +10,7 @@ const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
-  role: z.enum(['CUSTOMER', 'HOST']),
+  role: z.enum(['CUSTOMER', 'HOST', 'ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER']),
 });
 
 type RegisterFormData = z.infer<typeof registerSchema>;
@@ -111,6 +111,9 @@ export default function RegisterPage() {
               >
                 <option value="CUSTOMER">Customer</option>
                 <option value="HOST">Host</option>
+                <option value="ADMIN">Admin</option>
+                <option value="COUNTRY_HEAD">Country Head</option>
+                <option value="SUBLOCATION_PARTNER">Sublocation Partner</option>
               </select>
               {errors.role && (
                 <p className="mt-1 text-sm text-red-600">{errors.role.message}</p>
@@ -135,4 +138,4 @@ export default function RegisterPage() {
       </div>
     </div>
   );
-} 
+}

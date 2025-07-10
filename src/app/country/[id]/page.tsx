@@ -1,6 +1,6 @@
 "use client";
 
-import { countries } from "@/data/countries";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,134 +13,44 @@ interface CountryPageProps {
   };
 }
 
-// This would typically come from a database or API
-const countryEvents = {
-  india: {
-    name: "India",
-    description:
-      "Discover the rich cultural heritage and diverse experiences of India.",
-    image:
-      "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=1200&h=600&fit=crop",
-    locations: [
-      {
-        name: "Delhi",
-        description:
-          "The heart of India, where ancient traditions meet modern life.",
-        image:
-          "https://images.unsplash.com/photo-1587474260584-136574528ed5?w=800&h=600&fit=crop",
-        experiences: [
-          {
-            id: "delhi-food-tour",
-            title: "Old Delhi Food Tour",
-            description: "Explore the culinary delights of Old Delhi",
-            image:
-              "https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&h=600&fit=crop",
-            price: 25, // 👈 Add this!
-          },
-          {
-            id: "delhi-heritage-walk",
-            title: "Heritage Walk",
-            description: "Discover the historical monuments of Delhi",
-            image:
-              "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=800&h=600&fit=crop",
-          },
-        ],
-      },
-      {
-        name: "Rishikesh",
-        description:
-          "The yoga capital of the world, nestled in the foothills of the Himalayas.",
-        image:
-          "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800&h=600&fit=crop",
-        experiences: [
-          {
-            id: "rishikesh-yoga",
-            title: "Yoga Retreat",
-            description: "Immerse yourself in yoga and meditation",
-            image:
-              "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800&h=600&fit=crop",
-          },
-          {
-            id: "rishikesh-river-rafting",
-            title: "River Rafting",
-            description: "Experience the thrill of white water rafting",
-            image:
-              "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800&h=600&fit=crop",
-          },
-        ],
-      },
-      {
-        name: "Jaipur",
-        description:
-          "The Pink City, known for its stunning palaces and rich cultural heritage.",
-        image:
-          "https://images.unsplash.com/photo-1599661046289-e31897846e41?w=800&h=600&fit=crop",
-        experiences: [
-          {
-            id: "jaipur-palace-tour",
-            title: "Palace Tour",
-            description: "Visit the magnificent palaces of Jaipur",
-            image:
-              "https://images.unsplash.com/photo-1599661046289-e31897846e41?w=800&h=600&fit=crop",
-          },
-          {
-            id: "jaipur-craft-workshop",
-            title: "Traditional Craft Workshop",
-            description: "Learn traditional Rajasthani crafts",
-            image:
-              "https://images.unsplash.com/photo-1599661046289-e31897846e41?w=800&h=600&fit=crop",
-          },
-        ],
-      },
-    ],
-    events: [
-      {
-        id: "indian-cuisine-workshop",
-        title: "Cultural Workshop: Indian Cuisine",
-        date: "June 20, 2024",
-        location: "Delhi",
-        description:
-          "Learn to cook authentic Indian dishes from our expert chef and discover the rich culinary traditions of India.",
-        price: "$45",
-        image:
-          "https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&h=600&fit=crop",
-        capacity: 20,
-        remainingSpots: 12,
-        organizer: "Culinary Arts Institute",
-        agenda: [
-          "2:00 PM - Introduction to Indian Spices",
-          "2:30 PM - Cooking Demonstration",
-          "3:30 PM - Hands-on Cooking Session",
-          "5:00 PM - Tasting & Feedback",
-        ],
-      },
-      {
-        id: "yoga-retreat-rishikesh",
-        title: "Yoga & Meditation Retreat",
-        date: "July 5, 2024",
-        location: "Rishikesh",
-        description:
-          "Immerse yourself in the ancient practice of yoga and meditation in the spiritual capital of India.",
-        price: "$299",
-        image:
-          "https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800&h=600&fit=crop",
-        capacity: 15,
-        remainingSpots: 8,
-        organizer: "Himalayan Yoga Center",
-        agenda: [
-          "6:00 AM - Morning Yoga",
-          "8:00 AM - Breakfast",
-          "10:00 AM - Meditation Session",
-          "2:00 PM - Afternoon Workshop",
-          "5:00 PM - Evening Practice",
-        ],
-      },
-    ],
-  },
-};
+interface Country {
+  id: string;
+  name: string;
+  imageUrl?: string;
+  description?: string;
+  locations?: any[];
+  experiences?: any[];
+  events?: any[];
+}
 
 export default function CountryPage({ params }: CountryPageProps) {
-  const country = countryEvents[params.id as keyof typeof countryEvents];
+  const [country, setCountry] = useState<Country | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchCountry = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/countries/${params.id}`);
+        if (!res.ok) throw new Error("Country not found");
+        const data = await res.json();
+        setCountry(data);
+      } catch (err) {
+        setCountry(null);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchCountry();
+  }, [params.id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center text-gray-500">
+        Loading...
+      </div>
+    );
+  }
 
   if (!country) {
     return (
@@ -167,7 +77,7 @@ export default function CountryPage({ params }: CountryPageProps) {
       <section className="relative h-screen flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0">
           <Image
-            src={country.image}
+            src={country.imageUrl || "/default-country.jpg"}
             alt={country.name}
             fill
             className="object-cover"
@@ -184,7 +94,8 @@ export default function CountryPage({ params }: CountryPageProps) {
             </span>
           </h1>
           <p className="text-xl md:text-2xl mb-12 text-gray-100 max-w-3xl mx-auto leading-relaxed drop-shadow-md">
-            {country.description}
+            {country.description ||
+              "Explore amazing experiences and destinations."}
           </p>
 
           {/* Search and CTA Section */}
@@ -227,9 +138,9 @@ export default function CountryPage({ params }: CountryPageProps) {
       {/* Quick Stats */}
       <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-6 text-center my-8 shadow-lg">
         <h2 className="text-xl font-semibold text-[#13294b]">
-          {country.locations.length} Destinations •{" "}
-          {country.locations.reduce(
-            (acc, loc) => acc + loc.experiences.length,
+          {country.locations?.length} Destinations •{" "}
+          {country.locations?.reduce(
+            (acc, loc) => acc + (loc.experiences?.length || 0),
             0
           )}{" "}
           Experiences • 24/7 Local Support
@@ -250,7 +161,7 @@ export default function CountryPage({ params }: CountryPageProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {country.locations.map((location) => (
+            {country.locations?.map((location) => (
               <div
                 key={location.name}
                 className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
@@ -310,8 +221,9 @@ export default function CountryPage({ params }: CountryPageProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {country.locations.flatMap((location) =>
-              location.experiences.map((experience) => (
+            {country.locations
+              ?.flatMap((location) => location.experiences)
+              ?.map((experience) => (
                 <div
                   key={experience.id}
                   className="bg-white rounded-2xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
@@ -357,8 +269,7 @@ export default function CountryPage({ params }: CountryPageProps) {
                     </div>
                   </div>
                 </div>
-              ))
-            )}
+              ))}
           </div>
         </div>
       </section>
@@ -377,7 +288,7 @@ export default function CountryPage({ params }: CountryPageProps) {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {country.events.map((event) => (
+            {country.events?.map((event) => (
               <Link
                 href={`/event/${event.id}`}
                 key={event.id}

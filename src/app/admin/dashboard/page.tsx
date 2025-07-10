@@ -17,13 +17,14 @@ import {
 export default function AdminDashboard() {
   const router = useRouter();
   const [stats, setStats] = useState({
-    totalUsers: 1250,
-    activeBookings: 45,
-    totalLocations: 12,
-    revenue: 125000,
-    averageRating: 4.8,
-    growthRate: 15
+    totalUsers: 0,
+    activeBookings: 0, // This will be set to totalBookings from API for now
+    totalLocations: 0,
+    revenue: 0,
+    averageRating: 0,
+    growthRate: 0
   });
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     // Check if user is admin
@@ -32,11 +33,32 @@ export default function AdminDashboard() {
       router.push('/auth/login');
       return;
     }
-
     const { role } = JSON.parse(auth);
     if (role !== 'admin') {
       router.push('/');
     }
+
+    // Fetch analytics overview from API
+    const fetchStats = async () => {
+      setLoading(true);
+      try {
+        const res = await fetch('/api/admin/analytics');
+        const data = await res.json();
+        setStats({
+          totalUsers: data.overview.totalUsers,
+          activeBookings: data.overview.totalBookings, // or use a separate field if available
+          totalLocations: data.overview.totalLocations,
+          revenue: data.overview.totalRevenue,
+          averageRating: data.overview.averageRating,
+          growthRate: 0 // You can calculate or fetch this if available
+        });
+      } catch (error) {
+        console.error('Failed to fetch analytics:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchStats();
   }, [router]);
 
   return (
@@ -53,7 +75,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Total Users</p>
-              <p className="text-2xl font-semibold text-gray-900">{stats.totalUsers}</p>
+              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.totalUsers}</p>
             </div>
             <div className="p-3 bg-blue-100 rounded-full">
               <Users className="h-6 w-6 text-blue-600" />
@@ -73,7 +95,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Active Bookings</p>
-              <p className="text-2xl font-semibold text-gray-900">{stats.activeBookings}</p>
+              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.activeBookings}</p>
             </div>
             <div className="p-3 bg-green-100 rounded-full">
               <Calendar className="h-6 w-6 text-green-600" />
@@ -93,7 +115,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Total Locations</p>
-              <p className="text-2xl font-semibold text-gray-900">{stats.totalLocations}</p>
+              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.totalLocations}</p>
             </div>
             <div className="p-3 bg-purple-100 rounded-full">
               <MapPin className="h-6 w-6 text-purple-600" />
@@ -113,7 +135,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Total Revenue</p>
-              <p className="text-2xl font-semibold text-gray-900">${stats.revenue.toLocaleString()}</p>
+              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : `$${stats.revenue.toLocaleString()}`}</p>
             </div>
             <div className="p-3 bg-yellow-100 rounded-full">
               <DollarSign className="h-6 w-6 text-yellow-600" />
@@ -133,7 +155,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Average Rating</p>
-              <p className="text-2xl font-semibold text-gray-900">{stats.averageRating}</p>
+              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.averageRating}</p>
             </div>
             <div className="p-3 bg-pink-100 rounded-full">
               <Star className="h-6 w-6 text-pink-600" />
@@ -153,7 +175,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Platform Growth</p>
-              <p className="text-2xl font-semibold text-gray-900">{stats.growthRate}%</p>
+              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : `${stats.growthRate}%`}</p>
             </div>
             <div className="p-3 bg-indigo-100 rounded-full">
               <Activity className="h-6 w-6 text-indigo-600" />
@@ -205,4 +227,4 @@ export default function AdminDashboard() {
       </div>
     </div>
   );
-} 
+}
