@@ -1,0 +1,209 @@
+import { NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+
+// Initialize Prisma client
+const prisma = new PrismaClient();
+
+// POST: Create Partner
+export async function POST(req: Request) {
+  try {
+    // Parse request body
+    const data = await req.json() as {
+      userId: string;
+      businessName: string;
+      gstNumber?: string;
+      website?: string;
+    };
+
+    // Validate required fields
+    if (!data.userId || !data.businessName) {
+      return NextResponse.json(
+        { error: 'userId and businessName are required' },
+        { status: 400 }
+      );
+    }
+
+    // Check if user exists
+    const userExists = await prisma.user.findUnique({
+      where: { id: data.userId }
+    });
+
+    if (!userExists) {
+      return NextResponse.json(
+        { error: 'User not found' },
+        { status: 404 }
+      );
+    }
+
+    // Check if partner already exists for this user
+    const existingPartner = await prisma.partner.findUnique({
+      where: { userId: data.userId }
+    });
+
+    if (existingPartner) {
+      return NextResponse.json(
+        { error: 'Partner already exists for this user' },
+        { status: 409 }
+      );
+    }
+
+    // Create Partner
+    const partner = await prisma.partner.create({
+      data: {
+        userId: data.userId,
+        businessName: data.businessName,
+        gstNumber: data.gstNumber || null,
+        website: data.website || null,
+        approvalStatus: 'PENDING',
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true
+          }
+        }
+      }
+    });
+
+    return NextResponse.json(partner, { status: 201 });
+
+  } catch (error: any) {
+    console.error('Error creating partner:', error);
+    
+    // Handle Prisma specific errors
+    if (error.code === 'P2002') {
+      return NextResponse.json(
+        { error: 'A partner with this information already exists' },
+        { status: 409 }
+      );
+    }
+
+    if (error.code === 'P2003') {
+      return NextResponse.json(
+        { error: 'Invalid user reference' },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json(
+      { error: error.message || 'Internal Server Error' },
+      { status: 500 }
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+// GET: Fetch Partner by userId
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const userId = searchParams.get('userId');
+
+    if (!userId) {
+      return NextResponse.json(
+        { error: 'userId is required' },
+        { status: 400 }
+      );
+    }
+
+    const partner = await prisma.partner.findUnique({
+      where: { userId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true
+          }
+        }
+      }
+    });
+
+    if (!partner) {
+      return NextResponse.json(
+        { error: 'Partner not found' },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(partner);
+
+  } catch (error: any) {
+    console.error('Error fetching partner:', error);
+    return NextResponse.json(
+      { error: error.message || 'Internal Server Error' },
+      { status: 500 }
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+// PUT: Update Partner
+export async function PUT(req: Request) {
+  try {
+    const data = await req.json() as {
+      userId: string;
+      businessName?: string;
+      gstNumber?: string;
+      website?: string;
+      approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
+    };
+
+    if (!data.userId) {
+      return NextResponse.json(
+        { error: 'userId is required' },
+        { status: 400 }
+      );
+    }
+
+    // Check if partner exists
+    const existingPartner = await prisma.partner.findUnique({
+      where: { userId: data.userId }
+    });
+
+    if (!existingPartner) {
+      return NextResponse.json(
+        { error: 'Partner not found' },
+        { status: 404 }
+      );
+    }
+
+    // Update partner
+    const updatedPartner = await prisma.partner.update({
+      where: { userId: data.userId },
+      data: {
+        ...(data.businessName && { businessName: data.businessName }),
+        ...(data.gstNumber !== undefined && { gstNumber: data.gstNumber }),
+        ...(data.website !== undefined && { website: data.website }),
+        ...(data.approvalStatus && { approvalStatus: data.approvalStatus }),
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true
+          }
+        }
+      }
+    });
+
+    return NextResponse.json(updatedPartner);
+
+  } catch (error: any) {
+    console.error('Error updating partner:', error);
+    return NextResponse.json(
+      { error: error.message || 'Internal Server Error' },
+      { status: 500 }
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}
