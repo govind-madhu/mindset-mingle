@@ -1,79 +1,46 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-// This would typically come from a database or API
-const events = {
-  'travel-meetup-southeast-asia': {
-    id: 'travel-meetup-southeast-asia',
-    title: 'Travel Meetup: Southeast Asia',
-    date: 'June 15, 2024',
-     country: 'thailand', 
-    location: 'Bangkok',
-    description: 'Join us for an evening of travel stories, tips, and networking with fellow travelers who have explored Southeast Asia.',
-    price: 'Free',
-    image: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=800&h=600&fit=crop',
-    capacity: 50,
-    remainingSpots: 35,
-    organizer: 'Travel Enthusiasts Club',
-    agenda: [
-      '6:00 PM - Welcome & Networking',
-      '6:30 PM - Travel Stories Sharing',
-      '7:30 PM - Q&A Session',
-      '8:00 PM - Social Mixer'
-    ]
-  },
-  'indian-cuisine-workshop': {
-    id: 'indian-cuisine-workshop',
-    title: 'Cultural Workshop: Indian Cuisine',
-    date: 'June 20, 2024',
-    location: 'Delhi',
-    country: 'india',
-    description: 'Learn to cook authentic Indian dishes from our expert chef and discover the rich culinary traditions of India.',
-    price: '$45',
-    image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&h=600&fit=crop',
-    capacity: 20,
-    remainingSpots: 12,
-    organizer: 'Culinary Arts Institute',
-    agenda: [
-      '2:00 PM - Introduction to Indian Spices',
-      '2:30 PM - Cooking Demonstration',
-      '3:30 PM - Hands-on Cooking Session',
-      '5:00 PM - Tasting & Feedback'
-    ]
-  },
-  'yoga-retreat-rishikesh': {
-    id: 'yoga-retreat-rishikesh',
-    title: 'Yoga & Meditation Retreat',
-    date: 'July 5, 2024',
-    location: 'Rishikesh',
-    country: 'india',
-    description: 'Immerse yourself in the ancient practice of yoga and meditation in the spiritual capital of India.',
-    price: '$299',
-    image: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=800&h=600&fit=crop',
-    capacity: 15,
-    remainingSpots: 8,
-    organizer: 'Himalayan Yoga Center',
-    agenda: [
-      '6:00 AM - Morning Yoga',
-      '8:00 AM - Breakfast',
-      '10:00 AM - Meditation Session',
-      '2:00 PM - Afternoon Workshop',
-      '5:00 PM - Evening Practice'
-    ]
-  }
-};
-
 export default function EventPage({ params }: { params: { id: string } }) {
   const router = useRouter();
+  const [event, setEvent] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [showRegistration, setShowRegistration] = useState(false);
   const [registrationComplete, setRegistrationComplete] = useState(false);
-  const event = events[params.id as keyof typeof events];
 
-  if (!event) {
+  useEffect(() => {
+    async function fetchEvent() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetch(`/api/events/${params.id}`);
+        if (!res.ok) throw new Error('Event not found');
+        const data = await res.json();
+        setEvent(data);
+      } catch (e: any) {
+        setError(e.message || 'Unknown error');
+      } finally {
+        setLoading(false);
+      }
+    }
+    if (params.id) fetchEvent();
+  }, [params.id]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 py-12 flex items-center justify-center">
+        <span className="text-gray-500 text-lg">Loading...</span>
+      </div>
+    );
+  }
+
+  if (error || !event) {
     return (
       <div className="min-h-screen bg-gray-50 py-12">
         <div className="container mx-auto px-4">
@@ -100,13 +67,13 @@ export default function EventPage({ params }: { params: { id: string } }) {
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center gap-4">
             <Link 
-              href={`/country/${event.country}`}
+              href={event.country ? `/country/${event.country}` : '#'}
               className="text-[#327d81] hover:text-[#2a6a6d] flex items-center gap-2"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
               </svg>
-              Back to {event.country.charAt(0).toUpperCase() + event.country.slice(1)}
+              Back to {event.country ? (event.country.charAt(0).toUpperCase() + event.country.slice(1)) : 'Country'}
             </Link>
           </div>
         </div>
@@ -115,7 +82,7 @@ export default function EventPage({ params }: { params: { id: string } }) {
       {/* Hero Section */}
       <div className="relative h-[400px]">
         <Image
-          src={event.image}
+          src={event.imageUrl || '/uploads/bali-cooking.jpg'}
           alt={event.title}
           fill
           className="object-cover"
@@ -125,10 +92,10 @@ export default function EventPage({ params }: { params: { id: string } }) {
           <div className="container mx-auto">
             <div className="flex items-center gap-2 mb-4">
               <span className="px-3 py-1 bg-white/90 text-gray-900 rounded-full text-sm font-medium">
-                {event.date}
+                {event.dateTime ? new Date(event.dateTime).toLocaleDateString() : ''}
               </span>
               <span className="px-3 py-1 bg-white/90 text-gray-900 rounded-full text-sm font-medium">
-                {event.location}
+                {typeof event.location === 'object' && event.location !== null ? event.location.name : (event.location || '-')}
               </span>
             </div>
             <h1 className="text-4xl font-bold text-white mb-4">{event.title}</h1>
@@ -148,7 +115,7 @@ export default function EventPage({ params }: { params: { id: string } }) {
               
               <h3 className="text-xl font-semibold text-gray-900 mb-4">Agenda</h3>
               <ul className="space-y-3">
-                {event.agenda.map((item, index) => (
+                {Array.isArray(event.agenda) && event.agenda.map((item: string, index: number) => (
                   <li key={index} className="flex items-start gap-3">
                     <span className="text-[#327d81] mt-1">
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -166,8 +133,10 @@ export default function EventPage({ params }: { params: { id: string } }) {
           <div className="md:col-span-1">
             <div className="bg-white rounded-xl shadow-sm p-6 sticky top-8">
               <div className="flex items-center justify-between mb-4">
-                <span className="text-2xl font-bold text-[#327d81]">{event.price}</span>
-                <span className="text-gray-500">{event.remainingSpots} spots left</span>
+                <span className="text-2xl font-bold text-[#327d81]">{event.price === 0 ? 'Free' : `$${event.price}`}</span>
+                {typeof event.maxParticipants === 'number' && typeof event.bookings === 'object' ? (
+                  <span className="text-gray-500">{event.maxParticipants - (event.bookings?.length || 0)} spots left</span>
+                ) : null}
               </div>
 
               {!showRegistration && !registrationComplete ? (
@@ -246,7 +215,7 @@ export default function EventPage({ params }: { params: { id: string } }) {
 
               <div className="mt-6 pt-6 border-t border-gray-200">
                 <h3 className="text-sm font-medium text-gray-900 mb-2">Organized by</h3>
-                <p className="text-gray-600">{event.organizer}</p>
+                <p className="text-gray-600">{event.organizer || (event.host && (event.host.firstName + ' ' + event.host.lastName))}</p>
               </div>
             </div>
           </div>
@@ -254,4 +223,4 @@ export default function EventPage({ params }: { params: { id: string } }) {
       </div>
     </div>
   );
-} 
+}

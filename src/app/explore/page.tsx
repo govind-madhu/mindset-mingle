@@ -191,7 +191,7 @@ export default function ExplorePage() {
                         {experience.title}
                       </h3>
                       <p className="text-white/90 text-sm">
-                        {experience.location}
+                        {typeof experience.location === 'object' && experience.location !== null ? experience.location.name : (experience.location || '-')}
                       </p>
                     </div>
                   </div>
@@ -221,7 +221,7 @@ export default function ExplorePage() {
                         ${experience.price}
                       </span>
                       <span className="text-sm text-gray-500">
-                        {experience.category}
+                        {typeof experience.category === 'object' && experience.category !== null ? experience.category.name : (experience.category || '-')}
                       </span>
                     </div>
                   </div>
@@ -230,52 +230,63 @@ export default function ExplorePage() {
 
             {/* Events */}
             {(activeTab === 'all' || activeTab === 'events') &&
-              filteredEvents.map((event) => (
-                <Link
-                  key={event.id}
-                  href={`/event/${event.id}`}
-                  className="group bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <div className="relative h-48">
-                    <Image
-                      src={event.imageUrl}
-                      alt={event.title}
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                    <div className="absolute bottom-0 left-0 right-0 p-4">
-                      <h3 className="text-xl font-semibold text-white mb-1">
-                        {event.title}
-                      </h3>
-                      <p className="text-white/90 text-sm">
-                        {event.location}
+              filteredEvents.map((event) => {
+                // Calculate spots left if possible
+                let spotsLeft = null;
+                if (typeof event.maxParticipants === 'number' && Array.isArray(event.bookings)) {
+                  spotsLeft = event.maxParticipants - event.bookings.length;
+                } else if (typeof event.spotsLeft === 'number') {
+                  spotsLeft = event.spotsLeft;
+                }
+                return (
+                  <Link
+                    key={event.id}
+                    href={`/event/${event.id}`}
+                    className="group bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow"
+                  >
+                    <div className="relative h-48">
+                      <Image
+                        src={event.imageUrl}
+                        alt={event.title}
+                        fill
+                        className="object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                      <div className="absolute bottom-0 left-0 right-0 p-4">
+                        <h3 className="text-xl font-semibold text-white mb-1">
+                          {event.title}
+                        </h3>
+                        <p className="text-white/90 text-sm">
+                          {typeof event.location === 'object' && event.location !== null ? event.location.name : (event.location || '-')}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="p-4">
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm text-gray-600">
+                          {event.dateTime ? new Date(event.dateTime).toLocaleDateString() : ''}
+                        </span>
+                        {spotsLeft !== null && (
+                          <span className="text-sm text-gray-600">
+                            {spotsLeft} spots left
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-gray-600 text-sm line-clamp-2 mb-3">
+                        {event.description}
                       </p>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#327d81] font-semibold">
+                          {event.price === 0 ? 'Free' : `$${event.price}`}
+                        </span>
+                        <span className="text-sm text-gray-500">
+                          {typeof event.category === 'object' && event.category !== null ? event.category.name : (event.category || '-')}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                  <div className="p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm text-gray-600">
-                        {event.date}
-                      </span>
-                      <span className="text-sm text-gray-600">
-                        {event.spotsLeft} spots left
-                      </span>
-                    </div>
-                    <p className="text-gray-600 text-sm line-clamp-2 mb-3">
-                      {event.description}
-                    </p>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#327d81] font-semibold">
-                        {event.price === 0 ? 'Free' : `$${event.price}`}
-                      </span>
-                      <span className="text-sm text-gray-500">
-                        {event.category}
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
+                  </Link>
+                );
+              })}
           </div>
         )}
 

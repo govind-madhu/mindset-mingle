@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { countries } from '../data/countries';
@@ -222,45 +222,30 @@ function FeaturedExperiences() {
   );
 }
 
+
+
 function UpcomingEvents() {
-  const events = [
-    {
-      id: 'travel-meetup-southeast-asia',
-      title: 'Travel Meetup: Southeast Asia',
-      date: 'June 15, 2024',
-      location: 'Bangkok',
-      description: 'Join us for an evening of travel stories, tips, and networking with fellow travelers who have explored Southeast Asia.',
-      price: 'Free',
-      image: 'https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=800&h=600&fit=crop',
-      capacity: 50,
-      remainingSpots: 35,
-      organizer: 'Travel Enthusiasts Club',
-      agenda: [
-        '6:00 PM - Welcome & Networking',
-        '6:30 PM - Travel Stories Sharing',
-        '7:30 PM - Q&A Session',
-        '8:00 PM - Social Mixer'
-      ]
-    },
-    {
-      id: 'indian-cuisine-workshop',
-      title: 'Cultural Workshop: Indian Cuisine',
-      date: 'June 20, 2024',
-      location: 'Delhi',
-      description: 'Learn to cook authentic Indian dishes from our expert chef and discover the rich culinary traditions of India.',
-      price: '$45',
-      image: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?w=800&h=600&fit=crop',
-      capacity: 20,
-      remainingSpots: 12,
-      organizer: 'Culinary Arts Institute',
-      agenda: [
-        '2:00 PM - Introduction to Indian Spices',
-        '2:30 PM - Cooking Demonstration',
-        '3:30 PM - Hands-on Cooking Session',
-        '5:00 PM - Tasting & Feedback'
-      ]
+  const [events, setEvents] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    async function fetchEvents() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetch('/api/events/upcoming');
+        if (!res.ok) throw new Error('Failed to fetch events');
+        const data = await res.json();
+        setEvents(data);
+      } catch (e: any) {
+        setError(e.message || 'Unknown error');
+      } finally {
+        setLoading(false);
+      }
     }
-  ];
+    fetchEvents();
+  }, []);
 
   return (
     <section className="py-16 bg-white">
@@ -269,44 +254,50 @@ function UpcomingEvents() {
         <p className="text-gray-600 text-center mb-12 max-w-2xl mx-auto">
           Join our community events and connect with fellow travelers and local experts.
         </p>
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
-          {events.map((event) => (
-            <Link href={`/event/${event.id}`} key={event.id} className="block">
-              <div className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-lg transition-shadow">
-                <div className="relative h-48">
-          <Image
-                    src={event.image}
-                    alt={event.title}
-                    fill
-                    className="object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                  <div className="absolute bottom-4 left-4 right-4">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className="px-3 py-1 bg-white/90 text-gray-900 rounded-full text-sm font-medium">
-                        {event.date}
-                      </span>
-                      <span className="px-3 py-1 bg-white/90 text-gray-900 rounded-full text-sm font-medium">
-                        {event.location}
+        {loading ? (
+          <div className="text-center py-12 text-gray-600">Loading...</div>
+        ) : error ? (
+          <div className="text-center py-12 text-red-500">{error}</div>
+        ) : (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+            {events.map((event) => (
+              <Link href={`/event/${event.id}`} key={event.id} className="block">
+                <div className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-lg transition-shadow">
+                  <div className="relative h-48">
+                    <Image
+                      src={event.imageUrl || '/uploads/bali-cooking.jpg'}
+                      alt={event.title}
+                      fill
+                      className="object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                    <div className="absolute bottom-4 left-4 right-4">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="px-3 py-1 bg-white/90 text-gray-900 rounded-full text-sm font-medium">
+                          {event.dateTime ? new Date(event.dateTime).toLocaleDateString() : ''}
+                        </span>
+                        <span className="px-3 py-1 bg-white/90 text-gray-900 rounded-full text-sm font-medium">
+                          {typeof event.location === 'object' && event.location !== null ? event.location.name : (event.location || '-')}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="p-6">
+                    <h3 className="text-xl font-semibold text-gray-900 mb-2">{event.title}</h3>
+                    <p className="text-gray-600 mb-4 line-clamp-2">{event.description}</p>
+                    <div className="flex items-center justify-between">
+                      <span className="text-lg font-semibold text-[#327d81]">{event.price === 0 ? 'Free' : `$${event.price}`}</span>
+                      <span className="text-[#327d81] hover:text-[#2a6a6d] font-medium">
+                        View Details →
                       </span>
                     </div>
                   </div>
                 </div>
-                <div className="p-6">
-                  <h3 className="text-xl font-semibold text-gray-900 mb-2">{event.title}</h3>
-                  <p className="text-gray-600 mb-4 line-clamp-2">{event.description}</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-lg font-semibold text-[#327d81]">{event.price}</span>
-                    <span className="text-[#327d81] hover:text-[#2a6a6d] font-medium">
-                      View Details →
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-    </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

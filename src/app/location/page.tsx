@@ -202,7 +202,7 @@ export default function LocationPage() {
                 <div className="flex justify-between items-center">
                   <div className="text-[#327d81] font-semibold">$25</div>
                   <Link
-                    href={`/event/${event.id}`}
+                    href={`/events/${event.id}`}
                     className="text-[#327d81] hover:text-[#2a6a6d] font-medium"
                   >
                     Register Now →

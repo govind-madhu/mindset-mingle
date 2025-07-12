@@ -170,6 +170,7 @@ model Event {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
   agenda          String[]
+  imageUrl        String?   // Cover image for the event
   bookings        Booking[]
   host            User      @relation("EventHost", fields: [hostId], references: [id])
   location        Location  @relation(fields: [locationId], references: [id])

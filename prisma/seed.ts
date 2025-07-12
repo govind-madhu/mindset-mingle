@@ -83,6 +83,104 @@ async function main() {
     include: { locationHead: true }
   });
 
+  // Seed sample events for Ubud
+  await prisma.event.createMany({
+    data: [
+      {
+        title: 'Bali Travel Meetup',
+        description: 'Meet fellow travelers and share stories in Bali. Enjoy networking, games, and local snacks in a relaxed setting.',
+        dateTime: new Date('2025-08-01T18:00:00Z'),
+        locationId: ubud.id,
+        hostId: ubud.locationHead.id,
+        price: 0,
+        type: 'Meetup',
+        maxParticipants: 50,
+        status: Status.ACTIVE,
+        agenda: ['6:00 PM - Welcome', '6:30 PM - Stories', '7:30 PM - Mixer'],
+        imageUrl: '/uploads/bali-cooking.jpg',
+      },
+      {
+        title: 'Balinese Cuisine Workshop',
+        description: 'Learn to cook authentic Balinese dishes with a local chef. Includes hands-on cooking and tasting session.',
+        dateTime: new Date('2025-08-05T14:00:00Z'),
+        locationId: ubud.id,
+        hostId: ubud.locationHead.id,
+        price: 40,
+        type: 'Workshop',
+        maxParticipants: 20,
+        status: Status.ACTIVE,
+        agenda: ['2:00 PM - Spices', '2:30 PM - Cooking', '4:00 PM - Tasting'],
+        imageUrl: '/uploads/bali-cooking.jpg',
+      },
+      {
+        title: 'Sunrise Yoga Gathering',
+        description: 'Start your day with a rejuvenating yoga session surrounded by Ubud’s lush rice fields. All levels welcome.',
+        dateTime: new Date('2025-08-10T06:30:00Z'),
+        locationId: ubud.id,
+        hostId: ubud.locationHead.id,
+        price: 15,
+        type: 'Wellness',
+        maxParticipants: 30,
+        status: Status.ACTIVE,
+        agenda: ['6:30 AM - Arrival', '7:00 AM - Yoga', '8:00 AM - Healthy Breakfast'],
+        imageUrl: '/uploads/yoga-terrace.jpg',
+      },
+      {
+        title: 'Cultural Dance Night',
+        description: 'Experience the magic of Balinese dance and music. Includes a short workshop and live performance.',
+        dateTime: new Date('2025-08-15T19:00:00Z'),
+        locationId: ubud.id,
+        hostId: ubud.locationHead.id,
+        price: 20,
+        type: 'Cultural',
+        maxParticipants: 60,
+        status: Status.ACTIVE,
+        agenda: ['7:00 PM - Welcome', '7:30 PM - Dance Workshop', '8:30 PM - Performance'],
+        imageUrl: '/uploads/bali-cooking.jpg',
+      },
+      {
+        title: 'Remote Work Networking',
+        description: 'Connect with other digital nomads and remote workers in Ubud. Share tips, stories, and make new friends.',
+        dateTime: new Date('2025-08-20T17:00:00Z'),
+        locationId: ubud.id,
+        hostId: ubud.locationHead.id,
+        price: 0,
+        type: 'Networking',
+        maxParticipants: 40,
+        status: Status.ACTIVE,
+        agenda: ['5:00 PM - Check-in', '5:30 PM - Networking', '7:00 PM - Closing'],
+        imageUrl: '/uploads/window.svg',
+      },
+    ],
+  });
+
+  // Seed a test experience for detail page demo (now after ubud/indonesia are defined)
+  await prisma.experience.create({
+    data: {
+      id: 'test-experience-123',
+      title: 'Seeded Test Experience',
+      description: 'This is a seeded experience for testing the detail page.',
+      shortDescription: 'Seeded test',
+      price: 77,
+      category: 'Test',
+      language: 'English',
+      duration: '2h',
+      maxParticipants: 5,
+      status: Status.ACTIVE,
+      hostId: ubud.locationHead.id,
+      countryId: indonesia.id,
+      locationId: ubud.id,
+      media: {
+        create: [
+          {
+            url: '/uploads/bali-cooking.jpg',
+            type: MediaType.IMAGE
+          }
+        ]
+      }
+    }
+  });
+
   const jatiluwih = await prisma.location.create({
     data: {
       name: 'Jatiluwih',
