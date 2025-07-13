@@ -154,32 +154,6 @@ async function main() {
     ],
   });
 
-  // Seed a test experience for detail page demo (now after ubud/indonesia are defined)
-  await prisma.experience.create({
-    data: {
-      id: 'test-experience-123',
-      title: 'Seeded Test Experience',
-      description: 'This is a seeded experience for testing the detail page.',
-      shortDescription: 'Seeded test',
-      price: 77,
-      category: 'Test',
-      language: 'English',
-      duration: '2h',
-      maxParticipants: 5,
-      status: Status.ACTIVE,
-      hostId: ubud.locationHead.id,
-      countryId: indonesia.id,
-      locationId: ubud.id,
-      media: {
-        create: [
-          {
-            url: '/uploads/bali-cooking.jpg',
-            type: MediaType.IMAGE
-          }
-        ]
-      }
-    }
-  });
 
   const jatiluwih = await prisma.location.create({
     data: {
@@ -200,6 +174,7 @@ async function main() {
     include: { locationHead: true }
   });
 
+  // Create customer before bookings/experiences
   const customer = await prisma.user.create({
     data: {
       email: 'customer@mindsetmingle.com',
@@ -211,30 +186,7 @@ async function main() {
     }
   });
 
-  // Seed Partner user
-  const partnerUser = await prisma.user.create({
-    data: {
-      email: 'partner@mindsetmingle.com',
-      passwordHash: 'partnerpass',
-      firstName: 'Partner',
-      lastName: 'Smith',
-      roleId: adminRole.id, // Or a specific role if you have one for Partner
-      status: Status.ACTIVE
-    }
-  });
-
-  // Seed Partner record
-  await prisma.partner.create({
-    data: {
-      userId: partnerUser.id,
-      businessName: 'Mindset Mingle Ventures',
-      gstNumber: '27ABCDE1234F2Z5',
-      website: 'https://mindsetmingle.com',
-      approvalStatus: PartnerStatus.APPROVED
-    }
-  });
-
-  // Create experiences
+  // Create experiences before bookings
   const exp1 = await prisma.experience.create({
     data: {
       title: 'Authentic Balinese Cooking Class',
@@ -254,9 +206,18 @@ async function main() {
           {
             url: '/uploads/bali-cooking.jpg',
             type: MediaType.IMAGE
+          },
+          {
+            url: '/uploads/yoga-terrace.jpg',
+            type: MediaType.IMAGE
+          },
+          {
+            url: '/uploads/window.svg',
+            type: MediaType.IMAGE
           }
         ]
-      }
+      },
+      // Remove highlights and requirements if not supported by schema
     }
   });
 
