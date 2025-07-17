@@ -58,9 +58,48 @@ async function main() {
       name: 'Indonesia',
       code: 'ID',
       description: "The world's largest archipelago, home to Bali and rich culture.",
+      imageUrl: '/uploads/globe.svg',
       countryHead: {
         connect: { id: adminUser.id }
       }
+    }
+  });
+
+  // Add more countries for demo, each with a countryHeadId (using adminUser as head)
+  await prisma.country.create({
+    data: {
+      name: 'India',
+      code: 'IN',
+      description: 'The vibrant and diverse country of India',
+      imageUrl: '/uploads/globe.svg',
+      countryHead: { connect: { id: adminUser.id } }
+    }
+  });
+  await prisma.country.create({
+    data: {
+      name: 'Thailand',
+      code: 'TH',
+      description: 'Land of Smiles, famous for its beaches and temples',
+      imageUrl: '/uploads/globe.svg',
+      countryHead: { connect: { id: adminUser.id } }
+    }
+  });
+  await prisma.country.create({
+    data: {
+      name: 'Japan',
+      code: 'JP',
+      description: 'Land of the Rising Sun, known for its culture and technology',
+      imageUrl: '/uploads/globe.svg',
+      countryHead: { connect: { id: adminUser.id } }
+    }
+  });
+  await prisma.country.create({
+    data: {
+      name: 'Morocco',
+      code: 'MA',
+      description: 'A North African country with rich history and cuisine',
+      imageUrl: '/uploads/globe.svg',
+      countryHead: { connect: { id: adminUser.id } }
     }
   });
 

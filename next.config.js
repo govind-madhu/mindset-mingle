@@ -3,7 +3,11 @@ const nextConfig = {
   reactStrictMode: true,
   swcMinify: true,
   images: {
-    domains: ['source.unsplash.com', 'images.unsplash.com'],
+    domains: [
+      'media.istockphoto.com',
+      'source.unsplash.com',
+      'images.unsplash.com',
+    ],
     remotePatterns: [
       {
         protocol: 'https',

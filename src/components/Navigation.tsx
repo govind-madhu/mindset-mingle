@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Menu, X, User, LogOut, Settings, Calendar, Heart } from 'lucide-react';
+import Image from 'next/image';
 
 export default function Navigation() {
   const [isOpen, setIsOpen] = useState(false);
@@ -47,6 +48,7 @@ export default function Navigation() {
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
           <Link href="/" className="flex items-center space-x-2">
+            {/* <Image src="/logo.webp" alt="MindsetMingle" width={100} height={100} /> */}
             <span className="text-2xl font-bold text-blue-600">MindsetMingle</span>
           </Link>
 

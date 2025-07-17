@@ -9,9 +9,8 @@ export async function GET() {
       select: {
         id: true,
         name: true,
-        // imageUrl: true,
-        // flagUrl: true,
-        // tagline: true,
+        imageUrl: true,
+        description: true,
         _count: {
           select: {
             experiences: true,
@@ -26,14 +25,12 @@ export async function GET() {
       take: 12,
     });
 
-
     const formattedCountries = countries.map(country => ({
       id: country.id,
       name: country.name,
-      // imageUrl: country.imageUrl,
-      // flagUrl: country.flagUrl,
+      imageUrl: country.imageUrl,
+      description: country.description,
       experienceCount: country._count.experiences,
-      // tagline: country.tagline,
     }));
 
     return NextResponse.json(formattedCountries);
