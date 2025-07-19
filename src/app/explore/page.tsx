@@ -1,309 +1,343 @@
-'use client';
+"use client"
+import Navigation from "@/components/Navigation";
+import React, { useState } from "react";
 
-import { useState, useEffect } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import Navigation from '@/components/Navigation';
-import Footer from '@/components/Footer';
+// Custom animations
+const animations = `
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  
+  @keyframes slideUp {
+    from { 
+      opacity: 0; 
+      transform: translateY(30px); 
+    }
+    to { 
+      opacity: 1; 
+      transform: translateY(0); 
+    }
+  }
+  
+  .animate-fade-in {
+    animation: fadeIn 0.8s ease-out;
+  }
+  
+  .animate-slide-up {
+    animation: slideUp 0.8s ease-out;
+  }
+`;
 
-const categories = [
-  'All',
-  'Culinary',
-  'Cultural',
-  'Adventure',
-  'Wellness',
-  'Networking',
-  'Workshop'
+const tabs = [
+  "All",
+  "Experiences",
+  "Events",
+  "Cultural",
+  "Culinary",
+  "Adventure",
+  "Art",
+  "Wellness",
 ];
 
-export default function ExplorePage() {
-  const [experiences, setExperiences] = useState<any[]>([]);
-  const [events, setEvents] = useState<any[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [activeTab, setActiveTab] = useState('all'); // 'all', 'experiences', 'events'
-  const [loading, setLoading] = useState(true);
+const events = [
+  {
+    id: 1,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["New", "Culture"],
+    title: "Authentic Sushi Making Class",
+    rating: 4.9,
+    reviews: 124,
+    price: "$120",
+    location: "Tokyo, Japan",
+    duration: "3 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 2,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Free", "Culture"],
+    title: "Street Art Walking Tour",
+    rating: 4.8,
+    reviews: 186,
+    price: "Free",
+    location: "Brooklyn, New York",
+    duration: "2 hours",
+    cta: "Join Event",
+  },
+  {
+    id: 3,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Adventure", "Wellness"],
+    title: "Mountain Yoga Retreat",
+    rating: 4.7,
+    reviews: 89,
+    price: "$85",
+    location: "Swiss Alps, Switzerland",
+    duration: "2 days",
+    cta: "Book Experience",
+  },
+  {
+    id: 4,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Culinary", "Cultural"],
+    title: "Moroccan Cooking Workshop",
+    rating: 4.9,
+    reviews: 156,
+    price: "$95",
+    location: "Marrakech, Morocco",
+    duration: "4 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 5,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Art", "Cultural"],
+    title: "Florence Art Studio",
+    rating: 4.6,
+    reviews: 203,
+    price: "$75",
+    location: "Florence, Italy",
+    duration: "3 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 6,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Adventure", "Events"],
+    title: "Desert Safari Experience",
+    rating: 4.8,
+    reviews: 167,
+    price: "$140",
+    location: "Dubai, UAE",
+    duration: "6 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 7,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Wellness", "Cultural"],
+    title: "Thai Massage Workshop",
+    rating: 4.7,
+    reviews: 134,
+    price: "$65",
+    location: "Bangkok, Thailand",
+    duration: "2.5 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 8,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Culinary", "Events"],
+    title: "Wine Tasting Tour",
+    rating: 4.9,
+    reviews: 98,
+    price: "$110",
+    location: "Bordeaux, France",
+    duration: "4 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 9,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Adventure", "Cultural"],
+    title: "Machu Picchu Trek",
+    rating: 4.8,
+    reviews: 245,
+    price: "$200",
+    location: "Cusco, Peru",
+    duration: "2 days",
+    cta: "Book Experience",
+  },
+  {
+    id: 10,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Art", "Wellness"],
+    title: "Pottery Making Class",
+    rating: 4.6,
+    reviews: 112,
+    price: "$55",
+    location: "Kyoto, Japan",
+    duration: "2 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 11,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Cultural", "Events"],
+    title: "Traditional Dance Workshop",
+    rating: 4.7,
+    reviews: 178,
+    price: "$45",
+    location: "Bali, Indonesia",
+    duration: "3 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 12,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Adventure", "Wellness"],
+    title: "Rock Climbing Adventure",
+    rating: 4.8,
+    reviews: 156,
+    price: "$90",
+    location: "Yosemite, USA",
+    duration: "5 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 13,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Culinary", "Cultural"],
+    title: "Indian Spice Workshop",
+    rating: 4.9,
+    reviews: 189,
+    price: "$70",
+    location: "Mumbai, India",
+    duration: "3.5 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 14,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Art", "Cultural"],
+    title: "Calligraphy Masterclass",
+    rating: 4.7,
+    reviews: 145,
+    price: "$60",
+    location: "Seoul, South Korea",
+    duration: "2.5 hours",
+    cta: "Book Experience",
+  },
+  {
+    id: 15,
+    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
+    badges: ["Wellness", "Events"],
+    title: "Meditation Retreat",
+    rating: 4.8,
+    reviews: 223,
+    price: "$120",
+    location: "Rishikesh, India",
+    duration: "1 day",
+    cta: "Book Experience",
+  },
+];
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [expRes, evtRes] = await Promise.all([
-          fetch('/api/experiences/featured'),
-          fetch('/api/events/upcoming'),
-        ]);
+export default function HomeExplorePage() {
+  const [activeTab, setActiveTab] = useState("All");
 
-        const [expData, evtData] = await Promise.all([
-          expRes.json(),
-          evtRes.json(),
-        ]);
-
-        setExperiences(expData);
-        setEvents(evtData);
-      } catch (error) {
-        console.error('Failed to fetch data:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, []);
-
-  const filteredExperiences = experiences.filter(exp => {
-    const matchesSearch =
-      exp.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      exp.location?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (exp.description ?? '').toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'All' || exp.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
-
-  const filteredEvents = events.filter(event => {
-    const matchesSearch =
-      event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      event.location?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (event.description ?? '').toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'All' || event.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
+  const filteredEvents =
+    activeTab === "All"
+      ? events
+      : events.filter((e) => e.badges.includes(activeTab));
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Navigation />
-
-      {/* Hero Section */}
-      <div className="pt-24 pb-12 bg-gradient-to-r from-[#327d81] to-[#2a6a6d]">
-        <div className="container mx-auto max-w-6xl px-4">
-          <h1 className="text-4xl md:text-5xl font-bold text-white mb-6">
-            Explore Experiences & Events
-          </h1>
-          <p className="text-xl text-white/90 mb-8 max-w-2xl">
-            Discover unique experiences and connect with like-minded travelers through our curated events.
-          </p>
-
-          {/* Search Bar */}
-          <div className="relative max-w-2xl">
-            <input
-              type="text"
-              placeholder="Search experiences and events..."
-              className="w-full px-6 py-4 rounded-lg bg-white/10 border border-white/20 text-white placeholder-white/60 focus:outline-none focus:ring-2 focus:ring-white/30"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            <svg
-              className="absolute right-4 top-1/2 transform -translate-y-1/2 w-6 h-6 text-white/60"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
-            </svg>
-          </div>
-        </div>
+    <div style={{ height: "100vh" }}>
+      <style dangerouslySetInnerHTML={{ __html: animations }} />
+      <div><Navigation />
       </div>
+      <div className="px-2 py-10 sm:px-3 sm:px-3 sm:py-6 max-w-7xl mx-auto" style={{ paddingTop: "5%" }}>
 
-      {/* Filters */}
-      <div className="container mx-auto max-w-6xl px-4 py-8">
-        <div className="flex flex-wrap gap-4 items-center justify-between mb-8">
-          {/* Category Filter */}
-          <div className="flex flex-wrap gap-2">
-            {categories.map((category) => (
-              <button
-                key={category}
-                onClick={() => setSelectedCategory(category)}
-                className={`px-4 py-2 rounded-full text-sm font-medium transition-colors ${
-                  selectedCategory === category
-                    ? 'bg-[#327d81] text-white'
-                    : 'bg-white text-gray-600 hover:bg-gray-100'
+        {/* Title */}
+        <h2 className="text-4xl font-bold text-center my-3 sm:my-5 animate-fade-in">
+          Explore Unique Experiences
+        </h2>
+
+        {/* Search Bar */}
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-3 mb-4 sm:mb-5 max-w-3xl mx-auto animate-slide-up">
+          <input
+            placeholder="Search experiences..."
+            className="flex-1 border border-gray-300 rounded-md px-2.5 py-1.5 text-sm focus:ring focus:ring-teal-400 transition-all duration-300 hover:border-teal-400"
+          />
+          <input
+            placeholder="Where to?"
+            className="flex-1 border border-gray-300 rounded-md px-2.5 py-1.5 text-sm focus:ring focus:ring-teal-400 transition-all duration-300 hover:border-teal-400"
+          />
+          <button className="bg-teal-500 text-white px-3 py-1.5 rounded-md text-sm hover:bg-teal-600 transition-all duration-300 transform hover:scale-105">
+            Filters
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex flex-wrap justify-center gap-1.5 sm:gap-2 mb-4 animate-slide-up">
+          {tabs.map((tab, index) => (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`px-2.5 py-1 rounded-full text-xs sm:text-sm transition-all duration-300 transform hover:scale-105 ${activeTab === tab
+                  ? "bg-teal-500 text-white shadow-lg"
+                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                 }`}
-              >
-                {category}
-              </button>
-            ))}
-          </div>
-
-          {/* Tab Filter */}
-          <div className="flex gap-2 bg-white p-1 rounded-lg">
-            <button
-              onClick={() => setActiveTab('all')}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                activeTab === 'all'
-                  ? 'bg-[#327d81] text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
+              style={{ animationDelay: `${index * 100}ms` }}
             >
-              All
+              {tab}
             </button>
-            <button
-              onClick={() => setActiveTab('experiences')}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                activeTab === 'experiences'
-                  ? 'bg-[#327d81] text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              Experiences
-            </button>
-            <button
-              onClick={() => setActiveTab('events')}
-              className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                activeTab === 'events'
-                  ? 'bg-[#327d81] text-white'
-                  : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              Events
-            </button>
-          </div>
+          ))}
         </div>
 
-        {/* Loading State */}
-        {loading && (
-          <div className="text-center py-12 text-gray-600">Loading...</div>
-        )}
+        {/* Sort Dropdown */}
+        <div className="flex justify-end mb-2 sm:mb-3 px-2">
+          <select className="border border-gray-300 rounded px-2 py-1 text-xs sm:text-sm w-48 sm:w-40">
+            <option>Relevance</option>
+            <option>Price: Low to High</option>
+            <option>Price: High to Low</option>
+            <option>Top Rated</option>
+          </select>
+        </div>
 
-        {/* Results Grid */}
-        {!loading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {/* Experiences */}
-            {(activeTab === 'all' || activeTab === 'experiences') &&
-              filteredExperiences.map((experience) => (
-                <Link
-                  key={experience.id}
-                  href={`/experience/${experience.id}`}
-                  className="group bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow"
-                >
-                  <div className="relative h-48">
-                    <Image
-                      src={experience.imageUrl}
-                      alt={experience.title}
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                    <div className="absolute bottom-0 left-0 right-0 p-4">
-                      <h3 className="text-xl font-semibold text-white mb-1">
-                        {experience.title}
-                      </h3>
-                      <p className="text-white/90 text-sm">
-                        {typeof experience.location === 'object' && experience.location !== null ? experience.location.name : (experience.location || '-')}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="p-4">
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-sm text-gray-600">
-                        {experience.duration}
-                      </span>
-                      <div className="flex items-center">
-                        <svg
-                          className="w-4 h-4 text-yellow-400"
-                          fill="currentColor"
-                          viewBox="0 0 20 20"
-                        >
-                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                        </svg>
-                        <span className="ml-1 text-sm text-gray-600">
-                          {experience.rating} ({experience.reviewCount})
-                        </span>
-                      </div>
-                    </div>
-                    <p className="text-gray-600 text-sm line-clamp-2 mb-3">
-                      {experience.includes}
-                    </p>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#327d81] font-semibold">
-                        ${experience.price}
-                      </span>
-                      <span className="text-sm text-gray-500">
-                        {typeof experience.category === 'object' && experience.category !== null ? experience.category.name : (experience.category || '-')}
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              ))}
 
-            {/* Events */}
-            {(activeTab === 'all' || activeTab === 'events') &&
-              filteredEvents.map((event) => {
-                // Calculate spots left if possible
-                let spotsLeft = null;
-                if (typeof event.maxParticipants === 'number' && Array.isArray(event.bookings)) {
-                  spotsLeft = event.maxParticipants - event.bookings.length;
-                } else if (typeof event.spotsLeft === 'number') {
-                  spotsLeft = event.spotsLeft;
-                }
-                return (
-                  <Link
-                    key={event.id}
-                    href={`/event/${event.id}`}
-                    className="group bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow"
-                  >
-                    <div className="relative h-48">
-                      <Image
-                        src={event.imageUrl}
-                        alt={event.title}
-                        fill
-                        className="object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                      <div className="absolute bottom-0 left-0 right-0 p-4">
-                        <h3 className="text-xl font-semibold text-white mb-1">
-                          {event.title}
-                        </h3>
-                        <p className="text-white/90 text-sm">
-                          {typeof event.location === 'object' && event.location !== null ? event.location.name : (event.location || '-')}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="p-4">
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-sm text-gray-600">
-                          {event.dateTime ? new Date(event.dateTime).toLocaleDateString() : ''}
-                        </span>
-                        {spotsLeft !== null && (
-                          <span className="text-sm text-gray-600">
-                            {spotsLeft} spots left
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-gray-600 text-sm line-clamp-2 mb-3">
-                        {event.description}
-                      </p>
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#327d81] font-semibold">
-                          {event.price === 0 ? 'Free' : `$${event.price}`}
-                        </span>
-                        <span className="text-sm text-gray-500">
-                          {typeof event.category === 'object' && event.category !== null ? event.category.name : (event.category || '-')}
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-          </div>
-        )}
+        {/* Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 px-2">
+          {filteredEvents.map((event) => (
+            <div
+              key={event.id}
+              className="border rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 transform hover:scale-105 animate-fade-in"
+            >
+              {/* Image */}
+              <div className="relative">
+                <img
+                  src={event.image}
+                  alt={event.title}
+                  className="w-full h-36 sm:h-40 object-cover"
+                />
+                <div className="absolute top-1.5 left-1.5 flex flex-wrap gap-1">
+                  {event.badges.map((badge) => (
+                    <span
+                      key={badge}
+                      className="bg-white text-gray-800 text-[10px] sm:text-xs font-medium px-1.5 py-0.5 rounded-full shadow"
+                    >
+                      {badge}
+                    </span>
+                  ))}
+                </div>
+                <span className="absolute top-1.5 right-1.5 bg-teal-500 text-white text-xs px-2 py-0.5 rounded">
+                  {event.price}
+                </span>
+              </div>
 
-        {/* No Results */}
-        {!loading && filteredExperiences.length === 0 && filteredEvents.length === 0 && (
-          <div className="text-center py-12">
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">
-              No results found
-            </h3>
-            <p className="text-gray-600">
-              Try adjusting your search or filters to find what you're looking for.
-            </p>
-          </div>
-        )}
+              {/* Details */}
+              <div className="p-2.5 sm:p-3">
+                <h3 className="text-sm sm:text-base font-semibold mb-1">
+                  {event.title}
+                </h3>
+                <p className="text-xs text-gray-500 mb-0.5">
+                  ⭐ {event.rating} ({event.reviews})
+                </p>
+                <p className="text-xs text-gray-500 mb-0.5">
+                  {event.location}
+                </p>
+                <p className="text-xs text-gray-500 mb-2">
+                  {event.duration}
+                </p>
+
+                <button className="w-full bg-teal-500 text-white text-xs py-1.5 rounded hover:bg-teal-600">
+                  {event.cta}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
-
-      <Footer />
     </div>
   );
 }

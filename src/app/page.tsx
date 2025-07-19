@@ -7,7 +7,7 @@ import ExperienceCards from '../components/ExperienceCards';
 import EventsCards from '../components/EventsCards';
 import DiscoverPage from '../components/LandingPage';
 import HomePage from '../app/home/Home';
-import HomeExplorePage from './explore/explorepage';
+// import HomeExplorePage from './explore/explorepage';
 import ExperienceDetailPage from './experiences/[id]/experienceDetailsPage';
 import EventDetailPage from './event/[id]/eventsDetailsPage';
 const Footer = () => {
@@ -428,7 +428,7 @@ export default function Home() {
 <main className="min-h-screen" style={{ backgroundColor: 'white' }}>
   <Navigation />
     <HomePage />
-    <HomeExplorePage/>
+    {/* <HomeExplorePage/> */}
     {/* <ExperienceDetailPage/> */}
     {/* <EventDetailPage/> */}
     {/* <DiscoverPage /> */}

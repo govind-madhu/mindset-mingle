@@ -55,24 +55,169 @@ const events = [
     followers: "24 followers",
     category: "Today",
   },
+  {
+    id: 5,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Nearly full",
+    title: "Balinese Cooking Class - Traditional Recipes",
+    datetime: "Fri, 25 July, 2:00 PM",
+    location: "Bali Cooking School",
+    price: "From $35.00",
+    host: "Chef Wayan",
+    followers: "856 followers",
+    category: "Food & Drink",
+  },
+  {
+    id: 6,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Free",
+    title: "Sunset Beach Yoga Session",
+    datetime: "Today at 6:00 PM",
+    location: "Cottesloe Beach",
+    price: "Free",
+    host: "Yoga by the Sea",
+    followers: "2.1k followers",
+    category: "Free",
+  },
+  {
+    id: 7,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Limited spots",
+    title: "Tech Startup Networking Mixer",
+    datetime: "Thu, 24 July, 7:00 PM",
+    location: "WeWork Perth",
+    price: "From $15.00",
+    host: "Perth Tech Hub",
+    followers: "3.5k followers",
+    category: "For you",
+  },
+  {
+    id: 8,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Nearly full",
+    title: "Live Jazz Night - Smooth Melodies",
+    datetime: "Sat, 26 July, 8:30 PM",
+    location: "The Jazz Club",
+    price: "From $25.00",
+    host: "Jazz Collective",
+    followers: "1.8k followers",
+    category: "Music",
+  },
+  {
+    id: 9,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Free",
+    title: "Community Garden Volunteer Day",
+    datetime: "Sun, 28 July, 9:00 AM",
+    location: "Perth Community Garden",
+    price: "Free",
+    host: "Green Perth",
+    followers: "567 followers",
+    category: "Charity & Causes",
+  },
+  {
+    id: 10,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Limited spots",
+    title: "Digital Marketing Workshop",
+    datetime: "Wed, 23 July, 10:00 AM",
+    location: "Perth Business Center",
+    price: "From $45.00",
+    host: "Marketing Masters",
+    followers: "1.9k followers",
+    category: "Online",
+  },
+  {
+    id: 11,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Nearly full",
+    title: "Wine Tasting Evening - Premium Selection",
+    datetime: "Fri, 25 July, 7:00 PM",
+    location: "Vintage Cellars",
+    price: "From $30.00",
+    host: "Wine Connoisseurs",
+    followers: "2.3k followers",
+    category: "Food & Drink",
+  },
+  {
+    id: 12,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Free",
+    title: "Weekend Hiking Adventure",
+    datetime: "Sat, 26 July, 7:00 AM",
+    location: "Kings Park",
+    price: "Free",
+    host: "Perth Hikers",
+    followers: "4.7k followers",
+    category: "This weekend",
+  },
+  {
+    id: 13,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Limited spots",
+    title: "Photography Masterclass",
+    datetime: "Sun, 27 July, 1:00 PM",
+    location: "Perth Art Gallery",
+    price: "From $40.00",
+    host: "Photo Pro",
+    followers: "1.4k followers",
+    category: "This weekend",
+  },
+  {
+    id: 14,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Nearly full",
+    title: "Board Game Night - Strategy Games",
+    datetime: "Thu, 24 July, 6:30 PM",
+    location: "Game Haven",
+    price: "From $8.00",
+    host: "Board Game Club",
+    followers: "892 followers",
+    category: "For you",
+  },
+  {
+    id: 15,
+    image: "https://www.shutterstock.com/image-vector/travel-event-design-260nw-402711751.jpg",
+    tag: "Free",
+    title: "Online Meditation Session",
+    datetime: "Today at 8:00 PM",
+    location: "Zoom Meeting",
+    price: "Free",
+    host: "Mindful Moments",
+    followers: "3.2k followers",
+    category: "Online",
+  },
 ];
 
 export default function EventsGrid() {
   const [activeTab, setActiveTab] = useState("All");
-  const [startIdx, setStartIdx] = useState(0);
+  const [scrollPosition, setScrollPosition] = useState(0);
+  const scrollContainerRef = React.useRef(null);
   const filteredEvents = activeTab === "All"
     ? events
     : events.filter((e) => e.category === activeTab);
 
+  const scrollLeft = () => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollBy({ left: -240, behavior: 'smooth' });
+    }
+  };
+
+  const scrollRight = () => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollBy({ left: 240, behavior: 'smooth' });
+    }
+  };
+
   return (
-    <div className="px-2 py-4 bg-white">
+    <div className="px-3 sm:px-4 md:px-5 py-4 bg-white">
       {/* Tabs */}
-      <div className="flex space-x-2 overflow-x-auto mb-4 scrollbar-hide">
+      <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
         {tabs.map((tab) => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
-            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors duration-300 whitespace-nowrap
+            className={`px-2 sm:px-3 py-1 rounded-full text-xs font-medium transition-colors duration-300 whitespace-nowrap
               ${activeTab === tab
                 ? "bg-black text-white shadow-md"
                 : "bg-gray-200 text-gray-800 hover:bg-gray-300"
@@ -84,46 +229,49 @@ export default function EventsGrid() {
       </div>
 
       {/* Title */}
-      <h3 className="text-xl font-bold text-gray-800 mb-4">Events $30 and under</h3>
+      <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-3 sm:mb-4">Events $30 and under</h3>
 
-      {/* Grid */}
+      {/* Single Line with Navigation */}
       <div className="relative">
         {/* Left Navigation Button */}
         <button
-          onClick={() => setStartIdx((prev) => Math.max(prev - 4, 0))}
-          disabled={startIdx === 0}
-          className="absolute left-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 disabled:opacity-50 z-10"
+          onClick={scrollLeft}
+          className="absolute left-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 z-10"
           aria-label="Previous"
-          style={{ marginLeft: '-24px' }}
+          style={{ marginLeft: '0px' }}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+          <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </button>
 
-        <div className="flex gap-4 pb-2 mx-8 scrollbar-hide">
-          {filteredEvents.slice(startIdx, startIdx + 4).map((event) => (
+        <div 
+          ref={scrollContainerRef}
+          className="flex gap-3 sm:gap-4 pb-2 mx-6 sm:mx-8 overflow-x-auto scrollbar-hide"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        >
+          {filteredEvents.map((event) => (
             <Link key={event.id} href={`/event/${event.id}`} passHref legacyBehavior>
-              <a className="block">
+              <a className="block flex-shrink-0">
                 <div
-                  className="bg-white rounded-lg shadow hover:shadow-lg transition-transform transform hover:-translate-y-1 cursor-pointer min-w-[220px] max-w-[240px] h-72 flex flex-col"
+                  className="bg-white rounded-lg shadow hover:shadow-lg transition-transform transform hover:-translate-y-1 cursor-pointer w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px] h-64 sm:h-72 flex flex-col"
                 >
                   <img
                     src={event.image}
                     alt={event.title}
                     className="w-full h-32 object-cover rounded-t-lg"
                   />
-                  <div className="p-3 flex-1 flex flex-col">
-                    <span className="inline-block bg-red-50 text-red-600 text-xs font-semibold px-2 py-1 rounded-full mb-2">
+                  <div className="p-2 sm:p-3 flex-1 flex flex-col">
+                    <span className="inline-block bg-red-50 text-red-600 text-xs font-semibold px-1.5 sm:px-2 py-1 rounded-full mb-1.5 sm:mb-2">
                       {event.tag}
                     </span>
-                    <h3 className="font-semibold text-base text-gray-900 leading-tight mb-1 line-clamp-2">
+                    <h3 className="font-semibold text-sm sm:text-base text-gray-900 leading-tight mb-1 line-clamp-2">
                       {event.title}
                     </h3>
                     <p className="text-xs text-gray-600 mb-0.5 truncate">{event.datetime}</p>
                     <p className="text-xs text-gray-600 mb-0.5 truncate">{event.location}</p>
                     <p className="text-xs text-gray-800 font-medium mb-0.5 truncate">{event.price}</p>
-                    <p className="text-[11px] text-gray-500 truncate mt-auto">{event.host} • {event.followers}</p>
+                    <p className="text-[10px] sm:text-[11px] text-gray-500 truncate mt-auto">{event.host} • {event.followers}</p>
                   </div>
                 </div>
               </a>
@@ -133,13 +281,12 @@ export default function EventsGrid() {
 
         {/* Right Navigation Button */}
         <button
-          onClick={() => setStartIdx((prev) => Math.min(prev + 4, Math.max(0, filteredEvents.length - 4)))}
-          disabled={startIdx + 4 >= filteredEvents.length}
-          className="absolute right-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 disabled:opacity-50 z-10"
+          onClick={scrollRight}
+          className="absolute right-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 z-10"
           aria-label="Next"
-          style={{ marginRight: '-24px' }}
+          style={{ marginRight: '-16px' }}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+          <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
         </button>

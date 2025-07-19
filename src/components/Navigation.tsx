@@ -10,6 +10,7 @@ export default function Navigation() {
   const [isOpen, setIsOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [auth, setAuth] = useState<{ isAuthenticated: boolean; role: string; user: any } | null>(null);
+  const [hasAnimated, setHasAnimated] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -22,6 +23,13 @@ export default function Navigation() {
         setAuth(null);
       }
     };
+
+    // Check if animation has already played
+    const animationPlayed = localStorage.getItem('logoAnimationPlayed');
+    if (!animationPlayed) {
+      setHasAnimated(true);
+      localStorage.setItem('logoAnimationPlayed', 'true');
+    }
 
     checkAuth();
     window.addEventListener('storage', checkAuth);
@@ -47,9 +55,19 @@ export default function Navigation() {
       <div className="container mx-auto px-4">
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
-          <Link href="/" className="flex items-center space-x-2">
-            {/* <Image src="/logo.webp" alt="MindsetMingle" width={100} height={100} /> */}
-            <span className="text-2xl font-bold text-blue-600">MindsetMingle</span>
+          <Link href="/" className="flex items-center space-xl-2">
+            <Image 
+              src="/images/logo/mindset-mingle.webp" 
+              alt="MindsetMingle" 
+              width={150} 
+              height={150}
+              className={`transition-all duration-1000 ${
+                hasAnimated 
+                  ? 'animate-pulse scale-110' 
+                  : ''
+              }`}
+            />
+            {/* <span className="text-2xl font-bold text-blue-600">MindsetMingle</span> */}
           </Link>
 
           {/* Desktop Navigation */}

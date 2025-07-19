@@ -1,11 +1,30 @@
 'use client';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
 
+// Simple hover effects CSS
+const animations = `
+  .card-hover {
+    transition: all 0.3s ease;
+  }
+  
+  .card-hover:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+  }
+  
+  .button-hover {
+    transition: all 0.2s ease;
+  }
+  
+  .button-hover:hover {
+    transform: scale(1.05);
+  }
+`;
+
 const dummyExperiences = [
-  // Updated with original images
   {
     id: 'exp1',
     title: 'Bali Cooking Class',
@@ -46,10 +65,121 @@ const dummyExperiences = [
     isFeatured: false,
     media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
   },
+  {
+    id: 'exp5',
+    title: 'Moroccan Desert Trek',
+    description: 'Experience the magic of the Sahara Desert with camel rides and camping.',
+    locationName: 'Marrakech, Morocco',
+    price: 200,
+    duration: '2 days',
+    isFeatured: true,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
+  {
+    id: 'exp6',
+    title: 'Thai Massage Workshop',
+    description: 'Learn traditional Thai massage techniques from certified instructors.',
+    locationName: 'Bangkok, Thailand',
+    price: 95,
+    duration: '4 hours',
+    isFeatured: false,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
+  {
+    id: 'exp7',
+    title: 'Indian Yoga Retreat',
+    description: 'Deepen your yoga practice in the spiritual heart of India.',
+    locationName: 'Rishikesh, India',
+    price: 180,
+    duration: '3 days',
+    isFeatured: true,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
+  {
+    id: 'exp8',
+    title: 'Japanese Tea Ceremony',
+    description: 'Experience the traditional Japanese tea ceremony in Kyoto.',
+    locationName: 'Kyoto, Japan',
+    price: 65,
+    duration: '1.5 hours',
+    isFeatured: false,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
+  {
+    id: 'exp9',
+    title: 'Vietnamese Street Food Tour',
+    description: 'Explore Hanoi\'s vibrant street food scene with a local guide.',
+    locationName: 'Hanoi, Vietnam',
+    price: 45,
+    duration: '3 hours',
+    isFeatured: false,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
+  {
+    id: 'exp10',
+    title: 'Turkish Hammam Experience',
+    description: 'Relax in a traditional Turkish bath and spa treatment.',
+    locationName: 'Istanbul, Turkey',
+    price: 75,
+    duration: '2 hours',
+    isFeatured: false,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
+  {
+    id: 'exp11',
+    title: 'Peruvian Cooking Class',
+    description: 'Learn to cook authentic Peruvian dishes with local ingredients.',
+    locationName: 'Lima, Peru',
+    price: 110,
+    duration: '3.5 hours',
+    isFeatured: true,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
+  {
+    id: 'exp12',
+    title: 'Greek Island Sailing',
+    description: 'Sail around the beautiful Greek islands on a private yacht.',
+    locationName: 'Santorini, Greece',
+    price: 350,
+    duration: '1 day',
+    isFeatured: false,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
+  {
+    id: 'exp13',
+    title: 'Brazilian Capoeira Class',
+    description: 'Learn the art of Capoeira, a Brazilian martial art and dance.',
+    locationName: 'Rio de Janeiro, Brazil',
+    price: 60,
+    duration: '2 hours',
+    isFeatured: false,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
+  {
+    id: 'exp14',
+    title: 'Egyptian Pyramids Tour',
+    description: 'Explore the ancient pyramids and learn about Egyptian history.',
+    locationName: 'Cairo, Egypt',
+    price: 85,
+    duration: '4 hours',
+    isFeatured: false,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
+  {
+    id: 'exp15',
+    title: 'Australian Aboriginal Art Workshop',
+    description: 'Create traditional Aboriginal art with indigenous artists.',
+    locationName: 'Uluru, Australia',
+    price: 130,
+    duration: '3 hours',
+    isFeatured: true,
+    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
+  },
 ];
 
 export default function ExperienceCards({ experiences = dummyExperiences }) {
-  const [startIdx, setStartIdx] = useState(0);
+  const [scrollPosition, setScrollPosition] = useState(0);
+  const scrollContainerRef = React.useRef(null);
   const [favorites, setFavorites] = useState(
     experiences.reduce((acc, exp) => {
       acc[exp.id] = exp.isFavorite || false;
@@ -57,21 +187,23 @@ export default function ExperienceCards({ experiences = dummyExperiences }) {
     }, {})
   );
   const [activeCountry, setActiveCountry] = useState('All Countries');
-  const cardsToShow = 6;
+
 
   const countries = [
     'All Countries',
     ...new Set(experiences.map((exp) => exp.locationName.split(',').pop().trim())),
   ];
 
-  const handlePrev = () => {
-    setStartIdx((prev) => Math.max(prev - cardsToShow, 0));
+  const scrollLeft = () => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollBy({ left: -240, behavior: 'smooth' });
+    }
   };
 
-  const handleNext = () => {
-    setStartIdx((prev) =>
-      Math.min(prev + cardsToShow, Math.max(0, filteredExperiences.length - cardsToShow))
-    );
+  const scrollRight = () => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollBy({ left: 240, behavior: 'smooth' });
+    }
   };
 
   const toggleFavorite = (id) => {
@@ -100,16 +232,17 @@ export default function ExperienceCards({ experiences = dummyExperiences }) {
     : `Experiences in ${activeCountry}`;
 
   return (
-    <div className="relative w-full bg-white px-2 py-1 overflow-hidden">
-      <div className="flex space-x-2 overflow-x-auto mb-4 scrollbar-hide">
+    <div className="relative w-full bg-white px-3 sm:px-4 md:px-6 py-1 overflow-hidden">
+      <style dangerouslySetInnerHTML={{ __html: animations }} />
+      
+      <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
         {countries.map((country) => (
           <button
             key={country}
             onClick={() => {
               setActiveCountry(country);
-              setStartIdx(0);
             }}
-            className={`px-3 py-1 rounded-full text-xs whitespace-nowrap ${
+            className={`px-2 sm:px-3 py-1 rounded-full text-xs whitespace-nowrap button-hover ${
               activeCountry === country
                 ? 'bg-black text-white'
                 : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
@@ -121,26 +254,31 @@ export default function ExperienceCards({ experiences = dummyExperiences }) {
       </div>
 
       {/* Heading for selected country */}
-      <h3 className="text-xl font-bold text-gray-800 mb-4">{headingText}</h3>
+      <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-3 sm:mb-4">
+        {headingText}
+      </h3>
 
+      {/* Single Line with Navigation */}
       <div className="relative">
         {/* Left Navigation Button */}
         <button
-          onClick={handlePrev}
-          disabled={startIdx === 0}
-          className="absolute left-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 disabled:opacity-50 z-10"
+          onClick={scrollLeft}
+          className="absolute left-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 z-10 button-hover"
           aria-label="Previous"
-          style={{ marginLeft: '-24px' }}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+          <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
           </svg>
         </button>
 
-        <div className="flex gap-4 pb-2 mx-8 scrollbar-hide">
-          {filteredExperiences.slice(startIdx, startIdx + cardsToShow).map((exp) => (
+        <div 
+          ref={scrollContainerRef}
+          className="flex gap-3 sm:gap-4 pb-2 mx-6 sm:mx-8 overflow-x-auto scrollbar-hide"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        >
+          {filteredExperiences.map((exp) => (
             <Link key={exp.id} href={`/experiences/1`} passHref legacyBehavior>
-              <a className="min-w-[220px] max-w-[240px] bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow relative block">
+              <a className="flex-shrink-0 bg-white rounded-lg shadow-md overflow-hidden card-hover relative block w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px]">
                 <div className="relative h-32">
                   <Image
                     src={exp.media && exp.media[0]?.url}
@@ -155,7 +293,7 @@ export default function ExperienceCards({ experiences = dummyExperiences }) {
                   )}
                   <button
                     onClick={e => { e.preventDefault(); toggleFavorite(exp.id); }}
-                    className="absolute top-2 right-2 bg-white/80 rounded-full p-1 hover:bg-white shadow"
+                    className="absolute top-2 right-2 bg-white/80 rounded-full p-1 hover:bg-white shadow button-hover"
                     aria-label="Favorite"
                   >
                     <Heart
@@ -166,19 +304,19 @@ export default function ExperienceCards({ experiences = dummyExperiences }) {
                     />
                   </button>
                 </div>
-                <div className="p-3 flex flex-col gap-1">
-                  <h3 className="text-base font-semibold text-gray-900 mb-0.5 line-clamp-1">{exp.title}</h3>
+                <div className="p-2 sm:p-3 flex flex-col gap-1">
+                  <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-0.5 line-clamp-1">{exp.title}</h3>
                   <p className="text-gray-600 text-xs mb-1 line-clamp-2">{exp.description}</p>
-                  <div className="flex items-center gap-1 text-[11px] text-gray-500 mb-1">
-                    <span className="bg-gray-100 px-1.5 py-0.5 rounded-full">
+                  <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-gray-500 mb-1">
+                    <span className="bg-gray-100 px-1 sm:px-1.5 py-0.5 rounded-full">
                       {exp.locationName || '-'}
                     </span>
-                    <span className="bg-gray-100 px-1.5 py-0.5 rounded-full">
+                    <span className="bg-gray-100 px-1 sm:px-1.5 py-0.5 rounded-full">
                       {exp.duration}
                     </span>
                   </div>
                   <div className="flex items-center justify-between mt-auto">
-                    <span className="text-[#327d81] font-semibold text-sm">${exp.price}</span>
+                    <span className="text-[#327d81] font-semibold text-xs sm:text-sm">${exp.price}</span>
                   </div>
                 </div>
               </a>
@@ -188,13 +326,12 @@ export default function ExperienceCards({ experiences = dummyExperiences }) {
 
         {/* Right Navigation Button */}
         <button
-          onClick={handleNext}
-          disabled={startIdx + cardsToShow >= filteredExperiences.length}
-          className="absolute right-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 disabled:opacity-50 z-10"
+          onClick={scrollRight}
+          className="absolute right-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 z-10 button-hover"
           aria-label="Next"
-          style={{ marginRight: '-24px' }}
+          style={{ marginRight: '-16px' }}
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+          <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
         </button>
