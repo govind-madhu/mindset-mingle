@@ -7,6 +7,8 @@ const nextConfig = {
       'media.istockphoto.com',
       'source.unsplash.com',
       'images.unsplash.com',
+      'www.creativetravelguide.com',
+      'via.placeholder.com',
     ],
     remotePatterns: [
       {

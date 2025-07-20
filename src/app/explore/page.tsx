@@ -1,6 +1,6 @@
 "use client"
 import Navigation from "@/components/Navigation";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 // Custom animations
 const animations = `
@@ -40,203 +40,92 @@ const tabs = [
   "Wellness",
 ];
 
-const events = [
-  {
-    id: 1,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["New", "Culture"],
-    title: "Authentic Sushi Making Class",
-    rating: 4.9,
-    reviews: 124,
-    price: "$120",
-    location: "Tokyo, Japan",
-    duration: "3 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 2,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Free", "Culture"],
-    title: "Street Art Walking Tour",
-    rating: 4.8,
-    reviews: 186,
-    price: "Free",
-    location: "Brooklyn, New York",
-    duration: "2 hours",
-    cta: "Join Event",
-  },
-  {
-    id: 3,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Adventure", "Wellness"],
-    title: "Mountain Yoga Retreat",
-    rating: 4.7,
-    reviews: 89,
-    price: "$85",
-    location: "Swiss Alps, Switzerland",
-    duration: "2 days",
-    cta: "Book Experience",
-  },
-  {
-    id: 4,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Culinary", "Cultural"],
-    title: "Moroccan Cooking Workshop",
-    rating: 4.9,
-    reviews: 156,
-    price: "$95",
-    location: "Marrakech, Morocco",
-    duration: "4 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 5,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Art", "Cultural"],
-    title: "Florence Art Studio",
-    rating: 4.6,
-    reviews: 203,
-    price: "$75",
-    location: "Florence, Italy",
-    duration: "3 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 6,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Adventure", "Events"],
-    title: "Desert Safari Experience",
-    rating: 4.8,
-    reviews: 167,
-    price: "$140",
-    location: "Dubai, UAE",
-    duration: "6 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 7,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Wellness", "Cultural"],
-    title: "Thai Massage Workshop",
-    rating: 4.7,
-    reviews: 134,
-    price: "$65",
-    location: "Bangkok, Thailand",
-    duration: "2.5 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 8,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Culinary", "Events"],
-    title: "Wine Tasting Tour",
-    rating: 4.9,
-    reviews: 98,
-    price: "$110",
-    location: "Bordeaux, France",
-    duration: "4 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 9,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Adventure", "Cultural"],
-    title: "Machu Picchu Trek",
-    rating: 4.8,
-    reviews: 245,
-    price: "$200",
-    location: "Cusco, Peru",
-    duration: "2 days",
-    cta: "Book Experience",
-  },
-  {
-    id: 10,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Art", "Wellness"],
-    title: "Pottery Making Class",
-    rating: 4.6,
-    reviews: 112,
-    price: "$55",
-    location: "Kyoto, Japan",
-    duration: "2 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 11,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Cultural", "Events"],
-    title: "Traditional Dance Workshop",
-    rating: 4.7,
-    reviews: 178,
-    price: "$45",
-    location: "Bali, Indonesia",
-    duration: "3 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 12,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Adventure", "Wellness"],
-    title: "Rock Climbing Adventure",
-    rating: 4.8,
-    reviews: 156,
-    price: "$90",
-    location: "Yosemite, USA",
-    duration: "5 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 13,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Culinary", "Cultural"],
-    title: "Indian Spice Workshop",
-    rating: 4.9,
-    reviews: 189,
-    price: "$70",
-    location: "Mumbai, India",
-    duration: "3.5 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 14,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Art", "Cultural"],
-    title: "Calligraphy Masterclass",
-    rating: 4.7,
-    reviews: 145,
-    price: "$60",
-    location: "Seoul, South Korea",
-    duration: "2.5 hours",
-    cta: "Book Experience",
-  },
-  {
-    id: 15,
-    image: "https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fwww.candorblog.com%2Fwp-content%2Fuploads%2F2017%2F05%2Ftravel-022.jpg&f=1&nofb=1&ipt=f482f76b8d2975048b3489dd0b9ce23db8fc428c379fd2b3280fdeefc222484e",
-    badges: ["Wellness", "Events"],
-    title: "Meditation Retreat",
-    rating: 4.8,
-    reviews: 223,
-    price: "$120",
-    location: "Rishikesh, India",
-    duration: "1 day",
-    cta: "Book Experience",
-  },
-];
+
 
 export default function HomeExplorePage() {
   const [activeTab, setActiveTab] = useState("All");
+  const [experiences, setExperiences] = useState<any[]>([]);
+  const [events, setEvents] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const filteredEvents =
-    activeTab === "All"
-      ? events
-      : events.filter((e) => e.badges.includes(activeTab));
+  // Fetch data from API
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        
+        // Fetch experiences
+        const experiencesResponse = await fetch('/api/experiences?page=1&limit=20');
+        const experiencesData = await experiencesResponse.json();
+        
+        // Fetch events
+        const eventsResponse = await fetch('/api/events/upcoming?page=1&limit=20');
+        const eventsData = await eventsResponse.json();
+        
+        setExperiences(experiencesData.experiences || []);
+        setEvents(eventsData.events || eventsData || []);
+      } catch (err: any) {
+        setError(err?.message || 'Failed to fetch data');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  // Combine and filter data based on active tab
+  const allItems = React.useMemo(() => {
+    const combined = [
+      ...experiences.map(exp => ({
+        ...exp,
+        type: 'experience',
+        badges: [exp.category, exp.isFeatured ? 'Featured' : null].filter(Boolean),
+        cta: 'Book Experience',
+        rating: exp.avgRating || 0,
+        reviews: exp.reviewCount || 0,
+        price: exp.price === 0 ? 'Free' : `$${exp.price}`,
+        location: exp.locationName || `${exp.location?.name}, ${exp.country?.name}`,
+        duration: exp.duration,
+        image: exp.imageUrl
+      })),
+      ...events.map(event => ({
+        ...event,
+        type: 'event',
+        badges: [event.type, event.status === 'ACTIVE' ? 'Active' : null].filter(Boolean),
+        cta: 'Join Event',
+        rating: 4.5, // Default rating for events
+        reviews: 0, // Default reviews for events
+        price: event.price === 0 ? 'Free' : `$${event.price}`,
+        location: event.location?.name || 'Location TBD',
+        duration: '2-3 hours', // Default duration for events
+        image: event.imageUrl
+      }))
+    ];
+    
+    return combined;
+  }, [experiences, events]);
+
+  const filteredItems = React.useMemo(() => {
+    if (activeTab === "All") return allItems;
+    if (activeTab === "Experiences") return allItems.filter(item => item.type === 'experience');
+    if (activeTab === "Events") return allItems.filter(item => item.type === 'event');
+    
+    // Filter by category for other tabs
+    return allItems.filter(item => 
+      item.badges.some((badge: string) => 
+        badge && badge.toLowerCase().includes(activeTab.toLowerCase())
+      )
+    );
+  }, [allItems, activeTab]);
 
   return (
     <div style={{ height: "100vh" }}>
       <style dangerouslySetInnerHTML={{ __html: animations }} />
-      <div><Navigation />
+      <div className="relative z-50"><Navigation />
       </div>
-      <div className="px-2 py-10 sm:px-3 sm:px-3 sm:py-6 max-w-7xl mx-auto" style={{ paddingTop: "5%" }}>
+      <div className="px-2 py-4 sm:px-3 sm:py-6 max-w-7xl mx-auto pt-30 relative z-10">
 
         {/* Title */}
         <h2 className="text-4xl font-bold text-center my-3 sm:my-5 animate-fade-in">
@@ -286,57 +175,98 @@ export default function HomeExplorePage() {
         </div>
 
 
-        {/* Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 px-2">
-          {filteredEvents.map((event) => (
-            <div
-              key={event.id}
-              className="border rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 transform hover:scale-105 animate-fade-in"
-            >
-              {/* Image */}
-              <div className="relative">
-                <img
-                  src={event.image}
-                  alt={event.title}
-                  className="w-full h-36 sm:h-40 object-cover"
-                />
-                <div className="absolute top-1.5 left-1.5 flex flex-wrap gap-1">
-                  {event.badges.map((badge) => (
-                    <span
-                      key={badge}
-                      className="bg-white text-gray-800 text-[10px] sm:text-xs font-medium px-1.5 py-0.5 rounded-full shadow"
-                    >
-                      {badge}
-                    </span>
-                  ))}
+        {/* Loading State */}
+        {loading && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 px-2">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div key={index} className="border rounded-lg overflow-hidden shadow-sm animate-pulse">
+                <div className="h-36 sm:h-40 bg-gray-200"></div>
+                <div className="p-2.5 sm:p-3 space-y-2">
+                  <div className="h-4 bg-gray-200 rounded"></div>
+                  <div className="h-3 bg-gray-200 rounded w-3/4"></div>
+                  <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+                  <div className="h-8 bg-gray-200 rounded"></div>
                 </div>
-                <span className="absolute top-1.5 right-1.5 bg-teal-500 text-white text-xs px-2 py-0.5 rounded">
-                  {event.price}
-                </span>
               </div>
+            ))}
+          </div>
+        )}
 
-              {/* Details */}
-              <div className="p-2.5 sm:p-3">
-                <h3 className="text-sm sm:text-base font-semibold mb-1">
-                  {event.title}
-                </h3>
-                <p className="text-xs text-gray-500 mb-0.5">
-                  ⭐ {event.rating} ({event.reviews})
-                </p>
-                <p className="text-xs text-gray-500 mb-0.5">
-                  {event.location}
-                </p>
-                <p className="text-xs text-gray-500 mb-2">
-                  {event.duration}
-                </p>
+        {/* Error State */}
+        {error && (
+          <div className="text-center py-12">
+            <p className="text-gray-600 mb-4">{error}</p>
+            <button 
+              onClick={() => window.location.reload()} 
+              className="bg-teal-500 text-white px-6 py-2 rounded-lg hover:bg-teal-600 transition-colors"
+            >
+              Try Again
+            </button>
+          </div>
+        )}
 
-                <button className="w-full bg-teal-500 text-white text-xs py-1.5 rounded hover:bg-teal-600">
-                  {event.cta}
-                </button>
+        {/* Grid */}
+        {!loading && !error && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 px-2">
+            {filteredItems.length === 0 ? (
+              <div className="col-span-full text-center py-12 text-gray-500">
+                No items found for this category.
               </div>
-            </div>
-          ))}
-        </div>
+            ) : (
+              filteredItems.map((item: any) => (
+                <div
+                  key={item.id}
+                  className="border rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-all duration-300 transform hover:scale-105 animate-fade-in"
+                >
+                  {/* Image */}
+                  <div className="relative">
+                    <img
+                      src={item.image || "https://via.placeholder.com/300x200"}
+                      alt={item.title}
+                      className="w-full h-36 sm:h-40 object-cover"
+                      onError={(e) => {
+                        e.currentTarget.src = "https://via.placeholder.com/300x200";
+                      }}
+                    />
+                    <div className="absolute top-1.5 left-1.5 flex flex-wrap gap-1">
+                      {item.badges.map((badge: string) => (
+                        <span
+                          key={badge}
+                          className="bg-white text-gray-800 text-[10px] sm:text-xs font-medium px-1.5 py-0.5 rounded-full shadow"
+                        >
+                          {badge}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="absolute top-1.5 right-1.5 bg-teal-500 text-white text-xs px-2 py-0.5 rounded">
+                      {item.price}
+                    </span>
+                  </div>
+
+                  {/* Details */}
+                  <div className="p-2.5 sm:p-3">
+                    <h3 className="text-sm sm:text-base font-semibold mb-1">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs text-gray-500 mb-0.5">
+                      ⭐ {item.rating} ({item.reviews})
+                    </p>
+                    <p className="text-xs text-gray-500 mb-0.5">
+                      {item.location}
+                    </p>
+                    <p className="text-xs text-gray-500 mb-2">
+                      {item.duration}
+                    </p>
+
+                    <button className="w-full bg-teal-500 text-white text-xs py-1.5 rounded hover:bg-teal-600">
+                      {item.cta}
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

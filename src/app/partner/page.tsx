@@ -375,11 +375,11 @@ export default function PartnerPage() {
     }
   };
 
- return (
-    <div className="min-h-screen bg-gray-50">
-      <Navigation />
-      {/* Hero + Benefits Sections ... */}
-      <main className="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8 mt-20">
+  return (
+    <div>
+    <Navigation/>
+    <div className="min-h-screen bg-gray-50 pt-20">
+      <main className="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8 pb-20">
         <div className="max-w-3xl mx-auto">
           <form onSubmit={handleSubmit} className="bg-white shadow-xl rounded-lg p-8 md:p-10">
             {renderStep()}
@@ -425,5 +425,6 @@ export default function PartnerPage() {
       </main>
       <Footer />
     </div>
- )
-} 
+    </div>
+  );
+}

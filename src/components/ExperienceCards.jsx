@@ -24,175 +24,73 @@ const animations = `
   }
 `;
 
-const dummyExperiences = [
-  {
-    id: 'exp1',
-    title: 'Bali Cooking Class',
-    description: 'Learn to cook authentic Balinese cuisine with a local chef.',
-    locationName: 'Ubud, Bali',
-    price: 120,
-    duration: '3 hours',
-    isFeatured: true,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp2',
-    title: 'Paris Photography Walk',
-    description: 'Capture the beauty of Paris on this guided photography tour.',
-    locationName: 'Paris, France',
-    price: 80,
-    duration: '2 hours',
-    isFeatured: false,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp3',
-    title: 'Tokyo Sushi Making Experience',
-    description: 'Master sushi making with a professional Tokyo chef.',
-    locationName: 'Shinjuku, Tokyo',
-    price: 150,
-    duration: '2.5 hours',
-    isFeatured: true,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp4',
-    title: 'Safari Adventure in Kenya',
-    description: 'Explore the wild savannahs of Kenya on a guided safari tour.',
-    locationName: 'Maasai Mara, Kenya',
-    price: 500,
-    duration: '5 days',
-    isFeatured: false,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp5',
-    title: 'Moroccan Desert Trek',
-    description: 'Experience the magic of the Sahara Desert with camel rides and camping.',
-    locationName: 'Marrakech, Morocco',
-    price: 200,
-    duration: '2 days',
-    isFeatured: true,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp6',
-    title: 'Thai Massage Workshop',
-    description: 'Learn traditional Thai massage techniques from certified instructors.',
-    locationName: 'Bangkok, Thailand',
-    price: 95,
-    duration: '4 hours',
-    isFeatured: false,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp7',
-    title: 'Indian Yoga Retreat',
-    description: 'Deepen your yoga practice in the spiritual heart of India.',
-    locationName: 'Rishikesh, India',
-    price: 180,
-    duration: '3 days',
-    isFeatured: true,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp8',
-    title: 'Japanese Tea Ceremony',
-    description: 'Experience the traditional Japanese tea ceremony in Kyoto.',
-    locationName: 'Kyoto, Japan',
-    price: 65,
-    duration: '1.5 hours',
-    isFeatured: false,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp9',
-    title: 'Vietnamese Street Food Tour',
-    description: 'Explore Hanoi\'s vibrant street food scene with a local guide.',
-    locationName: 'Hanoi, Vietnam',
-    price: 45,
-    duration: '3 hours',
-    isFeatured: false,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp10',
-    title: 'Turkish Hammam Experience',
-    description: 'Relax in a traditional Turkish bath and spa treatment.',
-    locationName: 'Istanbul, Turkey',
-    price: 75,
-    duration: '2 hours',
-    isFeatured: false,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp11',
-    title: 'Peruvian Cooking Class',
-    description: 'Learn to cook authentic Peruvian dishes with local ingredients.',
-    locationName: 'Lima, Peru',
-    price: 110,
-    duration: '3.5 hours',
-    isFeatured: true,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp12',
-    title: 'Greek Island Sailing',
-    description: 'Sail around the beautiful Greek islands on a private yacht.',
-    locationName: 'Santorini, Greece',
-    price: 350,
-    duration: '1 day',
-    isFeatured: false,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp13',
-    title: 'Brazilian Capoeira Class',
-    description: 'Learn the art of Capoeira, a Brazilian martial art and dance.',
-    locationName: 'Rio de Janeiro, Brazil',
-    price: 60,
-    duration: '2 hours',
-    isFeatured: false,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp14',
-    title: 'Egyptian Pyramids Tour',
-    description: 'Explore the ancient pyramids and learn about Egyptian history.',
-    locationName: 'Cairo, Egypt',
-    price: 85,
-    duration: '4 hours',
-    isFeatured: false,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-  {
-    id: 'exp15',
-    title: 'Australian Aboriginal Art Workshop',
-    description: 'Create traditional Aboriginal art with indigenous artists.',
-    locationName: 'Uluru, Australia',
-    price: 130,
-    duration: '3 hours',
-    isFeatured: true,
-    media: [{ url: 'https://media.istockphoto.com/id/1473868732/photo/girl-friends-sitting-on-a-clifftop-viewpoint-and-admiring-view-of-majestic-flying-hot-air.jpg?s=612x612&w=0&k=20&c=2lPLwKH8se_8CEICqUHzwAm_LhXc7ypj7qfEGUyGlZc=' }],
-  },
-];
-
-export default function ExperienceCards({ experiences = dummyExperiences }) {
+export default function ExperienceCards() {
+  const [experiences, setExperiences] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [scrollPosition, setScrollPosition] = useState(0);
   const scrollContainerRef = React.useRef(null);
-  const [favorites, setFavorites] = useState(
-    experiences.reduce((acc, exp) => {
-      acc[exp.id] = exp.isFavorite || false;
-      return acc;
-    }, {})
-  );
+  const [favorites, setFavorites] = useState({});
   const [activeCountry, setActiveCountry] = useState('All Countries');
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
 
+  // Fetch experiences from API
+  useEffect(() => {
+    const fetchExperiences = async () => {
+      try {
+        setLoading(true);
+        const countryParam = activeCountry === 'All Countries' ? '' : activeCountry;
+        const response = await fetch(`/api/experiences?page=1&limit=12&country=${countryParam}`);
+        
+        if (!response.ok) {
+          throw new Error('Failed to fetch experiences');
+        }
+        
+        const data = await response.json();
+        console.log('API Response:', data);
+        setExperiences(data.experiences || data);
+        setHasMore(data.hasMore !== undefined ? data.hasMore : (data.experiences || data).length === 12);
+        setPage(1);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
 
-  const countries = [
-    'All Countries',
-    ...new Set(experiences.map((exp) => exp.locationName.split(',').pop().trim())),
-  ];
+    fetchExperiences();
+  }, [activeCountry]);
+
+  // Load more experiences
+  const loadMoreExperiences = async () => {
+    if (loadingMore || !hasMore) return;
+    
+    try {
+      setLoadingMore(true);
+      const nextPage = page + 1;
+      const countryParam = activeCountry === 'All Countries' ? '' : activeCountry;
+      const response = await fetch(`/api/experiences?page=${nextPage}&limit=12&country=${countryParam}`);
+      
+      if (response.ok) {
+        const data = await response.json();
+        const newExperiences = data.experiences || data;
+        
+        if (newExperiences.length > 0) {
+          setExperiences(prev => [...prev, ...newExperiences]);
+          setPage(nextPage);
+          setHasMore(data.hasMore !== undefined ? data.hasMore : newExperiences.length === 12);
+        } else {
+          setHasMore(false);
+        }
+      }
+    } catch (error) {
+      console.error('Error loading more experiences:', error);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const scrollLeft = () => {
     if (scrollContainerRef.current) {
@@ -200,9 +98,17 @@ export default function ExperienceCards({ experiences = dummyExperiences }) {
     }
   };
 
-  const scrollRight = () => {
+  const scrollRight = async () => {
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollBy({ left: 240, behavior: 'smooth' });
+      
+      // Check if we need to load more experiences
+      const { scrollLeft, scrollWidth, clientWidth } = scrollContainerRef.current;
+      const isNearEnd = scrollLeft + clientWidth >= scrollWidth - 100;
+      
+      if (isNearEnd && hasMore && !loadingMore) {
+        await loadMoreExperiences();
+      }
     }
   };
 
@@ -213,40 +119,104 @@ export default function ExperienceCards({ experiences = dummyExperiences }) {
     }));
   };
 
-  const sortedExperiences = [...experiences].sort((a, b) => {
-    if (a.isFeatured && !b.isFeatured) return -1;
-    if (!a.isFeatured && b.isFeatured) return 1;
-    return a.price - b.price;
-  });
+  // Get unique countries from experiences
+  const countries = React.useMemo(() => {
+    const countrySet = new Set();
+    countrySet.add('All Countries');
+    
+    experiences.forEach(exp => {
+      if (exp.country?.name) {
+        countrySet.add(exp.country.name);
+      }
+    });
+    
+    return Array.from(countrySet);
+  }, [experiences]);
 
-  const filteredExperiences =
-    activeCountry === 'All Countries'
-      ? sortedExperiences
-      : sortedExperiences.filter((exp) =>
-          exp.locationName.includes(activeCountry)
-        );
+  // Sort experiences: featured first, then by price
+  const sortedExperiences = React.useMemo(() => {
+    return [...experiences].sort((a, b) => {
+      if (a.isFeatured && !b.isFeatured) return -1;
+      if (!a.isFeatured && b.isFeatured) return 1;
+      return a.price - b.price;
+    });
+  }, [experiences]);
 
   // Determine heading text
   const headingText = activeCountry === 'All Countries'
-    ? 'All Experiences'
-    : `Experiences in ${activeCountry}`;
+    ? `All Experiences (${experiences.length})`
+    : `Experiences in ${activeCountry} (${experiences.length})`;
+
+  // Loading skeleton
+  if (loading) {
+    return (
+      <div className="relative w-full bg-white px-3 sm:px-4 md:px-6 py-1 overflow-hidden">
+        <style dangerouslySetInnerHTML={{ __html: animations }} />
+        
+        {/* Loading skeleton for country tabs */}
+        <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="h-6 bg-gray-200 rounded-full w-20 animate-pulse"></div>
+          ))}
+        </div>
+
+        <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-3 sm:mb-4">
+          Loading experiences...
+        </h3>
+
+        <div className="relative">
+          <div className="flex gap-3 sm:gap-4 pb-2 mx-6 sm:mx-8 overflow-x-auto scrollbar-hide">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex-shrink-0 bg-white rounded-lg shadow-md overflow-hidden w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px]">
+                <div className="h-32 bg-gray-200 animate-pulse"></div>
+                <div className="p-3 space-y-2">
+                  <div className="h-4 bg-gray-200 rounded animate-pulse"></div>
+                  <div className="h-3 bg-gray-200 rounded animate-pulse w-3/4"></div>
+                  <div className="h-3 bg-gray-200 rounded animate-pulse w-1/2"></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="relative w-full bg-white px-3 sm:px-4 md:px-6 py-1 overflow-hidden">
+        <div className="text-center py-12">
+          <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-4">Failed to Load Experiences</h3>
+          <p className="text-gray-600 mb-6">{error}</p>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="bg-teal-500 text-white px-6 py-2 rounded-lg hover:bg-teal-600 transition-colors"
+          >
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative w-full bg-white px-3 sm:px-4 md:px-6 py-1 overflow-hidden">
       <style dangerouslySetInnerHTML={{ __html: animations }} />
       
       <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
-        {countries.map((country) => (
+        {countries.map((country, index) => (
           <button
             key={country}
             onClick={() => {
               setActiveCountry(country);
             }}
-            className={`px-2 sm:px-3 py-1 rounded-full text-xs whitespace-nowrap button-hover ${
+            className={`px-2.5 py-1 rounded-full text-xs sm:text-sm font-medium transition-all duration-300 transform hover:scale-105 whitespace-nowrap ${
               activeCountry === country
-                ? 'bg-black text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                ? 'bg-teal-500 text-white shadow-lg'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
+            style={{ animationDelay: `${index * 100}ms` }}
           >
             {country}
           </button>
@@ -275,53 +245,89 @@ export default function ExperienceCards({ experiences = dummyExperiences }) {
           ref={scrollContainerRef}
           className="flex gap-3 sm:gap-4 pb-2 mx-6 sm:mx-8 overflow-x-auto scrollbar-hide"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+          onScroll={(e) => {
+            const { scrollLeft, scrollWidth, clientWidth } = e.target;
+            const isNearEnd = scrollLeft + clientWidth >= scrollWidth - 100;
+            
+            if (isNearEnd && hasMore && !loadingMore) {
+              loadMoreExperiences();
+            }
+          }}
         >
-          {filteredExperiences.map((exp) => (
-            <Link key={exp.id} href={`/experiences/1`} passHref legacyBehavior>
-              <a className="flex-shrink-0 bg-white rounded-lg shadow-md overflow-hidden card-hover relative block w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px]">
-                <div className="relative h-32">
-                  <Image
-                    src={exp.media && exp.media[0]?.url}
-                    alt={exp.title}
-                    fill
-                    className="object-cover"
-                  />
-                  {exp.isFeatured && (
-                    <span className="absolute top-2 left-2 bg-yellow-400 text-black text-xs font-semibold px-2 py-0.5 rounded">
-                      Popular
-                    </span>
-                  )}
-                  <button
-                    onClick={e => { e.preventDefault(); toggleFavorite(exp.id); }}
-                    className="absolute top-2 right-2 bg-white/80 rounded-full p-1 hover:bg-white shadow button-hover"
-                    aria-label="Favorite"
-                  >
-                    <Heart
-                      size={18}
-                      fill={favorites[exp.id] ? '#e53e3e' : 'none'}
-                      color="#e53e3e"
-                      strokeWidth={2}
-                    />
-                  </button>
-                </div>
-                <div className="p-2 sm:p-3 flex flex-col gap-1">
-                  <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-0.5 line-clamp-1">{exp.title}</h3>
-                  <p className="text-gray-600 text-xs mb-1 line-clamp-2">{exp.description}</p>
-                  <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-gray-500 mb-1">
-                    <span className="bg-gray-100 px-1 sm:px-1.5 py-0.5 rounded-full">
-                      {exp.locationName || '-'}
-                    </span>
-                    <span className="bg-gray-100 px-1 sm:px-1.5 py-0.5 rounded-full">
-                      {exp.duration}
-                    </span>
+          {sortedExperiences.length === 0 ? (
+            <div className="flex-1 text-center py-8 text-gray-500">
+              No experiences found for this country.
+            </div>
+          ) : (
+            <>
+              {sortedExperiences.map((exp) => (
+                <Link key={exp.id} href={`/experiences/${exp.id}`} passHref legacyBehavior>
+                  <a className="flex-shrink-0 bg-white rounded-lg shadow-md overflow-hidden card-hover relative block w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px] hover:border-teal-200 border border-transparent">
+                    <div className="relative h-32">
+                      <Image
+                        src={exp.imageUrl || "https://via.placeholder.com/300x200"}
+                        alt={exp.title}
+                        fill
+                        className="object-cover"
+                      />
+                      {exp.isFeatured && (
+                        <span className="absolute top-2 left-2 bg-teal-500 text-white text-xs font-semibold px-2 py-0.5 rounded">
+                          Popular
+                        </span>
+                      )}
+                      <button
+                        onClick={e => { e.preventDefault(); toggleFavorite(exp.id); }}
+                        className="absolute top-2 right-2 bg-white/80 rounded-full p-1 hover:bg-white shadow button-hover"
+                        aria-label="Favorite"
+                      >
+                        <Heart
+                          size={18}
+                          fill={favorites[exp.id] ? '#e53e3e' : 'none'}
+                          color="#e53e3e"
+                          strokeWidth={2}
+                        />
+                      </button>
+                    </div>
+                    <div className="p-2 sm:p-3 flex flex-col gap-1">
+                      <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-0.5 line-clamp-1">{exp.title}</h3>
+                      <p className="text-gray-600 text-xs mb-1 line-clamp-2">{exp.description}</p>
+                      <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-gray-500 mb-1">
+                        <span className="bg-teal-50 text-teal-700 px-1 sm:px-1.5 py-0.5 rounded-full">
+                          {exp.locationName || '-'}
+                        </span>
+                        <span className="bg-teal-50 text-teal-700 px-1 sm:px-1.5 py-0.5 rounded-full">
+                          {exp.duration}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between mt-auto">
+                        <span className="text-teal-600 font-semibold text-xs sm:text-sm">${exp.price}</span>
+                        {exp.avgRating > 0 && (
+                          <div className="flex items-center gap-1">
+                            <span className="text-yellow-400 text-xs">★</span>
+                            <span className="text-xs text-gray-500">{exp.avgRating.toFixed(1)}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </a>
+                </Link>
+              ))}
+              
+              {/* Loading more indicator */}
+              {loadingMore && (
+                <div className="flex-shrink-0">
+                  <div className="bg-white rounded-lg shadow-md w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px] h-64 animate-pulse">
+                    <div className="h-32 bg-gray-200 rounded-t-lg"></div>
+                    <div className="p-3 space-y-2">
+                      <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                      <div className="h-3 bg-gray-200 rounded w-full"></div>
+                      <div className="h-3 bg-gray-200 rounded w-2/3"></div>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between mt-auto">
-                    <span className="text-[#327d81] font-semibold text-xs sm:text-sm">${exp.price}</span>
-                  </div>
                 </div>
-              </a>
-            </Link>
-          ))}
+              )}
+            </>
+          )}
         </div>
 
         {/* Right Navigation Button */}

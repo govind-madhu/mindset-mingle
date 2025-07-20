@@ -33,7 +33,7 @@ export async function GET() {
   orderBy: {
     dateTime: 'asc',
   },
-  take: 4,
+  take: 6,
 });
 
 
@@ -54,7 +54,7 @@ export async function GET() {
       },
       price: event.price,
       spotsLeft: event.maxParticipants - event.bookings.length,
-      // imageUrl: event.imageUrl,
+      imageUrl: event.imageUrl,
     }));
 
     return NextResponse.json(formattedEvents);
