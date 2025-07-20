@@ -1,11 +1,15 @@
 'use client';
-
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { countries } from '../data/countries';
 import Navigation from '../components/Navigation';
-
+import ExperienceCards from '../components/ExperienceCards';
+import EventsCards from '../components/EventsCards';
+import DiscoverPage from '../components/LandingPage';
+import HomePage from '../app/home/Home';
+// import HomeExplorePage from './explore/explorepage';
+import ExperienceDetailPage from './experiences/[id]/experienceDetailsPage';
+import EventDetailPage from './event/[id]/eventsDetailsPage';
 const Footer = () => {
   return (
     <footer className="bg-gray-900 text-white">
@@ -127,8 +131,29 @@ const HeroSection = () => (
     </div>
   </div>
 );
+function ChooseCountry() {
+  const [countries, setCountries] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-const ChooseCountry = () => {
+  useEffect(() => {
+    async function fetchCountries() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetch('/api/countries');
+        if (!res.ok) throw new Error('Failed to fetch countries');
+        const data = await res.json();
+        setCountries(data);
+      } catch (e: any) {
+        setError(e.message || 'Unknown error');
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchCountries();
+  }, []);
+
   return (
     <section className="py-20 bg-gray-50">
       <div className="container mx-auto px-4">
@@ -138,42 +163,66 @@ const ChooseCountry = () => {
             Select a destination to explore unique cultural experiences and local communities
           </p>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-          {countries.map((country) => (
-            <Link
-              key={country.id}
-              href={`/country/${country.id}`}
-              className="group relative overflow-hidden rounded-2xl shadow-lg aspect-[4/3]"
-        >
-          <Image
-                src={country.image}
-                alt={country.name}
-                fill
-                className="object-cover transition-transform duration-500 group-hover:scale-110"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-              <div className="absolute inset-0 p-8 flex flex-col justify-end">
-                <h3 className="text-3xl font-bold text-white mb-2">{country.name}</h3>
-                <p className="text-white/90 mb-4 line-clamp-2">{country.description}</p>
-                <div className="flex items-center text-white group-hover:translate-x-2 transition-transform">
-                  <span className="font-medium">Explore {country.name}</span>
-                  <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
-                  </svg>
+        {loading ? (
+          <div className="text-center py-12 text-gray-600">Loading...</div>
+        ) : error ? (
+          <div className="text-center py-12 text-red-500">{error}</div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+            {countries.map((country) => (
+              <Link
+                key={country.id}
+                href={`/country/${country.id}`}
+                className="group relative overflow-hidden rounded-2xl shadow-lg aspect-[4/3]"
+              >
+                <Image
+                  src={country.imageUrl || '/uploads/globe.svg'}
+                  alt={country.name}
+                  fill
+                  className="object-cover transition-transform duration-500 group-hover:scale-110"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+                <div className="absolute inset-0 p-8 flex flex-col justify-end">
+                  <h3 className="text-3xl font-bold text-white mb-2">{country.name}</h3>
+                  <p className="text-white/90 mb-4 line-clamp-2">{country.description}</p>
+                  <div className="flex items-center text-white group-hover:translate-x-2 transition-transform">
+                    <span className="font-medium">Explore {country.name}</span>
+                    <svg className="w-5 h-5 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
+                    </svg>
+                  </div>
                 </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
-};
+}
 
 function FeaturedExperiences() {
-  const allExperiences = countries.flatMap(country =>
-    country.locations.flatMap(location => location.experiences)
-  );
+  const [experiences, setExperiences] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    async function fetchExperiences() {
+      setLoading(true);
+      setError('');
+      try {
+        const res = await fetch('/api/experiences/featured');
+        if (!res.ok) throw new Error('Failed to fetch experiences');
+        const data = await res.json();
+        setExperiences(data);
+      } catch (e: any) {
+        setError(e.message || 'Unknown error');
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchExperiences();
+  }, []);
 
   return (
     <section className="py-16 bg-white">
@@ -182,41 +231,51 @@ function FeaturedExperiences() {
         <p className="text-gray-600 text-center mb-12 max-w-2xl mx-auto">
           Discover unique cultural experiences curated by local experts
         </p>
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
-          {allExperiences.map((experience, index) => (
-            <div key={index} className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-lg transition-shadow">
-              <div className="relative h-48">
-          <Image
-                  src={experience.image}
-                  alt={experience.title}
-                  fill
-                  className="object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
-                <div className="absolute bottom-4 left-4 right-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="px-3 py-1 bg-white/90 text-gray-900 rounded-full text-sm font-medium">
-                      {experience.location}
-                    </span>
-                    <span className="px-3 py-1 bg-white/90 text-gray-900 rounded-full text-sm font-medium">
-                      {experience.duration}
-                    </span>
+        {loading ? (
+          <div className="text-center py-12 text-gray-600">Loading...</div>
+        ) : error ? (
+          <div className="text-center py-12 text-red-500">{error}</div>
+        ) : (
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-6xl mx-auto">
+            {experiences.map((experience, index) => (
+              <div key={experience.id || index} className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-lg transition-shadow">
+                <div className="relative h-48">
+                  <Image
+                    src={
+                      experience.imageUrl
+                        || (experience.media && experience.media[0]?.url)
+                        || '/uploads/bali-cooking.jpg'
+                    }
+                    alt={experience.title}
+                    fill
+                    className="object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+                  <div className="absolute bottom-4 left-4 right-4">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="px-3 py-1 bg-white/90 text-gray-900 rounded-full text-sm font-medium">
+                        {experience.locationName || experience.location || '-'}
+                      </span>
+                      <span className="px-3 py-1 bg-white/90 text-gray-900 rounded-full text-sm font-medium">
+                        {experience.duration}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="p-6">
+                  <h3 className="text-xl font-semibold text-gray-900 mb-2">{experience.title}</h3>
+                  <p className="text-gray-600 mb-4 line-clamp-2">{experience.description}</p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-lg font-semibold text-[#327d81]">${experience.price}</span>
+                    <Link href={`/experience/${experience.id}`} className="text-[#327d81] hover:text-[#2a6a6d] font-medium">
+                      Learn More →
+                    </Link>
                   </div>
                 </div>
               </div>
-              <div className="p-6">
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">{experience.title}</h3>
-                <p className="text-gray-600 mb-4 line-clamp-2">{experience.description}</p>
-                <div className="flex items-center justify-between">
-                  <span className="text-lg font-semibold text-[#327d81]">${experience.price}</span>
-                  <Link href={`/experience/${experience.id}`} className="text-[#327d81] hover:text-[#2a6a6d] font-medium">
-                    Learn More →
-                  </Link>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -366,15 +425,23 @@ const BecomeHost = () => {
 
 export default function Home() {
   return (
-    <main className="min-h-screen">
-      <Navigation />
-      <HeroSection />
-      <QuickStats />
-      <ChooseCountry />
-      <FeaturedExperiences />
-      <UpcomingEvents />
-      <BecomeHost />
-      <Footer />
-    </main>
+<main className="min-h-screen" style={{ backgroundColor: 'white' }}>
+  <Navigation />
+    <HomePage />
+    {/* <HomeExplorePage/> */}
+    {/* <ExperienceDetailPage/> */}
+    {/* <EventDetailPage/> */}
+    {/* <DiscoverPage /> */}
+    {/* <HeroSection /> */}
+    {/* <EventsCards /> */}
+    {/* <QuickStats /> */}
+    {/* <ExperienceCards /> */}
+    {/* <ChooseCountry /> */}
+    {/* <FeaturedExperiences /> */}
+    {/* <UpcomingEvents /> */}
+    {/* <BecomeHost /> */}
+    <Footer />
+</main>
+
   );
 }

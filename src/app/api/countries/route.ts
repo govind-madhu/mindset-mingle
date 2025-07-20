@@ -13,6 +13,7 @@ export async function GET() {
         flagUrl: true,
         tagline: true,
         code: true, 
+        description: true,
         _count: {
           select: {
             experiences: true,
@@ -27,7 +28,6 @@ export async function GET() {
       take: 12,
     });
 
-
     const formattedCountries = countries.map(country => ({
       id: country.id,
       name: country.name,
@@ -35,6 +35,7 @@ export async function GET() {
       flagUrl: country.flagUrl,
       tagline: country.tagline,
       code: country.code, 
+      description: country.description,
       experienceCount: country._count.experiences,
     }));
 
