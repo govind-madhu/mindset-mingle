@@ -125,7 +125,7 @@ export default function HomeExplorePage() {
       <style dangerouslySetInnerHTML={{ __html: animations }} />
       <div className="relative z-50"><Navigation />
       </div>
-      <div className="px-2 py-4 sm:px-3 sm:py-6 max-w-7xl mx-auto pt-30 relative z-10">
+      <div className="px-2 py-4 sm:px-3 sm:py-25 max-w-7xl mx-auto pt-20 relative z-10">
 
         {/* Title */}
         <h2 className="text-4xl font-bold text-center my-3 sm:my-5 animate-fade-in">
