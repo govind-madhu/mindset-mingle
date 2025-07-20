@@ -35,7 +35,8 @@ const createUserSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(['ADMIN', 'CUSTOMER', 'HOST']),
+  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'CUSTOMER', 'HOST']),
+  phone: z.string().optional(),
 });
 
 export async function POST(request: Request) {
@@ -62,14 +63,16 @@ export async function POST(request: Request) {
         lastName: validatedData.name,
         email: validatedData.email,
         passwordHash: validatedData.password, // Note: In production, hash the password
+        phone: validatedData.phone,
         role: {
-          connect: { name: validatedData.role }, // ✅ use connect
+          connect: { name: validatedData.role },
         },
       },
       select: {
         id: true,
         firstName: true,
         email: true,
+        phone: true,
         role: true,
         createdAt: true,
       },
@@ -97,7 +100,7 @@ const updateUserSchema = z.object({
   firstName: z.string().min(2).optional(),
   lastName: z.string().min(2).optional(),
   email: z.string().email().optional(),
-  role: z.enum(['ADMIN', 'CUSTOMER', 'HOST']).optional(),
+  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'CUSTOMER', 'HOST']).optional(),
 });
 
 export async function PUT(
@@ -189,4 +192,4 @@ export async function DELETE(
       { status: 500 }
     );
   }
-} 
+}

@@ -76,3 +76,88 @@ export async function GET(
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
+
+export async function DELETE(
+  req: Request,
+  { params }: { params: { id: string } }
+) {
+  const { id } = params;
+
+  try {
+    // Delete associated media first
+    await prisma.media.deleteMany({
+      where: { locationId: id }
+    });
+
+    // Delete the location
+    await prisma.location.delete({
+      where: { id }
+    });
+
+    return NextResponse.json({ message: 'Location deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting location:', error);
+    return NextResponse.json({ error: 'Failed to delete location' }, { status: 500 });
+  }
+}
+
+export async function PUT(
+  req: Request,
+  { params }: { params: { id: string } }
+) {
+  const { id } = params;
+
+  try {
+    const body = await req.json();
+    const { name, description, countryId, imageUrl } = body;
+
+    if (!name || !countryId) {
+      return NextResponse.json({ error: 'Name and countryId are required' }, { status: 400 });
+    }
+
+    // Update location
+    const location = await prisma.location.update({
+      where: { id },
+      data: {
+        name,
+        description: description || '',
+        countryId,
+      },
+    });
+
+    // Update or create media record if imageUrl is provided
+    if (imageUrl) {
+      const existingMedia = await prisma.media.findFirst({
+        where: { locationId: id }
+      });
+
+      if (existingMedia) {
+        await prisma.media.update({
+          where: { id: existingMedia.id },
+          data: { url: imageUrl, type: 'IMAGE' },
+        });
+      } else {
+        await prisma.media.create({
+          data: {
+            url: imageUrl,
+            type: 'IMAGE',
+            locationId: id,
+          },
+        });
+      }
+    }
+
+    return NextResponse.json({ 
+      message: 'Location updated successfully', 
+      location: {
+        id: location.id,
+        name: location.name,
+        description: location.description,
+        countryId: location.countryId
+      }
+    });
+  } catch (error) {
+    console.error('Error updating location:', error);
+    return NextResponse.json({ error: 'Failed to update location' }, { status: 500 });
+  }
+}

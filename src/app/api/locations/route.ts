@@ -1,0 +1,195 @@
+import { NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+export async function GET() {
+  try {
+    const locations = await prisma.location.findMany({
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        countryId: true,
+        createdAt: true,
+        updatedAt: true,
+        country: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        experiences: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+        media: {
+          select: {
+            url: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+    // Format for frontend
+    const formatted = locations.map(loc => ({
+      id: loc.id,
+      name: loc.name,
+      description: loc.description,
+      image: loc.media?.[0]?.url || '', // Use first media url as image
+      countryId: loc.countryId,
+      countryName: loc.country?.name || '',
+      experiences: loc.experiences || [],
+      createdAt: loc.createdAt,
+      updatedAt: loc.updatedAt,
+    }));
+    return NextResponse.json(formatted);
+  } catch (error) {
+    console.error('Error fetching locations:', error);
+    return NextResponse.json({ error: 'Failed to fetch locations' }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { name, description, countryId, imageUrl } = body;
+
+    if (!name || !countryId) {
+      return NextResponse.json({ error: 'Name and countryId are required' }, { status: 400 });
+    }
+
+    // Get the first user with HOST role as locationHeadId (temporary solution)
+    const hostUser = await prisma.user.findFirst({
+      where: {
+        role: {
+          name: 'HOST'
+        }
+      }
+    });
+
+    if (!hostUser) {
+      return NextResponse.json({ error: 'No host user found for location head' }, { status: 400 });
+    }
+
+    // Create location
+    const location = await prisma.location.create({
+      data: {
+        name,
+        description: description || '',
+        countryId,
+        locationHeadId: hostUser.id,
+      },
+    });
+
+    // Create media record if imageUrl is provided
+    if (imageUrl) {
+      await prisma.media.create({
+        data: {
+          url: imageUrl,
+          type: 'IMAGE',
+          locationId: location.id,
+        },
+      });
+    }
+
+    return NextResponse.json({ 
+      message: 'Location created successfully', 
+      location: {
+        id: location.id,
+        name: location.name,
+        description: location.description,
+        countryId: location.countryId
+      }
+    });
+  } catch (error) {
+    console.error('Error creating location:', error);
+    return NextResponse.json({ error: 'Failed to create location' }, { status: 500 });
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    const body = await request.json();
+    const { id, name, description, countryId, imageUrl } = body;
+
+    if (!id || !name || !countryId) {
+      return NextResponse.json({ error: 'ID, name and countryId are required' }, { status: 400 });
+    }
+
+    // Update location
+    const location = await prisma.location.update({
+      where: { id },
+      data: {
+        name,
+        description: description || '',
+        countryId,
+      },
+    });
+
+    // Update or create media record if imageUrl is provided
+    if (imageUrl) {
+      const existingMedia = await prisma.media.findFirst({
+        where: { locationId: id }
+      });
+
+      if (existingMedia) {
+        await prisma.media.update({
+          where: { id: existingMedia.id },
+          data: { url: imageUrl, type: 'IMAGE' },
+        });
+      } else {
+        await prisma.media.create({
+          data: {
+            url: imageUrl,
+            type: 'IMAGE',
+            locationId: id,
+          },
+        });
+      }
+    }
+
+    return NextResponse.json({ 
+      message: 'Location updated successfully', 
+      location: {
+        id: location.id,
+        name: location.name,
+        description: location.description,
+        countryId: location.countryId
+      }
+    });
+  } catch (error) {
+    console.error('Error updating location:', error);
+    return NextResponse.json({ error: 'Failed to update location' }, { status: 500 });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const id = searchParams.get('id');
+
+    if (!id) {
+      return NextResponse.json({ error: 'Location ID is required' }, { status: 400 });
+    }
+
+    // Delete associated media first
+    await prisma.media.deleteMany({
+      where: { locationId: id }
+    });
+
+    // Delete the location
+    await prisma.location.delete({
+      where: { id }
+    });
+
+    return NextResponse.json({ message: 'Location deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting location:', error);
+    return NextResponse.json({ error: 'Failed to delete location' }, { status: 500 });
+  }
+}

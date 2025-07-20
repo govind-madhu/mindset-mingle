@@ -22,7 +22,7 @@ const userSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters').optional(),
-  role: z.enum(['ADMIN', 'CUSTOMER', 'HOST']),
+  role: z.enum(['ADMIN', 'CUSTOMER', 'HOST', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER']),
 });
 
 type UserFormData = z.infer<typeof userSchema>;
@@ -47,8 +47,8 @@ export default function UserModal({
       ? {
           name: initialData.name,
           email: initialData.email,
-          role: ['ADMIN', 'CUSTOMER', 'HOST'].includes(initialData.role)
-            ? initialData.role as 'ADMIN' | 'CUSTOMER' | 'HOST'
+          role: ['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'CUSTOMER', 'HOST'].includes(initialData.role)
+            ? initialData.role as 'ADMIN' | 'COUNTRY_HEAD' | 'SUBLOCATION_PARTNER' | 'CUSTOMER' | 'HOST'
             : 'CUSTOMER', // fallback or handle accordingly
         }
       : undefined,
@@ -157,9 +157,11 @@ export default function UserModal({
                 {...register('role')}
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
               >
-                <option value="CUSTOMER">Customer</option>
-                <option value="HOST">Host</option>
                 <option value="ADMIN">Admin</option>
+                <option value="COUNTRY_HEAD">Country Head</option>
+                <option value="SUBLOCATION_PARTNER">Location Head</option>
+                <option value="HOST">Host</option>
+                <option value="CUSTOMER">Customer</option>
               </select>
               {errors.role && (
                 <p className="mt-1 text-sm text-red-600">{errors.role.message}</p>

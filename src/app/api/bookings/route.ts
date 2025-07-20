@@ -29,7 +29,6 @@ export async function GET() {
           select: {
             id: true,
             title: true,
-            // imageUrl: true,
             price: true,
             location: {
               select: { name: true }
@@ -42,6 +41,21 @@ export async function GET() {
             reviews: {
               select: { rating: true }
             },
+          },
+        },
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
+        payment: {
+          select: {
+            id: true,
+            amount: true,
+            status: true,
           },
         },
       },

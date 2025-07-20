@@ -16,6 +16,7 @@ export default function BookingsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [bookings, setBookings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   type BookingStatus = "PENDING" | "CONFIRMED" | "CANCELLED" | "COMPLETED";
   type PaymentStatus = "pending" | "paid" | "refunded";
@@ -24,11 +25,23 @@ export default function BookingsPage() {
     const fetchBookings = async () => {
       const res = await fetch("/api/bookings");
       const data = await res.json();
+      console.log('🔍 Bookings data received:', data);
+      console.log('🔍 First booking experience:', data[0]?.experience);
       setBookings(data);
       setLoading(false);
     };
     fetchBookings();
   }, []);
+
+  // Auto-hide success messages after 3 seconds
+  useEffect(() => {
+    if (message?.type === 'success') {
+      const timer = setTimeout(() => {
+        setMessage(null);
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [message]);
 
   const filteredBookings = bookings.filter(
     (booking) =>
@@ -37,14 +50,77 @@ export default function BookingsPage() {
       (booking.user?.email ?? '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleStatusChange = async (bookingId: any, newStatus: any) => {
-    // TODO: Implement status update functionality
-    console.log("Update booking status:", bookingId, newStatus);
+  const handleStatusChange = async (bookingId: string, newStatus: string) => {
+    try {
+      const response = await fetch(`/api/admin/bookings/${bookingId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ status: newStatus.toUpperCase() }),
+      });
+
+      if (response.ok) {
+        // Update the local state
+        setBookings(prevBookings =>
+          prevBookings.map(booking =>
+            booking.id === bookingId
+              ? { ...booking, status: newStatus.toUpperCase() }
+              : booking
+          )
+        );
+        setMessage({ type: 'success', text: `Booking status updated to ${newStatus.toUpperCase()}` });
+      } else {
+        const error = await response.json();
+        setMessage({ type: 'error', text: `Failed to update status: ${error.error}` });
+      }
+    } catch (error) {
+      console.error('Error updating booking status:', error);
+      setMessage({ type: 'error', text: 'Failed to update booking status' });
+    }
   };
 
-  const handlePaymentStatusChange = async (bookingId: any, newStatus: any) => {
-    // TODO: Implement payment status update functionality
-    console.log("Update payment status:", bookingId, newStatus);
+  const handlePaymentStatusChange = async (bookingId: string, newStatus: string) => {
+    try {
+      // Find the booking to get the payment ID
+      const booking = bookings.find(b => b.id === bookingId);
+      if (!booking?.payment?.id) {
+        setMessage({ type: 'error', text: 'No payment found for this booking' });
+        return;
+      }
+
+      const response = await fetch(`/api/admin/payments/${booking.payment.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ status: newStatus }),
+      });
+
+      if (response.ok) {
+        // Update the local state
+        setBookings(prevBookings =>
+          prevBookings.map(booking =>
+            booking.id === bookingId
+              ? {
+                  ...booking,
+                  payment: {
+                    ...booking.payment,
+                    status: newStatus,
+                  },
+                }
+              : booking
+          )
+        );
+        setMessage({ type: 'success', text: `Payment status updated to ${newStatus}` });
+      } else {
+        const error = await response.json();
+        setMessage({ type: 'error', text: `Failed to update payment status: ${error.error}` });
+      }
+    } catch (error) {
+      console.error('Error updating payment status:', error);
+      setMessage({ type: 'error', text: 'Failed to update payment status' });
+    }
   };
 
   if (loading) return <div>Loading...</div>;
@@ -54,6 +130,23 @@ export default function BookingsPage() {
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-semibold text-gray-900">Bookings</h1>
       </div>
+      
+      {message && (
+        <div className={`p-4 rounded-md ${
+          message.type === 'success' 
+            ? 'bg-green-50 text-green-800 border border-green-200' 
+            : 'bg-red-50 text-red-800 border border-red-200'
+        }`}>
+          {message.text}
+          <button
+            onClick={() => setMessage(null)}
+            className="float-right text-gray-500 hover:text-gray-700"
+          >
+            ×
+          </button>
+        </div>
+      )}
+      
       <div className="relative">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
           <Search className="h-5 w-5 text-gray-400" />
@@ -101,8 +194,12 @@ export default function BookingsPage() {
                     <div className="h-10 w-10 flex-shrink-0">
                       <img
                         className="h-10 w-10 rounded-full object-cover"
-                        src={booking.experience?.imageUrl || "/images/experiences/placeholder.jpg"}
+                        src={booking.experience?.media?.[0]?.url || "/images/experiences/placeholder.jpg"}
                         alt={booking.experience?.title}
+                        onError={(e) => {
+                          console.log('❌ Image failed to load:', (e.target as HTMLImageElement).src);
+                          (e.target as HTMLImageElement).src = "/images/experiences/placeholder.jpg";
+                        }}
                       />
                     </div>
                     <div className="ml-4">
@@ -134,19 +231,22 @@ export default function BookingsPage() {
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <select
-                    value={booking.status?.toLowerCase()}
+                    value={booking.status}
                     onChange={(e) => handleStatusChange(booking.id, e.target.value)}
                     className={`text-sm rounded-full px-2 py-1 font-semibold ${
                       booking.status === "CONFIRMED"
                         ? "bg-green-100 text-green-800"
                         : booking.status === "CANCELLED"
                         ? "bg-red-100 text-red-800"
+                        : booking.status === "COMPLETED"
+                        ? "bg-blue-100 text-blue-800"
                         : "bg-yellow-100 text-yellow-800"
                     }`}
                   >
-                    <option value="pending">Pending</option>
-                    <option value="confirmed">Confirmed</option>
-                    <option value="cancelled">Cancelled</option>
+                    <option value="PENDING">Pending</option>
+                    <option value="CONFIRMED">Confirmed</option>
+                    <option value="COMPLETED">Completed</option>
+                    <option value="CANCELLED">Cancelled</option>
                   </select>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
@@ -156,6 +256,8 @@ export default function BookingsPage() {
                     className={`text-sm rounded-full px-2 py-1 font-semibold ${
                       booking.payment?.status === "paid"
                         ? "bg-green-100 text-green-800"
+                        : booking.payment?.status === "refunded"
+                        ? "bg-red-100 text-red-800"
                         : "bg-yellow-100 text-yellow-800"
                     }`}
                   >

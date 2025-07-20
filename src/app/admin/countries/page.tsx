@@ -19,9 +19,10 @@ export default function CountriesPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
-  const [formData, setFormData] = useState<{ name: string; imageUrl: string }>({
+  const [formData, setFormData] = useState<{ name: string; imageUrl: string; code: string }>({
     name: '',
-    imageUrl: ''
+    imageUrl: '',
+    code: ''
   });
   const [loading, setLoading] = useState(true);
 
@@ -49,30 +50,91 @@ export default function CountriesPage() {
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
-    setFormData({ name: '', imageUrl: '' });
+    setFormData({ name: '', imageUrl: '', code: '' });
   };
 
   const handleEdit = (country: Country) => {
     setSelectedCountry(country);
-    setFormData({ name: country.name, imageUrl: country.imageUrl || '' });
+    setFormData({
+      name: country.name,
+      imageUrl: country.imageUrl || '',
+      code: (country as any).code || '', // Fix: get code from country object
+    });
+    console.log('Edit country formData:', {
+      name: country.name,
+      imageUrl: country.imageUrl || '',
+      code: (country as any).code || '',
+    });
     setIsEditModalOpen(true);
   };
 
   const handleDelete = async (countryId: string) => {
     if (confirm('Are you sure you want to delete this country?')) {
-      // TODO: Implement delete functionality
-      console.log('Delete country:', countryId);
+      try {
+        const res = await fetch('/api/countries', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: countryId }),
+        });
+        if (!res.ok) {
+          const errorData = await res.json();
+          alert(errorData.error || 'Failed to delete country');
+        } else {
+          setCountries((prev) => prev.filter((c) => c.id !== countryId));
+        }
+      } catch (err) {
+        alert('Failed to delete country');
+      }
     }
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (isEditModalOpen && selectedCountry) {
-      // TODO: Implement update functionality
-      console.log('Update country:', selectedCountry.id, formData);
+      // Call the API to update a country
+      try {
+        const res = await fetch('/api/countries', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: selectedCountry.id,
+            name: formData.name,
+            imageUrl: formData.imageUrl,
+            code: formData.code,
+          }),
+        });
+        if (!res.ok) {
+          const errorData = await res.json();
+          alert(errorData.error || 'Failed to update country');
+        } else {
+          const updatedCountry = await res.json();
+          setCountries((prev) => prev.map((c) => c.id === updatedCountry.id ? { ...c, ...updatedCountry } : c));
+        }
+      } catch (err) {
+        alert('Failed to update country');
+      }
     } else {
-      // TODO: Implement create functionality
-      console.log('Create country:', formData);
+      // Call the API to create a country
+      try {
+        const res = await fetch('/api/countries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: formData.name,
+            imageUrl: formData.imageUrl,
+            code: formData.code,
+          }),
+        });
+        if (!res.ok) {
+          const errorData = await res.json();
+          alert(errorData.error || 'Failed to create country');
+        } else {
+          const newCountry = await res.json();
+          setCountries((prev) => [newCountry, ...prev]);
+        }
+      } catch (err) {
+        alert('Failed to create country');
+      }
     }
     setIsAddModalOpen(false);
     setIsEditModalOpen(false);
@@ -204,6 +266,17 @@ export default function CountriesPage() {
                     value={formData.imageUrl}
                     onChange={handleInputChange}
                     className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Country Code</label>
+                  <input
+                    type="text"
+                    name="code"
+                    value={formData.code}
+                    onChange={handleInputChange}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    required
                   />
                 </div>
               </div>

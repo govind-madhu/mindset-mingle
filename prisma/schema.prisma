@@ -47,13 +47,13 @@ model Country {
   code          String       @unique
   description   String?
   status        Status       @default(ACTIVE)
-  countryHeadId String
+  countryHeadId String?
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   flagUrl       String?
   imageUrl      String?
   tagline       String?
-  countryHead   User         @relation("CountryHeadAccess", fields: [countryHeadId], references: [id])
+  countryHead   User?         @relation("CountryHeadAccess", fields: [countryHeadId], references: [id])
   experiences   Experience[]
   locations     Location[]
   media         Media[]
@@ -102,9 +102,9 @@ model Experience {
   maxParticipants  Int
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
-  requirements     String[]
+  requirements     Json                     @default("[]")
   isFeatured       Boolean                  @default(false)
-  includes         String[]
+  includes         Json                     @default("[]")
   bookings         Booking[]
   country          Country                  @relation(fields: [countryId], references: [id])
   host             User                     @relation("ExperienceHost", fields: [hostId], references: [id])

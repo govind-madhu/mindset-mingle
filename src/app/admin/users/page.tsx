@@ -68,19 +68,72 @@ export default function UsersPage() {
 
   const handleDelete = async (userId: string) => {
     if (confirm('Are you sure you want to delete this user?')) {
-      // TODO: Implement delete functionality
-      console.log('Delete user:', userId);
+      try {
+        const res = await fetch(`/api/admin/users/${userId}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          const errorData = await res.json();
+          alert(errorData.error || 'Failed to delete user');
+        } else {
+          setUsers((prev) => prev.filter((u) => u.id !== userId));
+        }
+      } catch (err) {
+        alert('Failed to delete user');
+      }
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isEditModalOpen && selectedUser) {
-      // TODO: Implement update functionality
-      console.log('Update user:', selectedUser.id, formData);
+      // Call the API to update a user
+      try {
+        const res = await fetch(`/api/admin/users/${selectedUser.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            firstName: formData.firstName,
+            email: formData.email,
+            phone: formData.phone,
+            role: formData.role,
+          }),
+        });
+        if (!res.ok) {
+          const errorData = await res.json();
+          alert(errorData.error || 'Failed to update user');
+        } else {
+          const updatedUser = await res.json();
+          setUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? { ...u, ...updatedUser } : u)));
+        }
+      } catch (err) {
+        alert('Failed to update user');
+      }
     } else {
-      // TODO: Implement create functionality
-      console.log('Create user:', formData);
+      // Call the API to create a user
+      try {
+        const res = await fetch('/api/admin/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: formData.firstName,
+            email: formData.email,
+            password: formData.password,
+            role: formData.role,
+            phone: formData.phone,
+          }),
+        });
+        if (!res.ok) {
+          const errorData = await res.json();
+          alert(errorData.error || 'Failed to create user');
+        } else {
+          // Optionally, refresh the user list
+          const newUser = await res.json();
+          setUsers((prev) => [newUser, ...prev]);
+        }
+      } catch (err) {
+        alert('Failed to create user');
+      }
     }
     setIsAddModalOpen(false);
     setIsEditModalOpen(false);
@@ -232,6 +285,8 @@ export default function UsersPage() {
                     required
                   >
                     <option value="ADMIN">Admin</option>
+                    <option value="COUNTRY_HEAD">Country Head</option>
+                    <option value="SUBLOCATION_PARTNER">Location Head</option>
                     <option value="HOST">Host</option>
                     <option value="CUSTOMER">Customer</option>
                   </select>

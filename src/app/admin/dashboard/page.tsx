@@ -34,7 +34,8 @@ export default function AdminDashboard() {
       return;
     }
     const { role } = JSON.parse(auth);
-    if (role !== 'admin') {
+    console.log('User role:', role);
+    if (role === 'CUSTOMER') {
       router.push('/');
     }
 
