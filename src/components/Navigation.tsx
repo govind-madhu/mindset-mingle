@@ -6,23 +6,29 @@ import { useRouter } from 'next/navigation';
 import { Menu, X, User, LogOut, Settings, Calendar, Heart } from 'lucide-react';
 import Image from 'next/image';
 
+function getUserFromCookie() {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp('(^| )user=([^;]+)'));
+  if (match) {
+    try {
+      return JSON.parse(decodeURIComponent(match[2]));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export default function Navigation() {
   const [isOpen, setIsOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const [auth, setAuth] = useState<{ isAuthenticated: boolean; role: string; user: any } | null>(null);
+  const [user, setUser] = useState<any>(null);
   const [hasAnimated, setHasAnimated] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
-    // Check auth state on mount and when storage changes
-    const checkAuth = () => {
-      const authData = localStorage.getItem('auth');
-      if (authData) {
-        setAuth(JSON.parse(authData));
-      } else {
-        setAuth(null);
-      }
-    };
+    // Check user cookie on mount
+    setUser(getUserFromCookie());
 
     // Check if animation has already played
     const animationPlayed = localStorage.getItem('logoAnimationPlayed');
@@ -31,14 +37,17 @@ export default function Navigation() {
       localStorage.setItem('logoAnimationPlayed', 'true');
     }
 
-    checkAuth();
-    window.addEventListener('storage', checkAuth);
-    return () => window.removeEventListener('storage', checkAuth);
+    // Listen for cookie changes (e.g., login/logout in another tab)
+    const interval = setInterval(() => {
+      setUser(getUserFromCookie());
+    }, 1000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('auth');
-    setAuth(null);
+    // Remove user cookie
+    document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    setUser(null);
     setIsUserMenuOpen(false);
     router.push('/');
   };
@@ -67,7 +76,6 @@ export default function Navigation() {
                   : ''
               }`}
             />
-            {/* <span className="text-2xl font-bold text-blue-600">MindsetMingle</span> */}
           </Link>
 
           {/* Desktop Navigation */}
@@ -78,21 +86,30 @@ export default function Navigation() {
             <Link href="/explore" className="text-gray-600 hover:text-[#327d81] transition-colors">
               Explore
             </Link>
-            <Link href="/partner" className="text-gray-600 hover:text-[#327d81] transition-colors">
+            <button
+              className="text-gray-600 hover:text-[#327d81] transition-colors"
+              onClick={() => {
+                if (user) {
+                  router.push('/partner');
+                } else {
+                  router.push('/auth/login?callbackUrl=/partner');
+                }
+              }}
+            >
               Become a Host
-            </Link>
+            </button>
           </div>
 
           {/* Desktop Auth Buttons / User Menu */}
           <div className="hidden md:flex items-center">
-            {auth?.isAuthenticated ? (
+            {user ? (
               <div className="relative">
                 <button
                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                   className="flex items-center space-x-2 text-gray-600 hover:text-[#327d81] transition-colors"
                 >
                   <User className="h-6 w-6" />
-                  <span>{auth.user.name}</span>
+                  <span>{user.name}</span>
                 </button>
 
                 {isUserMenuOpen && (
@@ -166,21 +183,27 @@ export default function Navigation() {
             >
               Explore
             </Link>
-            <Link
-              href="/partner"
+            <button
               className="block px-3 py-2 text-base font-medium text-gray-600 hover:text-[#327d81]"
-              onClick={() => setIsOpen(false)}
+              onClick={() => {
+                setIsOpen(false);
+                if (user) {
+                  router.push('/partner');
+                } else {
+                  router.push('/auth/login?callbackUrl=/partner');
+                }
+              }}
             >
               Become a Host
-            </Link>
+            </button>
           </div>
 
           <div className="pt-4 pb-3 border-t border-gray-200">
-            {auth?.isAuthenticated ? (
+            {user ? (
               <div className="space-y-1">
                 <div className="px-4 py-2">
-                  <p className="text-base font-medium text-gray-800">{auth.user.name}</p>
-                  <p className="text-sm font-medium text-gray-500">{auth.user.email}</p>
+                  <p className="text-base font-medium text-gray-800">{user.name}</p>
+                  <p className="text-sm font-medium text-gray-500">{user.email}</p>
                 </div>
                 {userMenuItems.map((item) => (
                   <Link

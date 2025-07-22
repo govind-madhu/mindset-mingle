@@ -44,7 +44,7 @@ export async function POST(request: Request) {
     // In a real app, you would generate a JWT token here
     const token = 'dummy-token';
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       token,
       user: {
         id: user.id,
@@ -53,6 +53,16 @@ export async function POST(request: Request) {
         role: user.role,
       },
     });
+    response.headers.set(
+      'Set-Cookie',
+      `user=${encodeURIComponent(JSON.stringify({
+        id: user.id,
+        name: user.firstName,
+        email: user.email,
+        role: user.role?.name || user.role
+      }))}; Path=/; Max-Age=604800`
+    );
+    return response;
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(

@@ -2,18 +2,14 @@
 
 import { useState, useEffect } from 'react';
 import { User, Mail, Phone, MapPin, Camera, Save, X } from 'lucide-react';
+import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
 
 export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
-  // const [userData, setUserData] = useState({
-  //   name: 'John Doe',
-  //   email: 'john@example.com',
-  //   phone: '+1 234 567 890',
-  //   location: 'New York, USA',
-  //   bio: 'Travel enthusiast and adventure seeker',
-  //   avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?ixlib=rb-1.2.1&ixid=eyJhcHBfaWQiOjEyMDd9&auto=format&fit=facearea&facepad=2&w=256&h=256&q=80'
-  // });
-  // const [editedData, setEditedData] = useState(userData);
   const [userData, setUserData] = useState<any>(null);
   const [editedData, setEditedData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -51,12 +47,82 @@ export default function ProfilePage() {
   }, []);
 
   if (loading || !userData) {
-    return <div>Loading...</div>;
+    return (
+      <div className="space-y-6 animate-pulse">
+        {/* Profile Header Skeleton */}
+        <div className="bg-white shadow rounded-lg overflow-hidden">
+          <div className="h-32 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+          <div className="px-4 pb-6">
+            <div className="relative -mt-16">
+              <div className="relative">
+                <div className="h-32 w-32 rounded-full border-4 border-white shadow-lg bg-gray-200 mx-auto" />
+              </div>
+              <div className="mt-4">
+                <div className="h-6 w-40 bg-gray-200 rounded mb-2 mx-auto" />
+                <div className="h-4 w-64 bg-gray-100 rounded mx-auto" />
+              </div>
+            </div>
+          </div>
+        </div>
+        {/* Profile Information Skeleton */}
+        <div className="bg-white shadow rounded-lg">
+          <div className="px-4 py-5 sm:p-6">
+            <div className="flex justify-between items-center mb-6">
+              <div className="h-6 w-32 bg-gray-200 rounded" />
+              <div className="h-8 w-24 bg-gray-200 rounded" />
+            </div>
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              {[...Array(4)].map((_, i) => (
+                <div key={i}>
+                  <div className="h-4 w-24 bg-gray-200 rounded mb-2" />
+                  <div className="h-10 w-full bg-gray-100 rounded" />
+                </div>
+              ))}
+              <div className="sm:col-span-2">
+                <div className="h-4 w-24 bg-gray-200 rounded mb-2" />
+                <div className="h-20 w-full bg-gray-100 rounded" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
-  const handleSave = () => {
-    setUserData(editedData);
-    setIsEditing(false);
+  const handleSave = async () => {
+    // Split the name into firstName and lastName (or adjust as needed)
+    const [firstName, ...lastArr] = editedData.name.split(' ');
+    const lastName = lastArr.join(' ');
+
+    const res = await fetch('/api/account/profile', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        firstName,
+        lastName,
+        email: editedData.email,
+        phone: editedData.phone,
+        address: editedData.location,
+        bio: editedData.bio,
+        profilePicture: editedData.avatar,
+      }),
+    });
+
+    if (res.ok) {
+      const updated = await res.json();
+      setUserData({
+        name: `${updated.firstName} ${updated.lastName}`,
+        email: updated.email,
+        phone: updated.phone || '',
+        location: updated.address || '',
+        bio: updated.bio || '',
+        avatar: updated.profilePicture || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(`${updated.firstName} ${updated.lastName}`)
+      });
+      setIsEditing(false);
+    } else {
+      // handle error (show toast, etc)
+      alert('Failed to update profile');
+    }
   };
 
   return (

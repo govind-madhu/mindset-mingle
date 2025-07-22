@@ -7,33 +7,10 @@ import { MapPin, Clock, Users, Heart, Calendar } from 'lucide-react';
 export default function SavedExperiencesPage() {
   const [savedExperiences, setSavedExperiences] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  // const [savedExperiences, setSavedExperiences] = useState([
-  //   {
-  //     id: 1,
-  //     title: 'Kerala Cooking Class',
-  //     location: 'Kochi, India',
-  //     duration: '3 hours',
-  //     groupSize: '2-6 people',
-  //     price: '$45',
-  //     image: 'https://source.unsplash.com/400x300/?cooking',
-  //     date: '2024-07-15',
-  //   },
-  //   {
-  //     id: 2,
-  //     title: 'Bangkok Temple Tour',
-  //     location: 'Bangkok, Thailand',
-  //     duration: '4 hours',
-  //     groupSize: '2-8 people',
-  //     price: '$35',
-  //     image: 'https://source.unsplash.com/400x300/?temple',
-  //     date: '2024-08-20',
-  //   },
-  // ]);
-
   useEffect(() => {
     const fetchExperiences = async () => {
       try {
-        const res = await fetch('/api/experiences/featured');
+        const res = await fetch('/api/account/saved');
         if (!res.ok) throw new Error('Failed to fetch experiences');
         const data = await res.json();
         setSavedExperiences(data);
@@ -61,7 +38,28 @@ export default function SavedExperiencesPage() {
     </div>
 
     {loading ? (
-      <div className="text-center py-12">Loading...</div>
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="bg-white overflow-hidden shadow rounded-lg mb-6 animate-pulse">
+            <div className="relative h-48 bg-gray-200" />
+            <div className="p-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="h-5 w-32 bg-gray-200 rounded" />
+                <div className="h-5 w-5 bg-gray-100 rounded-full" />
+              </div>
+              <div className="mt-2 space-y-2">
+                <div className="h-4 w-24 bg-gray-100 rounded" />
+                <div className="h-4 w-20 bg-gray-100 rounded" />
+                <div className="h-4 w-28 bg-gray-100 rounded" />
+              </div>
+              <div className="mt-4 flex items-center justify-between">
+                <div className="h-6 w-16 bg-gray-200 rounded" />
+                <div className="h-8 w-20 bg-gray-300 rounded" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
     ) : savedExperiences.length === 0 ? (
       <div className="text-center py-12">
         <Heart className="mx-auto h-12 w-12 text-gray-400" />

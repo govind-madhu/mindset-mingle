@@ -45,6 +45,24 @@ export default function ExperienceCards() {
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
 
+  // Fetch user's saved experiences on mount
+  useEffect(() => {
+    const fetchFavorites = async () => {
+      try {
+        const res = await fetch('/api/account/saved');
+        if (res.ok) {
+          const saved = await res.json();
+          const favMap = {};
+          saved.forEach(exp => { favMap[exp.id] = true; });
+          setFavorites(favMap);
+        }
+      } catch (err) {
+        // Optionally handle error
+      }
+    };
+    fetchFavorites();
+  }, []);
+
   // Fetch experiences from API
   useEffect(() => {
     const fetchExperiences = async () => {
@@ -127,11 +145,41 @@ export default function ExperienceCards() {
     }
   };
 
-  const toggleFavorite = (id) => {
+  const toggleFavorite = async (id) => {
+    // Optimistically update UI
     setFavorites((prev) => ({
       ...prev,
       [id]: !prev[id],
     }));
+
+    if (!favorites[id]) {
+      // Add to saved experiences
+      await fetch('/api/account/saved', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ experienceId: id }),
+      });
+    } else {
+      // Remove from saved experiences
+      await fetch('/api/account/saved', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ experienceId: id }),
+      });
+    }
+
+    // Fetch updated saved experiences and update favorites state
+    try {
+      const res = await fetch('/api/account/saved');
+      if (res.ok) {
+        const saved = await res.json();
+        const favMap = {};
+        saved.forEach(exp => { favMap[exp.id] = true; });
+        setFavorites(favMap);
+      }
+    } catch (err) {
+      // Optionally handle error
+    }
   };
 
   // Get unique countries from experiences

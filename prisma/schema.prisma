@@ -33,6 +33,7 @@ model User {
   reviews        Review[]
   role           Role         @relation(fields: [roleId], references: [id])
   countries      Country[]    @relation("CountryUserAccess")
+  savedExperiences SavedExperience[]
 }
 
 model Role {
@@ -114,6 +115,7 @@ model Experience {
   packages         ExperiencePackage[]
   media            Media[]
   reviews          Review[]
+  savedBy          SavedExperience[]
 }
 
 model ExperiencePackage {
@@ -282,6 +284,15 @@ model Review {
   event        Event?      @relation(fields: [eventId], references: [id])
   experience   Experience? @relation(fields: [experienceId], references: [id])
   user         User        @relation(fields: [userId], references: [id])
+}
+
+model SavedExperience {
+  id           String   @id @default(cuid())
+  userId       String
+  experienceId String
+  user         User     @relation(fields: [userId], references: [id])
+  experience   Experience @relation(fields: [experienceId], references: [id])
+  createdAt    DateTime @default(now())
 }
 
 enum PartnerStatus {

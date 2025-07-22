@@ -1,10 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
 import Image from 'next/image';
 import { FaMoneyBillWave, FaUsers, FaRegClock, FaGlobeAmericas } from 'react-icons/fa';
+import { NextRequest, NextResponse } from 'next/server';
+import prisma from '@/lib/prisma';
+import { useRouter } from 'next/navigation';
 
 const steps = [
   {
@@ -28,6 +31,19 @@ const steps = [
     description: 'Review your information and submit',
   },
 ];
+
+function getUserFromCookie() {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp('(^| )user=([^;]+)'));
+  if (match) {
+    try {
+      return JSON.parse(decodeURIComponent(match[2]));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
 
 export default function PartnerPage() {
   const [currentStep, setCurrentStep] = useState(1);
@@ -57,6 +73,12 @@ export default function PartnerPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState('');
+  const router = useRouter();
+
+  useEffect(() => {
+    const user = getUserFromCookie();
+    console.log('User from cookie:', user);
+  }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -83,11 +105,20 @@ export default function PartnerPage() {
     setSubmitMessage('');
 
     try {
+      const user = getUserFromCookie();
+      const userId = user?.id;
+
+      if (!userId) {
+        setSubmitMessage('User not authenticated. Please log in.');
+        setSubmitting(false);
+        return;
+      }
+
       const res = await fetch('/api/partners/hosts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: 'your-user-id', // Replace this with actual userId (e.g., from session)
+          userId: userId,
           businessName: `${formData.experienceTitle}`,
           gstNumber: '', // Optional: pass if available
           website: '',   // Optional: pass if available
@@ -97,6 +128,13 @@ export default function PartnerPage() {
       if (res.ok) {
         const data = await res.json();
         console.log('Partner created:', data);
+        // Show toast
+        if (typeof window !== 'undefined') {
+          window.alert('🎉 Application submitted successfully! Redirecting to your profile...');
+        }
+        setTimeout(() => {
+          router.push('/account/profile');
+        }, 1500);
         setSubmitMessage('🎉 Application submitted successfully!');
         // Optionally redirect
         // router.push('/thank-you');

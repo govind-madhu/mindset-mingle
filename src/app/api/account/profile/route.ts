@@ -1,13 +1,28 @@
 // src/app/api/account/profile/route.ts
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { cookies } from 'next/headers';
 
 const prisma = new PrismaClient();
 
 export async function GET() {
   try {
-    // Replace with actual user ID from session/auth
-    const userId = 'cmcgdatuh000atpz1vmc31dpo';
+    // Get user cookie
+    const cookieStore = cookies();
+    const userCookie = cookieStore.get('user');
+    if (!userCookie) {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+    let userId = null;
+    try {
+      const user = JSON.parse(decodeURIComponent(userCookie.value));
+      userId = user.id;
+    } catch {
+      return NextResponse.json({ error: 'Invalid user cookie' }, { status: 400 });
+    }
+    if (!userId) {
+      return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
+    }
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -30,5 +45,56 @@ export async function GET() {
     return NextResponse.json(user);
   } catch (error) {
     return NextResponse.json({ error: 'Failed to fetch user' }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    // Get user cookie
+    const cookieStore = cookies();
+    const userCookie = cookieStore.get('user');
+    if (!userCookie) {
+      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    }
+    let userId = null;
+    try {
+      const user = JSON.parse(decodeURIComponent(userCookie.value));
+      userId = user.id;
+    } catch {
+      return NextResponse.json({ error: 'Invalid user cookie' }, { status: 400 });
+    }
+    if (!userId) {
+      return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
+    }
+
+    const body = await request.json();
+    const { firstName, lastName, email, phone, address, bio, profilePicture } = body;
+
+    const updatedUser = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        firstName,
+        lastName,
+        email,
+        phone,
+        address,
+        bio,
+        profilePicture,
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        phone: true,
+        address: true,
+        bio: true,
+        profilePicture: true,
+      },
+    });
+
+    return NextResponse.json(updatedUser);
+  } catch (error) {
+    return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });
   }
 }
