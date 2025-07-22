@@ -42,87 +42,106 @@ export default function AdminLayout({
     router.push('/auth/login');
   };
 
+  // Get user role from localStorage (client-side only)
+  let role: string | null = null;
+  if (typeof window !== 'undefined') {
+    const authData = localStorage.getItem('auth');
+    if (authData) {
+      try {
+        role = JSON.parse(authData).role;
+      } catch {}
+    }
+  }
+
+  // Only show sidebar for allowed roles
+  const allowedRoles = ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'];
+  const showSidebar = allowedRoles.includes(role || '');
+
   return (
     <div className="min-h-screen bg-gray-100">
       {/* Mobile sidebar */}
-      <div className="lg:hidden">
-        <button
-          type="button"
-          className="fixed top-4 left-4 z-40 p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
-          onClick={() => setSidebarOpen(true)}
-        >
-          <Menu className="h-6 w-6" />
-        </button>
-      </div>
-
-      {/* Sidebar */}
-      <div
-        className={`fixed inset-y-0 left-0 z-30 w-64 bg-white shadow-lg transform ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        } lg:translate-x-0 transition-transform duration-200 ease-in-out`}
-      >
-        <div className="flex items-center justify-between h-16 px-4 border-b">
-          <h1 className="text-xl font-semibold text-gray-900">Admin Dashboard</h1>
+      {showSidebar && (
+        <div className="lg:hidden">
           <button
             type="button"
-            className="lg:hidden p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
-            onClick={() => setSidebarOpen(false)}
+            className="fixed top-4 left-4 z-40 p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
+            onClick={() => setSidebarOpen(true)}
           >
-            <X className="h-6 w-6" />
+            <Menu className="h-6 w-6" />
           </button>
         </div>
+      )}
 
-        <nav className="mt-5 px-2 flex flex-col h-[calc(100vh-4rem)]">
-          <div className="flex-1">
-            {navigation.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  className={`group flex items-center px-2 py-2 text-base font-medium rounded-md ${
-                    isActive
-                      ? 'bg-gray-100 text-gray-900'
-                      : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                  }`}
-                >
-                  <item.icon
-                    className={`mr-4 h-6 w-6 ${
-                      isActive ? 'text-gray-500' : 'text-gray-400 group-hover:text-gray-500'
-                    }`}
-                  />
-                  {item.name}
-                </Link>
-              );
-            })}
-
-            {/* Access App Button */}
-            <a
-              href="/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-4 flex items-center px-2 py-2 text-base font-medium rounded-md text-blue-600 hover:bg-blue-50 hover:text-blue-700"
-            >
-              <ExternalLink className="mr-4 h-6 w-6 text-blue-500" />
-              Access App
-            </a>
-          </div>
-
-          {/* Bottom section with sign out */}
-          <div className="border-t border-gray-200 pt-4 pb-4">
+      {/* Sidebar */}
+      {showSidebar && (
+        <div
+          className={`fixed inset-y-0 left-0 z-30 w-64 bg-white shadow-lg transform ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          } lg:translate-x-0 transition-transform duration-200 ease-in-out`}
+        >
+          <div className="flex items-center justify-between h-16 px-4 border-b">
+            <h1 className="text-xl font-semibold text-gray-900">Admin Dashboard</h1>
             <button
-              onClick={handleSignOut}
-              className="w-full flex items-center px-2 py-2 text-base font-medium rounded-md text-red-600 hover:bg-red-50 hover:text-red-700"
+              type="button"
+              className="lg:hidden p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
+              onClick={() => setSidebarOpen(false)}
             >
-              <LogOut className="mr-4 h-6 w-6 text-red-500" />
-              Sign Out
+              <X className="h-6 w-6" />
             </button>
           </div>
-        </nav>
-      </div>
+
+          <nav className="mt-5 px-2 flex flex-col h-[calc(100vh-4rem)]">
+            <div className="flex-1">
+              {navigation.map((item) => {
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    className={`group flex items-center px-2 py-2 text-base font-medium rounded-md ${
+                      isActive
+                        ? 'bg-gray-100 text-gray-900'
+                        : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                    }`}
+                  >
+                    <item.icon
+                      className={`mr-4 h-6 w-6 ${
+                        isActive ? 'text-gray-500' : 'text-gray-400 group-hover:text-gray-500'
+                      }`}
+                    />
+                    {item.name}
+                  </Link>
+                );
+              })}
+
+              {/* Access App Button */}
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 flex items-center px-2 py-2 text-base font-medium rounded-md text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+              >
+                <ExternalLink className="mr-4 h-6 w-6 text-blue-500" />
+                Access App
+              </a>
+            </div>
+
+            {/* Bottom section with sign out */}
+            <div className="border-t border-gray-200 pt-4 pb-4">
+              <button
+                onClick={handleSignOut}
+                className="w-full flex items-center px-2 py-2 text-base font-medium rounded-md text-red-600 hover:bg-red-50 hover:text-red-700"
+              >
+                <LogOut className="mr-4 h-6 w-6 text-red-500" />
+                Sign Out
+              </button>
+            </div>
+          </nav>
+        </div>
+      )}
 
       {/* Main content */}
-      <div className="lg:pl-64">
+      <div className={showSidebar ? "lg:pl-64" : ""}>
         <main className="py-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {children}
