@@ -33,7 +33,9 @@ export default function CountriesPage() {
       try {
         const res = await fetch('/api/countries');
         const data = await res.json();
-        console.log('Fetched countries:', data);
+        console.log('🔍 Countries data received:', data);
+        console.log('🔍 First country imageUrl:', data[0]?.imageUrl);
+        console.log('🔍 All countries with imageUrl:', data.map((c: Country) => ({ name: c.name, imageUrl: c.imageUrl })));
         setCountries(data);
       } catch (error) {
         console.error('Failed to fetch countries:', error);
@@ -116,6 +118,12 @@ export default function CountriesPage() {
     } else {
       // Call the API to create a country
       try {
+        console.log('🔍 Creating country with data:', {
+          name: formData.name,
+          imageUrl: formData.imageUrl,
+          code: formData.code,
+        });
+        
         const res = await fetch('/api/countries', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -125,14 +133,20 @@ export default function CountriesPage() {
             code: formData.code,
           }),
         });
+        
+        console.log('🔍 API response status:', res.status);
+        
         if (!res.ok) {
           const errorData = await res.json();
+          console.log('❌ API error:', errorData);
           alert(errorData.error || 'Failed to create country');
         } else {
           const newCountry = await res.json();
+          console.log('✅ Country created successfully:', newCountry);
           setCountries((prev) => [newCountry, ...prev]);
         }
       } catch (err) {
+        console.error('❌ Error creating country:', err);
         alert('Failed to create country');
       }
     }
@@ -193,16 +207,31 @@ export default function CountriesPage() {
                 <tr key={country.id}>
                   <td className="px-6 py-4 whitespace-nowrap">
                     <div className="flex items-center">
-                      {country.imageUrl && (
-                        <div className="h-10 w-10 flex-shrink-0">
+                      <div className="h-10 w-10 flex-shrink-0">
+                        {country.imageUrl ? (
                           <img
                             className="h-10 w-10 rounded-full object-cover"
                             src={country.imageUrl}
                             alt={country.name}
+                            onError={(e) => {
+                              console.log('❌ Country image failed to load:', (e.target as HTMLImageElement).src);
+                              (e.target as HTMLImageElement).style.display = 'none';
+                              (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
+                            }}
+                            onLoad={() => {
+                              console.log('✅ Country image loaded successfully:', country.imageUrl);
+                            }}
                           />
-                        </div>
-                      )}
-                      <div className={country.imageUrl ? 'ml-4' : ''}>
+                        ) : null}
+                        {!country.imageUrl && (
+                          <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
+                            <span className="text-xs text-gray-500 font-medium">
+                              {country.name.charAt(0).toUpperCase()}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="ml-4">
                         <div className="text-sm font-medium text-gray-900">
                           {country.name}
                         </div>

@@ -265,10 +265,13 @@ export default function ExperienceCards() {
                   <a className="flex-shrink-0 bg-white rounded-lg shadow-md overflow-hidden card-hover relative block w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px] hover:border-teal-200 border border-transparent">
                     <div className="relative h-32">
                       <Image
-                        src={exp.imageUrl || "https://via.placeholder.com/300x200"}
+                        src={exp.image || "/images/experiences/placeholder.jpg"}
                         alt={exp.title}
                         fill
                         className="object-cover"
+                        onError={(e) => {
+                          e.target.src = "/images/experiences/placeholder.jpg";
+                        }}
                       />
                       {exp.isFeatured && (
                         <span className="absolute top-2 left-2 bg-teal-500 text-white text-xs font-semibold px-2 py-0.5 rounded">

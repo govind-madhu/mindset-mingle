@@ -14,6 +14,17 @@ export async function GET() {
         tagline: true,
         code: true, 
         description: true,
+        media: {
+          where: {
+            type: 'IMAGE',
+          },
+          select: {
+            id: true,
+            url: true,
+            type: true,
+          },
+          take: 1,
+        },
         _count: {
           select: {
             experiences: true,
@@ -31,7 +42,7 @@ export async function GET() {
     const formattedCountries = countries.map(country => ({
       id: country.id,
       name: country.name,
-      imageUrl: country.imageUrl, 
+      imageUrl: country.media[0]?.url || country.imageUrl, // Prioritize media over imageUrl
       flagUrl: country.flagUrl,
       tagline: country.tagline,
       code: country.code, 
@@ -53,33 +64,40 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { name, imageUrl, code, countryHead } = body;
+    
+    console.log('🔍 Country creation request:', { name, imageUrl, code, countryHead });
+    
     if (!name || typeof name !== 'string' || name.length < 2) {
+      console.log('❌ Validation failed: name');
       return NextResponse.json({ error: 'Country name is required and must be at least 2 characters.' }, { status: 400 });
     }
     if (!code || typeof code !== 'string' || code.length < 2) {
+      console.log('❌ Validation failed: code');
       return NextResponse.json({ error: 'Country code is required and must be at least 2 characters.' }, { status: 400 });
     }
-    if (!countryHead) {
-      return NextResponse.json({ error: 'Country head is required.' }, { status: 400 });
-    }
+    // Removed country head requirement - now optional
+    
+    console.log('🔍 Creating country in database...');
     const country = await prisma.country.create({
       data: {
         name,
         imageUrl: imageUrl || null,
         code,
-        countryHead,
+        countryHeadId: countryHead || null, // Fixed: use countryHeadId instead of countryHead
       },
       select: {
         id: true,
         name: true,
         imageUrl: true,
         code: true,
-        countryHead: true,
+        countryHeadId: true, // Fixed: use countryHeadId instead of countryHead
       },
     });
+    
+    console.log('✅ Country created successfully:', country);
     return NextResponse.json(country, { status: 201 });
   } catch (error) {
-    console.error('Error creating country:', error);
+    console.error('❌ Error creating country:', error);
     return NextResponse.json({ error: 'Failed to create country' }, { status: 500 });
   }
 }

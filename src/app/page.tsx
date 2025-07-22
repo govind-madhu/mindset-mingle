@@ -8,8 +8,6 @@ import EventsCards from '../components/EventsCards';
 import DiscoverPage from '../components/LandingPage';
 import HomePage from '../app/home/Home';
 // import HomeExplorePage from './explore/explorepage';
-import ExperienceDetailPage from './experiences/[id]/experienceDetailsPage';
-import EventDetailPage from './event/[id]/eventsDetailsPage';
 const Footer = () => {
   return (
     <footer className="bg-gray-900 text-white">
