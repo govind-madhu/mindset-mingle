@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
+import Navigation from "@/components/Navigation";
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -106,7 +107,9 @@ export default function EventDetailPage() {
   const totalPrice = event.price * participants;
 
   return (
-    <div className="bg-white px-3 sm:px-4 md:px-6 lg:px-8 py-6 max-w-7xl mx-auto">
+    <>
+    <Navigation/>
+        <div className="bg-white px-3 sm:px-4 md:px-6 lg:px-8 py-6 max-w-7xl mx-auto pt-20">
       <div className="grid grid-cols-1 lg:grid-cols-6 gap-4 sm:gap-6">
         {/* Left Content */}
         <div className="lg:col-span-3">
@@ -321,5 +324,7 @@ export default function EventDetailPage() {
         </div>
       </div>
     </div>
+    </>
+
   );
 }

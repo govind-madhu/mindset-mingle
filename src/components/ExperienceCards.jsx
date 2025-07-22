@@ -24,12 +24,21 @@ const animations = `
   }
 `;
 
+// Utility function to chunk array into two rows
+function chunkArray(array, chunkSize) {
+  const result = [];
+  for (let i = 0; i < array.length; i += chunkSize) {
+    result.push(array.slice(i, i + chunkSize));
+  }
+  return result;
+}
+
 export default function ExperienceCards() {
   const [experiences, setExperiences] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [scrollPosition, setScrollPosition] = useState(0);
-  const scrollContainerRef = React.useRef(null);
+  const scrollContainerRefs = [React.useRef(null), React.useRef(null)];
   const [favorites, setFavorites] = useState({});
   const [activeCountry, setActiveCountry] = useState('All Countries');
   const [page, setPage] = useState(1);
@@ -92,20 +101,26 @@ export default function ExperienceCards() {
     }
   };
 
+  // Update scroll functions to scroll both rows
   const scrollLeft = () => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollBy({ left: -240, behavior: 'smooth' });
-    }
+    scrollContainerRefs.forEach(ref => {
+      if (ref.current) {
+        ref.current.scrollBy({ left: -240, behavior: 'smooth' });
+      }
+    });
   };
 
   const scrollRight = async () => {
-    if (scrollContainerRef.current) {
-      scrollContainerRef.current.scrollBy({ left: 240, behavior: 'smooth' });
-      
-      // Check if we need to load more experiences
-      const { scrollLeft, scrollWidth, clientWidth } = scrollContainerRef.current;
+    scrollContainerRefs.forEach(ref => {
+      if (ref.current) {
+        ref.current.scrollBy({ left: 240, behavior: 'smooth' });
+      }
+    });
+    // Check if we need to load more experiences (use the first row for this logic)
+    const ref = scrollContainerRefs[0];
+    if (ref.current) {
+      const { scrollLeft, scrollWidth, clientWidth } = ref.current;
       const isNearEnd = scrollLeft + clientWidth >= scrollWidth - 100;
-      
       if (isNearEnd && hasMore && !loadingMore) {
         await loadMoreExperiences();
       }
@@ -141,6 +156,11 @@ export default function ExperienceCards() {
       return a.price - b.price;
     });
   }, [experiences]);
+
+  // Chunk experiences into two rows
+  const rowCount = 2;
+  const itemsPerRow = Math.ceil(sortedExperiences.length / rowCount);
+  const experienceRows = chunkArray(sortedExperiences, itemsPerRow);
 
   // Determine heading text
   const headingText = activeCountry === 'All Countries'
@@ -241,96 +261,101 @@ export default function ExperienceCards() {
           </svg>
         </button>
 
-        <div 
-          ref={scrollContainerRef}
-          className="flex gap-3 sm:gap-4 pb-2 mx-6 sm:mx-8 overflow-x-auto scrollbar-hide"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-          onScroll={(e) => {
-            const { scrollLeft, scrollWidth, clientWidth } = e.target;
-            const isNearEnd = scrollLeft + clientWidth >= scrollWidth - 100;
-            
-            if (isNearEnd && hasMore && !loadingMore) {
-              loadMoreExperiences();
-            }
-          }}
-        >
-          {sortedExperiences.length === 0 ? (
-            <div className="flex-1 text-center py-8 text-gray-500">
-              No experiences found for this country.
-            </div>
-          ) : (
-            <>
-              {sortedExperiences.map((exp) => (
-                <Link key={exp.id} href={`/experiences/${exp.id}`} passHref legacyBehavior>
-                  <a className="flex-shrink-0 bg-white rounded-lg shadow-md overflow-hidden card-hover relative block w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px] hover:border-teal-200 border border-transparent">
-                    <div className="relative h-32">
-                      <Image
-                        src={exp.image || "/images/experiences/placeholder.jpg"}
-                        alt={exp.title}
-                        fill
-                        className="object-cover"
-                        onError={(e) => {
-                          e.target.src = "/images/experiences/placeholder.jpg";
-                        }}
-                      />
-                      {exp.isFeatured && (
-                        <span className="absolute top-2 left-2 bg-teal-500 text-white text-xs font-semibold px-2 py-0.5 rounded">
-                          Popular
-                        </span>
-                      )}
-                      <button
-                        onClick={e => { e.preventDefault(); toggleFavorite(exp.id); }}
-                        className="absolute top-2 right-2 bg-white/80 rounded-full p-1 hover:bg-white shadow button-hover"
-                        aria-label="Favorite"
-                      >
-                        <Heart
-                          size={18}
-                          fill={favorites[exp.id] ? '#e53e3e' : 'none'}
-                          color="#e53e3e"
-                          strokeWidth={2}
-                        />
-                      </button>
-                    </div>
-                    <div className="p-2 sm:p-3 flex flex-col gap-1">
-                      <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-0.5 line-clamp-1">{exp.title}</h3>
-                      <p className="text-gray-600 text-xs mb-1 line-clamp-2">{exp.description}</p>
-                      <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-gray-500 mb-1">
-                        <span className="bg-teal-50 text-teal-700 px-1 sm:px-1.5 py-0.5 rounded-full">
-                          {exp.locationName || '-'}
-                        </span>
-                        <span className="bg-teal-50 text-teal-700 px-1 sm:px-1.5 py-0.5 rounded-full">
-                          {exp.duration}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between mt-auto">
-                        <span className="text-teal-600 font-semibold text-xs sm:text-sm">${exp.price}</span>
-                        {exp.avgRating > 0 && (
-                          <div className="flex items-center gap-1">
-                            <span className="text-yellow-400 text-xs">★</span>
-                            <span className="text-xs text-gray-500">{exp.avgRating.toFixed(1)}</span>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </a>
-                </Link>
-              ))}
-              
-              {/* Loading more indicator */}
-              {loadingMore && (
-                <div className="flex-shrink-0">
-                  <div className="bg-white rounded-lg shadow-md w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px] h-64 animate-pulse">
-                    <div className="h-32 bg-gray-200 rounded-t-lg"></div>
-                    <div className="p-3 space-y-2">
-                      <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                      <div className="h-3 bg-gray-200 rounded w-full"></div>
-                      <div className="h-3 bg-gray-200 rounded w-2/3"></div>
-                    </div>
-                  </div>
+        <div className="flex flex-col gap-3">
+          {experienceRows.map((row, rowIndex) => (
+            <div
+              key={rowIndex}
+              ref={scrollContainerRefs[rowIndex]}
+              className="flex gap-3 sm:gap-4 pb-2 mx-6 sm:mx-8 overflow-x-auto scrollbar-hide"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              onScroll={(e) => {
+                if (rowIndex === 0) { // Only trigger load more on the first row
+                  const { scrollLeft, scrollWidth, clientWidth } = e.target;
+                  const isNearEnd = scrollLeft + clientWidth >= scrollWidth - 100;
+                  if (isNearEnd && hasMore && !loadingMore) {
+                    loadMoreExperiences();
+                  }
+                }
+              }}
+            >
+              {row.length === 0 && rowIndex === 0 ? (
+                <div className="flex-1 text-center py-8 text-gray-500">
+                  No experiences found for this country.
                 </div>
+              ) : (
+                <>
+                  {row.map((exp) => (
+                    <Link key={exp.id} href={`/experiences/${exp.id}`} passHref legacyBehavior>
+                      <a className="flex-shrink-0 bg-white rounded-lg shadow-md overflow-hidden card-hover relative block w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px] hover:border-teal-200 border border-transparent">
+                        <div className="relative h-32">
+                          <Image
+                            src={exp.image || "/images/experiences/placeholder.jpg"}
+                            alt={exp.title}
+                            fill
+                            className="object-cover"
+                            onError={(e) => {
+                              e.target.src = "/images/experiences/placeholder.jpg";
+                            }}
+                          />
+                          {exp.isFeatured && (
+                            <span className="absolute top-2 left-2 bg-teal-500 text-white text-xs font-semibold px-2 py-0.5 rounded">
+                              Popular
+                            </span>
+                          )}
+                          <button
+                            onClick={e => { e.preventDefault(); toggleFavorite(exp.id); }}
+                            className="absolute top-2 right-2 bg-white/80 rounded-full p-1 hover:bg-white shadow button-hover"
+                            aria-label="Favorite"
+                          >
+                            <Heart
+                              size={18}
+                              fill={favorites[exp.id] ? '#e53e3e' : 'none'}
+                              color="#e53e3e"
+                              strokeWidth={2}
+                            />
+                          </button>
+                        </div>
+                        <div className="p-2 sm:p-3 flex flex-col gap-1">
+                          <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-0.5 line-clamp-1">{exp.title}</h3>
+                          <p className="text-gray-600 text-xs mb-1 line-clamp-2">{exp.description}</p>
+                          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-gray-500 mb-1">
+                            <span className="bg-teal-50 text-teal-700 px-1 sm:px-1.5 py-0.5 rounded-full">
+                              {exp.locationName || '-'}
+                            </span>
+                            <span className="bg-teal-50 text-teal-700 px-1 sm:px-1.5 py-0.5 rounded-full">
+                              {exp.duration}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between mt-auto">
+                            <span className="text-teal-600 font-semibold text-xs sm:text-sm">${exp.price}</span>
+                            {exp.avgRating > 0 && (
+                              <div className="flex items-center gap-1">
+                                <span className="text-yellow-400 text-xs">★</span>
+                                <span className="text-xs text-gray-500">{exp.avgRating.toFixed(1)}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </a>
+                    </Link>
+                  ))}
+                  {/* Loading more indicator */}
+                  {loadingMore && rowIndex === 0 && (
+                    <div className="flex-shrink-0">
+                      <div className="bg-white rounded-lg shadow-md w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px] h-64 animate-pulse">
+                        <div className="h-32 bg-gray-200 rounded-t-lg"></div>
+                        <div className="p-3 space-y-2">
+                          <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                          <div className="h-3 bg-gray-200 rounded w-full"></div>
+                          <div className="h-3 bg-gray-200 rounded w-2/3"></div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
-            </>
-          )}
+            </div>
+          ))}
         </div>
 
         {/* Right Navigation Button */}
