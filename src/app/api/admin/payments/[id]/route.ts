@@ -55,7 +55,6 @@ export async function PATCH(
               select: {
                 id: true,
                 title: true,
-                imageUrl: true,
               },
             },
             user: {
