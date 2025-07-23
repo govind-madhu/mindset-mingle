@@ -19,11 +19,12 @@ export default function CountriesPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedCountry, setSelectedCountry] = useState<Country | null>(null);
-  const [formData, setFormData] = useState<{ name: string; imageUrl: string; code: string }>({
+  const [formData, setFormData] = useState<{ name: string; code: string }>({
     name: '',
-    imageUrl: '',
     code: ''
   });
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>('');
   const [loading, setLoading] = useState(true);
 
   // Fetch countries from API
@@ -33,9 +34,6 @@ export default function CountriesPage() {
       try {
         const res = await fetch('/api/countries');
         const data = await res.json();
-        console.log('🔍 Countries data received:', data);
-        console.log('🔍 First country imageUrl:', data[0]?.imageUrl);
-        console.log('🔍 All countries with imageUrl:', data.map((c: Country) => ({ name: c.name, imageUrl: c.imageUrl })));
         setCountries(data);
       } catch (error) {
         console.error('Failed to fetch countries:', error);
@@ -52,21 +50,19 @@ export default function CountriesPage() {
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
-    setFormData({ name: '', imageUrl: '', code: '' });
+    setFormData({ name: '', code: '' });
+    setImageFile(null);
+    setImagePreview('');
   };
 
   const handleEdit = (country: Country) => {
     setSelectedCountry(country);
     setFormData({
       name: country.name,
-      imageUrl: country.imageUrl || '',
-      code: (country as any).code || '', // Fix: get code from country object
-    });
-    console.log('Edit country formData:', {
-      name: country.name,
-      imageUrl: country.imageUrl || '',
       code: (country as any).code || '',
     });
+    setImageFile(null);
+    setImagePreview(country.imageUrl || '');
     setIsEditModalOpen(true);
   };
 
@@ -90,68 +86,73 @@ export default function CountriesPage() {
     }
   };
 
+  const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      setImageFile(e.target.files[0]);
+      setImagePreview(URL.createObjectURL(e.target.files[0]));
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (isEditModalOpen && selectedCountry) {
-      // Call the API to update a country
-      try {
-        const res = await fetch('/api/countries', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: selectedCountry.id,
-            name: formData.name,
-            imageUrl: formData.imageUrl,
-            code: formData.code,
-          }),
+    if ((isEditModalOpen && selectedCountry) || isAddModalOpen) {
+      if (imageFile) {
+        // Use file upload endpoint for creation or update with image
+        const form = new FormData();
+        form.append('name', formData.name);
+        form.append('code', formData.code);
+        form.append('image', imageFile);
+        if (isEditModalOpen && selectedCountry) {
+          form.append('id', selectedCountry.id);
+        }
+        const method = isEditModalOpen ? 'PUT' : 'POST';
+        const res = await fetch('/api/countries/upload', {
+          method,
+          body: form,
         });
         if (!res.ok) {
           const errorData = await res.json();
-          alert(errorData.error || 'Failed to update country');
+          alert(errorData.error || `Failed to ${isEditModalOpen ? 'update' : 'create'} country`);
         } else {
-          const updatedCountry = await res.json();
-          setCountries((prev) => prev.map((c) => c.id === updatedCountry.id ? { ...c, ...updatedCountry } : c));
+          const country = await res.json();
+          if (isEditModalOpen) {
+            setCountries((prev) => prev.map((c) => c.id === country.id ? { ...c, ...country } : c));
+          } else {
+            setCountries((prev) => [country, ...prev]);
+          }
         }
-      } catch (err) {
-        alert('Failed to update country');
-      }
-    } else {
-      // Call the API to create a country
-      try {
-        console.log('🔍 Creating country with data:', {
+      } else {
+        // Use JSON endpoint for creation or update without image
+        const payload: any = {
           name: formData.name,
-          imageUrl: formData.imageUrl,
           code: formData.code,
-        });
-        
+        };
+        if (isEditModalOpen && selectedCountry) {
+          payload.id = selectedCountry.id;
+        }
+        const method = isEditModalOpen ? 'PUT' : 'POST';
         const res = await fetch('/api/countries', {
-          method: 'POST',
+          method,
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: formData.name,
-            imageUrl: formData.imageUrl,
-            code: formData.code,
-          }),
+          body: JSON.stringify(payload),
         });
-        
-        console.log('🔍 API response status:', res.status);
-        
         if (!res.ok) {
           const errorData = await res.json();
-          console.log('❌ API error:', errorData);
-          alert(errorData.error || 'Failed to create country');
+          alert(errorData.error || `Failed to ${isEditModalOpen ? 'update' : 'create'} country`);
         } else {
-          const newCountry = await res.json();
-          console.log('✅ Country created successfully:', newCountry);
-          setCountries((prev) => [newCountry, ...prev]);
+          const country = await res.json();
+          if (isEditModalOpen) {
+            setCountries((prev) => prev.map((c) => c.id === country.id ? { ...c, ...country } : c));
+          } else {
+            setCountries((prev) => [country, ...prev]);
+          }
         }
-      } catch (err) {
-        console.error('❌ Error creating country:', err);
-        alert('Failed to create country');
       }
     }
     setIsAddModalOpen(false);
     setIsEditModalOpen(false);
+    setImageFile(null);
+    setImagePreview('');
   };
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -214,12 +215,8 @@ export default function CountriesPage() {
                             src={country.imageUrl}
                             alt={country.name}
                             onError={(e) => {
-                              console.log('❌ Country image failed to load:', (e.target as HTMLImageElement).src);
                               (e.target as HTMLImageElement).style.display = 'none';
                               (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden');
-                            }}
-                            onLoad={() => {
-                              console.log('✅ Country image loaded successfully:', country.imageUrl);
                             }}
                           />
                         ) : null}
@@ -288,14 +285,21 @@ export default function CountriesPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Image URL</label>
+                  <label className="block text-sm font-medium text-gray-700">Image (Optional)</label>
                   <input
-                    type="url"
-                    name="imageUrl"
-                    value={formData.imageUrl}
-                    onChange={handleInputChange}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageChange}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                   />
+                  {imagePreview && (
+                    <div className="mt-2">
+                      <img src={imagePreview} alt="Preview" className="h-16 w-16 object-cover rounded" />
+                    </div>
+                  )}
+                  {imageFile && (
+                    <div className="mt-2 text-xs text-gray-500">Selected: {imageFile.name}</div>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700">Country Code</label>
@@ -321,6 +325,8 @@ export default function CountriesPage() {
                   onClick={() => {
                     setIsAddModalOpen(false);
                     setIsEditModalOpen(false);
+                    setImageFile(null);
+                    setImagePreview('');
                   }}
                   className="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:col-start-1 sm:text-sm"
                 >
