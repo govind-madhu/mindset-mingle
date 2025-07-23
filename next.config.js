@@ -4,10 +4,10 @@ const nextConfig = {
   swcMinify: true,
   images: {
     domains: [
+      'www.creativetravelguide.com',
       'media.istockphoto.com',
       'source.unsplash.com',
       'images.unsplash.com',
-      'www.creativetravelguide.com',
       'via.placeholder.com',
     ],
     remotePatterns: [
