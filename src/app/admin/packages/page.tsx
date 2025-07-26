@@ -1,0 +1,599 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSign } from 'lucide-react';
+
+interface Experience {
+  id: string;
+  title: string;
+  country: { name: string };
+  location: { name: string };
+}
+
+interface Package {
+  id: string;
+  experienceId: string;
+  name: string;
+  duration: string;
+  pricePerPerson: number;
+  maxParticipants: number;
+  description: string;
+  inclusions: string[];
+  highlights: string[];
+  createdAt: string;
+  experience: {
+    id: string;
+    title: string;
+    country: { name: string };
+    location: { name: string };
+  };
+}
+
+export default function PackagesPage() {
+  const [packages, setPackages] = useState<Package[]>([]);
+  const [experiences, setExperiences] = useState<Experience[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
+  const [formData, setFormData] = useState({
+    experienceId: '',
+    name: '',
+    duration: '',
+    pricePerPerson: '',
+    maxParticipants: '',
+    description: '',
+    inclusions: [''],
+    highlights: [''],
+  });
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchPackages = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch('/api/admin/packages');
+      const data = await res.json();
+      setPackages(data);
+    } catch (error) {
+      console.error('Failed to fetch packages:', error);
+    } finally {
+      setRefreshing(false);
+      setLoading(false);
+    }
+  };
+
+  const fetchExperiences = async () => {
+    try {
+      const res = await fetch('/api/admin/experiences/list');
+      const data = await res.json();
+      setExperiences(data);
+    } catch (error) {
+      console.error('Failed to fetch experiences:', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchPackages();
+    fetchExperiences();
+  }, []);
+
+  const filteredPackages = packages.filter(pkg =>
+    pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    pkg.experience.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    pkg.experience.country.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const handleAdd = () => {
+    setIsAddModalOpen(true);
+    setFormData({
+      experienceId: '',
+      name: '',
+      duration: '',
+      pricePerPerson: '',
+      maxParticipants: '',
+      description: '',
+      inclusions: [''],
+      highlights: [''],
+    });
+  };
+
+  const handleEdit = (pkg: Package) => {
+    setSelectedPackage(pkg);
+    setFormData({
+      experienceId: pkg.experienceId,
+      name: pkg.name,
+      duration: pkg.duration,
+      pricePerPerson: pkg.pricePerPerson.toString(),
+      maxParticipants: pkg.maxParticipants.toString(),
+      description: pkg.description,
+      inclusions: pkg.inclusions.length > 0 ? pkg.inclusions : [''],
+      highlights: pkg.highlights.length > 0 ? pkg.highlights : [''],
+    });
+    setIsEditModalOpen(true);
+  };
+
+  const handleDelete = async (packageId: string) => {
+    if (confirm('Are you sure you want to delete this package?')) {
+      try {
+        const res = await fetch(`/api/admin/packages/${packageId}`, {
+          method: 'DELETE',
+        });
+        if (!res.ok) {
+          const errorData = await res.json();
+          alert(errorData.error || 'Failed to delete package');
+        } else {
+          fetchPackages();
+        }
+      } catch (err) {
+        alert('Failed to delete package');
+      }
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    // Frontend validation
+    if (!formData.experienceId) {
+      alert('Please select an experience');
+      return;
+    }
+
+    if (!formData.name.trim()) {
+      alert('Please enter a package name');
+      return;
+    }
+
+    if (!formData.duration.trim()) {
+      alert('Please enter duration');
+      return;
+    }
+
+    if (!formData.pricePerPerson || parseFloat(formData.pricePerPerson) <= 0) {
+      alert('Please enter a valid price');
+      return;
+    }
+
+    if (!formData.maxParticipants || parseInt(formData.maxParticipants) <= 0) {
+      alert('Please enter a valid number of max participants');
+      return;
+    }
+
+    if (!formData.description.trim() || formData.description.trim().length < 3) {
+      alert('Please enter a description (at least 3 characters)');
+      return;
+    }
+    
+    // Filter out empty inclusions and highlights
+    const filteredInclusions = formData.inclusions.filter(item => item.trim() !== '');
+    const filteredHighlights = formData.highlights.filter(item => item.trim() !== '');
+
+    if (filteredInclusions.length === 0) {
+      alert('Please add at least one inclusion');
+      return;
+    }
+
+    if (filteredHighlights.length === 0) {
+      alert('Please add at least one highlight');
+      return;
+    }
+
+    const submitData = {
+      ...formData,
+      pricePerPerson: parseFloat(formData.pricePerPerson),
+      maxParticipants: parseInt(formData.maxParticipants),
+      inclusions: filteredInclusions,
+      highlights: filteredHighlights,
+    };
+
+    if (isEditModalOpen && selectedPackage) {
+      try {
+        const res = await fetch(`/api/admin/packages/${selectedPackage.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(submitData),
+        });
+        if (!res.ok) {
+          const errorData = await res.json();
+          if (errorData.details) {
+            // Show specific validation errors
+            const errorMessages = errorData.details.map((err: any) => err.message).join('\n');
+            alert(`Validation errors:\n${errorMessages}`);
+          } else {
+            alert(errorData.error || 'Failed to update package');
+          }
+        } else {
+          fetchPackages();
+          setIsEditModalOpen(false);
+          setSelectedPackage(null);
+        }
+      } catch (err) {
+        alert('Failed to update package');
+      }
+    } else {
+      try {
+        const res = await fetch('/api/admin/packages', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(submitData),
+        });
+        if (!res.ok) {
+          const errorData = await res.json();
+          if (errorData.details) {
+            // Show specific validation errors
+            const errorMessages = errorData.details.map((err: any) => err.message).join('\n');
+            alert(`Validation errors:\n${errorMessages}`);
+          } else {
+            alert(errorData.error || 'Failed to create package');
+          }
+        } else {
+          fetchPackages();
+          setIsAddModalOpen(false);
+          setFormData({
+            experienceId: '',
+            name: '',
+            duration: '',
+            pricePerPerson: '',
+            maxParticipants: '',
+            description: '',
+            inclusions: [''],
+            highlights: [''],
+          });
+        }
+      } catch (err) {
+        alert('Failed to create package');
+      }
+    }
+  };
+
+  const handleRefresh = () => {
+    fetchPackages();
+  };
+
+  const addInclusion = () => {
+    setFormData(prev => ({
+      ...prev,
+      inclusions: [...prev.inclusions, ''],
+    }));
+  };
+
+  const removeInclusion = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      inclusions: prev.inclusions.filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateInclusion = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      inclusions: prev.inclusions.map((item, i) => i === index ? value : item),
+    }));
+  };
+
+  const addHighlight = () => {
+    setFormData(prev => ({
+      ...prev,
+      highlights: [...prev.highlights, ''],
+    }));
+  };
+
+  const removeHighlight = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      highlights: prev.highlights.filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateHighlight = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      highlights: prev.highlights.map((item, i) => i === index ? value : item),
+    }));
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <h1 className="text-2xl font-semibold text-gray-900">Experience Packages</h1>
+        <div className="flex space-x-3">
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <RefreshCw className={`h-5 w-5 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing...' : 'Refresh'}
+          </button>
+          <button
+            onClick={handleAdd}
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+          >
+            <Plus className="h-5 w-5 mr-2" />
+            Add Package
+          </button>
+        </div>
+      </div>
+
+      <div className="relative">
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <Search className="h-5 w-5 text-gray-400" />
+        </div>
+        <input
+          type="text"
+          className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+          placeholder="Search packages..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+      </div>
+
+      <div className="bg-white shadow overflow-hidden sm:rounded-md">
+        {loading ? (
+          <div className="p-6 text-center text-gray-500">Loading packages...</div>
+        ) : filteredPackages.length === 0 ? (
+          <div className="p-12 text-center">
+            <Package className="mx-auto h-12 w-12 text-gray-400" />
+            <h3 className="mt-2 text-sm font-medium text-gray-900">No packages available</h3>
+            <p className="mt-1 text-sm text-gray-500">
+              {searchQuery ? 'No packages found matching your search.' : 'Get started by creating your first package.'}
+            </p>
+            {!searchQuery && (
+              <div className="mt-6">
+                <button
+                  onClick={handleAdd}
+                  className="inline-flex items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+                >
+                  <Plus className="h-5 w-5 mr-2" />
+                  Add Package
+                </button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <table className="min-w-full divide-y divide-gray-200">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Package</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Experience</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
+                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-200">
+              {filteredPackages.map((pkg) => (
+                <tr key={pkg.id}>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="flex items-center">
+                      <div className="flex-shrink-0 h-10 w-10">
+                        <div className="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
+                          <Package className="h-5 w-5 text-indigo-600" />
+                        </div>
+                      </div>
+                      <div className="ml-4">
+                        <div className="text-sm font-medium text-gray-900">{pkg.name}</div>
+                        <div className="text-sm text-gray-500">{pkg.description.substring(0, 50)}...</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="text-sm text-gray-900">{pkg.experience.title}</div>
+                    <div className="text-sm text-gray-500">{pkg.experience.country.name}, {pkg.experience.location.name}</div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="flex items-center text-sm text-gray-900">
+                      <Clock className="h-4 w-4 mr-1 text-gray-400" />
+                      {pkg.duration}
+                    </div>
+                    <div className="flex items-center text-sm text-gray-500">
+                      <Users className="h-4 w-4 mr-1 text-gray-400" />
+                      Max {pkg.maxParticipants} people
+                    </div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap">
+                    <div className="flex items-center text-sm font-medium text-gray-900">
+                      <DollarSign className="h-4 w-4 mr-1 text-green-500" />
+                      ₹{pkg.pricePerPerson.toLocaleString()}
+                    </div>
+                    <div className="text-sm text-gray-500">per person</div>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                    <button
+                      onClick={() => handleEdit(pkg)}
+                      className="text-indigo-600 hover:text-indigo-900 mr-4"
+                    >
+                      <Edit className="h-5 w-5" />
+                    </button>
+                    <button
+                      onClick={() => handleDelete(pkg.id)}
+                      className="text-red-600 hover:text-red-900"
+                    >
+                      <Trash2 className="h-5 w-5" />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* Add/Edit Modal */}
+      {(isAddModalOpen || isEditModalOpen) && (
+        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="px-6 py-4 border-b border-gray-200">
+              <h3 className="text-lg font-medium text-gray-900">
+                {isEditModalOpen ? 'Edit Package' : 'Add Package'}
+              </h3>
+            </div>
+
+            <form onSubmit={handleSubmit} className="px-6 py-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Experience</label>
+                  <select
+                    value={formData.experienceId}
+                    onChange={(e) => setFormData({ ...formData, experienceId: e.target.value })}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    required
+                  >
+                    <option value="">Select an experience</option>
+                    {experiences.map((exp) => (
+                      <option key={exp.id} value={exp.id}>
+                        {exp.title} - {exp.country.name}, {exp.location.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Package Name</label>
+                  <input
+                    type="text"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    placeholder="e.g., Standard Package, Premium Package"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Duration</label>
+                  <input
+                    type="text"
+                    value={formData.duration}
+                    onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    placeholder="e.g., 2 hours, 1 day"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Price per Person (₹)</label>
+                  <input
+                    type="number"
+                    value={formData.pricePerPerson}
+                    onChange={(e) => setFormData({ ...formData, pricePerPerson: e.target.value })}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    placeholder="500"
+                    min="0"
+                    step="0.01"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Max Participants</label>
+                  <input
+                    type="number"
+                    value={formData.maxParticipants}
+                    onChange={(e) => setFormData({ ...formData, maxParticipants: e.target.value })}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    placeholder="10"
+                    min="1"
+                    required
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700">Description</label>
+                  <textarea
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    rows={3}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    placeholder="Detailed description of the package..."
+                    required
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Inclusions</label>
+                  {formData.inclusions.map((inclusion, index) => (
+                    <div key={index} className="flex items-center mb-2">
+                      <input
+                        type="text"
+                        value={inclusion}
+                        onChange={(e) => updateInclusion(index, e.target.value)}
+                        className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                        placeholder="e.g., Professional guide, Equipment"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeInclusion(index)}
+                        className="ml-2 p-2 text-red-600 hover:text-red-800"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addInclusion}
+                    className="text-indigo-600 hover:text-indigo-800 text-sm"
+                  >
+                    + Add Inclusion
+                  </button>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Highlights</label>
+                  {formData.highlights.map((highlight, index) => (
+                    <div key={index} className="flex items-center mb-2">
+                      <input
+                        type="text"
+                        value={highlight}
+                        onChange={(e) => updateHighlight(index, e.target.value)}
+                        className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                        placeholder="e.g., Breathtaking views, Adventure experience"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeHighlight(index)}
+                        className="ml-2 p-2 text-red-600 hover:text-red-800"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addHighlight}
+                    className="text-indigo-600 hover:text-indigo-800 text-sm"
+                  >
+                    + Add Highlight
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-6 flex justify-end space-x-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAddModalOpen(false);
+                    setIsEditModalOpen(false);
+                    setSelectedPackage(null);
+                  }}
+                  className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+                >
+                  {isEditModalOpen ? 'Update Package' : 'Create Package'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+} 

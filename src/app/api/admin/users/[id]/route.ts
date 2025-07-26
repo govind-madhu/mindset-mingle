@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
+import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -10,6 +11,7 @@ const updateUserSchema = z.object({
   email: z.string().email().optional(),
   role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'CUSTOMER', 'HOST']).optional(),
   phone: z.string().optional(),
+  password: z.string().min(8).optional(),
 });
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
@@ -17,6 +19,13 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     const body = await request.json();
     const validatedData = updateUserSchema.parse(body);
     const updateData: any = { ...validatedData };
+
+    // If password is provided, hash it
+    if (validatedData.password) {
+      const saltRounds = 12;
+      updateData.passwordHash = await bcrypt.hash(validatedData.password, saltRounds);
+      delete updateData.password;
+    }
 
     // If role is present, convert role name to roleId
     if (validatedData.role) {
@@ -32,6 +41,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     if (!existingUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
+
     const user = await prisma.user.update({
       where: { id: params.id },
       data: updateData,

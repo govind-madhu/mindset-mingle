@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
+import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -8,12 +9,12 @@ const prisma = new PrismaClient();
 export async function GET() {
   try {
     const users = await prisma.user.findMany({
-      select: {
-        id: true,
-        firstName: true,
-        email: true,
-        role: true,
-        createdAt: true,
+      include: {
+        role: {
+          select: {
+            name: true,
+          },
+        },
       },
       orderBy: {
         createdAt: 'desc',
@@ -56,13 +57,17 @@ export async function POST(request: Request) {
       );
     }
 
+    // Hash the password
+    const saltRounds = 12;
+    const hashedPassword = await bcrypt.hash(validatedData.password, saltRounds);
+
     // Create new user
     const user = await prisma.user.create({
       data: {
         firstName: validatedData.name,
         lastName: validatedData.name,
         email: validatedData.email,
-        passwordHash: validatedData.password, // Note: In production, hash the password
+        passwordHash: hashedPassword,
         phone: validatedData.phone,
         role: {
           connect: { name: validatedData.role },

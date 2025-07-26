@@ -1,4 +1,5 @@
 const { PrismaClient, Status, BookingStatus, MediaType, PartnerStatus } = require('@prisma/client');
+const bcrypt = require('bcryptjs');
 const prisma = new PrismaClient();
 
 async function main() {
@@ -37,13 +38,18 @@ async function main() {
   const hostRole = await prisma.role.findUnique({ where: { name: 'HOST' } });
   const customerRole = await prisma.role.findUnique({ where: { name: 'CUSTOMER' } });
 
+  // Hash passwords
+  const saltRounds = 12;
+  const adminPasswordHash = await bcrypt.hash('adminpass', saltRounds);
+  const hostPasswordHash = await bcrypt.hash('password123', saltRounds);
+
   // Seed admin user
   const adminUser = await prisma.user.upsert({
     where: { email: 'admin@mindsetmingle.com' },
     update: {},
     create: {
       email: 'admin@mindsetmingle.com',
-      passwordHash: 'adminpass',
+      passwordHash: adminPasswordHash,
       firstName: 'Super',
       lastName: 'Admin',
       roleId: adminRole.id,
@@ -111,7 +117,7 @@ async function main() {
       locationHead: {
         create: {
           email: 'made@host.com',
-          passwordHash: 'password123',
+          passwordHash: hostPasswordHash,
           firstName: 'Made',
           lastName: 'Sutrisna',
           roleId: hostRole.id,
@@ -419,7 +425,7 @@ async function main() {
       locationHead: {
         create: {
           email: 'ketut@host.com',
-          passwordHash: 'password123',
+          passwordHash: hostPasswordHash,
           firstName: 'Ketut',
           lastName: 'Ayu',
           roleId: hostRole.id,
@@ -501,7 +507,7 @@ async function main() {
       locationHead: {
         create: {
           email: 'somchai@host.com',
-          passwordHash: 'password123',
+          passwordHash: hostPasswordHash,
           firstName: 'Somchai',
           lastName: 'Pattanakul',
           roleId: hostRole.id,
@@ -520,7 +526,7 @@ async function main() {
       locationHead: {
         create: {
           email: 'yuki@host.com',
-          passwordHash: 'password123',
+          passwordHash: hostPasswordHash,
           firstName: 'Yuki',
           lastName: 'Tanaka',
           roleId: hostRole.id,
@@ -539,7 +545,7 @@ async function main() {
       locationHead: {
         create: {
           email: 'ahmed@host.com',
-          passwordHash: 'password123',
+          passwordHash: hostPasswordHash,
           firstName: 'Ahmed',
           lastName: 'Alami',
           roleId: hostRole.id,
@@ -558,7 +564,7 @@ async function main() {
       locationHead: {
         create: {
           email: 'priya@host.com',
-          passwordHash: 'password123',
+          passwordHash: hostPasswordHash,
           firstName: 'Priya',
           lastName: 'Sharma',
           roleId: hostRole.id,
@@ -840,7 +846,7 @@ async function main() {
     update: {},
     create: {
       email: 'customer@example.com',
-      passwordHash: 'password123',
+      passwordHash: hostPasswordHash,
       firstName: 'John',
       lastName: 'Doe',
       roleId: customerRole.id,
@@ -919,7 +925,7 @@ const countryHead = await prisma.user.upsert({
   update: {},
   create: {
     email: 'countryhead@mindsetmingle.com',
-    passwordHash: 'password123', // 🔥 use hashed password in real seeds
+    passwordHash: adminPasswordHash,
     firstName: 'Country',
     lastName: 'Head',
     role: { connect: { name: 'ADMIN' } },

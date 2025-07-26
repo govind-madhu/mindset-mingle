@@ -21,6 +21,7 @@ const navigation = [
   { name: 'Countries', href: '/admin/countries', icon: Globe },
   { name: 'Sub-locations', href: '/admin/sublocations', icon: MapPin },
   { name: 'Experiences', href: '/admin/experiences', icon: Calendar },
+  { name: 'Packages', href: '/admin/packages', icon: Calendar },
   { name: 'Bookings', href: '/admin/bookings', icon: Calendar },
   { name: 'Commissions', href: '/admin/commissions', icon: CreditCard },
   { name: 'Analytics', href: '/admin/analytics', icon: BarChart },

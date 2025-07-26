@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Search, Mail, Phone } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, Mail, Phone, RefreshCw } from 'lucide-react';
 
 interface User {
   id: string;
@@ -27,20 +27,23 @@ export default function UsersPage() {
     password: ''
   });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchUsers = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch('/api/admin/users');
+      const data = await res.json();
+      setUsers(data);
+    } catch (error) {
+      console.error('Failed to fetch users:', error);
+    } finally {
+      setRefreshing(false);
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchUsers = async () => {
-      setLoading(true);
-      try {
-        const res = await fetch('/api/admin/users');
-        const data = await res.json();
-        setUsers(data);
-      } catch (error) {
-        console.error('Failed to fetch users:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchUsers();
   }, []);
 
@@ -103,14 +106,16 @@ export default function UsersPage() {
           const errorData = await res.json();
           alert(errorData.error || 'Failed to update user');
         } else {
-          const updatedUser = await res.json();
-          setUsers((prev) => prev.map((u) => (u.id === updatedUser.id ? { ...u, ...updatedUser } : u)));
+          // Refresh the users list to show updated data
+          fetchUsers();
+          setIsEditModalOpen(false);
+          setSelectedUser(null);
         }
       } catch (err) {
         alert('Failed to update user');
       }
     } else {
-      // Call the API to create a user
+      // Call the API to create a new user
       try {
         const res = await fetch('/api/admin/users', {
           method: 'POST',
@@ -118,38 +123,51 @@ export default function UsersPage() {
           body: JSON.stringify({
             name: formData.firstName,
             email: formData.email,
-            password: formData.password,
-            role: formData.role,
             phone: formData.phone,
+            role: formData.role,
+            password: formData.password,
           }),
         });
         if (!res.ok) {
           const errorData = await res.json();
           alert(errorData.error || 'Failed to create user');
         } else {
-          // Optionally, refresh the user list
-          const newUser = await res.json();
-          setUsers((prev) => [newUser, ...prev]);
+          // Refresh the users list to show new user
+          fetchUsers();
+          setIsAddModalOpen(false);
+          setFormData({ firstName: '', email: '', phone: '', role: 'CUSTOMER', password: '' });
         }
       } catch (err) {
         alert('Failed to create user');
       }
     }
-    setIsAddModalOpen(false);
-    setIsEditModalOpen(false);
+  };
+
+  const handleRefresh = () => {
+    fetchUsers();
   };
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-semibold text-gray-900">Users</h1>
-        <button
-          onClick={handleAdd}
-          className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
-        >
-          <Plus className="h-5 w-5 mr-2" />
-          Add User
-        </button>
+        <div className="flex space-x-3">
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <RefreshCw className={`h-5 w-5 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing...' : 'Refresh'}
+          </button>
+          <button
+            onClick={handleAdd}
+            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+          >
+            <Plus className="h-5 w-5 mr-2" />
+            Add User
+          </button>
+        </div>
       </div>
 
       <div className="relative">

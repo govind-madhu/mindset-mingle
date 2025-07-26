@@ -15,9 +15,26 @@ export default function SignupPage() {
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'CUSTOMER',
   });
   const [error, setError] = useState('');
+
+  // Password validation function
+  const validatePassword = (password: string) => {
+    const hasUpperCase = /[A-Z]/.test(password);
+    const hasLowerCase = /[a-z]/.test(password);
+    const hasNumbers = /\d/.test(password);
+    const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+    const isMinLength = password.length >= 8;
+
+    return {
+      isValid: hasUpperCase && hasLowerCase && hasNumbers && hasSpecialChar && isMinLength,
+      hasUpperCase,
+      hasLowerCase,
+      hasNumbers,
+      hasSpecialChar,
+      isMinLength
+    };
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,11 +48,21 @@ export default function SignupPage() {
         setIsLoading(false);
         return;
       }
+
+      // Validate password format
+      const passwordValidation = validatePassword(formData.password);
+      if (!passwordValidation.isValid) {
+        setError('Password must be atleast 8 characters with uppercase, lowercase, numbers, and special characters (e.g., Test@123)');
+        setIsLoading(false);
+        return;
+      }
+
       if (formData.password !== formData.confirmPassword) {
         setError('Passwords do not match');
         setIsLoading(false);
         return;
       }
+
       // Call register API
       const response = await fetch('/api/auth/register', {
         method: 'POST',
@@ -44,7 +71,7 @@ export default function SignupPage() {
           name: formData.name,
           email: formData.email,
           password: formData.password,
-          role: formData.role,
+          role: 'CUSTOMER', // Automatically assign CUSTOMER role
         }),
       });
       const data = await response.json();
@@ -62,6 +89,8 @@ export default function SignupPage() {
       setIsLoading(false);
     }
   };
+
+  const passwordValidation = validatePassword(formData.password);
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8">
@@ -149,7 +178,7 @@ export default function SignupPage() {
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   disabled={isLoading}
                   className="block w-full pl-10 pr-10 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                  placeholder="Create a password"
+                  placeholder="Password"
                 />
                 <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
                   <button
@@ -164,6 +193,10 @@ export default function SignupPage() {
                     )}
                   </button>
                 </div>
+              </div>
+              {/* Password requirements */}
+              <div className="mt-2 text-xs text-gray-600">
+                <p className="text-gray-500">Password must be atleast 8 characters with uppercase, lowercase, number & special char (e.g., Test@123)</p>
               </div>
             </div>
 
@@ -201,26 +234,6 @@ export default function SignupPage() {
                   </button>
                 </div>
               </div>
-            </div>
-
-            <div>
-              <label htmlFor="role" className="block text-sm font-medium text-gray-700">
-                Role
-              </label>
-              <select
-                id="role"
-                name="role"
-                value={formData.role}
-                onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                disabled={isLoading}
-                className="block w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-              >
-                <option value="CUSTOMER">Customer</option>
-                <option value="HOST">Host</option>
-                <option value="ADMIN">Admin</option>
-                <option value="COUNTRY_HEAD">Country Head</option>
-                <option value="SUBLOCATION_PARTNER">Sublocation Partner</option>
-              </select>
             </div>
 
             <div>

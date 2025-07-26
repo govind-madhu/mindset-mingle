@@ -10,7 +10,6 @@ const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
-  role: z.enum(['CUSTOMER', 'HOST', 'ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER']),
 });
 
 type RegisterFormData = z.infer<typeof registerSchema>;
@@ -18,19 +17,45 @@ type RegisterFormData = z.infer<typeof registerSchema>;
 export default function RegisterPage() {
   const router = useRouter();
   const [error, setError] = useState<string>('');
+  const [password, setPassword] = useState('');
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
-    defaultValues: {
-      role: 'CUSTOMER',
-    },
   });
+
+  // Password validation function
+  const validatePassword = (password: string) => {
+    const hasUpperCase = /[A-Z]/.test(password);
+    const hasLowerCase = /[a-z]/.test(password);
+    const hasNumbers = /\d/.test(password);
+    const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+    const isMinLength = password.length >= 8;
+
+    return {
+      isValid: hasUpperCase && hasLowerCase && hasNumbers && hasSpecialChar && isMinLength,
+      hasUpperCase,
+      hasLowerCase,
+      hasNumbers,
+      hasSpecialChar,
+      isMinLength
+    };
+  };
 
   const onSubmit = async (data: RegisterFormData) => {
     try {
+      // Validate password format
+      const passwordValidation = validatePassword(data.password);
+      if (!passwordValidation.isValid) {
+        setError('Password must contain at least 8 characters with uppercase, lowercase, numbers, and special characters (e.g., Test@123)');
+        return;
+      }
+
       const response = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify({
+          ...data,
+          role: 'CUSTOMER', // Automatically assign CUSTOMER role
+        }),
       });
 
       if (!response.ok) {
@@ -44,6 +69,8 @@ export default function RegisterPage() {
       setError(err instanceof Error ? err.message : 'An error occurred');
     }
   };
+
+  const passwordValidation = validatePassword(password);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
@@ -93,32 +120,20 @@ export default function RegisterPage() {
                 {...register('password')}
                 id="password"
                 type="password"
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-                placeholder="Password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
+                placeholder="Password (e.g., Test@123)"
               />
               {errors.password && (
                 <p className="mt-1 text-sm text-red-600">{errors.password.message}</p>
               )}
             </div>
-            <div>
-              <label htmlFor="role" className="sr-only">
-                Role
-              </label>
-              <select
-                {...register('role')}
-                id="role"
-                className="appearance-none rounded-none relative block w-full px-3 py-2 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 focus:z-10 sm:text-sm"
-              >
-                <option value="CUSTOMER">Customer</option>
-                <option value="HOST">Host</option>
-                <option value="ADMIN">Admin</option>
-                <option value="COUNTRY_HEAD">Country Head</option>
-                <option value="SUBLOCATION_PARTNER">Sublocation Partner</option>
-              </select>
-              {errors.role && (
-                <p className="mt-1 text-sm text-red-600">{errors.role.message}</p>
-              )}
-            </div>
+          </div>
+
+          {/* Password requirements */}
+          <div className="text-xs text-gray-600">
+            <p className="text-gray-500">Password must be atleast 8 characters with uppercase, lowercase, number & special char (e.g., Test@123)</p>
           </div>
 
           {error && (

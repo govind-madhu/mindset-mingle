@@ -1,0 +1,131 @@
+import { NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+import { z } from 'zod';
+
+const prisma = new PrismaClient();
+
+// PUT /api/admin/packages/[id]
+const updatePackageSchema = z.object({
+  experienceId: z.string().min(1, 'Experience is required').optional(),
+  name: z.string().min(2, 'Package name must be at least 2 characters').optional(),
+  duration: z.string().min(1, 'Duration is required').optional(),
+  pricePerPerson: z.number().positive('Price must be positive').optional(),
+  maxParticipants: z.number().int().positive('Max participants must be a positive integer').optional(),
+  description: z.string().min(3, 'Description must be at least 3 characters').optional(),
+  inclusions: z.array(z.string()).min(1, 'At least one inclusion is required').optional(),
+  highlights: z.array(z.string()).min(1, 'At least one highlight is required').optional(),
+});
+
+export async function PUT(request: Request, { params }: { params: { id: string } }) {
+  try {
+    const body = await request.json();
+    const validatedData = updatePackageSchema.parse(body);
+
+    // Check if package exists
+    const existingPackage = await prisma.experiencePackage.findUnique({
+      where: { id: params.id },
+    });
+
+    if (!existingPackage) {
+      return NextResponse.json(
+        { error: 'Package not found' },
+        { status: 404 }
+      );
+    }
+
+    // If experienceId is being updated, check if the new experience exists
+    if (validatedData.experienceId) {
+      const experience = await prisma.experience.findUnique({
+        where: { id: validatedData.experienceId },
+      });
+
+      if (!experience) {
+        return NextResponse.json(
+          { error: 'Experience not found' },
+          { status: 404 }
+        );
+      }
+    }
+
+    // Update package
+    const updatedPackage = await prisma.experiencePackage.update({
+      where: { id: params.id },
+      data: validatedData,
+      include: {
+        experience: {
+          select: {
+            id: true,
+            title: true,
+            country: {
+              select: {
+                name: true,
+              },
+            },
+            location: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return NextResponse.json(updatedPackage);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: 'Invalid input data', details: error.errors },
+        { status: 400 }
+      );
+    }
+
+    console.error('Error updating package:', error);
+    return NextResponse.json(
+      { error: 'Failed to update package' },
+      { status: 500 }
+    );
+  }
+}
+
+// DELETE /api/admin/packages/[id]
+export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+  try {
+    // Check if package exists
+    const existingPackage = await prisma.experiencePackage.findUnique({
+      where: { id: params.id },
+    });
+
+    if (!existingPackage) {
+      return NextResponse.json(
+        { error: 'Package not found' },
+        { status: 404 }
+      );
+    }
+
+    // Check if package has any bookings
+    const bookingsCount = await prisma.booking.count({
+      where: { packageId: params.id },
+    });
+
+    if (bookingsCount > 0) {
+      return NextResponse.json(
+        { error: 'Cannot delete package with existing bookings' },
+        { status: 400 }
+      );
+    }
+
+    // Delete package
+    await prisma.experiencePackage.delete({
+      where: { id: params.id },
+    });
+
+    return NextResponse.json({ message: 'Package deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting package:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete package' },
+      { status: 500 }
+    );
+  }
+} 

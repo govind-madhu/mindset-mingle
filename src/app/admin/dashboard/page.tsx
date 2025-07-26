@@ -11,7 +11,8 @@ import {
   Star,
   Activity,
   ArrowUpRight,
-  ArrowDownRight
+  ArrowDownRight,
+  RefreshCw
 } from 'lucide-react';
 
 export default function AdminDashboard() {
@@ -25,6 +26,28 @@ export default function AdminDashboard() {
     growthRate: 0
   });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchStats = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch('/api/admin/analytics'); 
+      const data = await res.json();
+      setStats({
+        totalUsers: data.overview.totalUsers,
+        activeBookings: data.overview.totalBookings, // or use a separate field if available
+        totalLocations: data.overview.totalLocations,
+        revenue: data.overview.totalRevenue,
+        averageRating: data.overview.averageRating,
+        growthRate: 0 // You can calculate or fetch this if available
+      });
+    } catch (error) {
+      console.error('Failed to fetch analytics:', error);
+    } finally {
+      setRefreshing(false);
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     // Check if user is admin
@@ -40,33 +63,33 @@ export default function AdminDashboard() {
     }
 
     // Fetch analytics overview from API
-    const fetchStats = async () => {
-      setLoading(true);
-      try {
-        const res = await fetch('/api/admin/analytics'); 
-        const data = await res.json();
-        setStats({
-          totalUsers: data.overview.totalUsers,
-          activeBookings: data.overview.totalBookings, // or use a separate field if available
-          totalLocations: data.overview.totalLocations,
-          revenue: data.overview.totalRevenue,
-          averageRating: data.overview.averageRating,
-          growthRate: 0 // You can calculate or fetch this if available
-        });
-      } catch (error) {
-        console.error('Failed to fetch analytics:', error);
-      } finally {
-        setLoading(false);
-      }
-    };
     fetchStats();
+
+    // Set up auto-refresh every 30 seconds
+    const interval = setInterval(fetchStats, 30000);
+
+    return () => clearInterval(interval);
   }, [router]);
+
+  const handleRefresh = () => {
+    fetchStats();
+  };
 
   return (
     <div className="p-6">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
-        <p className="text-gray-600">Welcome back! Here's what's happening with your platform.</p>
+      <div className="mb-8 flex justify-between items-center">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
+          <p className="text-gray-600">Welcome back! Here's what's happening with your platform.</p>
+        </div>
+        <button
+          onClick={handleRefresh}
+          disabled={refreshing}
+          className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+        >
+          <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
+          {refreshing ? 'Refreshing...' : 'Refresh'}
+        </button>
       </div>
 
       {/* Stats Grid */}

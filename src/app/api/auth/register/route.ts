@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient, UserRole } from '@prisma/client';
 import { z } from 'zod';
+import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
@@ -8,13 +9,13 @@ const registerSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(['CUSTOMER', 'HOST', 'ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER']),
+  role: z.enum(['CUSTOMER', 'HOST', 'ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER']).optional().default('CUSTOMER'),
 });
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { name, email, password, role } = registerSchema.parse(body);
+    const { name, email, password, role = 'CUSTOMER' } = registerSchema.parse(body);
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
@@ -28,13 +29,17 @@ export async function POST(request: Request) {
       );
     }
 
-    // In a real app, you would hash the password here
+    // Hash the password
+    const saltRounds = 12;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
+
+    // Create user with hashed password
     const user = await prisma.user.create({
       data: {
         firstName: name,
         lastName: name,
         email,
-        passwordHash: password,
+        passwordHash: hashedPassword,
         role: {
           connect: {
             name: role, 

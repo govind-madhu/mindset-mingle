@@ -1,0 +1,120 @@
+import { NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+import { z } from 'zod';
+
+const prisma = new PrismaClient();
+
+// GET /api/admin/packages
+export async function GET() {
+  try {
+    const packages = await prisma.experiencePackage.findMany({
+      include: {
+        experience: {
+          select: {
+            id: true,
+            title: true,
+            country: {
+              select: {
+                name: true,
+              },
+            },
+            location: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    return NextResponse.json(packages);
+  } catch (error) {
+    console.error('Error fetching packages:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch packages' },
+      { status: 500 }
+    );
+  }
+}
+
+// POST /api/admin/packages
+const createPackageSchema = z.object({
+  experienceId: z.string().min(1, 'Experience is required'),
+  name: z.string().min(2, 'Package name must be at least 2 characters'),
+  duration: z.string().min(1, 'Duration is required'),
+  pricePerPerson: z.number().positive('Price must be positive'),
+  maxParticipants: z.number().int().positive('Max participants must be a positive integer'),
+  description: z.string().min(3, 'Description must be at least 3 characters'),
+  inclusions: z.array(z.string()).min(1, 'At least one inclusion is required'),
+  highlights: z.array(z.string()).min(1, 'At least one highlight is required'),
+});
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const validatedData = createPackageSchema.parse(body);
+
+    // Check if experience exists
+    const experience = await prisma.experience.findUnique({
+      where: { id: validatedData.experienceId },
+    });
+
+    if (!experience) {
+      return NextResponse.json(
+        { error: 'Experience not found' },
+        { status: 404 }
+      );
+    }
+
+    // Create new package
+    const packageData = await prisma.experiencePackage.create({
+      data: {
+        experienceId: validatedData.experienceId,
+        name: validatedData.name,
+        duration: validatedData.duration,
+        pricePerPerson: validatedData.pricePerPerson,
+        maxParticipants: validatedData.maxParticipants,
+        description: validatedData.description,
+        inclusions: validatedData.inclusions,
+        highlights: validatedData.highlights,
+      },
+      include: {
+        experience: {
+          select: {
+            id: true,
+            title: true,
+            country: {
+              select: {
+                name: true,
+              },
+            },
+            location: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return NextResponse.json(packageData, { status: 201 });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: 'Invalid input data', details: error.errors },
+        { status: 400 }
+      );
+    }
+
+    console.error('Error creating package:', error);
+    return NextResponse.json(
+      { error: 'Failed to create package' },
+      { status: 500 }
+    );
+  }
+} 
