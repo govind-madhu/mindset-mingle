@@ -7,7 +7,7 @@ export async function GET() {
   try {
     // Overview
     const [totalUsers, totalBookings, totalRevenue, totalExperiences, totalLocations, averageRating] = await Promise.all([
-      prisma.user.count(),
+      prisma.user.count(), 
       prisma.booking.count(),
       prisma.payment.aggregate({ _sum: { amount: true } }).then(r => r._sum.amount || 0),
       prisma.experience.count(),

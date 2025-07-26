@@ -43,7 +43,7 @@ export default function AdminDashboard() {
     const fetchStats = async () => {
       setLoading(true);
       try {
-        const res = await fetch('/api/admin/analytics');
+        const res = await fetch('/api/admin/analytics'); 
         const data = await res.json();
         setStats({
           totalUsers: data.overview.totalUsers,
@@ -76,7 +76,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-600">Total Users</p>
-              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.totalUsers}</p>
+              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.totalUsers}</p> 
             </div>
             <div className="p-3 bg-blue-100 rounded-full">
               <Users className="h-6 w-6 text-blue-600" />

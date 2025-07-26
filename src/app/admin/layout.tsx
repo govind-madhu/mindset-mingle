@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -32,8 +32,29 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [showSidebar, setShowSidebar] = useState(false);
+  const [isClient, setIsClient] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+
+  // Handle client-side initialization
+  useEffect(() => {
+    setIsClient(true);
+    
+    // Get user role from localStorage
+    const authData = localStorage.getItem('auth');
+    if (authData) {
+      try {
+        const role = JSON.parse(authData).role;
+        const allowedRoles = ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'];
+        setShowSidebar(allowedRoles.includes(role));
+      } catch {
+        setShowSidebar(false);
+      }
+    } else {
+      setShowSidebar(false);
+    }
+  }, []);
 
   const handleSignOut = () => {
     // Clear auth data from localStorage
@@ -42,25 +63,10 @@ export default function AdminLayout({
     router.push('/auth/login');
   };
 
-  // Get user role from localStorage (client-side only)
-  let role: string | null = null;
-  if (typeof window !== 'undefined') {
-    const authData = localStorage.getItem('auth');
-    if (authData) {
-      try {
-        role = JSON.parse(authData).role;
-      } catch {}
-    }
-  }
-
-  // Only show sidebar for allowed roles
-  const allowedRoles = ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'];
-  const showSidebar = allowedRoles.includes(role || '');
-
   return (
     <div className="min-h-screen bg-gray-100">
       {/* Mobile sidebar */}
-      {showSidebar && (
+      {isClient && showSidebar && (
         <div className="lg:hidden">
           <button
             type="button"
@@ -73,7 +79,7 @@ export default function AdminLayout({
       )}
 
       {/* Sidebar */}
-      {showSidebar && (
+      {isClient && showSidebar && (
         <div
           className={`fixed inset-y-0 left-0 z-30 w-64 bg-white shadow-lg transform ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -141,7 +147,7 @@ export default function AdminLayout({
       )}
 
       {/* Main content */}
-      <div className={showSidebar ? "lg:pl-64" : ""}>
+      <div className={isClient && showSidebar ? "lg:pl-64" : ""}>
         <main className="py-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {children}
