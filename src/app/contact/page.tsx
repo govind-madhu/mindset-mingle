@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Navigation from '@/components/Navigation';
-import { MapPin, Phone, Mail, Clock, Send, MessageSquare, Globe, Users } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock, Send, MessageSquare, Globe, Users, Instagram, Facebook } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -38,12 +38,6 @@ export default function ContactPage() {
 
   const contactInfo = [
     {
-      icon: MapPin,
-      title: 'Visit Us',
-      details: '123 Travel Street, Adventure City, AC 12345',
-      description: 'Drop by our office for a chat'
-    },
-    {
       icon: Phone,
       title: 'Call Us',
       details: '+1 (555) 123-4567',
@@ -52,14 +46,20 @@ export default function ContactPage() {
     {
       icon: Mail,
       title: 'Email Us',
-      details: 'hello@mindsetmingle.com',
+      details: 'mindsetmingle@gmail.com',
       description: 'We\'ll respond within 24 hours'
     },
     {
-      icon: MessageSquare,
-      title: 'Live Chat',
-      details: 'Available on website',
-      description: 'Chat with our support team'
+      icon: Instagram,
+      title: 'Follow Us',
+      details: '@mindsetmingle',
+      description: 'Check out our latest experiences'
+    },
+    {
+      icon: Facebook,
+      title: 'Connect With Us',
+      details: 'MindsetMingle',
+      description: 'Join our community'
     }
   ];
 
@@ -227,7 +227,7 @@ export default function ContactPage() {
                   </form>
                 </div>
 
-                {/* Contact Details & Map */}
+                {/* Contact Details & Social Media */}
                 <div className="space-y-8">
                   <div>
                     <h2 className="text-3xl font-bold text-[#13294b] mb-6">
@@ -240,29 +240,6 @@ export default function ContactPage() {
                     <div className="space-y-6">
                       <div className="flex items-start space-x-4">
                         <div className="w-12 h-12 bg-[#327d81] text-white rounded-full flex items-center justify-center flex-shrink-0">
-                          <MapPin className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <h3 className="font-semibold text-[#13294b] mb-1">Our Office</h3>
-                          <p className="text-gray-600">123 Travel Street, Adventure City, AC 12345</p>
-                          <p className="text-gray-500 text-sm">United States</p>
-                        </div>
-                      </div>
-                      
-                      <div className="flex items-start space-x-4">
-                        <div className="w-12 h-12 bg-[#327d81] text-white rounded-full flex items-center justify-center flex-shrink-0">
-                          <Clock className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <h3 className="font-semibold text-[#13294b] mb-1">Business Hours</h3>
-                          <p className="text-gray-600">Monday - Friday: 9:00 AM - 6:00 PM EST</p>
-                          <p className="text-gray-600">Saturday: 10:00 AM - 4:00 PM EST</p>
-                          <p className="text-gray-500 text-sm">Sunday: Closed</p>
-                        </div>
-                      </div>
-                      
-                      <div className="flex items-start space-x-4">
-                        <div className="w-12 h-12 bg-[#327d81] text-white rounded-full flex items-center justify-center flex-shrink-0">
                           <Phone className="w-6 h-6" />
                         </div>
                         <div>
@@ -271,15 +248,58 @@ export default function ContactPage() {
                           <p className="text-gray-500 text-sm">Available during business hours</p>
                         </div>
                       </div>
+
+                      <div className="flex items-start space-x-4">
+                        <div className="w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-full flex items-center justify-center flex-shrink-0">
+                          <Instagram className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <h3 className="font-semibold text-[#13294b] mb-1">Follow Us on Instagram</h3>
+                          <a href="https://instagram.com/mindsetmingle" target="_blank" rel="noopener noreferrer" className="text-[#327d81] hover:text-[#2a6a6d] font-medium">
+                            @mindsetmingle
+                          </a>
+                          <p className="text-gray-500 text-sm">Check out our latest experiences and behind-the-scenes</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start space-x-4">
+                        <div className="w-12 h-12 bg-blue-600 text-white rounded-full flex items-center justify-center flex-shrink-0">
+                          <Facebook className="w-6 h-6" />
+                        </div>
+                        <div>
+                          <h3 className="font-semibold text-[#13294b] mb-1">Connect on Facebook</h3>
+                          <a href="https://facebook.com/mindsetmingle" target="_blank" rel="noopener noreferrer" className="text-[#327d81] hover:text-[#2a6a6d] font-medium">
+                            MindsetMingle
+                          </a>
+                          <p className="text-gray-500 text-sm">Join our community and stay updated</p>
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  {/* Map Placeholder */}
-                  <div className="bg-gray-200 rounded-xl h-64 flex items-center justify-center">
-                    <div className="text-center">
-                      <Globe className="w-12 h-12 text-gray-400 mx-auto mb-2" />
-                      <p className="text-gray-500">Interactive Map</p>
-                      <p className="text-gray-400 text-sm">Our office location</p>
+                  {/* Social Media CTA */}
+                  <div className="bg-gradient-to-r from-[#13294b] to-[#327d81] rounded-xl p-6 text-white">
+                    <h3 className="text-xl font-semibold mb-3">Stay Connected</h3>
+                    <p className="text-gray-100 mb-4">Follow us on social media for the latest updates, travel tips, and exclusive offers!</p>
+                    <div className="flex space-x-4">
+                      <a 
+                        href="https://instagram.com/mindsetmingle" 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg transition-colors duration-300 flex items-center"
+                      >
+                        <Instagram className="w-5 h-5 mr-2" />
+                        Instagram
+                      </a>
+                      <a 
+                        href="https://facebook.com/mindsetmingle" 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg transition-colors duration-300 flex items-center"
+                      >
+                        <Facebook className="w-5 h-5 mr-2" />
+                        Facebook
+                      </a>
                     </div>
                   </div>
                 </div>

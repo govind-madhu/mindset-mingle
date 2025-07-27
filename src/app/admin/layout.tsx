@@ -69,10 +69,18 @@ export default function AdminLayout({
   };
 
   const handleSignOut = () => {
+    // Clear user cookie
+    document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    
     // Clear auth data from localStorage
     localStorage.removeItem('auth');
-    // Redirect to login page
-    router.push('/auth/login');
+    
+    // Reset user state
+    setUserRole(null);
+    setShowSidebar(false);
+    
+    // Redirect to home page
+    router.push('/');
   };
 
   const filteredNavigation = getFilteredNavigation();

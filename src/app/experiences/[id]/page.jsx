@@ -106,76 +106,14 @@ export default function ExperienceDetailPage() {
                 ⭐ {experience.avgRating?.toFixed(1) || '0'} ({experience.reviewCount || 0} reviews) · {experience.locationName || `${experience.location?.name}, ${experience.country?.name}`}
               </p>
 
-              {/* Description */}
-              <p className="text-gray-700 text-sm sm:text-base mb-4">
-                {experience.description}
-              </p>
-              <p className="text-gray-700 text-sm sm:text-base mb-6">
-                {experience.details}
-              </p>
-
-              {/* Host */}
-              <div className="flex items-center gap-3 mb-8">
-                <img
-                  src={experience.host?.profilePicture || "https://via.placeholder.com/48x48"}
-                  alt={experience.host?.name || 'Host'}
-                  className="w-12 h-12 rounded-full object-cover"
-                />
-                <div>
-                  <p className="font-medium text-gray-800">{experience.host?.name || 'Host TBD'}</p>
-                  <p className="text-sm text-gray-500">{experience.host?.bio || 'Experience host'}</p>
-                </div>
-              </div>
-
-              {/* Reviews */}
-              <h2 className="text-xl font-semibold mb-3">Reviews ({experience.reviewCount || 0})</h2>
-              {experience.reviews && experience.reviews.length > 0 ? (
-                <div className="space-y-4">
-                  {experience.reviews.map((review, idx) => (
-                    <div key={review.id || idx} className="border rounded-lg p-3">
-                      <div className="flex items-center gap-2 mb-1">
-                        <img
-                          src={review.user?.profilePicture || "https://via.placeholder.com/32x32"}
-                          alt={review.user?.name || 'User'}
-                          className="w-8 h-8 rounded-full object-cover"
-                        />
-                        <div>
-                          <p className="font-medium text-gray-800 text-sm">
-                            {review.user?.name || 'Anonymous'}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            {new Date(review.createdAt).toLocaleDateString()}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex text-yellow-400 mb-1">
-                        {[...Array(5)].map((_, i) => (
-                          <span key={i} className={i < review.rating ? 'text-yellow-400' : 'text-gray-300'}>
-                            ★
-                          </span>
-                        ))}
-                      </div>
-                      <p className="text-gray-600 text-sm">{review.comment}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-gray-500 text-center py-8">No reviews yet. Be the first to review this experience!</p>
-              )}
-            </div>
-
-            {/* Right Sidebar */}
-            <div className="border rounded-lg p-4 shadow-md sticky top-4">
-              <h3 className="text-lg font-medium mb-3">Book This Experience</h3>
-
-              {/* Stylish Package Selection Dropdown */}
+              {/* Package Selection - After Title & Location */}
               {experience.packages && experience.packages.length > 0 && (
                 <div className="mb-6">
-                  <p className="text-sm font-medium mb-2">Select Package</p>
+                  <h2 className="text-xl font-semibold mb-4">Select Your Package</h2>
                   <div className="relative">
                     <button
                       onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                      className="w-full flex items-center justify-between p-3 border border-gray-300 rounded-lg bg-white hover:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all duration-200"
+                      className="w-full flex items-center justify-between p-4 border border-gray-300 rounded-lg bg-white hover:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all duration-200"
                     >
                       <div className="flex flex-col items-start">
                         <span className="font-medium text-gray-800">
@@ -208,14 +146,14 @@ export default function ExperienceDetailPage() {
                               setSelectedPackage(pkg);
                               setIsDropdownOpen(false);
                             }}
-                            className="p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0 transition-colors duration-150"
+                            className="p-4 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0 transition-colors duration-150"
                           >
-                            <div className="flex justify-between items-start mb-1">
+                            <div className="flex justify-between items-start mb-2">
                               <span className="font-medium text-gray-800">{pkg.name}</span>
                               <span className="text-teal-600 font-bold">${pkg.pricePerPerson}</span>
                             </div>
                             <p className="text-sm text-gray-600 mb-2">{pkg.description}</p>
-                            <div className="flex items-center gap-4 text-xs text-gray-500">
+                            <div className="flex items-center gap-4 text-sm text-gray-500">
                               <span>⏱️ {pkg.duration}</span>
                               <span>👥 Max {pkg.maxParticipants}</span>
                             </div>
@@ -226,6 +164,68 @@ export default function ExperienceDetailPage() {
                   </div>
                 </div>
               )}
+
+              {/* Description */}
+              <p className="text-gray-700 text-sm sm:text-base mb-4">
+                {experience.description}
+              </p>
+              <p className="text-gray-700 text-sm sm:text-base mb-6">
+                {experience.details}
+              </p>
+
+              {/* Host */}
+              <div className="flex items-center gap-3 mb-8">
+                <img
+                  src={experience.host?.profilePicture || "https://via.placeholder.com/48x48"}
+                  alt={experience.host?.name || 'Host'}
+                  className="w-12 h-12 rounded-full object-cover"
+                />
+                <div>
+                  <p className="font-medium text-gray-800">{experience.host?.name || 'Host TBD'}</p>
+                  <p className="text-sm text-gray-500">{experience.host?.bio || 'Experience host'}</p>
+                </div>
+              </div>
+
+              {/* Reviews */}
+              {/* <h2 className="text-xl font-semibold mb-3">Reviews ({experience.reviewCount || 0})</h2>
+              {experience.reviews && experience.reviews.length > 0 ? (
+                <div className="space-y-4">
+                  {experience.reviews.map((review, idx) => (
+                    <div key={review.id || idx} className="border rounded-lg p-3">
+                      <div className="flex items-center gap-2 mb-1">
+                        <img
+                          src={review.user?.profilePicture || "https://via.placeholder.com/32x32"}
+                          alt={review.user?.name || 'User'}
+                          className="w-8 h-8 rounded-full object-cover"
+                        />
+                        <div>
+                          <p className="font-medium text-gray-800 text-sm">
+                            {review.user?.name || 'Anonymous'}
+                          </p>
+                          <p className="text-xs text-gray-500">
+                            {new Date(review.createdAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex text-yellow-400 mb-1">
+                        {[...Array(5)].map((_, i) => (
+                          <span key={i} className={i < review.rating ? 'text-yellow-400' : 'text-gray-300'}>
+                            ★
+                          </span>
+                        ))}
+                      </div>
+                      <p className="text-gray-600 text-sm">{review.comment}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-gray-500 text-center py-8">No reviews yet. Be the first to review this experience!</p>
+              )} */}
+            </div>
+
+            {/* Right Sidebar */}
+            <div className="border rounded-lg p-4 shadow-md sticky top-4">
+              <h3 className="text-lg font-medium mb-3">Book This Experience</h3>
 
               {/* Selected Package Details */}
               {selectedPackage && (

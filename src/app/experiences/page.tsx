@@ -186,14 +186,24 @@ export default function ExperiencesPage() {
         <div className="min-h-screen bg-white pt-20 overflow-y-auto">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             {/* Header */}
-            <div className="text-center mb-8">
-              <h1 className="text-3xl md:text-4xl font-bold text-[#13294b] mb-4">
-                Discover Unique Experiences
-              </h1>
-              <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-                Connect with local hosts and immerse yourself in authentic experiences around the world
-              </p>
+            <section className="relative bg-gradient-to-br from-[#13294b] to-[#327d81] text-white rounded-xl mb-8">
+            <div className="absolute inset-0 bg-black/20 rounded-xl"></div>
+            <div className="relative p-8">
+              <div className="text-center">
+                <h1 className="text-4xl md:text-6xl font-bold mb-6">
+                  Discover Unique Experiences
+                </h1>
+                <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-gray-100">
+                  Connect with local hosts and immerse yourself in authentic experiences around the world
+                </p>
+                <div className="flex justify-center">
+                  <div className="bg-white/10 backdrop-blur-sm rounded-full px-8 py-3 border border-white/20">
+                    <span className="text-lg">Explore Now</span>
+                  </div>
+                </div>
+              </div>
             </div>
+          </section>
 
             {/* Country Filter Skeleton */}
             <div className="mb-8">
@@ -260,7 +270,7 @@ export default function ExperiencesPage() {
       <Navigation />
       <div className="min-h-screen bg-white pt-20 overflow-y-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Header */}
+          {/* Header - Always visible */}
           <section className="relative bg-gradient-to-br from-[#13294b] to-[#327d81] text-white rounded-xl mb-8">
             <div className="absolute inset-0 bg-black/20 rounded-xl"></div>
             <div className="relative p-8">
@@ -280,122 +290,122 @@ export default function ExperiencesPage() {
             </div>
           </section>
 
-                     {/* Country Filter */}
-           <div className="mb-8">
-             <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
-               {countries.map((country, index) => (
-                 <button
-                   key={country}
-                   onClick={() => setActiveCountry(country)}
-                   className={`px-2.5 py-1 rounded-full text-xs sm:text-sm font-medium transition-all duration-300 transform hover:scale-105 whitespace-nowrap ${
-                     activeCountry === country
-                       ? 'bg-[#327d81] text-white shadow-lg'
-                       : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                   }`}
-                   style={{ animationDelay: `${index * 100}ms` }}
-                 >
-                   {country}
-                 </button>
-               ))}
-             </div>
-           </div>
-
-                                                                 {/* Heading for selected country */}
-            <h3 className="text-lg sm:text-xl font-bold text-[#13294b] mb-3 sm:mb-4">
-              {headingText}
-            </h3>
-
-                       {/* Experiences Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {sortedExperiences && sortedExperiences.length > 0 && sortedExperiences.map((experience) => (
-                <Link
-                  key={experience.id}
-                  href={`/experiences/${experience.id}`}
-                  className="group block h-full"
+          {/* Country Filter */}
+          <div className="mb-8">
+            <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
+              {countries.map((country, index) => (
+                <button
+                  key={country}
+                  onClick={() => setActiveCountry(country)}
+                  className={`px-2.5 py-1 rounded-full text-xs sm:text-sm font-medium transition-all duration-300 transform hover:scale-105 whitespace-nowrap ${
+                    activeCountry === country
+                      ? 'bg-[#327d81] text-white shadow-lg'
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                  style={{ animationDelay: `${index * 100}ms` }}
                 >
-                  <div className="bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1 border border-gray-100 h-full flex flex-col">
-                    {/* Image */}
-                    <div className="relative h-48 overflow-hidden flex-shrink-0">
-                      <Image
-                        src={experience.image || "https://via.placeholder.com/400x300"}
-                        alt={experience.title}
-                        fill
-                        className="object-cover group-hover:scale-105 transition-transform duration-300"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = "https://via.placeholder.com/400x300";
-                        }}
-                      />
-                      {/* Price Badge */}
-                      <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
-                        <span className="text-[#327d81] font-semibold text-sm">
-                          ${experience.price}
-                        </span>
+                  {country}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Heading for selected country */}
+          <h3 className="text-lg sm:text-xl font-bold text-[#13294b] mb-3 sm:mb-4">
+            {headingText}
+          </h3>
+
+          {/* Experiences Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {sortedExperiences && sortedExperiences.length > 0 && sortedExperiences.map((experience) => (
+              <Link
+                key={experience.id}
+                href={`/experiences/${experience.id}`}
+                className="group block h-full"
+              >
+                <div className="bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1 border border-gray-100 h-full flex flex-col">
+                  {/* Image */}
+                  <div className="relative h-48 overflow-hidden flex-shrink-0">
+                    <Image
+                      src={experience.image || "https://via.placeholder.com/400x300"}
+                      alt={experience.title}
+                      fill
+                      className="object-cover group-hover:scale-105 transition-transform duration-300"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = "https://via.placeholder.com/400x300";
+                      }}
+                    />
+                    {/* Price Badge */}
+                    <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
+                      <span className="text-[#327d81] font-semibold text-sm">
+                        ${experience.price}
+                      </span>
+                    </div>
+                    {/* Rating Badge */}
+                    <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm rounded-full px-2 py-1 flex items-center">
+                      <span className="text-yellow-400 text-sm">★</span>
+                      <span className="text-gray-700 text-sm ml-1 font-medium">
+                        {experience.avgRating?.toFixed(1) || '4.5'}
+                      </span>
+                    </div>
+                    {/* Featured Badge */}
+                    {experience.isFeatured && (
+                      <span className="absolute bottom-3 left-3 bg-[#327d81] text-white text-xs font-semibold px-2 py-0.5 rounded-full">
+                        Popular
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Content */}
+                  <div className="p-4 flex flex-col flex-grow">
+                    <h3 className="text-lg font-semibold text-[#13294b] mb-2 line-clamp-2 group-hover:text-[#327d81] transition-colors">
+                      {experience.title}
+                    </h3>
+                    <p className="text-gray-600 text-sm mb-3 line-clamp-3 flex-grow">
+                      {experience.description}
+                    </p>
+                    
+                    {/* Location and Duration */}
+                    <div className="flex items-center gap-2 text-gray-500 text-sm mb-4">
+                      <div className="flex items-center flex-1 min-w-0">
+                        <svg className="w-4 h-4 mr-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span className="truncate">{experience.locationName}</span>
                       </div>
-                      {/* Rating Badge */}
-                      <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm rounded-full px-2 py-1 flex items-center">
-                        <span className="text-yellow-400 text-sm">★</span>
-                        <span className="text-gray-700 text-sm ml-1 font-medium">
-                          {experience.avgRating?.toFixed(1) || '4.5'}
-                        </span>
-                      </div>
-                      {/* Featured Badge */}
-                      {experience.isFeatured && (
-                        <span className="absolute bottom-3 left-3 bg-[#327d81] text-white text-xs font-semibold px-2 py-0.5 rounded-full">
-                          Popular
-                        </span>
-                      )}
+                      <span className="bg-[#327d81]/10 text-[#327d81] px-2 py-0.5 rounded-full text-xs flex-shrink-0">
+                        {experience.duration}
+                      </span>
                     </div>
 
-                    {/* Content */}
-                    <div className="p-4 flex flex-col flex-grow">
-                      <h3 className="text-lg font-semibold text-[#13294b] mb-2 line-clamp-2 group-hover:text-[#327d81] transition-colors">
-                        {experience.title}
-                      </h3>
-                      <p className="text-gray-600 text-sm mb-3 line-clamp-3 flex-grow">
-                        {experience.description}
-                      </p>
-                      
-                      {/* Location and Duration */}
-                      <div className="flex items-center gap-2 text-gray-500 text-sm mb-4">
-                        <div className="flex items-center flex-1 min-w-0">
-                          <svg className="w-4 h-4 mr-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                          </svg>
-                          <span className="truncate">{experience.locationName}</span>
-                        </div>
-                        <span className="bg-[#327d81]/10 text-[#327d81] px-2 py-0.5 rounded-full text-xs flex-shrink-0">
-                          {experience.duration}
+                    {/* Bottom Section */}
+                    <div className="mt-auto pt-3 border-t border-gray-100">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#327d81] font-bold text-lg">
+                          ${experience.price}
                         </span>
-                      </div>
-
-                      {/* Bottom Section */}
-                      <div className="mt-auto pt-3 border-t border-gray-100">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[#327d81] font-bold text-lg">
-                            ${experience.price}
-                          </span>
-                          <span className="text-gray-500 text-sm">per person</span>
-                        </div>
+                        <span className="text-gray-500 text-sm">per person</span>
                       </div>
                     </div>
                   </div>
-                </Link>
-              ))}
-            </div>
+                </div>
+              </Link>
+            ))}
+          </div>
 
-           {/* Load More Button */}
-           {hasMore && (
-             <div className="text-center mt-8">
-               <button
-                 onClick={loadMoreExperiences}
-                 disabled={loadingMore}
-                 className="bg-[#327d81] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#2a6b6f] transition-colors disabled:opacity-50"
-               >
-                 {loadingMore ? 'Loading...' : 'Load More Experiences'}
-               </button>
-             </div>
-           )}
+          {/* Load More Button */}
+          {hasMore && (
+            <div className="text-center mt-8">
+              <button
+                onClick={loadMoreExperiences}
+                disabled={loadingMore}
+                className="bg-[#327d81] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#2a6b6f] transition-colors disabled:opacity-50"
+              >
+                {loadingMore ? 'Loading...' : 'Load More Experiences'}
+              </button>
+            </div>
+          )}
 
           {/* Empty State */}
           {experiences.length === 0 && !loading && (

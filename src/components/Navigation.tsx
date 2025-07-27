@@ -45,10 +45,17 @@ export default function Navigation() {
   }, []);
 
   const handleLogout = () => {
-    // Remove user cookie
+    // Clear user cookie
     document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    
+    // Clear auth data from localStorage
+    localStorage.removeItem('auth');
+    
+    // Reset user state
     setUser(null);
     setIsUserMenuOpen(false);
+    
+    // Redirect to home page
     router.push('/');
   };
 
