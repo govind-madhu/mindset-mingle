@@ -1,11 +1,24 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('userId');
+    const userRole = searchParams.get('userRole');
+
+    // Build where clause based on user role
+    let whereClause: any = {};
+
+    if (userRole === 'COUNTRY_HEAD' && userId) {
+      // COUNTRY_HEAD can only see their assigned country
+      whereClause.countryHeadId = userId;
+    }
+
     const countries = await prisma.country.findMany({
+      where: whereClause,
       select: {
         id: true,
         name: true,
@@ -36,7 +49,7 @@ export async function GET() {
           _count: 'desc',
         },
       },
-      take: 12,
+      take: userRole === 'COUNTRY_HEAD' ? undefined : 12, // No limit for COUNTRY_HEAD
     });
 
     const formattedCountries = countries.map(country => ({

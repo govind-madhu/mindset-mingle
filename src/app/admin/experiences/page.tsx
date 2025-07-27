@@ -17,6 +17,7 @@ interface Experience {
   requirements: any;
   isFeatured: boolean;
   includes: any;
+  experienceDate: string | null;
   host: {
     id: string;
     name: string;
@@ -65,6 +66,7 @@ export default function ExperiencesPage() {
   const [selectedExperience, setSelectedExperience] = useState<Experience | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   
   const [formData, setFormData] = useState({
     title: '',
@@ -81,6 +83,7 @@ export default function ExperiencesPage() {
     countryId: '',
     locationId: '',
     imageUrl: '',
+    experienceDate: '',
   });
 
   const [newRequirement, setNewRequirement] = useState('');
@@ -88,11 +91,39 @@ export default function ExperiencesPage() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
 
+  // Helper function to format experience date
+  const formatExperienceDate = (dateString: string | null) => {
+    if (!dateString) return 'N/A';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  // Get current user from localStorage
   useEffect(() => {
-    fetchExperiences();
-    fetchCountries();
-    fetchHosts();
+    const authData = localStorage.getItem('auth');
+    if (authData) {
+      try {
+        const userData = JSON.parse(authData);
+        setCurrentUser({ id: userData.id, role: userData.role });
+      } catch {
+        setCurrentUser(null);
+      }
+    }
   }, []);
+
+  useEffect(() => {
+    if (currentUser) {
+      fetchExperiences();
+      fetchCountries();
+      fetchHosts();
+    }
+  }, [currentUser]);
 
   useEffect(() => {
     if (formData.countryId) {
@@ -100,49 +131,75 @@ export default function ExperiencesPage() {
     }
   }, [formData.countryId]);
 
-    const fetchExperiences = async () => {
+  const fetchExperiences = async () => {
       setLoading(true);
       try {
-      const res = await fetch('/api/experiences');
-        const data = await res.json();
-      setExperiences(data);
-      } catch (error) {
-        console.error('Failed to fetch experiences:', error);
-      } finally {
-        setLoading(false);
+      const params = new URLSearchParams();
+      if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER' || currentUser?.role === 'HOST') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
       }
+      
+      const res = await fetch(`/api/experiences?${params.toString()}`);
+      const data = await res.json();
+      setExperiences(data);
+      setLoading(false);
+    } catch (error) {
+      console.error('Error fetching experiences:', error);
+      setLoading(false);
+    }
     };
 
   const fetchCountries = async () => {
     try {
-      const res = await fetch('/api/countries');
+      const params = new URLSearchParams();
+      if (currentUser?.role === 'COUNTRY_HEAD') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      
+      const res = await fetch(`/api/countries?${params.toString()}`);
       const data = await res.json();
       setCountries(data);
     } catch (error) {
-      console.error('Failed to fetch countries:', error);
+      console.error('Error fetching countries:', error);
     }
   };
 
   const fetchLocations = async (countryId: string) => {
     try {
-      const res = await fetch('/api/locations');
+      const params = new URLSearchParams();
+      params.append('countryId', countryId);
+      if (currentUser?.role === 'SUBLOCATION_PARTNER') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      
+      const res = await fetch(`/api/locations?${params.toString()}`);
       const data = await res.json();
-      const filteredLocations = data.filter((loc: any) => loc.countryId === countryId);
-      setLocations(filteredLocations);
+      setLocations(data);
     } catch (error) {
-      console.error('Failed to fetch locations:', error);
+      console.error('Error fetching locations:', error);
     }
   };
 
   const fetchHosts = async () => {
     try {
-      const res = await fetch('/api/users?role=HOST');
+      const params = new URLSearchParams();
+      if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      } else if (currentUser?.role === 'HOST') {
+        // HOST can only see themselves
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      
+      const res = await fetch(`/api/users?${params.toString()}`);
       const data = await res.json();
       setHosts(data);
     } catch (error) {
-      console.error('Failed to fetch hosts:', error);
-      // Fallback to a default host if API fails
-      setHosts([{ id: 'default-host', firstName: 'Default', lastName: 'Host' }]);
+      console.error('Error fetching hosts:', error);
     }
   };
 
@@ -154,27 +211,47 @@ export default function ExperiencesPage() {
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
+    setSelectedExperience(null);
+    
+    // Set default values based on user role
+    let defaultCountryId = '';
+    let defaultLocationId = '';
+    let defaultHostId = '';
+    
+    if (currentUser?.role === 'COUNTRY_HEAD') {
+      // COUNTRY_HEAD can only create experiences for their country
+      // The API will filter countries to show only their assigned country
+      defaultCountryId = '';
+    } else if (currentUser?.role === 'SUBLOCATION_PARTNER') {
+      // SUBLOCATION_PARTNER can only create experiences for their location
+      // The API will filter locations to show only their assigned location
+      defaultLocationId = '';
+    } else if (currentUser?.role === 'HOST') {
+      // HOST can only create experiences for themselves
+      defaultHostId = currentUser.id;
+    }
+    
     setFormData({
       title: '',
       description: '',
       shortDescription: '',
       price: '',
-      category: 'General',
-      language: 'English',
-      duration: '2 hours',
-      maxParticipants: '10',
+      category: '',
+      language: '',
+      duration: '',
+      maxParticipants: '',
       requirements: [],
       includes: [],
-      hostId: hosts[0]?.id || '',
-      countryId: countries[0]?.id || '',
-      locationId: '',
+      hostId: defaultHostId,
+      countryId: defaultCountryId,
+      locationId: defaultLocationId,
       imageUrl: '',
+      experienceDate: '',
     });
     setNewRequirement('');
     setNewInclude('');
     setImageFile(null);
     setImagePreview('');
-    setMessage(null);
   };
 
   const handleEdit = (experience: Experience) => {
@@ -194,6 +271,7 @@ export default function ExperiencesPage() {
       countryId: experience.country.id,
       locationId: experience.location.id,
       imageUrl: experience.image,
+      experienceDate: experience.experienceDate || '',
     });
     setNewRequirement('');
     setNewInclude('');
@@ -301,6 +379,7 @@ export default function ExperiencesPage() {
         form.append('hostId', formData.hostId);
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
+        form.append('experienceDate', formData.experienceDate);
         form.append('image', imageFile);
         
         const res = await fetch('/api/experiences/upload', {
@@ -346,7 +425,8 @@ export default function ExperiencesPage() {
             hostId: formData.hostId,
             countryId: formData.countryId,
             locationId: formData.locationId,
-            imageUrl: formData.imageUrl || null
+            imageUrl: formData.imageUrl || null,
+            experienceDate: formData.experienceDate || null
           }),
         });
         
@@ -386,7 +466,14 @@ export default function ExperiencesPage() {
         form.append('hostId', formData.hostId);
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
+        form.append('experienceDate', formData.experienceDate);
         form.append('image', imageFile);
+        
+        // Add user context for role validation
+        if (currentUser) {
+          form.append('userId', currentUser.id);
+          form.append('userRole', currentUser.role);
+        }
         
         const res = await fetch('/api/experiences/upload', {
           method: 'POST',
@@ -431,7 +518,11 @@ export default function ExperiencesPage() {
             hostId: formData.hostId,
             countryId: formData.countryId,
             locationId: formData.locationId,
-            imageUrl: formData.imageUrl || null
+            imageUrl: formData.imageUrl || null,
+            experienceDate: formData.experienceDate || null,
+            // Add user context for role validation
+            userId: currentUser?.id,
+            userRole: currentUser?.role,
           }),
         });
         
@@ -458,15 +549,44 @@ export default function ExperiencesPage() {
     setSubmitLoading(false);
   };
 
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-lg">Loading experiences...</div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-semibold text-gray-900">Experiences</h1>
+    <div className="p-6">
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">
+            {currentUser?.role === 'COUNTRY_HEAD' ? 'Country Experiences' : 
+             currentUser?.role === 'SUBLOCATION_PARTNER' ? 'Location Experiences' :
+             currentUser?.role === 'HOST' ? 'My Experiences' : 'Experiences'}
+          </h1>
+          {currentUser?.role === 'COUNTRY_HEAD' && (
+            <p className="text-sm text-gray-500 mt-1">
+              Managing experiences for your assigned country
+            </p>
+          )}
+          {currentUser?.role === 'SUBLOCATION_PARTNER' && (
+            <p className="text-sm text-gray-500 mt-1">
+              Managing experiences for your assigned location
+            </p>
+          )}
+          {currentUser?.role === 'HOST' && (
+            <p className="text-sm text-gray-500 mt-1">
+              Managing your own experiences
+            </p>
+          )}
+        </div>
         <button
           onClick={handleAdd}
-          className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 flex items-center"
         >
-          <Plus className="h-5 w-5 mr-2" />
+          <Plus className="h-4 w-4 mr-2" />
           Add Experience
         </button>
       </div>
@@ -499,6 +619,9 @@ export default function ExperiencesPage() {
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Category
+                </th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  Date
                 </th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Price
@@ -541,6 +664,9 @@ export default function ExperiencesPage() {
                     <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
                       {experience.category}
                     </span>
+                  </td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    {formatExperienceDate(experience.experienceDate)}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     ${experience.price}
@@ -689,62 +815,83 @@ export default function ExperiencesPage() {
                       className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                     />
                   </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Experience Date *</label>
+                    <input
+                      type="datetime-local"
+                      value={formData.experienceDate}
+                      onChange={(e) => setFormData({ ...formData, experienceDate: e.target.value })}
+                      required
+                      min={new Date().toISOString().slice(0, 16)}
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    />
+                  </div>
                 </div>
               </div>
 
               {/* Relationships */}
               <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Host *</label>
-                  <select
-                    value={formData.hostId}
-                    onChange={(e) => setFormData({ ...formData, hostId: e.target.value })}
-                    required
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                  >
-                    <option value="">Select a host</option>
-                    {hosts.map((host) => (
-                      <option key={host.id} value={host.id}>
-                        {host.firstName} {host.lastName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {/* Host Selection - Show for all roles except HOST (who is auto-assigned) */}
+                {currentUser?.role !== 'HOST' && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Host *</label>
+                    <select
+                      value={formData.hostId}
+                      onChange={(e) => setFormData({ ...formData, hostId: e.target.value })}
+                      required
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    >
+                      <option value="">Select a host</option>
+                      {hosts.map((host) => (
+                        <option key={host.id} value={host.id}>
+                          {host.firstName} {host.lastName}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Country *</label>
-                  <select
-                    value={formData.countryId}
-                    onChange={(e) => setFormData({ ...formData, countryId: e.target.value, locationId: '' })}
-                    required
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                  >
-                    <option value="">Select a country</option>
-                    {countries.map((country) => (
-                      <option key={country.id} value={country.id}>
-                        {country.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {/* Country Selection - Show for ADMIN and COUNTRY_HEAD */}
+                {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD') && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Country *</label>
+                    <select
+                      value={formData.countryId}
+                      onChange={(e) => setFormData({ ...formData, countryId: e.target.value, locationId: '' })}
+                      required
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    >
+                      <option value="">Select a country</option>
+                      {countries.map((country) => (
+                        <option key={country.id} value={country.id}>
+                          {country.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Location *</label>
-                  <select
-                    value={formData.locationId}
-                    onChange={(e) => setFormData({ ...formData, locationId: e.target.value })}
-                    required
-                    disabled={!formData.countryId}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                  >
-                    <option value="">Select a location</option>
-                    {locations.map((location) => (
-                      <option key={location.id} value={location.id}>
-                        {location.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {/* Location Selection - Show for ADMIN, COUNTRY_HEAD, and SUBLOCATION_PARTNER */}
+                {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Location *</label>
+                    <select
+                      value={formData.locationId}
+                      onChange={(e) => setFormData({ ...formData, locationId: e.target.value })}
+                      required
+                      disabled={!formData.countryId && currentUser?.role !== 'SUBLOCATION_PARTNER'}
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    >
+                      <option value="">Select a location</option>
+                      {locations.map((location) => (
+                        <option key={location.id} value={location.id}>
+                          {location.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               {/* Requirements */}

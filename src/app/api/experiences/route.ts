@@ -3,9 +3,40 @@ import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('userId');
+    const userRole = searchParams.get('userRole');
+
+    // Build where clause based on user role
+    let whereClause: any = {};
+
+    if (userRole === 'COUNTRY_HEAD' && userId) {
+      // COUNTRY_HEAD can only see experiences in their country
+      const country = await prisma.country.findFirst({
+        where: { countryHeadId: userId },
+        select: { id: true }
+      });
+      if (country) {
+        whereClause.countryId = country.id;
+      }
+    } else if (userRole === 'SUBLOCATION_PARTNER' && userId) {
+      // SUBLOCATION_PARTNER can only see experiences in their location
+      const location = await prisma.location.findFirst({
+        where: { locationHeadId: userId },
+        select: { id: true }
+      });
+      if (location) {
+        whereClause.locationId = location.id;
+      }
+    } else if (userRole === 'HOST' && userId) {
+      // HOST can only see their own experiences
+      whereClause.hostId = userId;
+    }
+
     const experiences = await prisma.experience.findMany({
+      where: whereClause,
       include: {
         host: {
           select: {
@@ -57,6 +88,7 @@ export async function GET() {
       requirements: exp.requirements,
       isFeatured: exp.isFeatured,
       includes: exp.includes,
+      experienceDate: null, // Temporarily set to null until database is updated
       host: {
         id: exp.host.id,
         name: `${exp.host.firstName} ${exp.host.lastName}`,
@@ -116,12 +148,47 @@ export async function POST(request: Request) {
       countryId,
       locationId,
       imageUrl,
+      experienceDate,
+      userId, // Add user context for role validation
+      userRole, // Add user context for role validation
     } = body;
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
       return NextResponse.json({ 
         error: 'Title, description, price, hostId, countryId, and locationId are required' 
       }, { status: 400 });
+    }
+
+    // Role-based validation
+    if (userRole && userId) {
+      if (userRole === 'COUNTRY_HEAD') {
+        // COUNTRY_HEAD can only create experiences in their country
+        const country = await prisma.country.findFirst({
+          where: { countryHeadId: userId }
+        });
+        if (!country || country.id !== countryId) {
+          return NextResponse.json({ 
+            error: 'You can only create experiences in your assigned country' 
+          }, { status: 403 });
+        }
+      } else if (userRole === 'SUBLOCATION_PARTNER') {
+        // SUBLOCATION_PARTNER can only create experiences in their location
+        const location = await prisma.location.findFirst({
+          where: { locationHeadId: userId }
+        });
+        if (!location || location.id !== locationId) {
+          return NextResponse.json({ 
+            error: 'You can only create experiences in your assigned location' 
+          }, { status: 403 });
+        }
+      } else if (userRole === 'HOST') {
+        // HOST can only create experiences for themselves
+        if (hostId !== userId) {
+          return NextResponse.json({ 
+            error: 'You can only create experiences for yourself' 
+          }, { status: 403 });
+        }
+      }
     }
 
     // Create experience
@@ -140,6 +207,7 @@ export async function POST(request: Request) {
         hostId,
         countryId,
         locationId,
+        experienceDate: experienceDate ? new Date(experienceDate) : null,
       },
     });
 
@@ -195,6 +263,7 @@ export async function PUT(request: Request) {
       countryId,
       locationId,
       imageUrl,
+      experienceDate,
     } = body;
 
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
@@ -220,6 +289,7 @@ export async function PUT(request: Request) {
         hostId,
         countryId,
         locationId,
+        experienceDate: experienceDate ? new Date(experienceDate) : null,
       },
     });
 

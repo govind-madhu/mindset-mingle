@@ -19,6 +19,7 @@ export default function UsersPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     firstName: '',
     email: '',
@@ -28,6 +29,21 @@ export default function UsersPage() {
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Get current user role from localStorage
+  useEffect(() => {
+    const authData = localStorage.getItem('auth');
+    if (authData) {
+      try {
+        const role = JSON.parse(authData).role;
+        setCurrentUserRole(role);
+      } catch {
+        setCurrentUserRole(null);
+      }
+    } else {
+      setCurrentUserRole(null);
+    }
+  }, []);
 
   const fetchUsers = async () => {
     setRefreshing(true);
@@ -54,22 +70,47 @@ export default function UsersPage() {
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
-    setFormData({ firstName: '', email: '', phone: '', role: 'CUSTOMER', password: '' });
+    const defaultRole = currentUserRole === 'SUBLOCATION_PARTNER' ? 'HOST' : 'CUSTOMER';
+    setFormData({ firstName: '', email: '', phone: '', role: defaultRole, password: '' });
   };
 
   const handleEdit = (user: User) => {
+    const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
+    
+    // Prevent COUNTRY_HEAD from editing ADMIN or COUNTRY_HEAD users
+    if (currentUserRole === 'COUNTRY_HEAD' && (userRole === 'ADMIN' || userRole === 'COUNTRY_HEAD')) {
+      alert('You do not have permission to edit Admin or Country Head users.');
+      return;
+    }
+    
+    // Prevent SUBLOCATION_PARTNER from editing non-HOST users
+    if (currentUserRole === 'SUBLOCATION_PARTNER' && userRole !== 'HOST') {
+      alert('You can only edit Host users.');
+      return;
+    }
+    
     setSelectedUser(user);
     setFormData({
       firstName: user.firstName,
       email: user.email,
       phone: user.phone || '',
-      role: typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER',
+      role: userRole,
       password: ''
     });
     setIsEditModalOpen(true);
   };
 
   const handleDelete = async (userId: string) => {
+    // Only ADMIN can delete users
+    if (currentUserRole !== 'ADMIN') {
+      alert('Only administrators can delete users.');
+      return;
+    }
+    
+    // Find the user to check their role
+    const userToDelete = users.find(user => user.id === userId);
+    if (!userToDelete) return;
+    
     if (confirm('Are you sure you want to delete this user?')) {
       try {
         const res = await fetch(`/api/admin/users/${userId}`, {
@@ -89,6 +130,19 @@ export default function UsersPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Prevent COUNTRY_HEAD from creating or updating ADMIN or COUNTRY_HEAD users
+    if (currentUserRole === 'COUNTRY_HEAD' && (formData.role === 'ADMIN' || formData.role === 'COUNTRY_HEAD')) {
+      alert('You do not have permission to create or update Admin or Country Head users.');
+      return;
+    }
+    
+    // Prevent SUBLOCATION_PARTNER from creating or updating non-HOST users
+    if (currentUserRole === 'SUBLOCATION_PARTNER' && formData.role !== 'HOST') {
+      alert('You can only create or update Host users.');
+      return;
+    }
+    
     if (isEditModalOpen && selectedUser) {
       // Call the API to update a user
       try {
@@ -145,6 +199,23 @@ export default function UsersPage() {
 
   const handleRefresh = () => {
     fetchUsers();
+  };
+
+  // Helper function to check if current user can modify a specific user
+  const canModifyUser = (userRole: string) => {
+    if (currentUserRole === 'ADMIN') return true;
+    if (currentUserRole === 'COUNTRY_HEAD') {
+      return userRole !== 'ADMIN' && userRole !== 'COUNTRY_HEAD';
+    }
+    if (currentUserRole === 'SUBLOCATION_PARTNER') {
+      return userRole === 'HOST';
+    }
+    return false;
+  };
+
+  // Helper function to check if current user can delete users
+  const canDeleteUser = () => {
+    return currentUserRole === 'ADMIN';
   };
 
   return (
@@ -237,18 +308,32 @@ export default function UsersPage() {
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <button
-                      onClick={() => handleEdit(user)}
-                      className="text-indigo-600 hover:text-indigo-900 mr-4"
-                    >
-                      <Edit className="h-5 w-5" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(user.id)}
-                      className="text-red-600 hover:text-red-900"
-                    >
-                      <Trash2 className="h-5 w-5" />
-                    </button>
+                    {(() => {
+                      const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
+                      const canModify = canModifyUser(userRole);
+                      const canDelete = canDeleteUser();
+                      
+                      return (
+                        <>
+                          <button
+                            onClick={() => handleEdit(user)}
+                            disabled={!canModify}
+                            className={`mr-4 ${canModify ? 'text-indigo-600 hover:text-indigo-900' : 'text-gray-400 cursor-not-allowed'}`}
+                            title={canModify ? 'Edit user' : 'Cannot edit this user'}
+                          >
+                            <Edit className="h-5 w-5" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(user.id)}
+                            disabled={!canDelete}
+                            className={canDelete ? 'text-red-600 hover:text-red-900' : 'text-gray-400 cursor-not-allowed'}
+                            title={canDelete ? 'Delete user' : 'Only administrators can delete users'}
+                          >
+                            <Trash2 className="h-5 w-5" />
+                          </button>
+                        </>
+                      );
+                    })()}
                   </td>
                 </tr>
               ))}
@@ -302,11 +387,28 @@ export default function UsersPage() {
                     className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                     required
                   >
-                    <option value="ADMIN">Admin</option>
-                    <option value="COUNTRY_HEAD">Country Head</option>
-                    <option value="SUBLOCATION_PARTNER">Location Head</option>
-                    <option value="HOST">Host</option>
-                    <option value="CUSTOMER">Customer</option>
+                    {currentUserRole === 'COUNTRY_HEAD' ? (
+                      // COUNTRY_HEAD can only create SUBLOCATION_PARTNER, HOST, and CUSTOMER
+                      <>
+                        <option value="SUBLOCATION_PARTNER">Location Head</option>
+                        <option value="HOST">Host</option>
+                        <option value="CUSTOMER">Customer</option>
+                      </>
+                    ) : currentUserRole === 'SUBLOCATION_PARTNER' ? (
+                      // SUBLOCATION_PARTNER can only create HOST
+                      <>
+                        <option value="HOST">Host</option>
+                      </>
+                    ) : (
+                      // ADMIN can create all roles
+                      <>
+                        <option value="ADMIN">Admin</option>
+                        <option value="COUNTRY_HEAD">Country Head</option>
+                        <option value="SUBLOCATION_PARTNER">Location Head</option>
+                        <option value="HOST">Host</option>
+                        <option value="CUSTOMER">Customer</option>
+                      </>
+                    )}
                   </select>
                 </div>
                 {!isEditModalOpen && (

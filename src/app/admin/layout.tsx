@@ -16,15 +16,16 @@ import {
   LogOut,
 } from 'lucide-react';
 
-const navigation = [
-  { name: 'Users', href: '/admin/users', icon: Users },
-  { name: 'Countries', href: '/admin/countries', icon: Globe },
-  { name: 'Sub-locations', href: '/admin/sublocations', icon: MapPin },
-  { name: 'Experiences', href: '/admin/experiences', icon: Calendar },
-  { name: 'Packages', href: '/admin/packages', icon: Calendar },
-  { name: 'Bookings', href: '/admin/bookings', icon: Calendar },
-  { name: 'Commissions', href: '/admin/commissions', icon: CreditCard },
-  { name: 'Analytics', href: '/admin/analytics', icon: BarChart },
+// Define navigation items with role-based access
+const navigationItems = [
+  { name: 'Users', href: '/admin/users', icon: Users, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
+  { name: 'Countries', href: '/admin/countries', icon: Globe, roles: ['ADMIN', 'COUNTRY_HEAD'] },
+  { name: 'Sub-locations', href: '/admin/sublocations', icon: MapPin, roles: ['ADMIN', 'COUNTRY_HEAD'] },
+  { name: 'Experiences', href: '/admin/experiences', icon: Calendar, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
+  { name: 'Packages', href: '/admin/packages', icon: Calendar, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
+  { name: 'Bookings', href: '/admin/bookings', icon: Calendar, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
+  { name: 'Commissions', href: '/admin/commissions', icon: CreditCard, roles: ['ADMIN', 'COUNTRY_HEAD'] },
+  { name: 'Analytics', href: '/admin/analytics', icon: BarChart, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
 ];
 
 export default function AdminLayout({
@@ -35,6 +36,7 @@ export default function AdminLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showSidebar, setShowSidebar] = useState(false);
   const [isClient, setIsClient] = useState(false);
+  const [userRole, setUserRole] = useState<string | null>(null);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -47,15 +49,24 @@ export default function AdminLayout({
     if (authData) {
       try {
         const role = JSON.parse(authData).role;
-        const allowedRoles = ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'];
+        const allowedRoles = ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'];
         setShowSidebar(allowedRoles.includes(role));
+        setUserRole(role);
       } catch {
         setShowSidebar(false);
+        setUserRole(null);
       }
     } else {
       setShowSidebar(false);
+      setUserRole(null);
     }
   }, []);
+
+  // Filter navigation items based on user role
+  const getFilteredNavigation = () => {
+    if (!userRole) return [];
+    return navigationItems.filter(item => item.roles.includes(userRole));
+  };
 
   const handleSignOut = () => {
     // Clear auth data from localStorage
@@ -63,6 +74,8 @@ export default function AdminLayout({
     // Redirect to login page
     router.push('/auth/login');
   };
+
+  const filteredNavigation = getFilteredNavigation();
 
   return (
     <div className="min-h-screen bg-gray-100">
@@ -87,7 +100,14 @@ export default function AdminLayout({
           } lg:translate-x-0 transition-transform duration-200 ease-in-out`}
         >
           <div className="flex items-center justify-between h-16 px-4 border-b">
-            <h1 className="text-xl font-semibold text-gray-900">Admin Dashboard</h1>
+            <div>
+              <h1 className="text-xl font-semibold text-gray-900">Admin Dashboard</h1>
+              {userRole && (
+                <p className="text-xs text-gray-500 capitalize">
+                  {userRole.replace('_', ' ').toLowerCase()}
+                </p>
+              )}
+            </div>
             <button
               type="button"
               className="lg:hidden p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
@@ -99,7 +119,7 @@ export default function AdminLayout({
 
           <nav className="mt-5 px-2 flex flex-col h-[calc(100vh-4rem)]">
             <div className="flex-1">
-              {navigation.map((item) => {
+              {filteredNavigation.map((item) => {
                 const isActive = pathname === item.href;
                 return (
                   <Link
@@ -149,6 +169,28 @@ export default function AdminLayout({
 
       {/* Main content */}
       <div className={isClient && showSidebar ? "lg:pl-64" : ""}>
+        {/* Top header bar */}
+        {isClient && showSidebar && (
+          <div className="bg-white shadow-sm border-b border-gray-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="flex justify-between items-center h-16">
+                <div className="flex items-center">
+                  <h2 className="text-lg font-medium text-gray-900">
+                    {userRole === 'ADMIN' && 'System Administration'}
+                    {userRole === 'COUNTRY_HEAD' && 'Country Management'}
+                    {userRole === 'SUBLOCATION_PARTNER' && 'Location Management'}
+                  </h2>
+                </div>
+                <div className="flex items-center space-x-4">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                    {userRole?.replace('_', ' ')}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        
         <main className="py-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {children}

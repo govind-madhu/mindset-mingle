@@ -102,6 +102,7 @@ model Experience {
   duration         String
   maxParticipants  Int
   imageUrl         String?
+  experienceDate   DateTime?                // Date when the experience will take place
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
   requirements     Json                     @default("[]")

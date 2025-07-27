@@ -14,23 +14,64 @@ export default function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState('month');
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
+
+  useEffect(() => {
+    // Get current user info from localStorage
+    const authData = localStorage.getItem('auth');
+    if (authData) {
+      try {
+        const userData = JSON.parse(authData);
+        setCurrentUser({ id: userData.id, role: userData.role });
+      } catch {
+        setCurrentUser(null);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     const fetchAnalytics = async () => {
-      const res = await fetch('/api/admin/analytics');
+      if (!currentUser) return;
+
+      // Build query parameters for country/location-specific filtering
+      const params = new URLSearchParams();
+      if (currentUser.role === 'COUNTRY_HEAD' || currentUser.role === 'SUBLOCATION_PARTNER') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+
+      const res = await fetch(`/api/admin/analytics?${params.toString()}`);
       const data = await res.json();
       setAnalytics(data);
       setLoading(false);
     };
-    fetchAnalytics();
-  }, []);
+
+    if (currentUser) {
+      fetchAnalytics();
+    }
+  }, [currentUser]);
 
   if (loading || !analytics) return <div>Loading...</div>;
 
   return (
     <div className="space-y-6">
       <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-semibold text-gray-900">Analytics</h1>
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">
+            {currentUser?.role === 'COUNTRY_HEAD' ? 'Country Analytics' : 
+             currentUser?.role === 'SUBLOCATION_PARTNER' ? 'Location Analytics' : 'Analytics'}
+          </h1>
+          {currentUser?.role === 'COUNTRY_HEAD' && (
+            <p className="text-sm text-gray-500 mt-1">
+              Viewing analytics for your assigned country
+            </p>
+          )}
+          {currentUser?.role === 'SUBLOCATION_PARTNER' && (
+            <p className="text-sm text-gray-500 mt-1">
+              Viewing analytics for your assigned location
+            </p>
+          )}
+        </div>
         <select
           value={timeRange}
           onChange={(e) => setTimeRange(e.target.value)}
@@ -191,6 +232,16 @@ export default function AnalyticsPage() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Experience
                 </th>
+                {currentUser?.role !== 'COUNTRY_HEAD' && currentUser?.role !== 'SUBLOCATION_PARTNER' && (
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Country
+                  </th>
+                )}
+                {currentUser?.role !== 'SUBLOCATION_PARTNER' && (
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Location
+                  </th>
+                )}
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   User
                 </th>
@@ -208,6 +259,16 @@ export default function AnalyticsPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {booking.experience}
                   </td>
+                  {currentUser?.role !== 'COUNTRY_HEAD' && currentUser?.role !== 'SUBLOCATION_PARTNER' && (
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {booking.country}
+                    </td>
+                  )}
+                  {currentUser?.role !== 'SUBLOCATION_PARTNER' && (
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {booking.location}
+                    </td>
+                  )}
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {booking.user}
                   </td>
@@ -238,6 +299,16 @@ export default function AnalyticsPage() {
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Experience
                 </th>
+                {currentUser?.role !== 'COUNTRY_HEAD' && currentUser?.role !== 'SUBLOCATION_PARTNER' && (
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Country
+                  </th>
+                )}
+                {currentUser?.role !== 'SUBLOCATION_PARTNER' && (
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Location
+                  </th>
+                )}
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Bookings
                 </th>
@@ -255,6 +326,16 @@ export default function AnalyticsPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {experience.title}
                   </td>
+                  {currentUser?.role !== 'COUNTRY_HEAD' && currentUser?.role !== 'SUBLOCATION_PARTNER' && (
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {experience.country}
+                    </td>
+                  )}
+                  {currentUser?.role !== 'SUBLOCATION_PARTNER' && (
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {experience.location}
+                    </td>
+                  )}
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {experience.bookings}
                   </td>

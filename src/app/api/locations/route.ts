@@ -1,11 +1,39 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 
 const prisma = new PrismaClient();
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('userId');
+    const userRole = searchParams.get('userRole');
+    const countryId = searchParams.get('countryId');
+
+    // Build where clause based on user role and filters
+    let whereClause: any = {};
+
+    // Filter by country if specified
+    if (countryId) {
+      whereClause.countryId = countryId;
+    }
+
+    if (userRole === 'SUBLOCATION_PARTNER' && userId) {
+      // SUBLOCATION_PARTNER can only see their assigned location
+      whereClause.locationHeadId = userId;
+    } else if (userRole === 'COUNTRY_HEAD' && userId) {
+      // COUNTRY_HEAD can see all locations in their country
+      const country = await prisma.country.findFirst({
+        where: { countryHeadId: userId },
+        select: { id: true }
+      });
+      if (country) {
+        whereClause.countryId = country.id;
+      }
+    }
+
     const locations = await prisma.location.findMany({
+      where: whereClause,
       select: {
         id: true,
         name: true,

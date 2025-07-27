@@ -26,7 +26,10 @@ export async function POST(request: Request) {
     const hostId = formData.get('hostId');
     const countryId = formData.get('countryId');
     const locationId = formData.get('locationId');
+    const experienceDate = formData.get('experienceDate');
     const file = formData.get('image');
+    const userId = formData.get('userId');
+    const userRole = formData.get('userRole');
     
     console.log('🔍 Upload API - Received form data:', {
       title,
@@ -38,6 +41,38 @@ export async function POST(request: Request) {
       return NextResponse.json({ 
         error: 'Title, description, price, hostId, countryId, and locationId are required' 
       }, { status: 400 });
+    }
+
+    // Role-based validation
+    if (userRole && userId) {
+      if (userRole === 'COUNTRY_HEAD') {
+        // COUNTRY_HEAD can only create experiences in their country
+        const country = await prisma.country.findFirst({
+          where: { countryHeadId: String(userId) }
+        });
+        if (!country || country.id !== String(countryId)) {
+          return NextResponse.json({ 
+            error: 'You can only create experiences in your assigned country' 
+          }, { status: 403 });
+        }
+      } else if (userRole === 'SUBLOCATION_PARTNER') {
+        // SUBLOCATION_PARTNER can only create experiences in their location
+        const location = await prisma.location.findFirst({
+          where: { locationHeadId: String(userId) }
+        });
+        if (!location || location.id !== String(locationId)) {
+          return NextResponse.json({ 
+            error: 'You can only create experiences in your assigned location' 
+          }, { status: 403 });
+        }
+      } else if (userRole === 'HOST') {
+        // HOST can only create experiences for themselves
+        if (String(hostId) !== String(userId)) {
+          return NextResponse.json({ 
+            error: 'You can only create experiences for yourself' 
+          }, { status: 403 });
+        }
+      }
     }
 
     // Create experience
@@ -56,6 +91,7 @@ export async function POST(request: Request) {
         hostId: String(hostId),
         countryId: String(countryId),
         locationId: String(locationId),
+        experienceDate: experienceDate ? new Date(String(experienceDate)) : null,
       },
     });
 
@@ -119,6 +155,7 @@ export async function PUT(request: Request) {
     const hostId = formData.get('hostId');
     const countryId = formData.get('countryId');
     const locationId = formData.get('locationId');
+    const experienceDate = formData.get('experienceDate');
     const file = formData.get('image');
     
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
@@ -144,6 +181,7 @@ export async function PUT(request: Request) {
         hostId: String(hostId),
         countryId: String(countryId),
         locationId: String(locationId),
+        experienceDate: experienceDate ? new Date(String(experienceDate)) : null,
       },
     });
 

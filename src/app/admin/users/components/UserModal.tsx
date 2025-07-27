@@ -10,6 +10,7 @@ interface UserModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (data: UserFormData) => Promise<void>;
+  currentUserRole?: string; // Add current user role prop
   initialData?: {
     id: string;
     name: string;
@@ -31,10 +32,32 @@ export default function UserModal({
   isOpen,
   onClose,
   onSubmit,
+  currentUserRole,
   initialData,
 }: UserModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string>('');
+
+  // Filter available roles based on current user's role
+  const getAvailableRoles = () => {
+    if (currentUserRole === 'COUNTRY_HEAD') {
+      return [
+        { value: 'SUBLOCATION_PARTNER', label: 'Location Head' },
+        { value: 'HOST', label: 'Host' },
+        { value: 'CUSTOMER', label: 'Customer' }
+      ];
+    }
+    // ADMIN can create all roles
+    return [
+      { value: 'ADMIN', label: 'Admin' },
+      { value: 'COUNTRY_HEAD', label: 'Country Head' },
+      { value: 'SUBLOCATION_PARTNER', label: 'Location Head' },
+      { value: 'HOST', label: 'Host' },
+      { value: 'CUSTOMER', label: 'Customer' }
+    ];
+  };
+
+  const availableRoles = getAvailableRoles();
 
   const {
     register,
@@ -157,11 +180,11 @@ export default function UserModal({
                 {...register('role')}
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
               >
-                <option value="ADMIN">Admin</option>
-                <option value="COUNTRY_HEAD">Country Head</option>
-                <option value="SUBLOCATION_PARTNER">Location Head</option>
-                <option value="HOST">Host</option>
-                <option value="CUSTOMER">Customer</option>
+                {availableRoles.map((role) => (
+                  <option key={role.value} value={role.value}>
+                    {role.label}
+                  </option>
+                ))}
               </select>
               {errors.role && (
                 <p className="mt-1 text-sm text-red-600">{errors.role.message}</p>
