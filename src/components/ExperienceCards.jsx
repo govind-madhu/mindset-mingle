@@ -146,6 +146,14 @@ export default function ExperienceCards() {
   };
 
   const toggleFavorite = async (id) => {
+    // Check if user is authenticated
+    const auth = localStorage.getItem('auth');
+    if (!auth) {
+      // User is not logged in, redirect to login page with callback URL
+      window.location.href = '/auth/login?callbackUrl=' + encodeURIComponent(window.location.pathname);
+      return;
+    }
+
     // Optimistically update UI
     setFavorites((prev) => ({
       ...prev,

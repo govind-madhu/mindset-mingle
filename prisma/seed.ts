@@ -12,6 +12,7 @@ async function main() {
   await prisma.media.deleteMany();
   await prisma.experienceAvailability.deleteMany();
   await prisma.experiencePackage.deleteMany();
+  await prisma.savedExperience.deleteMany(); // Add this line to delete saved experiences first
   await prisma.experience.deleteMany();
   await prisma.event.deleteMany();
   await prisma.location.deleteMany();
