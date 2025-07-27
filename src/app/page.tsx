@@ -294,7 +294,8 @@ function UpcomingEvents() {
         const res = await fetch('/api/events/upcoming');
         if (!res.ok) throw new Error('Failed to fetch events');
         const data = await res.json();
-        setEvents(data);
+        // Handle the response format: { events: [...], hasMore: ..., total: ..., page: ..., limit: ... }
+        setEvents(data.events || data);
       } catch (e: any) {
         setError(e.message || 'Unknown error');
       } finally {

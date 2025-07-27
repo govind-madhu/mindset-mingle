@@ -12,10 +12,14 @@ export async function GET(request: NextRequest) {
     // Build where clause based on user role
     let whereClause: any = {};
 
-    if (userRole === 'COUNTRY_HEAD' && userId) {
-      // COUNTRY_HEAD can only see their assigned country
-      whereClause.countryHeadId = userId;
+    // Only apply role-based filtering if userId and userRole are provided (admin pages)
+    if (userId && userRole) {
+      if (userRole === 'COUNTRY_HEAD') {
+        // COUNTRY_HEAD can only see their assigned country
+        whereClause.countryHeadId = userId;
+      }
     }
+    // If no userId/userRole provided (home page), show all countries
 
     const countries = await prisma.country.findMany({
       where: whereClause,

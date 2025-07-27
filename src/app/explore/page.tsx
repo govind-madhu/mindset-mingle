@@ -55,15 +55,15 @@ export default function HomeExplorePage() {
       try {
         setLoading(true);
         
-        // Fetch experiences
-        const experiencesResponse = await fetch('/api/experiences?page=1&limit=20');
+        // Fetch experiences (without pagination)
+        const experiencesResponse = await fetch('/api/experiences');
         const experiencesData = await experiencesResponse.json();
         
         // Fetch events
         const eventsResponse = await fetch('/api/events/upcoming?page=1&limit=20');
         const eventsData = await eventsResponse.json();
         
-        setExperiences(experiencesData.experiences || []);
+        setExperiences(experiencesData || []);
         setEvents(eventsData.events || eventsData || []);
       } catch (err: any) {
         setError(err?.message || 'Failed to fetch data');

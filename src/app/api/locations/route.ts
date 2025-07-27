@@ -18,19 +18,23 @@ export async function GET(request: NextRequest) {
       whereClause.countryId = countryId;
     }
 
-    if (userRole === 'SUBLOCATION_PARTNER' && userId) {
-      // SUBLOCATION_PARTNER can only see their assigned location
-      whereClause.locationHeadId = userId;
-    } else if (userRole === 'COUNTRY_HEAD' && userId) {
-      // COUNTRY_HEAD can see all locations in their country
-      const country = await prisma.country.findFirst({
-        where: { countryHeadId: userId },
-        select: { id: true }
-      });
-      if (country) {
-        whereClause.countryId = country.id;
+    // Only apply role-based filtering if userId and userRole are provided (admin pages)
+    if (userId && userRole) {
+      if (userRole === 'SUBLOCATION_PARTNER') {
+        // SUBLOCATION_PARTNER can only see their assigned location
+        whereClause.locationHeadId = userId;
+      } else if (userRole === 'COUNTRY_HEAD') {
+        // COUNTRY_HEAD can see all locations in their country
+        const country = await prisma.country.findFirst({
+          where: { countryHeadId: userId },
+          select: { id: true }
+        });
+        if (country) {
+          whereClause.countryId = country.id;
+        }
       }
     }
+    // If no userId/userRole provided (home page), show all locations
 
     const locations = await prisma.location.findMany({
       where: whereClause,

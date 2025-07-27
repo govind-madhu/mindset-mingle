@@ -31,14 +31,40 @@ export default function AdminDashboard() {
   const fetchStats = async () => {
     setRefreshing(true);
     try {
-      const res = await fetch('/api/admin/analytics'); 
+      // Get user info from localStorage
+      const auth = localStorage.getItem('auth');
+      let userId = '';
+      let userRole = '';
+      
+      if (auth) {
+        try {
+          const userData = JSON.parse(auth);
+          userId = userData.id || '';
+          userRole = userData.role || '';
+        } catch (e) {
+          console.error('Error parsing auth data:', e);
+        }
+      }
+
+      // Build query parameters
+      const params = new URLSearchParams();
+      if (userId) params.append('userId', userId);
+      if (userRole) params.append('userRole', userRole);
+
+      const res = await fetch(`/api/admin/analytics?${params.toString()}`); 
       const data = await res.json();
+      
+      if (data.error) {
+        console.error('Analytics API error:', data.error);
+        return;
+      }
+      
       setStats({
-        totalUsers: data.overview.totalUsers,
-        activeBookings: data.overview.totalBookings, // or use a separate field if available
-        totalLocations: data.overview.totalLocations,
-        revenue: data.overview.totalRevenue,
-        averageRating: data.overview.averageRating,
+        totalUsers: data.overview?.totalUsers || 0,
+        activeBookings: data.overview?.totalBookings || 0,
+        totalLocations: data.overview?.totalLocations || 0,
+        revenue: data.overview?.totalRevenue || 0,
+        averageRating: data.overview?.averageRating || 0,
         growthRate: 0 // You can calculate or fetch this if available
       });
     } catch (error) {

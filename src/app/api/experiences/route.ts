@@ -12,28 +12,32 @@ export async function GET(request: NextRequest) {
     // Build where clause based on user role
     let whereClause: any = {};
 
-    if (userRole === 'COUNTRY_HEAD' && userId) {
-      // COUNTRY_HEAD can only see experiences in their country
-      const country = await prisma.country.findFirst({
-        where: { countryHeadId: userId },
-        select: { id: true }
-      });
-      if (country) {
-        whereClause.countryId = country.id;
+    // Only apply role-based filtering if userId and userRole are provided (admin pages)
+    if (userId && userRole) {
+      if (userRole === 'COUNTRY_HEAD') {
+        // COUNTRY_HEAD can only see experiences in their country
+        const country = await prisma.country.findFirst({
+          where: { countryHeadId: userId },
+          select: { id: true }
+        });
+        if (country) {
+          whereClause.countryId = country.id;
+        }
+      } else if (userRole === 'SUBLOCATION_PARTNER') {
+        // SUBLOCATION_PARTNER can only see experiences in their location
+        const location = await prisma.location.findFirst({
+          where: { locationHeadId: userId },
+          select: { id: true }
+        });
+        if (location) {
+          whereClause.locationId = location.id;
+        }
+      } else if (userRole === 'HOST') {
+        // HOST can only see their own experiences
+        whereClause.hostId = userId;
       }
-    } else if (userRole === 'SUBLOCATION_PARTNER' && userId) {
-      // SUBLOCATION_PARTNER can only see experiences in their location
-      const location = await prisma.location.findFirst({
-        where: { locationHeadId: userId },
-        select: { id: true }
-      });
-      if (location) {
-        whereClause.locationId = location.id;
-      }
-    } else if (userRole === 'HOST' && userId) {
-      // HOST can only see their own experiences
-      whereClause.hostId = userId;
     }
+    // If no userId/userRole provided (home page), show all experiences
 
     const experiences = await prisma.experience.findMany({
       where: whereClause,
@@ -88,7 +92,7 @@ export async function GET(request: NextRequest) {
       requirements: exp.requirements,
       isFeatured: exp.isFeatured,
       includes: exp.includes,
-      experienceDate: null, // Temporarily set to null until database is updated
+      experienceDate: exp.experienceDate,
       host: {
         id: exp.host.id,
         name: `${exp.host.firstName} ${exp.host.lastName}`,
