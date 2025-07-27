@@ -12,6 +12,7 @@ export default function ExperienceDetailPage() {
   const [selectedPackage, setSelectedPackage] = useState(null);
   const [selectedTime, setSelectedTime] = useState(null);
   const [participants, setParticipants] = useState(1);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   // Fetch experience details
   useEffect(() => {
@@ -34,6 +35,9 @@ export default function ExperienceDetailPage() {
       setSelectedTime(times[0] || null);
     }
   }, [experience]);
+
+  // Calculate total price based on selected package
+  const totalPrice = selectedPackage ? selectedPackage.pricePerPerson * participants : 0;
 
   // Always render Navigation
   return (
@@ -164,21 +168,136 @@ export default function ExperienceDetailPage() {
             <div className="border rounded-lg p-4 shadow-md sticky top-4">
               <h3 className="text-lg font-medium mb-3">Book This Experience</h3>
 
+              {/* Stylish Package Selection Dropdown */}
+              {experience.packages && experience.packages.length > 0 && (
+                <div className="mb-6">
+                  <p className="text-sm font-medium mb-2">Select Package</p>
+                  <div className="relative">
+                    <button
+                      onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+                      className="w-full flex items-center justify-between p-3 border border-gray-300 rounded-lg bg-white hover:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all duration-200"
+                    >
+                      <div className="flex flex-col items-start">
+                        <span className="font-medium text-gray-800">
+                          {selectedPackage ? selectedPackage.name : 'Choose a package'}
+                        </span>
+                        {selectedPackage && (
+                          <span className="text-sm text-teal-600 font-semibold">
+                            ${selectedPackage.pricePerPerson} per person
+                          </span>
+                        )}
+                      </div>
+                      <svg
+                        className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
+                          isDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                      </svg>
+                    </button>
+                    
+                    {isDropdownOpen && (
+                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
+                        {experience.packages.map((pkg) => (
+                          <div
+                            key={pkg.id}
+                            onClick={() => {
+                              setSelectedPackage(pkg);
+                              setIsDropdownOpen(false);
+                            }}
+                            className="p-3 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0 transition-colors duration-150"
+                          >
+                            <div className="flex justify-between items-start mb-1">
+                              <span className="font-medium text-gray-800">{pkg.name}</span>
+                              <span className="text-teal-600 font-bold">${pkg.pricePerPerson}</span>
+                            </div>
+                            <p className="text-sm text-gray-600 mb-2">{pkg.description}</p>
+                            <div className="flex items-center gap-4 text-xs text-gray-500">
+                              <span>⏱️ {pkg.duration}</span>
+                              <span>👥 Max {pkg.maxParticipants}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Selected Package Details */}
+              {selectedPackage && (
+                <div className="mb-6 p-4 bg-teal-50 border border-teal-200 rounded-lg">
+                  <h4 className="font-semibold text-gray-800 mb-3">Package Details</h4>
+                  
+                  {/* Package Description */}
+                  <div className="mb-4">
+                    <p className="text-sm text-gray-700">{selectedPackage.description}</p>
+                  </div>
+
+                  {/* Package Highlights */}
+                  {selectedPackage.highlights && selectedPackage.highlights.length > 0 && (
+                    <div className="mb-4">
+                      <h5 className="font-medium text-gray-800 text-sm mb-2">Highlights</h5>
+                      <ul className="text-xs text-gray-600 space-y-1">
+                        {selectedPackage.highlights.slice(0, 3).map((highlight, idx) => (
+                          <li key={idx} className="flex items-start gap-2">
+                            <span className="text-teal-600 mt-0.5">✨</span>
+                            <span>{highlight}</span>
+                          </li>
+                        ))}
+                        {selectedPackage.highlights.length > 3 && (
+                          <li className="text-xs text-teal-600 font-medium">
+                            +{selectedPackage.highlights.length - 3} more highlights
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Package Inclusions */}
+                  {selectedPackage.inclusions && selectedPackage.inclusions.length > 0 && (
+                    <div className="mb-4">
+                      <h5 className="font-medium text-gray-800 text-sm mb-2">What's Included</h5>
+                      <ul className="text-xs text-gray-600 space-y-1">
+                        {selectedPackage.inclusions.slice(0, 3).map((item, idx) => (
+                          <li key={idx} className="flex items-start gap-2">
+                            <span className="text-teal-600 mt-0.5">•</span>
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                        {selectedPackage.inclusions.length > 3 && (
+                          <li className="text-xs text-teal-600 font-medium">
+                            +{selectedPackage.inclusions.length - 3} more inclusions
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Price Display */}
               <div className="mb-6">
                 <div className="flex justify-between items-center">
-                  <span className="text-2xl font-bold text-gray-800">${experience.price}</span>
+                  <span className="text-2xl font-bold text-gray-800">
+                    ${selectedPackage ? selectedPackage.pricePerPerson : experience.price}
+                  </span>
                   <span className="text-sm text-gray-500">per person</span>
                 </div>
                 <p className="text-sm text-gray-600 mt-1">
-                  {experience.maxParticipants} spots available
+                  {selectedPackage ? selectedPackage.maxParticipants : experience.maxParticipants} spots available
                 </p>
               </div>
 
               {/* Duration */}
               <div className="mb-6">
                 <h3 className="font-semibold text-gray-800 text-base mb-3">Duration</h3>
-                <p className="text-sm text-gray-600">{experience.duration}</p>
+                <p className="text-sm text-gray-600">
+                  {selectedPackage ? selectedPackage.duration : experience.duration}
+                </p>
               </div>
 
               {/* Participants */}
@@ -187,6 +306,7 @@ export default function ExperienceDetailPage() {
                 <input
                   type="number"
                   min={1}
+                  max={selectedPackage ? selectedPackage.maxParticipants : experience.maxParticipants}
                   value={participants}
                   onChange={(e) => setParticipants(parseInt(e.target.value) || 1)}
                   className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
@@ -196,19 +316,22 @@ export default function ExperienceDetailPage() {
               {/* Total */}
               <div className="flex justify-between items-center mb-6">
                 <h3 className="font-semibold text-gray-800 text-base">Total</h3>
-                <span className="font-bold text-xl text-gray-800">${(experience.price * participants).toFixed(2)}</span>
+                <span className="font-bold text-xl text-gray-800">${totalPrice.toFixed(2)}</span>
               </div>
 
-              <button className="w-full bg-teal-500 text-white py-2 rounded hover:bg-teal-600 text-sm">
-                Book Now
+              <button 
+                className="w-full bg-teal-500 text-white py-2 rounded hover:bg-teal-600 text-sm disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors duration-200"
+                disabled={!selectedPackage}
+              >
+                {selectedPackage ? 'Book Now' : 'Select a Package'}
               </button>
 
-              {/* What's Included */}
-              {experience.includes && experience.includes.length > 0 && (
-                <div className="mb-6">
+              {/* What's Included - Show from selected package or experience */}
+              {(selectedPackage?.inclusions || experience.includes) && (
+                <div className="mb-6 mt-4">
                   <h3 className="font-semibold text-gray-800 text-base mb-3">What's Included</h3>
                   <ul className="text-sm text-gray-600 space-y-2">
-                    {experience.includes.map((item, idx) => (
+                    {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <span className="text-teal-600 mt-0.5">•</span>
                         <span>{item}</span>
@@ -217,19 +340,18 @@ export default function ExperienceDetailPage() {
                   </ul>
                 </div>
               )}
-              <div className="mt-3">
+              {/* <div className="mt-3">
                 <p className="text-sm font-medium mb-1">What's Not Included</p>
                 <ul className="text-xs text-gray-600 list-disc pl-5">
                   <li>Transportation</li>
                   <li>Alcoholic drinks</li>
                   <li>Gratuity</li>
                 </ul>
-              </div>
+              </div> */}
             </div>
           </div>
         </div>
       )}
     </>
-
   );
 }
