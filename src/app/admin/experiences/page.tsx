@@ -132,8 +132,8 @@ export default function ExperiencesPage() {
   }, [formData.countryId]);
 
   const fetchExperiences = async () => {
-      setLoading(true);
-      try {
+    setLoading(true);
+    try {
       const params = new URLSearchParams();
       if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER' || currentUser?.role === 'HOST') {
         params.append('userId', currentUser.id);
@@ -142,13 +142,24 @@ export default function ExperiencesPage() {
       
       const res = await fetch(`/api/experiences?${params.toString()}`);
       const data = await res.json();
-      setExperiences(data);
+      
+      // Handle both array and error responses
+      if (Array.isArray(data)) {
+        setExperiences(data);
+      } else if (data.error) {
+        console.error('API Error:', data.error);
+        setExperiences([]);
+      } else {
+        console.error('Unexpected API response:', data);
+        setExperiences([]);
+      }
       setLoading(false);
     } catch (error) {
       console.error('Error fetching experiences:', error);
+      setExperiences([]);
       setLoading(false);
     }
-    };
+  };
 
   const fetchCountries = async () => {
     try {
@@ -203,11 +214,11 @@ export default function ExperiencesPage() {
     }
   };
 
-  const filteredExperiences = experiences.filter(exp =>
+  const filteredExperiences = Array.isArray(experiences) ? experiences.filter(exp =>
     exp.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     exp.location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     exp.country.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  ) : [];
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
@@ -256,6 +267,14 @@ export default function ExperiencesPage() {
 
   const handleEdit = (experience: Experience) => {
     setSelectedExperience(experience);
+    
+    // Format experienceDate for datetime-local input
+    let formattedDate = '';
+    if (experience.experienceDate) {
+      const date = new Date(experience.experienceDate);
+      formattedDate = date.toISOString().slice(0, 16); // Format: YYYY-MM-DDTHH:MM
+    }
+    
     setFormData({
       title: experience.title,
       description: experience.description,
@@ -271,7 +290,7 @@ export default function ExperiencesPage() {
       countryId: experience.country.id,
       locationId: experience.location.id,
       imageUrl: experience.image,
-      experienceDate: experience.experienceDate || '',
+      experienceDate: formattedDate,
     });
     setNewRequirement('');
     setNewInclude('');
@@ -591,7 +610,7 @@ export default function ExperiencesPage() {
         </button>
       </div>
 
-      <div className="relative">
+      <div className="relative mb-6">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
           <Search className="h-5 w-5 text-gray-400" />
         </div>
@@ -608,95 +627,97 @@ export default function ExperiencesPage() {
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading experiences...</div>
         ) : (
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Experience
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Location
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Category
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Date
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Price
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Rating
-                </th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredExperiences.map((experience) => (
-                <tr key={experience.id}>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="h-10 w-10 flex-shrink-0">
-                        <img
-                          className="h-10 w-10 rounded-full object-cover"
-                          src={experience.image || '/placeholder-image.jpg'}
-                          alt={experience.title}
-                        />
-                      </div>
-                      <div className="ml-4">
-                        <div className="text-sm font-medium text-gray-900">
-                          {experience.title}
-                        </div>
-                        <div className="text-sm text-gray-500">
-                          {experience.host.name}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900">{experience.location.name}</div>
-                    <div className="text-sm text-gray-500">{experience.country.name}</div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                      {experience.category}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    {formatExperienceDate(experience.experienceDate)}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                    ${experience.price}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <span className="text-sm text-gray-900">{experience.rating.toFixed(1)}</span>
-                      <span className="ml-1 text-sm text-gray-500">
-                        ({experience.reviewCount} reviews)
-                      </span>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <button
-                      onClick={() => handleEdit(experience)}
-                      className="text-indigo-600 hover:text-indigo-900 mr-4"
-                    >
-                      <Edit className="h-5 w-5" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(experience.id)}
-                      className="text-red-600 hover:text-red-900"
-                    >
-                      <Trash2 className="h-5 w-5" />
-                    </button>
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Experience
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Location
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Category
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Date
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Price
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Rating
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredExperiences.map((experience) => (
+                  <tr key={experience.id}>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        <div className="h-10 w-10 flex-shrink-0">
+                          <img
+                            className="h-10 w-10 rounded-full object-cover"
+                            src={experience.image || '/placeholder-image.jpg'}
+                            alt={experience.title}
+                          />
+                        </div>
+                        <div className="ml-4">
+                          <div className="text-sm font-medium text-gray-900">
+                            {experience.title}
+                          </div>
+                          <div className="text-sm text-gray-500">
+                            {experience.host.name}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm text-gray-900">{experience.location.name}</div>
+                      <div className="text-sm text-gray-500">{experience.country.name}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                        {experience.category}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {formatExperienceDate(experience.experienceDate)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      ${experience.price}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        <span className="text-sm text-gray-900">{experience.rating.toFixed(1)}</span>
+                        <span className="ml-1 text-sm text-gray-500">
+                          ({experience.reviewCount} reviews)
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <button
+                        onClick={() => handleEdit(experience)}
+                        className="text-indigo-600 hover:text-indigo-900 mr-4"
+                      >
+                        <Edit className="h-5 w-5" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(experience.id)}
+                        className="text-red-600 hover:text-red-900"
+                      >
+                        <Trash2 className="h-5 w-5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 

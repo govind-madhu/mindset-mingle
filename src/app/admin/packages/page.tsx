@@ -54,9 +54,20 @@ export default function PackagesPage() {
     try {
       const res = await fetch('/api/admin/packages');
       const data = await res.json();
-      setPackages(data);
+      
+      // Handle both array and error responses
+      if (Array.isArray(data)) {
+        setPackages(data);
+      } else if (data.error) {
+        console.error('API Error:', data.error);
+        setPackages([]);
+      } else {
+        console.error('Unexpected API response:', data);
+        setPackages([]);
+      }
     } catch (error) {
       console.error('Failed to fetch packages:', error);
+      setPackages([]);
     } finally {
       setRefreshing(false);
       setLoading(false);
@@ -67,9 +78,20 @@ export default function PackagesPage() {
     try {
       const res = await fetch('/api/admin/experiences/list');
       const data = await res.json();
-      setExperiences(data);
+      
+      // Handle both array and error responses
+      if (Array.isArray(data)) {
+        setExperiences(data);
+      } else if (data.error) {
+        console.error('API Error:', data.error);
+        setExperiences([]);
+      } else {
+        console.error('Unexpected API response:', data);
+        setExperiences([]);
+      }
     } catch (error) {
       console.error('Failed to fetch experiences:', error);
+      setExperiences([]);
     }
   };
 
@@ -78,11 +100,11 @@ export default function PackagesPage() {
     fetchExperiences();
   }, []);
 
-  const filteredPackages = packages.filter(pkg =>
+  const filteredPackages = Array.isArray(packages) ? packages.filter(pkg =>
     pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     pkg.experience.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
     pkg.experience.country.name.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  ) : [];
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
@@ -316,7 +338,7 @@ export default function PackagesPage() {
         </div>
       </div>
 
-      <div className="relative">
+      <div className="relative mb-6">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
           <Search className="h-5 w-5 text-gray-400" />
         </div>
@@ -352,71 +374,73 @@ export default function PackagesPage() {
             )}
           </div>
         ) : (
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Package</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Experience</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredPackages.map((pkg) => (
-                <tr key={pkg.id}>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="flex-shrink-0 h-10 w-10">
-                        <div className="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
-                          <Package className="h-5 w-5 text-indigo-600" />
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Package</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Experience</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Details</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredPackages.map((pkg) => (
+                  <tr key={pkg.id}>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center">
+                        <div className="flex-shrink-0 h-10 w-10">
+                          <div className="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center">
+                            <Package className="h-5 w-5 text-indigo-600" />
+                          </div>
+                        </div>
+                        <div className="ml-4">
+                          <div className="text-sm font-medium text-gray-900">{pkg.name}</div>
+                          <div className="text-sm text-gray-500">{pkg.description.substring(0, 50)}...</div>
                         </div>
                       </div>
-                      <div className="ml-4">
-                        <div className="text-sm font-medium text-gray-900">{pkg.name}</div>
-                        <div className="text-sm text-gray-500">{pkg.description.substring(0, 50)}...</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="text-sm text-gray-900">{pkg.experience.title}</div>
+                      <div className="text-sm text-gray-500">{pkg.experience.country.name}, {pkg.experience.location.name}</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center text-sm text-gray-900">
+                        <Clock className="h-4 w-4 mr-1 text-gray-400" />
+                        {pkg.duration}
                       </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900">{pkg.experience.title}</div>
-                    <div className="text-sm text-gray-500">{pkg.experience.country.name}, {pkg.experience.location.name}</div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center text-sm text-gray-900">
-                      <Clock className="h-4 w-4 mr-1 text-gray-400" />
-                      {pkg.duration}
-                    </div>
-                    <div className="flex items-center text-sm text-gray-500">
-                      <Users className="h-4 w-4 mr-1 text-gray-400" />
-                      Max {pkg.maxParticipants} people
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center text-sm font-medium text-gray-900">
-                      <DollarSign className="h-4 w-4 mr-1 text-green-500" />
-                      ₹{pkg.pricePerPerson.toLocaleString()}
-                    </div>
-                    <div className="text-sm text-gray-500">per person</div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    <button
-                      onClick={() => handleEdit(pkg)}
-                      className="text-indigo-600 hover:text-indigo-900 mr-4"
-                    >
-                      <Edit className="h-5 w-5" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(pkg.id)}
-                      className="text-red-600 hover:text-red-900"
-                    >
-                      <Trash2 className="h-5 w-5" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                      <div className="flex items-center text-sm text-gray-500">
+                        <Users className="h-4 w-4 mr-1 text-gray-400" />
+                        Max {pkg.maxParticipants} people
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="flex items-center text-sm font-medium text-gray-900">
+                        <DollarSign className="h-4 w-4 mr-1 text-green-500" />
+                        ₹{pkg.pricePerPerson.toLocaleString()}
+                      </div>
+                      <div className="text-sm text-gray-500">per person</div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <button
+                        onClick={() => handleEdit(pkg)}
+                        className="text-indigo-600 hover:text-indigo-900 mr-4"
+                      >
+                        <Edit className="h-5 w-5" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(pkg.id)}
+                        className="text-red-600 hover:text-red-900"
+                      >
+                        <Trash2 className="h-5 w-5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 

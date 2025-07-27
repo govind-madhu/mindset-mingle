@@ -29,9 +29,7 @@ export async function GET() {
     return NextResponse.json(experiences);
   } catch (error) {
     console.error('Error fetching experiences list:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch experiences' },
-      { status: 500 }
-    );
+    // Return empty array instead of error to prevent frontend issues
+    return NextResponse.json([]);
   }
 } 

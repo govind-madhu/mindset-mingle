@@ -34,10 +34,8 @@ export async function GET() {
     return NextResponse.json(packages);
   } catch (error) {
     console.error('Error fetching packages:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch packages' },
-      { status: 500 }
-    );
+    // Return empty array instead of error to prevent frontend issues
+    return NextResponse.json([]);
   }
 }
 
