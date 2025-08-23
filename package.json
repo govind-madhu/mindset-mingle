@@ -2,15 +2,16 @@
   "name": "mindset-mingle",
   "version": "0.1.0",
   "private": true,
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "postinstall": "prisma generate",
-    "lint": "next lint",
-    "seed": "ts-node prisma/seed.ts",
-    "migrate-passwords": "node scripts/migrate-passwords.js"
-  },
+"scripts": {
+  "dev": "next dev",
+  "build": "next build",
+  "start": "next start",
+  "postinstall": "prisma generate",
+  "lint": "next lint",
+  "seed": "ts-node prisma/seed.ts",
+  "migrate-passwords": "node scripts/migrate-passwords.js",
+  "prisma": "prisma"
+},
   "dependencies": {
     "@hookform/resolvers": "^3.3.4",
     "@prisma/client": "^6.11.1",

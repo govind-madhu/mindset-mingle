@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Heart } from 'lucide-react';
+import { Heart, MapPin } from 'lucide-react';
 
 // Simple hover effects CSS
 const animations = `
@@ -22,30 +22,31 @@ const animations = `
   .button-hover:hover {
     transform: scale(1.05);
   }
-`;
 
-// Utility function to chunk array into two rows
-function chunkArray(array, chunkSize) {
-  const result = [];
-  for (let i = 0; i < array.length; i += chunkSize) {
-    result.push(array.slice(i, i + chunkSize));
+  .pagination-button {
+    transition: all 0.2s ease;
   }
-  return result;
-}
+  
+  .pagination-button:hover {
+    transform: translateY(-1px);
+  }
+`;
 
 export default function ExperienceCards() {
   const [experiences, setExperiences] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [scrollPosition, setScrollPosition] = useState(0);
-  const scrollContainerRefs = [React.useRef(null), React.useRef(null)];
   const [favorites, setFavorites] = useState({});
   const [activeCountry, setActiveCountry] = useState('All Countries');
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [countryTabs, setCountryTabs] = useState(['All Countries']);
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalExperiences, setTotalExperiences] = useState(0);
 
-  // Fetch user's saved experiences on mount
+  const ITEMS_PER_PAGE = 9; // ✅ always 3x3
+
+  // Fetch user's saved experiences
   useEffect(() => {
     const fetchFavorites = async () => {
       try {
@@ -56,119 +57,77 @@ export default function ExperienceCards() {
           saved.forEach(exp => { favMap[exp.id] = true; });
           setFavorites(favMap);
         }
-      } catch (err) {
-        // Optionally handle error
-      }
+      } catch { }
     };
     fetchFavorites();
   }, []);
 
-  // Fetch experiences from API
+  // Fetch experiences
   useEffect(() => {
     const fetchExperiences = async () => {
       try {
-        setLoading(true);
-        const countryParam = activeCountry === 'All Countries' ? '' : activeCountry;
-        const response = await fetch(`/api/experiences?page=1&limit=12&country=${countryParam}`);
-        
-        if (!response.ok) {
-          throw new Error('Failed to fetch experiences');
+        if (isInitialLoad) {
+          setLoading(true);
         }
-        
+        const countryParam = activeCountry === 'All Countries' ? '' : activeCountry;
+        const response = await fetch(`/api/experiences/cards?page=${currentPage}&limit=${ITEMS_PER_PAGE}&country=${countryParam}`);
+        if (!response.ok) throw new Error('Failed to fetch experiences');
+
         const data = await response.json();
-        console.log('API Response:', data);
         setExperiences(data.experiences || data);
-        setHasMore(data.hasMore !== undefined ? data.hasMore : (data.experiences || data).length === 12);
-        setPage(1);
+        setTotalExperiences(data.total || (data.experiences || data).length);
+        setTotalPages(Math.ceil((data.total || (data.experiences || data).length) / ITEMS_PER_PAGE));
       } catch (err) {
         setError(err.message);
       } finally {
         setLoading(false);
+        setIsInitialLoad(false);
       }
     };
 
     fetchExperiences();
+  }, [activeCountry, currentPage]);
+
+  // Fetch all countries (for tabs) once
+  useEffect(() => {
+    const fetchCountries = async () => {
+      try {
+        const res = await fetch('/api/countries-with-locations');
+        if (!res.ok) return;
+        const json = await res.json();
+        // Support both shapes: array or { countries: [...] }
+        const list = Array.isArray(json) ? json : (Array.isArray(json.countries) ? json.countries : []);
+        const names = list
+          .map((c) => c?.name)
+          .filter(Boolean);
+        const uniqueNames = Array.from(new Set(names));
+        setCountryTabs(['All Countries', ...uniqueNames]);
+      } catch {}
+    };
+    fetchCountries();
+  }, []);
+
+  // Reset page on country change
+  useEffect(() => {
+    setCurrentPage(1);
   }, [activeCountry]);
 
-  // Load more experiences
-  const loadMoreExperiences = async () => {
-    if (loadingMore || !hasMore) return;
-    
-    try {
-      setLoadingMore(true);
-      const nextPage = page + 1;
-      const countryParam = activeCountry === 'All Countries' ? '' : activeCountry;
-      const response = await fetch(`/api/experiences?page=${nextPage}&limit=12&country=${countryParam}`);
-      
-      if (response.ok) {
-        const data = await response.json();
-        const newExperiences = data.experiences || data;
-        
-        if (newExperiences.length > 0) {
-          setExperiences(prev => [...prev, ...newExperiences]);
-          setPage(nextPage);
-          setHasMore(data.hasMore !== undefined ? data.hasMore : newExperiences.length === 12);
-        } else {
-          setHasMore(false);
-        }
-      }
-    } catch (error) {
-      console.error('Error loading more experiences:', error);
-    } finally {
-      setLoadingMore(false);
-    }
-  };
-
-  // Update scroll functions to scroll both rows
-  const scrollLeft = () => {
-    scrollContainerRefs.forEach(ref => {
-      if (ref.current) {
-        ref.current.scrollBy({ left: -240, behavior: 'smooth' });
-      }
-    });
-  };
-
-  const scrollRight = async () => {
-    scrollContainerRefs.forEach(ref => {
-      if (ref.current) {
-        ref.current.scrollBy({ left: 240, behavior: 'smooth' });
-      }
-    });
-    // Check if we need to load more experiences (use the first row for this logic)
-    const ref = scrollContainerRefs[0];
-    if (ref.current) {
-      const { scrollLeft, scrollWidth, clientWidth } = ref.current;
-      const isNearEnd = scrollLeft + clientWidth >= scrollWidth - 100;
-      if (isNearEnd && hasMore && !loadingMore) {
-        await loadMoreExperiences();
-      }
-    }
-  };
-
   const toggleFavorite = async (id) => {
-    // Check if user is authenticated
     const auth = localStorage.getItem('auth');
     if (!auth) {
-      // User is not logged in, redirect to login page with callback URL
       window.location.href = '/auth/login?callbackUrl=' + encodeURIComponent(window.location.pathname);
       return;
     }
 
-    // Optimistically update UI
-    setFavorites((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+    setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
 
     if (!favorites[id]) {
-      // Add to saved experiences
       await fetch('/api/account/saved', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ experienceId: id }),
       });
     } else {
-      // Remove from saved experiences
       await fetch('/api/account/saved', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
@@ -176,7 +135,6 @@ export default function ExperienceCards() {
       });
     }
 
-    // Fetch updated saved experiences and update favorites state
     try {
       const res = await fetch('/api/account/saved');
       if (res.ok) {
@@ -185,26 +143,12 @@ export default function ExperienceCards() {
         saved.forEach(exp => { favMap[exp.id] = true; });
         setFavorites(favMap);
       }
-    } catch (err) {
-      // Optionally handle error
-    }
+    } catch { }
   };
 
-  // Get unique countries from experiences
-  const countries = React.useMemo(() => {
-    const countrySet = new Set();
-    countrySet.add('All Countries');
-    
-    experiences.forEach(exp => {
-      if (exp.country?.name) {
-        countrySet.add(exp.country.name);
-      }
-    });
-    
-    return Array.from(countrySet);
-  }, [experiences]);
+  // Use the fetched country list for tabs so they always remain visible
+  const countries = countryTabs;
 
-  // Sort experiences: featured first, then by price
   const sortedExperiences = React.useMemo(() => {
     return [...experiences].sort((a, b) => {
       if (a.isFeatured && !b.isFeatured) return -1;
@@ -213,219 +157,153 @@ export default function ExperienceCards() {
     });
   }, [experiences]);
 
-  // Chunk experiences into two rows
-  const rowCount = 2;
-  const itemsPerRow = Math.ceil(sortedExperiences.length / rowCount);
-  const experienceRows = chunkArray(sortedExperiences, itemsPerRow);
+  const goToPage = (page) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
-  // Determine heading text
-  const headingText = activeCountry === 'All Countries'
-    ? `All Experiences (${experiences.length})`
-    : `Experiences in ${activeCountry} (${experiences.length})`;
-
-  // Loading skeleton
-  if (loading) {
-    return (
-      <div className="relative w-full bg-white px-3 sm:px-4 md:px-6 py-1 overflow-hidden">
-        <style dangerouslySetInnerHTML={{ __html: animations }} />
-        
-        {/* Loading skeleton for country tabs */}
-        <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-6 bg-gray-200 rounded-full w-20 animate-pulse"></div>
-          ))}
-        </div>
-
-        <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-3 sm:mb-4">
-          Loading experiences...
-        </h3>
-
-        <div className="relative">
-          <div className="flex gap-3 sm:gap-4 pb-2 mx-6 sm:mx-8 overflow-x-auto scrollbar-hide">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="flex-shrink-0 bg-white rounded-lg shadow-md overflow-hidden w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px]">
-                <div className="h-32 bg-gray-200 animate-pulse"></div>
-                <div className="p-3 space-y-2">
-                  <div className="h-4 bg-gray-200 rounded animate-pulse"></div>
-                  <div className="h-3 bg-gray-200 rounded animate-pulse w-3/4"></div>
-                  <div className="h-3 bg-gray-200 rounded animate-pulse w-1/2"></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Error state
-  if (error) {
-    return (
-      <div className="relative w-full bg-white px-3 sm:px-4 md:px-6 py-1 overflow-hidden">
-        <div className="text-center py-12">
-          <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-4">Failed to Load Experiences</h3>
-          <p className="text-gray-600 mb-6">{error}</p>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="bg-teal-500 text-white px-6 py-2 rounded-lg hover:bg-teal-600 transition-colors"
-          >
-            Try Again
-          </button>
-        </div>
-      </div>
-    );
-  }
+  // Note: We intentionally do NOT early-return on loading/error so the
+  // heading and tabs remain visible. We render those states in the grid area.
 
   return (
-    <div className="relative w-full bg-white px-3 sm:px-4 md:px-6 py-1 overflow-hidden">
+    <div className="relative w-full bg-white px-3 md:px-6 py-6 overflow-hidden">
       <style dangerouslySetInnerHTML={{ __html: animations }} />
-      
-      <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
-        {countries.map((country, index) => (
+      {/* Heading */}
+      <h3 className="text-lg sm:text-3xl font-bold text-[#13294B] mb-3 text-center">Features Tours & Experiences</h3>
+      <p className='text-center text-[#13294B] text-gray-600 text-sm mb-4'>Handpicked experiences that showcase the best of what our city has to offer.</p>
+      {/* Country Tabs */}
+      <div className="flex flex-wrap md:flex-nowrap space-x-2 overflow-x-auto md:overflow-visible mb-6 scrollbar-hide justify-center">
+        {countries.map((country) => (
           <button
             key={country}
-            onClick={() => {
-              setActiveCountry(country);
-            }}
-            className={`px-2.5 py-1 rounded-full text-xs sm:text-sm font-medium transition-all duration-300 transform hover:scale-105 whitespace-nowrap ${
-              activeCountry === country
-                ? 'bg-teal-500 text-white shadow-lg'
+            onClick={() => setActiveCountry(country)}
+            className={`px-3 py-2.5 rounded-full text-sm font-medium transition-all ${activeCountry === country
+                ? 'bg-[#13294B] text-white'
                 : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            }`}
-            style={{ animationDelay: `${index * 100}ms` }}
+              }`}
           >
             {country}
           </button>
         ))}
       </div>
 
-      {/* Heading for selected country */}
-      <h3 className="text-lg sm:text-xl font-bold text-gray-800 mb-3 sm:mb-4">
-        {headingText}
-      </h3>
 
-      {/* Single Line with Navigation */}
-      <div className="relative">
-        {/* Left Navigation Button */}
-        <button
-          onClick={scrollLeft}
-          className="absolute left-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 z-10 button-hover"
-          aria-label="Previous"
-        >
-          <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
 
-        <div className="flex flex-col gap-3">
-          {experienceRows.map((row, rowIndex) => (
-            <div
-              key={rowIndex}
-              ref={scrollContainerRefs[rowIndex]}
-              className="flex gap-3 sm:gap-4 pb-2 mx-6 sm:mx-8 overflow-x-auto scrollbar-hide"
-              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-              onScroll={(e) => {
-                if (rowIndex === 0) { // Only trigger load more on the first row
-                  const { scrollLeft, scrollWidth, clientWidth } = e.target;
-                  const isNearEnd = scrollLeft + clientWidth >= scrollWidth - 100;
-                  if (isNearEnd && hasMore && !loadingMore) {
-                    loadMoreExperiences();
-                  }
-                }
-              }}
-            >
-              {row.length === 0 && rowIndex === 0 ? (
-                <div className="flex-1 text-center py-8 text-gray-500">
-                  No experiences found for this country.
+      {/* ✅ Grid 3x3 */}
+      <>
+        {/* Cards/skeleton area */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mb-8 justify-center">
+          {(isInitialLoad && loading)
+            ? Array.from({ length: 9 }).map((_, i) => (
+                <div key={i} className="relative overflow-hidden rounded-2xl shadow-md">
+                  <div className="h-64 sm:h-[25rem] bg-gray-200 animate-pulse" />
                 </div>
-              ) : (
-                <>
-                  {row.map((exp) => (
-                    <Link key={exp.id} href={`/experiences/${exp.id}`} passHref legacyBehavior>
-                      <a className="flex-shrink-0 bg-white rounded-lg shadow-md overflow-hidden card-hover relative block w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px] hover:border-teal-200 border border-transparent">
-                        <div className="relative h-32">
-                          <Image
-                            src={exp.image || "/images/experiences/placeholder.jpg"}
-                            alt={exp.title}
-                            fill
-                            className="object-cover"
-                            onError={(e) => {
-                              e.target.src = "/images/experiences/placeholder.jpg";
-                            }}
+              ))
+            : sortedExperiences.length === 0
+              ? (
+                <div className="col-span-full text-center py-12 text-gray-500">No experiences found.</div>
+              )
+              : (
+                sortedExperiences.map((exp) => (
+                  <Link key={exp.id} href={`/experiences/${exp.id}`} passHref legacyBehavior>
+                    <a className="relative block overflow-hidden rounded-2xl shadow-md card-hover border border-transparent hover:border-[#0C8CE9]/30">
+                      {/* Image */}
+                      <div className="relative h-64 sm:h-[25rem]">
+                        <Image
+                          src={exp.image || "/images/experiences/placeholder.jpg"}
+                          alt={exp.title}
+                          fill
+                          className="object-cover"
+                        />
+                        {/* Gradient overlay */}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+                        {/* Top-left tags */}
+                        <div className="absolute top-3 left-3 flex gap-2">
+                          {(exp.includes && exp.includes.length > 0
+                            ? exp.includes.slice(0, 2)
+                            : [exp.category].filter(Boolean)
+                          ).map((tag) => (
+                            <span
+                              key={tag}
+                              className="px-2 py-1 rounded-full text-[11px] font-medium text-white/95 bg-transparent border border-white "
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                        {/* Favorite heart */}
+                        <button
+                          onClick={(e) => { e.preventDefault(); toggleFavorite(exp.id); }}
+                          className="absolute top-3 right-3 rounded-full p-1.5 bg-transparent  text-white"
+                        >
+                          <Heart
+                            size={28}
+                            className="drop-shadow"
+                            fill="none"
+                            strokeWidth={3}
+                            color={favorites[exp.id] ? '#e53e3e' : '#ffffff'}
                           />
-                          {exp.isFeatured && (
-                            <span className="absolute top-2 left-2 bg-teal-500 text-white text-xs font-semibold px-2 py-0.5 rounded">
-                              Popular
-                            </span>
-                          )}
-                          <button
-                            onClick={e => { e.preventDefault(); toggleFavorite(exp.id); }}
-                            className="absolute top-2 right-2 bg-white/80 rounded-full p-1 hover:bg-white shadow button-hover"
-                            aria-label="Favorite"
-                          >
-                            <Heart
-                              size={18}
-                              fill={favorites[exp.id] ? '#e53e3e' : 'none'}
-                              color="#e53e3e"
-                              strokeWidth={2}
-                            />
-                          </button>
-                        </div>
-                        <div className="p-2 sm:p-3 flex flex-col gap-1">
-                          <h3 className="text-sm sm:text-base font-semibold text-gray-900 mb-0.5 line-clamp-1">{exp.title}</h3>
-                          <p className="text-gray-600 text-xs mb-1 line-clamp-2">{exp.description}</p>
-                          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-gray-500 mb-1">
-                            <span className="bg-teal-50 text-teal-700 px-1 sm:px-1.5 py-0.5 rounded-full">
-                              {exp.locationName || '-'}
-                            </span>
-                            <span className="bg-teal-50 text-teal-700 px-1 sm:px-1.5 py-0.5 rounded-full">
-                              {exp.duration}
-                            </span>
+                        </button>
+                        {/* Bottom content overlay */}
+                        <div className="absolute inset-x-0 bottom-0 p-4">
+                          <h3 className="text-white text-base sm:text-lg font-semibold mb-1 line-clamp-1">
+                            {exp.title}
+                          </h3>
+                          <p className="text-white/85 text-xs sm:text-sm line-clamp-2">
+                            {exp.description}
+                          </p>
+                          <div className="mt-3 flex items-end justify-between">
+                            <div className="flex items-center text-white text-xs sm:text-sm truncate max-w-[65%]">
+                              <MapPin size={14} className="mr-1.5 opacity-90" />
+                              <span className="truncate">
+                                {exp.location?.name}{exp.location?.name && exp.country?.name ? ', ' : ''}{exp.country?.name}
+                              </span>
+                            </div>
+                            <div className="text-right text-white">
+                              <div className="text-sm sm:text-base font-semibold leading-tight">₹{exp.price}</div>
+                              <div className="text-[10px] sm:text-xs opacity-90 leading-tight">Per Person</div>
+                            </div>
                           </div>
-                          <div className="flex items-center justify-between mt-auto">
-                            <span className="text-teal-600 font-semibold text-xs sm:text-sm">${exp.price}</span>
-                            {exp.avgRating > 0 && (
-                              <div className="flex items-center gap-1">
-                                <span className="text-yellow-400 text-xs">★</span>
-                                <span className="text-xs text-gray-500">{exp.avgRating.toFixed(1)}</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </a>
-                    </Link>
-                  ))}
-                  {/* Loading more indicator */}
-                  {loadingMore && rowIndex === 0 && (
-                    <div className="flex-shrink-0">
-                      <div className="bg-white rounded-lg shadow-md w-[180px] sm:w-[200px] md:w-[220px] lg:w-[240px] h-64 animate-pulse">
-                        <div className="h-32 bg-gray-200 rounded-t-lg"></div>
-                        <div className="p-3 space-y-2">
-                          <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                          <div className="h-3 bg-gray-200 rounded w-full"></div>
-                          <div className="h-3 bg-gray-200 rounded w-2/3"></div>
                         </div>
                       </div>
-                    </div>
-                  )}
-                </>
+                    </a>
+                  </Link>
+                ))
               )}
-            </div>
-          ))}
         </div>
 
-        {/* Right Navigation Button */}
-        <button
-          onClick={scrollRight}
-          className="absolute right-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 z-10 button-hover"
-          aria-label="Next"
-          style={{ marginRight: '-16px' }}
-        >
-          <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
-      </div>
+        {/* Error notice below grid but keep heading/tabs visible */}
+        {!loading && error && (
+          <div className="text-center text-red-600 mb-4">{error}</div>
+        )}
+
+        {/* ✅ Simple Pagination (1, 2, 3) */}
+        {totalPages > 1 && (
+          <div className="flex justify-center space-x-2">
+            {Array.from({ length: totalPages }, (_, i) => (
+              <button
+                key={i + 1}
+                onClick={() => goToPage(i + 1)}
+                className={`px-4 py-2 rounded-full text-sm font-medium pagination-button ${
+                  currentPage === i + 1
+                    ? 'bg-[#13294B] text-white shadow'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+                
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Info */}
+        {!loading && totalExperiences > 0 && (
+          <div className="text-center mt-4 text-sm text-gray-600">
+            Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, totalExperiences)} of {totalExperiences} experiences
+          </div>
+        )}
+      </>
     </div>
   );
 }

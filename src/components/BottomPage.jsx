@@ -1,95 +1,100 @@
-import { motion } from "framer-motion";
-import {
-  Users,
-  Star,
-  CalendarCheck,
-  Smile,
-  ShieldCheck,
-  CheckCircle,
-  Globe2,
-} from "lucide-react";
+import React from "react";
+import Earth from "../assets/icons/Earth.png";
+import Host from "../assets/icons/Frame.png";
+import Travel from "../assets/icons/Group.png";
+import Image from "next/image";
 
 export default function CommunityStats() {
+  const features = [
+    {
+      icon: Earth,
+      title: "Discover Experiences",
+      description:
+        "Find unique activities that align with your travel style and passions.",
+      bgColor: "bg-teal-100",
+    },
+    {
+      icon: Host,
+      title: "Connect with Hosts",
+      description:
+        "Communicate directly with passionate locals who share their culture.",
+      bgColor: "bg-teal-100",
+    },
+    {
+      icon: Travel,
+      title: "Travel Meaningfully",
+      description:
+        "Go beyond tourism and create lasting memories and connections.",
+      bgColor: "bg-teal-100",
+    },
+  ];
+
   return (
-    <div className="max-w-6xl mx-auto px-4 py-4 md:py-8 md:px-8 text-center">
-      {/* Stats Row */}
-      <motion.div
-        className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-6 text-center text-gray-700 mb-16"
-        initial={{ opacity: 0, y: 50 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8 }}
-      >
-        {[ 
-          { count: "50K+", icon: <Users className="w-5 h-5 text-primary" />, label: "Happy Travelers" },
-          { count: "4.9", icon: <Star className="w-5 h-5 text-yellow-500" />, label: "Average Rating" },
-          { count: "125K+", icon: <CalendarCheck className="w-5 h-5 text-green-500" />, label: "Experiences Booked" },
-          { count: "98%", icon: <Smile className="w-5 h-5 text-rose-500" />, label: "Satisfaction Rate" }
-        ].map((item, idx) => (
-          <motion.div
-            key={idx}
-            className="bg-white p-5 rounded-xl shadow-sm hover:shadow-md transition hover:scale-105 duration-300"
-          >
-            <h2 className="text-3xl md:text-4xl font-bold text-black">{item.count}</h2>
-            <div className="flex items-center justify-center gap-2 mt-2 text-sm font-medium">
-              {item.icon}
-              <span>{item.label}</span>
-            </div>
-          </motion.div>
-        ))}
-      </motion.div>
-
-      {/* Testimonial */}
-      <motion.div
-        className="bg-gray-100 p-6 md:p-10 rounded-2xl shadow-md max-w-3xl mx-auto mb-20"
-        initial={{ opacity: 0, scale: 0.95 }}
-        whileInView={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.6 }}
-      >
-        <p className="text-lg md:text-xl font-medium mb-4">
-          "The pottery class in Florence changed my perspective on art. Maria’s passion was
-          infectious, and I left with not just a beautiful bowl, but a new appreciation for craftsmanship."
-        </p>
-        <div className="text-sm text-gray-600">
-          <p className="font-semibold text-black">Sarah Chen</p>
-          <p>San Francisco, USA</p>
-          <p className="text-primary font-medium">Pottery Making in Florence</p>
-        </div>
-      </motion.div>
-
-      {/* Safety Section */}
-      <motion.div
-        initial={{ opacity: 0, y: 40 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.7 }}
-        className="mb-10"
-      >
-        <h3 className="text-2xl md:text-3xl font-bold mb-4">Your Safety, Our Priority</h3>
-        <p className="max-w-xl mx-auto text-gray-600 text-sm md:text-base">
-          We're committed to creating a safe, authentic, and meaningful experience platform for everyone.
-        </p>
-      </motion.div>
-
-      <motion.div
-        className="grid grid-cols-1 md:grid-cols-3 gap-6"
-        initial={{ opacity: 0, y: 30 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8 }}
-      >
-        {[ 
-          { icon: ShieldCheck, title: "Verified Hosts", desc: "All hosts are background-checked and verified for your safety" },
-          { icon: CheckCircle, title: "Quality Guaranteed", desc: "Every experience meets our high standards for authenticity" },
-          { icon: Globe2, title: "Global Community", desc: "Connect with travelers and locals from around the world" }
-        ].map((item, idx) => (
-          <div
-            key={idx}
-            className="text-center p-6 bg-white rounded-lg shadow-md hover:shadow-lg hover:scale-105 transition duration-300"
-          >
-            <item.icon className="mx-auto text-primary mb-4" size={40} />
-            <h4 className="text-lg font-semibold mb-2">{item.title}</h4>
-            <p className="text-sm text-gray-600">{item.desc}</p>
+    <div className="min-h-screen py-16 px-4">
+      <div className="max-w-7xl mx-auto">
+        {/* Header Section */}
+        <div className="text-center mb-16">
+          <div className="inline-block">
+            <h2 className="text-4xl md:text-5xl font-bold text-[#13294B] mb-6 leading-tight">
+              How It Works
+            </h2>
+            <div className="h-1 w-20 bg-teal-400 mx-auto rounded-full mb-6"></div>
           </div>
-        ))}
-      </motion.div>
+          <p className="text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
+            Handpicked experiences that showcase the best of what our city has
+            to offer.
+          </p>
+        </div>
+
+        {/* Features Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
+          {features.map((feature, index) => (
+            <div key={index} className="group relative flex">
+              {/* Card */}
+              <div className="relative bg-white backdrop-blur-sm bg-opacity-90 rounded-3xl p-8 border border-gray-100 shadow-xl shadow-black/5 transition-all duration-700 ease-out hover:shadow-2xl hover:shadow-black/10 hover:-translate-y-2 hover:scale-105 flex flex-col w-full min-h-[380px]">
+                {/* Icon Container */}
+                <div className="relative mb-6 flex-shrink-0">
+                  <div
+                    className={`w-16 h-16 mx-auto ${feature.bgColor} rounded-full flex items-center justify-center shadow-lg shadow-black/10 transform transition-all duration-500 group-hover:rotate-6 group-hover:scale-110`}
+                  >
+                    <Image
+                      src={feature.icon}
+                      alt={feature.title}
+                
+                    />
+                  </div>
+                </div>
+
+                {/* Content */}
+                <div className="relative text-center flex flex-col flex-grow">
+                  <h3 className="text-xl md:text-2xl font-bold text-gray-800 mb-4 transition-colors duration-300 group-hover:text-gray-900">
+                    {feature.title}
+                  </h3>
+                  <p className="text-gray-600 text-base leading-relaxed transition-colors duration-300 group-hover:text-gray-700 flex-grow flex items-center justify-center">
+                    {feature.description}
+                  </p>
+                </div>
+
+                {/* Subtle border glow on hover */}
+                <div className="absolute inset-0 rounded-3xl border-2 border-transparent bg-gradient-to-br from-white/20 to-transparent bg-clip-border opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Bottom decorative elements */}
+        <div className="flex justify-center mt-16">
+          <div className="flex space-x-2">
+            {[...Array(3)].map((_, i) => (
+              <div
+                key={i}
+                className="w-2 h-2 rounded-full bg-teal-400 opacity-60 animate-pulse"
+                style={{ animationDelay: `${i * 0.2}s` }}
+              ></div>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

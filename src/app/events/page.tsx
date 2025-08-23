@@ -42,6 +42,9 @@ export default function EventsPage() {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  
+  // Scroll functionality
+  const scrollContainerRef = React.useRef<HTMLDivElement>(null);
 
   // Fetch events from API
   useEffect(() => {
@@ -146,6 +149,27 @@ export default function EventsPage() {
       hour: '2-digit',
       minute: '2-digit'
     });
+  };
+
+  // Scroll functions
+  const scrollLeft = () => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollBy({ left: -240, behavior: 'smooth' });
+    }
+  };
+
+  const scrollRight = async () => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollBy({ left: 240, behavior: 'smooth' });
+      
+      // Check if we need to load more events
+      const { scrollLeft, scrollWidth, clientWidth } = scrollContainerRef.current;
+      const isNearEnd = scrollLeft + clientWidth >= scrollWidth - 100;
+      
+      if (isNearEnd && hasMore && !loadingMore) {
+        await loadMoreEvents();
+      }
+    }
   };
 
   if (initialLoading) {
@@ -284,13 +308,156 @@ export default function EventsPage() {
             {headingText}
           </h3>
 
-          {/* Events Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 transition-opacity duration-300">
-            {filterLoading ? (
-              // Localized loading skeleton for filtering
-              <div className="opacity-75 transition-opacity duration-300">
-                {Array.from({ length: 8 }).map((_, index) => (
-                  <div key={index} className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100 h-full flex flex-col animate-pulse">
+          {/* Events Grid with Horizontal Scroll */}
+          <div className="relative">
+            {/* Left Navigation Button */}
+            <button
+              onClick={scrollLeft}
+              className="absolute left-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 z-10"
+              aria-label="Previous"
+              style={{ marginLeft: '0px' }}
+            >
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+
+            <div 
+              ref={scrollContainerRef}
+              className="flex gap-6 pb-2 mx-6 sm:mx-8 overflow-x-auto scrollbar-hide"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+              onScroll={(e) => {
+                const target = e.target as HTMLDivElement;
+                const { scrollLeft, scrollWidth, clientWidth } = target;
+                const isNearEnd = scrollLeft + clientWidth >= scrollWidth - 100;
+                
+                if (isNearEnd && hasMore && !loadingMore) {
+                  loadMoreEvents();
+                }
+              }}
+            >
+              {filterLoading ? (
+                // Localized loading skeleton for filtering
+                <div className="opacity-75 transition-opacity duration-300 flex gap-6">
+                  {Array.from({ length: 8 }).map((_, index) => (
+                    <div key={index} className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100 h-full flex flex-col animate-pulse flex-shrink-0" style={{ width: '280px' }}>
+                      {/* Image Skeleton */}
+                      <div className="relative h-48 overflow-hidden flex-shrink-0 bg-gray-200"></div>
+                      
+                      {/* Content Skeleton */}
+                      <div className="p-4 flex flex-col flex-grow">
+                        <div className="h-6 bg-gray-200 rounded mb-2"></div>
+                        <div className="h-4 bg-gray-200 rounded mb-1"></div>
+                        <div className="h-4 bg-gray-200 rounded mb-1"></div>
+                        <div className="h-4 bg-gray-200 rounded mb-3 w-3/4"></div>
+                        
+                        {/* Date and Location Skeleton */}
+                        <div className="flex items-center gap-2 mb-4">
+                          <div className="h-4 bg-gray-200 rounded w-24"></div>
+                          <div className="h-4 bg-gray-200 rounded w-16"></div>
+                        </div>
+
+                        {/* Bottom Section Skeleton */}
+                        <div className="mt-auto pt-3 border-t border-gray-100">
+                          <div className="flex items-center justify-between">
+                            <div className="h-6 bg-gray-200 rounded w-16"></div>
+                            <div className="h-4 bg-gray-200 rounded w-20"></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                sortedEvents && sortedEvents.length > 0 && sortedEvents.map((event) => (
+                  <Link
+                    key={event.id}
+                    href={`/event/${event.id}`}
+                    className="group block h-full flex-shrink-0"
+                    style={{ width: '280px' }}
+                  >
+                    <div className="bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1 border border-gray-100 h-full flex flex-col">
+                      {/* Image */}
+                      <div className="relative h-48 overflow-hidden flex-shrink-0">
+                        <Image
+                          src={event.imageUrl || "https://via.placeholder.com/400x300"}
+                          alt={event.title}
+                          fill
+                          className="object-cover group-hover:scale-105 transition-transform duration-300"
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = "https://via.placeholder.com/400x300";
+                          }}
+                        />
+                        {/* Price Badge */}
+                        <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
+                          <span className="text-[#327d81] font-semibold text-sm">
+                            ${event.price === 0 ? 'Free' : event.price}
+                          </span>
+                        </div>
+                        {/* Event Type Badge */}
+                        <div className="absolute top-3 left-3 bg-[#327d81]/90 backdrop-blur-sm rounded-full px-2 py-1">
+                          <span className="text-white text-xs font-medium">
+                            {event.type}
+                          </span>
+                        </div>
+                        {/* Status Badge */}
+                        <div className="absolute bottom-3 left-3 bg-teal-50 text-teal-600 text-xs font-semibold px-2 py-0.5 rounded-full">
+                          {event.status === 'ACTIVE' ? 'Active' : event.status}
+                        </div>
+                      </div>
+
+                      {/* Content */}
+                      <div className="p-4 flex flex-col flex-grow">
+                        <h3 className="text-lg font-semibold text-[#13294b] mb-2 line-clamp-2 group-hover:text-[#327d81] transition-colors">
+                          {event.title}
+                        </h3>
+                        <p className="text-gray-600 text-sm mb-3 line-clamp-3 flex-grow">
+                          {event.description}
+                        </p>
+                        
+                        {/* Date and Time */}
+                        <div className="flex items-center gap-2 text-gray-500 text-sm mb-4">
+                          <div className="flex items-center flex-1 min-w-0">
+                            <svg className="w-4 h-4 mr-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                            <span className="truncate">{formatEventDate(event.dateTime)}</span>
+                          </div>
+                        </div>
+
+                        {/* Location and Participants */}
+                        <div className="flex items-center gap-2 text-gray-500 text-sm mb-4">
+                          <div className="flex items-center flex-1 min-w-0">
+                            <svg className="w-4 h-4 mr-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0z" />
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                            </svg>
+                            <span className="truncate">{event.location?.name || event.locationName}</span>
+                          </div>
+                          <span className="bg-[#327d81]/10 text-[#327d81] px-2 py-0.5 rounded-full text-xs flex-shrink-0">
+                            {event.maxParticipants} spots
+                          </span>
+                        </div>
+
+                        {/* Bottom Section */}
+                        <div className="mt-auto pt-3 border-t border-gray-100">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[#327d81] font-bold text-lg">
+                              ${event.price === 0 ? 'Free' : event.price}
+                            </span>
+                            <span className="text-gray-500 text-sm">per person</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </Link>
+                ))
+              )}
+              
+              {/* Loading more indicator */}
+              {loadingMore && (
+                <div className="flex-shrink-0">
+                  <div className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100 h-full flex flex-col animate-pulse" style={{ width: '280px' }}>
                     {/* Image Skeleton */}
                     <div className="relative h-48 overflow-hidden flex-shrink-0 bg-gray-200"></div>
                     
@@ -316,92 +483,21 @@ export default function EventsPage() {
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
-            ) : (
-              sortedEvents && sortedEvents.length > 0 && sortedEvents.map((event) => (
-              <Link
-                key={event.id}
-                href={`/event/${event.id}`}
-                className="group block h-full"
-              >
-                <div className="bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1 border border-gray-100 h-full flex flex-col">
-                  {/* Image */}
-                  <div className="relative h-48 overflow-hidden flex-shrink-0">
-                    <Image
-                      src={event.imageUrl || "https://via.placeholder.com/400x300"}
-                      alt={event.title}
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-300"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = "https://via.placeholder.com/400x300";
-                      }}
-                    />
-                    {/* Price Badge */}
-                    <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
-                      <span className="text-[#327d81] font-semibold text-sm">
-                        ${event.price === 0 ? 'Free' : event.price}
-                      </span>
-                    </div>
-                    {/* Event Type Badge */}
-                    <div className="absolute top-3 left-3 bg-[#327d81]/90 backdrop-blur-sm rounded-full px-2 py-1">
-                      <span className="text-white text-xs font-medium">
-                        {event.type}
-                      </span>
-                    </div>
-                    {/* Status Badge */}
-                    <div className="absolute bottom-3 left-3 bg-teal-50 text-teal-600 text-xs font-semibold px-2 py-0.5 rounded-full">
-                      {event.status === 'ACTIVE' ? 'Active' : event.status}
-                    </div>
-                  </div>
-
-                  {/* Content */}
-                  <div className="p-4 flex flex-col flex-grow">
-                    <h3 className="text-lg font-semibold text-[#13294b] mb-2 line-clamp-2 group-hover:text-[#327d81] transition-colors">
-                      {event.title}
-                    </h3>
-                    <p className="text-gray-600 text-sm mb-3 line-clamp-3 flex-grow">
-                      {event.description}
-                    </p>
-                    
-                    {/* Date and Time */}
-                    <div className="flex items-center gap-2 text-gray-500 text-sm mb-4">
-                      <div className="flex items-center flex-1 min-w-0">
-                        <svg className="w-4 h-4 mr-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                        <span className="truncate">{formatEventDate(event.dateTime)}</span>
-                      </div>
-                    </div>
-
-                    {/* Location and Participants */}
-                    <div className="flex items-center gap-2 text-gray-500 text-sm mb-4">
-                      <div className="flex items-center flex-1 min-w-0">
-                        <svg className="w-4 h-4 mr-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <span className="truncate">{event.location?.name || event.locationName}</span>
-                      </div>
-                      <span className="bg-[#327d81]/10 text-[#327d81] px-2 py-0.5 rounded-full text-xs flex-shrink-0">
-                        {event.maxParticipants} spots
-                      </span>
-                    </div>
-
-                    {/* Bottom Section */}
-                    <div className="mt-auto pt-3 border-t border-gray-100">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#327d81] font-bold text-lg">
-                          ${event.price === 0 ? 'Free' : event.price}
-                        </span>
-                        <span className="text-gray-500 text-sm">per person</span>
-                      </div>
-                    </div>
-                  </div>
                 </div>
-              </Link>
-            ))
-          )}
+              )}
+            </div>
+
+            {/* Right Navigation Button */}
+            <button
+              onClick={scrollRight}
+              className="absolute right-0 top-1/2 -translate-y-1/2 bg-white border border-gray-300 rounded-full p-1 shadow hover:bg-gray-100 z-10"
+              aria-label="Next"
+              style={{ marginRight: '-16px' }}
+            >
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
           </div>
 
           {/* Load More Button */}

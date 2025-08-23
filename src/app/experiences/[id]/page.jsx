@@ -1,18 +1,374 @@
+// 'use client';
+// import React, { useState, useEffect } from "react";
+// import { useParams } from "next/navigation";
+// import Navigation from "@/components/Navigation";
+// import Location from "../../../assets/icons/location.png"
+// import Image from "next/image";
+// import { FaCalendarAlt, FaUserFriends, FaChevronDown, FaRegClock } from "react-icons/fa";
+
+// // Helper for INR formatting
+// function formatINR(amount) {
+//   if (amount === undefined || amount === null) return "";
+//   return `₹${Number(amount).toLocaleString("en-IN")}`;
+// }
+
+// export default function ExperienceDetailPage() {
+//   const { id } = useParams();
+//   const [experience, setExperience] = useState(null);
+//   const [loading, setLoading] = useState(true);
+
+//   // UI states
+//   const [selectedPackage, setSelectedPackage] = useState(null);
+//   const [participants, setParticipants] = useState(1);
+//   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+//   // Fetch experience details
+//   useEffect(() => {
+//     if (!id) return;
+//     setLoading(true);
+//     fetch(`/api/experiences/${id}`)
+//       .then(res => res.json())
+//       .then(data => {
+//         setExperience(data);
+//         setLoading(false);
+//       })
+//       .catch(() => setLoading(false));
+//   }, [id]);
+
+//   // Set default package on experience load
+//   useEffect(() => {
+//     if (experience) {
+//       setSelectedPackage(experience.packages?.[0] || null);
+//     }
+//   }, [experience]);
+
+//   // Calculate total price based on selected package
+//   const totalPrice = selectedPackage ? selectedPackage.pricePerPerson * participants : 0;
+
+//   // Always render Navigation
+//   return (
+//     <>
+//       <div className="relative z-50"><Navigation />
+//       </div>
+//       {loading ? (
+//         <div className="h-[80vh] flex items-center justify-center">Loading...</div>
+//       ) : !experience ? (
+//         <div className="h-[80vh] flex items-center justify-center">Experience not found.</div>
+//       ) : (
+//         <main className="px-2 py-4 sm:px-3 sm:py-25 max-w-7xl mx-auto pt-20 relative z-10">
+//           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+//             {/* Left: Images and Details */}
+//             <div className="lg:col-span-2">
+//               {/* Image Gallery */}
+//               <div className="flex gap-3 mb-6">
+//                 {(experience.images?.length ? experience.images : [experience.imageUrl]).slice(0, 3).map((img, idx) => (
+//                   <img
+//                     key={idx}
+//                     src={img || "https://via.placeholder.com/400x300"}
+//                     alt={experience.title}
+//                     className="rounded-lg object-cover h-48 w-1/3"
+//                     style={{ minWidth: 0 }}
+//                   />
+//                 ))}
+//               </div>
+//               {/* Location, Title, Rating, Duration */}
+//               <div className="flex items-center gap-2 text-sm text-black font-bold mb-1">
+//                 {/* Location + text inline */}
+//                 <span className="flex items-center gap-1 text-[#327D81]">
+//                   <Image src={Location} alt="Location" width={16} height={16} />
+//                   {experience.locationName || experience.location?.name || "Location"}
+//                 </span>
+//               </div>
+
+//               <h1 className="text-2xl sm:text-3xl text-black font-medium mb-2">{experience.title}</h1>
+//               <div className="flex items-center gap-2 mb-4 text-black text-sm font-medium">
+//                 <span>⭐ {experience.avgRating?.toFixed(1) || "0.0"}</span>
+//                 <span>({experience.reviewCount || 0} reviews)</span>
+
+//                 {/* Duration with clock icon */}
+//                 <span className="flex items-center gap-1">
+//                   <FaRegClock className="text-black" />
+//                   {experience.duration || selectedPackage?.duration || ""}
+//                 </span>
+//               </div>
+
+
+//               {/* About This */}
+//               <h2 className="font-semibold text-black text-lg mb-1">About This</h2>
+//               <p className="text-gray-700 mb-4">{experience.description}</p>
+//               {/* Tour Highlights */}
+//               {(selectedPackage?.highlights?.length > 0 || experience.highlights?.length > 0) && (
+//                 <>
+//                   <h3 className="font-semibold text-black text-base mb-1">Tour Highlights</h3>
+//                   <ul className="list-disc pl-5 text-gray-700 mb-4">
+//                     {(selectedPackage?.highlights && selectedPackage.highlights.length > 0
+//                       ? selectedPackage.highlights
+//                       : experience.highlights || []
+//                     ).map((h, i) => (
+//                       <li key={i}>{h}</li>
+//                     ))}
+//                   </ul>
+//                 </>
+//               )}
+//               {/* Packages */}
+//               <h3 className="font-semibold text-black text-base mb-2">Packages</h3>
+//               <div className="space-y-4 mb-6">
+//                 {experience.packages?.map((pkg) => (
+//                   <div
+//                     key={pkg.id}
+//                     className={`border-2 rounded-xl p-4 flex justify-between items-center cursor-pointer transition-all ${selectedPackage?.id === pkg.id
+//                       ? "border-[#327d81] bg-[#f0fafd]"
+//                       : "border-gray-200 hover:border-[#327d81]"
+//                       }`}
+//                     onClick={() => setSelectedPackage(pkg)}
+//                   >
+//                     <div>
+//                       <div className="flex items-center gap-2 mb-1">
+//                         <span className="font-semibold text-[#327d81]">{pkg.name}</span>
+//                         <span className="bg-gray-100 px-2 py-0.5 rounded text-xs">{pkg.duration}</span>
+//                       </div>
+//                       <div className="text-xs text-gray-500">{pkg.description}</div>
+//                     </div>
+//                     <div className="text-right">
+//                       <div className="text-[#327d81] font-bold text-lg">{formatINR(pkg.pricePerPerson)}/<span className="text-sm">Person</span></div>
+//                     </div>
+//                   </div>
+//                 ))}
+//               </div>
+//               {/* What's Included / Not Included */}
+//               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+//                 <div className="bg-[#e6f7f7] p-4 rounded-xl">
+//                   <h4 className="font-semibold mb-2 text-black text-sm">What's Included</h4>
+//                   <ul className="text-xs text-gray-700 space-y-1">
+//                     {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => (
+//                       <li key={idx}>• {item}</li>
+//                     ))}
+//                   </ul>
+//                 </div>
+//                 <div className="bg-[#fff0f0] p-4 rounded-xl">
+//                   <h4 className="font-semibold mb-2 text-black text-sm">Not Included</h4>
+//                   <ul className="text-xs text-gray-700 space-y-1">
+//                     {(selectedPackage?.exclusions || experience.excludes || []).map((item, idx) => (
+//                       <li key={idx}>• {item}</li>
+//                     ))}
+//                   </ul>
+//                 </div>
+//               </div>
+//             </div>
+//             {/* Right: Booking Sidebar */}
+//             <div className="border rounded-2xl p-6 shadow-md sticky top-24 bg-white self-start w-full lg:w-[350px] h-[600px] max-h-[90vh] flex flex-col">
+//               {/* Price Section */}
+//               <div className="mb-4">
+//                 <div className="text-gray-500 text-xs">Price Starting From</div>
+//                 <div className="flex items-end gap-2">
+//                   <span className="text-2xl font-bold text-gray-400 line-through">{formatINR(experience.price)}</span>
+//                   <span className="text-3xl font-bold text-[#327d81]">{formatINR(selectedPackage?.pricePerPerson || experience.price)}</span>
+//                   <span className="text-gray-500 text-sm">/Person</span>
+//                 </div>
+//               </div>
+//               <hr className="my-4" />
+//               {/* Booking Details Title */}
+//               <div className="font-semibold text-lg mb-4">Booking Details</div>
+//               {/* Package Dropdown Styled */}
+//               <div className="mb-4">
+//                 <label className="block text-sm font-medium mb-1">Package Type</label>
+//                 <div className="relative">
+//                   {/* Dropdown trigger */}
+//    <button
+//   type="button"
+//   className="w-full border-2 border-[#b2e0ea] rounded-lg px-3 py-3 bg-[#f8feff] text-[#327d81] focus:outline-none text-left"
+//   onClick={() => setIsDropdownOpen((open) => !open)}
+// >
+//   {/* First row: name + price */}
+//   <div className="flex items-center justify-between font-semibold">
+//     <span>
+//       {selectedPackage
+//         ? `${selectedPackage.name}${
+//             selectedPackage.duration ? ` (${selectedPackage.duration})` : ""
+//           }`
+//         : "Select a package"}
+//     </span>
+
+//     <span className="flex items-center gap-1 font-bold text-[#327d81] text-base">
+//       {selectedPackage ? formatINR(selectedPackage.pricePerPerson) : ""}
+//       <span className="text-xs font-normal text-gray-500">/Person</span>
+//       <FaChevronDown
+//         className={`ml-1 transition-transform ${
+//           isDropdownOpen ? "rotate-180" : ""
+//         }`}
+//       />
+//     </span>
+//   </div>
+
+//   {/* Second row: description */}
+//   {selectedPackage?.description && (
+//     <div className="text-xs text-[#327d81] mt-2 font-normal">
+//       {selectedPackage.description}
+//     </div>
+//   )}
+// </button>
+
+//                   {/* Dropdown menu */}
+//                   {isDropdownOpen && (
+//                     <div className="absolute left-0 right-0 mt-2 z-10 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto">
+//                       {experience.packages.map(pkg => (
+//                         <div
+//                           key={pkg.id}
+//                           className={`px-4 py-3 cursor-pointer flex items-center justify-between hover:bg-[#e6f7f7] ${selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""
+//                             }`}
+//                           onClick={() => {
+//                             setSelectedPackage(pkg);
+//                             setIsDropdownOpen(false);
+//                           }}
+//                         >
+//                           <span>
+//                             {pkg.name}
+//                             {pkg.duration ? ` (${pkg.duration})` : ""}
+//                           </span>
+//                           <span className="text-[#327d81] font-semibold">
+//                             {formatINR(pkg.pricePerPerson)}
+//                             <span className="text-xs font-normal text-gray-500 ml-1">/Person</span>
+//                           </span>
+//                         </div>
+//                       ))}
+//                     </div>
+//                   )}
+//                 </div>
+//               </div>
+//               {/* Date and Travelers */}
+//               <div className="flex gap-2 mb-4">
+//                 <div className="flex-1 relative">
+//                   <input
+//                     type="text"
+//                     placeholder="dd/mm/yyyy"
+//                     className="w-full border rounded px-3 py-2 pl-9 text-sm"
+//                     disabled
+//                   />
+//                   <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+//                 </div>
+//                 <div className="flex-1 relative">
+//                   <input
+//                     type="number"
+//                     min={1}
+//                     max={selectedPackage?.maxParticipants || experience.maxParticipants}
+//                     value={participants}
+//                     onChange={e => setParticipants(Math.max(1, Math.min(selectedPackage?.maxParticipants || experience.maxParticipants, Number(e.target.value))))}
+//                     className="w-full border rounded px-3 py-2 pl-9 text-sm"
+//                   />
+//                   <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+//                 </div>
+//               </div>
+//               {/* Price Breakdown */}
+//               <div className="mb-2 flex justify-between text-sm">
+//                 <span>
+//                   {selectedPackage ? `${formatINR(selectedPackage.pricePerPerson)} x ${participants} Guests` : ""}
+//                 </span>
+//                 <span className="font-semibold">{formatINR(totalPrice)}</span>
+//               </div>
+//               <div className="mb-2 flex justify-between text-sm">
+//                 <span>Booking Service fee</span>
+//                 <span className="font-semibold">{formatINR(0)}</span>
+//               </div>
+//               <hr className="my-2" />
+//               <div className="mb-4 flex justify-between font-bold text-base">
+//                 <span>Total</span>
+//                 <span>{formatINR(totalPrice)}</span>
+//               </div>
+//               {/* Book Now Button */}
+//               <button
+//                 className="w-full bg-[#184366] text-white py-3 rounded-full font-semibold hover:bg-[#327d81] transition mb-2"
+//                 disabled={!selectedPackage}
+//               >
+//                 Book Now
+//               </button>
+//               <div className="text-xs text-gray-400 text-center mt-auto">
+//                 Free cancellation up to 24 hours before the tour
+//               </div>
+//             </div>
+//           </div>
+//         </main>
+//       )}
+//     </>
+//   );
+// }
 'use client';
 import React, { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Navigation from "@/components/Navigation";
+import Location from "../../../assets/icons/location.png"
+import Image from "next/image";
+import { FaCalendarAlt, FaUserFriends, FaChevronDown, FaRegClock } from "react-icons/fa";
+
+// Helper for INR formatting
+function formatINR(amount) {
+  if (amount === undefined || amount === null) return "";
+  return `₹${Number(amount).toLocaleString("en-IN")}`;
+}
 
 export default function ExperienceDetailPage() {
   const { id } = useParams();
   const [experience, setExperience] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // These states depend on experience, so initialize as null
+  // UI states
   const [selectedPackage, setSelectedPackage] = useState(null);
-  const [selectedTime, setSelectedTime] = useState(null);
   const [participants, setParticipants] = useState(1);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+  // Dummy packages data (fallback if no packages in experience)
+  const dummyPackages = [
+    {
+      id: 1,
+      name: "Kayaking (Mangrove Trip)",
+      duration: "13 hours",
+      pricePerPerson: 699,
+      description: "Starting 3:00 PM",
+      startTime: "Starting 3:00 PM",
+      distance: "9 KM of Kayaking",
+      paddlingTime: "3.5 Hours of Paddling",
+      expenses: [
+        "Any Personal Expenses",
+        "Any Transportation Expenses",
+        "Any Food Expenses"
+      ],
+      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
+      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
+    },
+    {
+      id: 2,
+      name: "Kayaking (Mangrove Trip)",
+      duration: "13 hours",
+      pricePerPerson: 699,
+      description: "Starting 3:00 PM",
+      startTime: "Starting 3:00 PM",
+      distance: "9 KM of Kayaking",
+      paddlingTime: "3.5 Hours of Paddling",
+      expenses: [
+        "Any Personal Expenses",
+        "Any Transportation Expenses",
+        "Any Food Expenses"
+      ],
+      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
+      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
+    },
+    {
+      id: 3,
+      name: "Kayaking (Mangrove Trip)",
+      duration: "13 hours",
+      pricePerPerson: 699,
+      description: "Starting 3:00 PM",
+      startTime: "Starting 3:00 PM",
+      distance: "9 KM of Kayaking",
+      paddlingTime: "3.5 Hours of Paddling",
+      expenses: [
+        "Any Personal Expenses",
+        "Any Transportation Expenses",
+        "Any Food Expenses"
+      ],
+      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
+      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
+    }
+  ];
 
   // Fetch experience details
   useEffect(() => {
@@ -27,14 +383,17 @@ export default function ExperienceDetailPage() {
       .catch(() => setLoading(false));
   }, [id]);
 
-  // When experience loads, set default package and time
+  // Set default package on experience load
   useEffect(() => {
     if (experience) {
-      setSelectedPackage(experience.packages?.[0] || null);
-      const times = experience.availability?.map(a => `${a.day} ${a.startTime}-${a.endTime}`) || [];
-      setSelectedTime(times[0] || null);
+      // Use experience packages if available, otherwise use dummy packages
+      const packages = experience.packages?.length > 0 ? experience.packages : dummyPackages;
+      setSelectedPackage(packages[0]);
     }
   }, [experience]);
+
+  // Get packages array (from experience or fallback to dummy)
+  const packages = experience?.packages?.length > 0 ? experience.packages : dummyPackages;
 
   // Calculate total price based on selected package
   const totalPrice = selectedPackage ? selectedPackage.pricePerPerson * participants : 0;
@@ -42,315 +401,293 @@ export default function ExperienceDetailPage() {
   // Always render Navigation
   return (
     <>
-      <Navigation />
+      <div className="relative z-50"><Navigation />
+      </div>
       {loading ? (
-        <div className="bg-white px-4 py-6 sm:px-6 lg:px-8 max-w-7xl mx-auto pt-20" style={{paddingBottom:"50%"}}>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-pulse">
-            {/* Left Content Skeleton */}
-            <div className="lg:col-span-2">
-              <div className="w-full rounded-lg mb-4 h-64 sm:h-80 md:h-96 bg-gray-200" />
-              <div className="h-8 bg-gray-200 rounded w-2/3 mb-2" />
-              <div className="h-4 bg-gray-200 rounded w-1/3 mb-4" />
-              <div className="h-4 bg-gray-200 rounded w-full mb-2" />
-              <div className="h-4 bg-gray-200 rounded w-5/6 mb-4" />
-              <div className="flex items-center gap-3 mb-8">
-                <div className="w-12 h-12 rounded-full bg-gray-200" />
-                <div>
-                  <div className="h-4 bg-gray-200 rounded w-24 mb-2" />
-                  <div className="h-3 bg-gray-200 rounded w-16" />
-                </div>
-              </div>
-              <div className="h-6 bg-gray-200 rounded w-1/4 mb-3" />
-              <div className="space-y-2">
-                <div className="h-4 bg-gray-200 rounded w-full" />
-                <div className="h-4 bg-gray-200 rounded w-5/6" />
-                <div className="h-4 bg-gray-200 rounded w-2/3" />
-              </div>
-            </div>
-            {/* Right Sidebar Skeleton */}
-            <div className="border rounded-lg p-4 shadow-md sticky top-4">
-              <div className="h-6 bg-gray-200 rounded w-1/2 mb-3" />
-              <div className="h-8 bg-gray-200 rounded w-1/3 mb-6" />
-              <div className="h-4 bg-gray-200 rounded w-1/2 mb-1" />
-              <div className="h-6 bg-gray-200 rounded w-1/3 mb-6" />
-              <div className="h-4 bg-gray-200 rounded w-1/2 mb-3" />
-              <div className="h-10 bg-gray-200 rounded w-full mb-6" />
-              <div className="h-4 bg-gray-200 rounded w-1/2 mb-3" />
-              <div className="h-4 bg-gray-200 rounded w-2/3 mb-2" />
-              <div className="h-4 bg-gray-200 rounded w-1/3 mb-2" />
-            </div>
-          </div>
-        </div>
+        <div className="h-[80vh] flex items-center justify-center">Loading...</div>
       ) : !experience ? (
-        <div>Experience not found.</div>
+        <div className="h-[80vh] flex items-center justify-center">Experience not found.</div>
       ) : (
-        <div className="bg-white px-4 py-6 sm:px-6 lg:px-8 max-w-7xl mx-auto pt-20" style={{paddingBottom:"50%"}}>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left Content */}
+        <main className="px-2 py-4 sm:px-3 sm:py-25 max-w-7xl mx-auto pt-20 relative z-10">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+            {/* Left: Images and Details */}
             <div className="lg:col-span-2">
-              {/* Image */}
-              <img
-                src={experience.imageUrl || "https://via.placeholder.com/800x400"}
-                alt={experience.title}
-                className="w-full rounded-lg mb-4 h-64 sm:h-80 md:h-96 object-cover"
-                onError={(e) => {
-                  e.target.src = "https://via.placeholder.com/800x400";
-                }}
-              />
+              {/* Image Gallery */}
+              <div className="flex gap-3 mb-6">
+                {(experience.images?.length ? experience.images : [experience.imageUrl]).slice(0, 3).map((img, idx) => (
+                  <img
+                    key={idx}
+                    src={img || "https://via.placeholder.com/400x300"}
+                    alt={experience.title}
+                    className="rounded-lg object-cover h-48 w-1/3"
+                    style={{ minWidth: 0 }}
+                  />
+                ))}
+              </div>
+              {/* Location, Title, Rating, Duration */}
+              <div className="flex items-center gap-2 text-sm text-black font-bold mb-1">
+                {/* Location + text inline */}
+                <span className="flex items-center gap-1 text-[#327D81]">
+                  <Image src={Location} alt="Location" width={16} height={16} />
+                  {experience.locationName || experience.location?.name || "Location"}
+                </span>
+              </div>
 
-              {/* Title & Location */}
-              <h1 className="text-2xl sm:text-3xl font-semibold mb-2">
-                {experience.title}
-              </h1>
-              <p className="text-sm text-gray-500 mb-4">
-                ⭐ {experience.avgRating?.toFixed(1) || '0'} ({experience.reviewCount || 0} reviews) · {experience.locationName || `${experience.location?.name}, ${experience.country?.name}`}
-              </p>
+              <h1 className="text-2xl sm:text-3xl text-black font-medium mb-2">{experience.title}</h1>
+              <div className="flex items-center gap-2 mb-4 text-black text-sm font-medium">
+                <span>⭐ {experience.avgRating?.toFixed(1) || "0.0"}</span>
+                <span>({experience.reviewCount || 0} reviews)</span>
 
-              {/* Package Selection - After Title & Location */}
-              {experience.packages && experience.packages.length > 0 && (
-                <div className="mb-6">
-                  <h2 className="text-xl font-semibold mb-4">Select Your Package</h2>
-                  <div className="relative">
-                    <button
-                      onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                      className="w-full flex items-center justify-between p-4 border border-gray-300 rounded-lg bg-white hover:border-teal-500 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-transparent transition-all duration-200"
-                    >
-                      <div className="flex flex-col items-start">
-                        <span className="font-medium text-gray-800">
-                          {selectedPackage ? selectedPackage.name : 'Choose a package'}
-                        </span>
-                        {selectedPackage && (
-                          <span className="text-sm text-teal-600 font-semibold">
-                            ${selectedPackage.pricePerPerson} per person
-                          </span>
-                        )}
-                      </div>
-                      <svg
-                        className={`w-5 h-5 text-gray-400 transition-transform duration-200 ${
-                          isDropdownOpen ? 'rotate-180' : ''
-                        }`}
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </button>
-                    
-                    {isDropdownOpen && (
-                      <div className="absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-y-auto">
-                        {experience.packages.map((pkg) => (
-                          <div
-                            key={pkg.id}
-                            onClick={() => {
-                              setSelectedPackage(pkg);
-                              setIsDropdownOpen(false);
-                            }}
-                            className="p-4 hover:bg-gray-50 cursor-pointer border-b border-gray-100 last:border-b-0 transition-colors duration-150"
-                          >
-                            <div className="flex justify-between items-start mb-2">
-                              <span className="font-medium text-gray-800">{pkg.name}</span>
-                              <span className="text-teal-600 font-bold">${pkg.pricePerPerson}</span>
-                            </div>
-                            <p className="text-sm text-gray-600 mb-2">{pkg.description}</p>
-                            <div className="flex items-center gap-4 text-sm text-gray-500">
-                              <span>⏱️ {pkg.duration}</span>
-                              <span>👥 Max {pkg.maxParticipants}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
+                {/* Duration with clock icon */}
+                <span className="flex items-center gap-1">
+                  <FaRegClock className="text-black" />
+                  {experience.duration || selectedPackage?.duration || ""}
+                </span>
+              </div>
+
+
+              {/* About This */}
+              <h2 className="font-semibold text-black text-lg mb-1">About This</h2>
+              <p className="text-gray-700 mb-4">{experience.description}</p>
+
+              {/* Tour Highlights */}
+              {(selectedPackage?.highlights?.length > 0 || experience.highlights?.length > 0) && (
+                <>
+                  <h3 className="font-semibold text-black text-base mb-1">Tour Highlights</h3>
+                  <ul className="list-disc pl-5 text-gray-700 mb-4">
+                    {(selectedPackage?.highlights && selectedPackage.highlights.length > 0
+                      ? selectedPackage.highlights
+                      : experience.highlights || []
+                    ).map((h, i) => (
+                      <li key={i}>{h}</li>
+                    ))}
+                  </ul>
+                </>
               )}
 
-              {/* Description */}
-              <p className="text-gray-700 text-sm sm:text-base mb-4">
-                {experience.description}
-              </p>
-              <p className="text-gray-700 text-sm sm:text-base mb-6">
-                {experience.details}
-              </p>
-
-              {/* Host */}
-              <div className="flex items-center gap-3 mb-8">
-                <img
-                  src={experience.host?.profilePicture || "https://via.placeholder.com/48x48"}
-                  alt={experience.host?.name || 'Host'}
-                  className="w-12 h-12 rounded-full object-cover"
-                />
-                <div>
-                  <p className="font-medium text-gray-800">{experience.host?.name || 'Host TBD'}</p>
-                  <p className="text-sm text-gray-500">{experience.host?.bio || 'Experience host'}</p>
-                </div>
-              </div>
-
-              {/* Reviews */}
-              {/* <h2 className="text-xl font-semibold mb-3">Reviews ({experience.reviewCount || 0})</h2>
-              {experience.reviews && experience.reviews.length > 0 ? (
-                <div className="space-y-4">
-                  {experience.reviews.map((review, idx) => (
-                    <div key={review.id || idx} className="border rounded-lg p-3">
-                      <div className="flex items-center gap-2 mb-1">
-                        <img
-                          src={review.user?.profilePicture || "https://via.placeholder.com/32x32"}
-                          alt={review.user?.name || 'User'}
-                          className="w-8 h-8 rounded-full object-cover"
-                        />
-                        <div>
-                          <p className="font-medium text-gray-800 text-sm">
-                            {review.user?.name || 'Anonymous'}
-                          </p>
-                          <p className="text-xs text-gray-500">
-                            {new Date(review.createdAt).toLocaleDateString()}
-                          </p>
+              {/* Packages Section */}
+              <h3 className="font-semibold text-black text-base mb-2">Packages</h3>
+              <div className="space-y-4 mb-6">
+                {packages.map((pkg) => {
+                  const isSelected = selectedPackage?.id === pkg.id;
+                  return (
+                    <div
+                      key={pkg.id}
+                      className={`border-2 rounded-xl cursor-pointer transition-all ${isSelected
+                          ? "border-[#327D81] bg-[#EDFBFB] shadow-sm"
+                          : "border-[#327D81] bg-white hover:border-[#0eb6bd]"
+                        }`}
+                      onClick={() => setSelectedPackage(pkg)}
+                      style={{ boxShadow: isSelected ? "0 2px 8px 0 rgba(14,182,189,0.08)" : undefined }}
+                    >
+                      <div className="flex items-center justify-between px-6 py-4">
+                        {/* Left: Radio + Name + Duration */}
+                        <div className="flex items-center gap-3 background-[#F4FEFF]">
+                          {/* Custom radio */}
+                          <div
+                            className={`w-6 h-6 rounded-full border-2 flex items-center justify-center ${isSelected ? "border-[#0eb6bd]" : "border-[#b2e0ea]"
+                              }`}
+                          >
+                            {isSelected && <div className="w-3 h-3 bg-[#0eb6bd] rounded-full"></div>}
+                          </div>
+                          <span className="font-bold text-xl text-black">{pkg.name}</span>
+                          <span className="ml-2 px-3 py-1 rounded-full bg-white border border-[#13294B] text-[#13294B] text-sm font-semibold">
+                            {pkg.duration}
+                          </span>
+                        </div>
+                        {/* Right: Price */}
+                        <div className="text-right ml-4 flex-shrink-0">
+                          <div className="text-[#327D81] font-bold text-lg">
+                            {formatINR(pkg.pricePerPerson)}
+                            <span className="text-sm font-medium">/Person</span>
+                          </div>
                         </div>
                       </div>
-                      <div className="flex text-yellow-400 mb-1">
-                        {[...Array(5)].map((_, i) => (
-                          <span key={i} className={i < review.rating ? 'text-yellow-400' : 'text-gray-300'}>
-                            ★
-                          </span>
-                        ))}
-                      </div>
-                      <p className="text-gray-600 text-sm">{review.comment}</p>
+                      {/* Expanded details for selected package */}
+                      {isSelected && (
+                        <div className="border-t border-[#b2e0ea] bg-white px-6 py-4 grid grid-cols-2 gap-4 rounded-b-xl">
+                          <div className="space-y-2">
+                            <div className="text-sm text-[#184366] font-medium">{pkg.startTime || pkg.description}</div>
+                            <div className="text-sm text-[#184366]">{pkg.distance}</div>
+                            <div className="text-sm text-[#184366]">{pkg.paddlingTime}</div>
+                          </div>
+                          <div className="space-y-2">
+                            {pkg.expenses && pkg.expenses.length > 0 && pkg.expenses.map((expense, idx) => (
+                              <div key={idx} className="text-sm text-[#184366]">{expense}</div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-gray-500 text-center py-8">No reviews yet. Be the first to review this experience!</p>
-              )} */}
-            </div>
-
-            {/* Right Sidebar */}
-            <div className="border rounded-lg p-4 shadow-md sticky top-4">
-              <h3 className="text-lg font-medium mb-3">Book This Experience</h3>
-
-              {/* Selected Package Details */}
-              {selectedPackage && (
-                <div className="mb-6 p-4 bg-teal-50 border border-teal-200 rounded-lg">
-                  <h4 className="font-semibold text-gray-800 mb-3">Package Details</h4>
-                  
-                  {/* Package Description */}
-                  <div className="mb-4">
-                    <p className="text-sm text-gray-700">{selectedPackage.description}</p>
-                  </div>
-
-                  {/* Package Highlights */}
-                  {selectedPackage.highlights && selectedPackage.highlights.length > 0 && (
-                    <div className="mb-4">
-                      <h5 className="font-medium text-gray-800 text-sm mb-2">Highlights</h5>
-                      <ul className="text-xs text-gray-600 space-y-1">
-                        {selectedPackage.highlights.slice(0, 3).map((highlight, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <span className="text-teal-600 mt-0.5">✨</span>
-                            <span>{highlight}</span>
-                          </li>
-                        ))}
-                        {selectedPackage.highlights.length > 3 && (
-                          <li className="text-xs text-teal-600 font-medium">
-                            +{selectedPackage.highlights.length - 3} more highlights
-                          </li>
-                        )}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Package Inclusions */}
-                  {selectedPackage.inclusions && selectedPackage.inclusions.length > 0 && (
-                    <div className="mb-4">
-                      <h5 className="font-medium text-gray-800 text-sm mb-2">What's Included</h5>
-                      <ul className="text-xs text-gray-600 space-y-1">
-                        {selectedPackage.inclusions.slice(0, 3).map((item, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <span className="text-teal-600 mt-0.5">•</span>
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                        {selectedPackage.inclusions.length > 3 && (
-                          <li className="text-xs text-teal-600 font-medium">
-                            +{selectedPackage.inclusions.length - 3} more inclusions
-                          </li>
-                        )}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Price Display */}
-              <div className="mb-6">
-                <div className="flex justify-between items-center">
-                  <span className="text-2xl font-bold text-gray-800">
-                    ${selectedPackage ? selectedPackage.pricePerPerson : experience.price}
-                  </span>
-                  <span className="text-sm text-gray-500">per person</span>
-                </div>
-                <p className="text-sm text-gray-600 mt-1">
-                  {selectedPackage ? selectedPackage.maxParticipants : experience.maxParticipants} spots available
-                </p>
+                  );
+                })}
               </div>
 
-              {/* Duration */}
-              <div className="mb-6">
-                <h3 className="font-semibold text-gray-800 text-base mb-3">Duration</h3>
-                <p className="text-sm text-gray-600">
-                  {selectedPackage ? selectedPackage.duration : experience.duration}
-                </p>
-              </div>
-
-              {/* Participants */}
-              <div className="mb-4">
-                <p className="text-sm font-medium mb-2">Participants</p>
-                <input
-                  type="number"
-                  min={1}
-                  max={selectedPackage ? selectedPackage.maxParticipants : experience.maxParticipants}
-                  value={participants}
-                  onChange={(e) => setParticipants(parseInt(e.target.value) || 1)}
-                  className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
-                />
-              </div>
-
-              {/* Total */}
-              <div className="flex justify-between items-center mb-6">
-                <h3 className="font-semibold text-gray-800 text-base">Total</h3>
-                <span className="font-bold text-xl text-gray-800">${totalPrice.toFixed(2)}</span>
-              </div>
-
-              <button 
-                className="w-full bg-teal-500 text-white py-2 rounded hover:bg-teal-600 text-sm disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors duration-200"
-                disabled={!selectedPackage}
-              >
-                {selectedPackage ? 'Book Now' : 'Select a Package'}
-              </button>
-
-              {/* What's Included - Show from selected package or experience */}
-              {(selectedPackage?.inclusions || experience.includes) && (
-                <div className="mb-6 mt-4">
-                  <h3 className="font-semibold text-gray-800 text-base mb-3">What's Included</h3>
-                  <ul className="text-sm text-gray-600 space-y-2">
+              {/* What's Included / Not Included */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                <div className="bg-[#e6f7f7] p-4 rounded-xl">
+                  <h4 className="font-semibold mb-2 text-black text-sm">What's Included</h4>
+                  <ul className="text-xs text-gray-700 space-y-1">
                     {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => (
-                      <li key={idx} className="flex items-start gap-2">
-                        <span className="text-teal-600 mt-0.5">•</span>
-                        <span>{item}</span>
-                      </li>
+                      <li key={idx}>• {item}</li>
                     ))}
                   </ul>
                 </div>
-              )}
-              {/* <div className="mt-3">
-                <p className="text-sm font-medium mb-1">What's Not Included</p>
-                <ul className="text-xs text-gray-600 list-disc pl-5">
-                  <li>Transportation</li>
-                  <li>Alcoholic drinks</li>
-                  <li>Gratuity</li>
-                </ul>
-              </div> */}
+                <div className="bg-[#fff0f0] p-4 rounded-xl">
+                  <h4 className="font-semibold mb-2 text-black text-sm">Not Included</h4>
+                  <ul className="text-xs text-gray-700 space-y-1">
+                    {(selectedPackage?.exclusions || experience.excludes || []).map((item, idx) => (
+                      <li key={idx}>• {item}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Booking Sidebar */}
+            <div className="border rounded-2xl p-6 shadow-md sticky top-24 bg-white self-start w-full lg:w-[350px] h-[600px] max-h-[90vh] flex flex-col">
+              {/* Price Section */}
+              <div className="mb-4">
+                <div className=" text-sm font-semibold">Price Starting From</div>
+                <div className="flex items-end gap-2">
+                  <span className="text-2xl font-bold text-gray-400 line-through">{formatINR(experience.price)}</span>
+                  <span className="text-3xl font-bold text-[#327d81]">{formatINR(selectedPackage?.pricePerPerson || experience.price)}</span>
+                  <span className="text-gray-500 text-xl">/Person</span>
+                </div>
+              </div>
+              <hr className="my-4" />
+
+              {/* Booking Details Title */}
+              <div className="font-bold text-lg mb-4">Booking Details</div>
+
+              {/* Package Dropdown Styled */}
+              <div className="mb-4">
+                <label className="block text-sm font-medium mb-1">Package Type</label>
+                <div className="relative">
+                  {/* Dropdown trigger */}
+                  <button
+                    type="button"
+                    className="w-full border-2 border-[#327D81] rounded-xl px-3 py-3 bg-[#EDFBFB] text-[#327d81] focus:outline-none text-left"
+                    onClick={() => setIsDropdownOpen((open) => !open)}
+                  >
+                    {/* First row: name + price */}
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>
+                        {selectedPackage
+                          ? `${selectedPackage.name}${selectedPackage.duration ? ` (${selectedPackage.duration})` : ""}`
+                          : "Select a package"}
+                      </span>
+
+                      <span className="flex items-center gap-1 font-bold text-[#327d81] text-base">
+                        {selectedPackage ? formatINR(selectedPackage.pricePerPerson) : ""}
+                        <span className="text-xs font-normal text-gray-500">/Person</span>
+                        <FaChevronDown
+                          className={`ml-1 transition-transform ${isDropdownOpen ? "rotate-180" : ""}`}
+                        />
+                      </span>
+                    </div>
+
+                    {/* Second row: description */}
+                    {selectedPackage?.description && (
+                      <div className="text-xs text-[#327d81] mt-2 font-normal">
+                        {selectedPackage.description}
+                      </div>
+                    )}
+                  </button>
+
+                  {/* Dropdown menu */}
+                  {isDropdownOpen && (
+                    <div className="absolute left-0 right-0 mt-2 z-10 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto">
+                      {packages.map(pkg => (
+                        <div
+                          key={pkg.id}
+                          className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""
+                            }`}
+                          onClick={() => {
+                            setSelectedPackage(pkg);
+                            setIsDropdownOpen(false);
+                          }}
+                        >
+                          {/* First row: title + price */}
+                          <div className="flex items-center justify-between">
+                            <span>
+                              {pkg.name}
+                              {pkg.duration ? ` (${pkg.duration})` : ""}
+                            </span>
+                            <span className="text-[#327d81] font-semibold">
+                              {formatINR(pkg.pricePerPerson)}
+                              <span className="text-xs font-normal text-gray-500 ml-1">/Person</span>
+                            </span>
+                          </div>
+
+                          {/* Second row: description */}
+                          {pkg.description && (
+                            <div className="text-xs text-[#327d81] mt-1 font-normal">
+                              {pkg.description}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                </div>
+              </div>
+
+              {/* Date and Travelers */}
+              <div className="flex gap-2 mb-4">
+                <div className="flex-1 relative">
+                  <input
+                    type="text"
+                    placeholder="dd/mm/yyyy"
+                    className="w-full border rounded px-3 py-2 pl-9 text-sm"
+                    disabled
+                  />
+                  <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                </div>
+                <div className="flex-1 relative">
+                  <input
+                    type="number"
+                    min={1}
+                    max={selectedPackage?.maxParticipants || experience.maxParticipants}
+                    value={participants}
+                    onChange={e => setParticipants(Math.max(1, Math.min(selectedPackage?.maxParticipants || experience.maxParticipants, Number(e.target.value))))}
+                    className="w-full border rounded px-3 py-2 pl-9 text-sm"
+                  />
+                  <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                </div>
+              </div>
+
+              {/* Price Breakdown */}
+              <div className="mb-2 flex justify-between text-sm">
+                <span>
+                  {selectedPackage ? `${formatINR(selectedPackage.pricePerPerson)} x ${participants} Guests` : ""}
+                </span>
+                <span className="font-semibold">{formatINR(totalPrice)}</span>
+              </div>
+              <div className="mb-2 flex justify-between text-sm">
+                <span>Booking Service fee</span>
+                <span className="font-semibold">{formatINR(0)}</span>
+              </div>
+              <hr className="my-2" />
+              <div className="mb-4 flex justify-between font-bold text-base">
+                <span>Total</span>
+                <span>{formatINR(totalPrice)}</span>
+              </div>
+
+              {/* Book Now Button */}
+              <button
+                className="w-full bg-[#13294B] text-white py-3 rounded-full font-semibold hover:bg-[#327d81] transition mb-2"
+                disabled={!selectedPackage}
+              >
+                Book Now
+              </button>
+              <div className="text-xs text-gray-400 text-center mt-auto">
+                Free cancellation up to 24 hours before the tour
+              </div>
             </div>
           </div>
-        </div>
+        </main>
       )}
     </>
   );
