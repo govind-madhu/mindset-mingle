@@ -150,7 +150,6 @@ export default function DiscoverPage() {
           backgroundImage: `url('/images/home_bg.png')`
         }}
       >
-        <div className="absolute inset-0 bg-black bg-opacity-60"></div>
       </div>
 
       <div className="relative z-10 flex flex-col items-center justify-center px-4 pt-16">

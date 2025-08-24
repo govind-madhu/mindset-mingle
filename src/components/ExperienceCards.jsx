@@ -260,8 +260,9 @@ export default function ExperienceCards() {
                               </span>
                             </div>
                             <div className="text-right text-white">
+                                                            <div className="text-[10px] sm:text-xs opacity-90 leading-tight">Starts at</div>
                               <div className="text-sm sm:text-base font-semibold leading-tight">₹{exp.price}</div>
-                              <div className="text-[10px] sm:text-xs opacity-90 leading-tight">Per Person</div>
+
                             </div>
                           </div>
                         </div>

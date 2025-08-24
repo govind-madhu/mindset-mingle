@@ -18,7 +18,8 @@ module.exports = {
         destructive: '#ef4444',
       },
       fontFamily: {
-        sans: ['var(--font-inter)'],
+        sans: ['Poppins', 'sans-serif'],
+         heading: ['Roboto', 'sans-serif'],
       },
       borderRadius: {
         xl: '1rem',
