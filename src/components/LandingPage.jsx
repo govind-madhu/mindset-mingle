@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from "react";
 
 const images = [
-  "https://images.unsplash.com/photo-1539650116574-75c0c6d73f6e?w=400&h=300&fit=crop",
-  "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=400&h=300&fit=crop",
-  "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=400&h=300&fit=crop",
-  "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=400&h=300&fit=crop",
-  "https://images.unsplash.com/photo-1506197603052-3cc9c3a201bd?w=400&h=300&fit=crop",
-  "https://images.unsplash.com/photo-1501436513145-30f24e19fcc4?w=400&h=300&fit=crop",
-  "https://images.unsplash.com/photo-1540979388789-6cee28a1cdc9?w=400&h=300&fit=crop"
+  "/images/slide item-1.png",
+  "/images/slide item-2.png",
+  "/images/slide item-3.png",
+  "/images/slide item-4.png",
+  "/images/slide item-5.png",
+  "/images/slide item-6.png",
+  "/images/slide item-7.png"
 ];
 
 const cardLabels = {
@@ -22,9 +22,9 @@ const cardLabels = {
 
 const headings = [
   { line1: "Discover Amazing Local", line2: "Tours & Activities" },
-  { line1: "Connect with Local", line2: "Cultural Experts" },
-  { line1: "Experience Authentic", line2: "Local Adventures" },
-  { line1: "Immerse Yourself in", line2: "Local Traditions" }
+  { line1: "Connect with Local Cultural", line2: "Experts" },
+  { line1: "Experience Authentic Local", line2: "Adventures" },
+  { line1: "Immerse Yourself in Local", line2: "Traditions" }
 ];
 
 export default function DiscoverPage() {
@@ -37,13 +37,13 @@ export default function DiscoverPage() {
   const isAnimatingRef = useRef(false);
 
   const cardPositions = [
-    { left: 50, top: 40, width: 235, height: 330, zIndex: 10, scale: 1, rotateY: 0, opacity: 1, brightness: 1, shadow: '0 10px 15px rgba(0,0,0,0.3)' },
-    { left: 21, top: 40, width: 131, height: 182, zIndex: 5, scale: 0.8, rotateY: 15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' },
-    { left: 29, top: 40, width: 168, height: 235, zIndex: 6, scale: 0.85, rotateY: 10, opacity: 0.9, brightness: 0.8, shadow: '0 7px 10px rgba(0,0,0,0.25)' },
-    { left: 39, top: 40, width: 204, height: 286, zIndex: 7, scale: 0.9, rotateY: 5, opacity: 0.95, brightness: 0.9, shadow: '0 8px 12px rgba(0,0,0,0.28)' },
-    { left: 61, top: 40, width: 204, height: 286, zIndex: 7, scale: 0.9, rotateY: -5, opacity: 0.95, brightness: 0.9, shadow: '0 8px 12px rgba(0,0,0,0.28)' },
-    { left: 71, top: 40, width: 168, height: 235, zIndex: 6, scale: 0.85, rotateY: -10, opacity: 0.9, brightness: 0.8, shadow: '0 7px 10px rgba(0,0,0,0.25)' },
-    { left: 79, top: 40, width: 131, height: 182, zIndex: 5, scale: 0.8, rotateY: -15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' }
+    { left: 50, top: 40, width: 195, height: 270, zIndex: 10, scale: 1, rotateY: 0, opacity: 1, brightness: 1, shadow: '0 10px 15px rgba(0,0,0,0.3)' },
+    { left: 29, top: 40, width: 111, height: 225, zIndex: 5, scale: 0.8, rotateY: 15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' },
+    { left: 35, top: 40, width: 148, height: 245, zIndex: 6, scale: 0.85, rotateY: 10, opacity: 0.9, brightness: 0.8, shadow: '0 7px 10px rgba(0,0,0,0.25)' },
+    { left: 42, top: 40, width: 184, height: 265, zIndex: 7, scale: 0.9, rotateY: 5, opacity: 0.95, brightness: 0.9, shadow: '0 8px 12px rgba(0,0,0,0.28)' },
+    { left: 58, top: 40, width: 184, height: 265, zIndex: 7, scale: 0.9, rotateY: -5, opacity: 0.95, brightness: 0.9, shadow: '0 8px 12px rgba(0,0,0,0.28)' },
+    { left: 65, top: 40, width: 148, height: 245, zIndex: 6, scale: 0.85, rotateY: -10, opacity: 0.9, brightness: 0.8, shadow: '0 7px 10px rgba(0,0,0,0.25)' },
+    { left: 71, top: 40, width: 111, height: 225, zIndex: 5, scale: 0.8, rotateY: -15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' }
   ];
 
   useEffect(() => {
@@ -147,40 +147,55 @@ export default function DiscoverPage() {
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
         style={{
-          backgroundImage: `url('https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1920&h=1080&fit=crop')`
+          backgroundImage: `url('/images/home_bg.png')`
         }}
       >
         <div className="absolute inset-0 bg-black bg-opacity-60"></div>
       </div>
 
-      <div className="relative z-10 flex flex-col items-center justify-center px-4 pt-8">
+      <div className="relative z-10 flex flex-col items-center justify-center px-4 pt-16">
         {/* Heading */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-6">
           <div
             className={`transition-opacity duration-700 ${
               fadeIn ? "opacity-100" : "opacity-0"
             }`}
           >
-            <h1 className="text-5xl md:text-4xl font-bold text-white mb-4 leading-tight">
+            <h1
+              className="text-[56px] md:text-4xl font-extrabold text-white mb-2 leading-[100%] tracking-[0] text-center"
+              style={{ fontFamily: 'Poppins, sans-serif' }}
+            >
               {headings[currentHeadingIndex].line1}
             </h1>
-            <h1 className="text-5xl md:text-4xl font-bold text-white mb-6 leading-tight">
+            <h1
+              className="text-[48px] md:text-4xl font-extrabold text-white mb-4 leading-[100%] tracking-[0] text-center"
+              style={{ fontFamily: 'Poppins, sans-serif' }}
+            >
               {headings[currentHeadingIndex].line2}
             </h1>
           </div>
-          <p className="text-gray-200 text-lg max-w-2xl mx-auto leading-relaxed">
-            Explore hidden gems, cultural experiences, and unforgettable
-            adventures in your city.
+          <p
+            className="text-[14px] font-medium text-white max-w-2xl mx-auto leading-[100%] tracking-[0] text-center"
+            style={{ fontFamily: 'Open Sans, sans-serif' }}
+          >
+            <span>
+              Explore hidden gems, cultural experiences, and unforgettable adventures in your city.
+            </span>
             <br />
-            Book with local experts and create memories that last a lifetime.
+            <span className="inline-block mt-1">
+              Book with local experts and create memories that last a lifetime.
+            </span>
           </p>
         </div>
 
         {/* Carousel */}
-        <div className="relative w-full max-w-6xl h-96" style={{ perspective: "1000px" }}>
+        <div className="relative w-full max-w-6xl h-[16rem] mt-[26px]" style={{ perspective: "1000px" }}>
           {imagePositions.map((imageIndex, slotIndex) => {
             const transform =
               cardTransforms[imageIndex] || cardPositions[slotIndex];
+            // Show label for the card with the highest zIndex (front card)
+            const maxZ = Math.max(...Object.values(cardTransforms).map(t => t?.zIndex ?? 0));
+            const showLabel = transform.zIndex === maxZ;
             return (
               <div
                 key={`${slotIndex}-${imageIndex}`}
@@ -208,15 +223,49 @@ export default function DiscoverPage() {
                     alt="Experience"
                     className="w-full h-full object-cover absolute inset-0"
                   />
-                  <div className="absolute bottom-0 left-0 right-0 text-center bg-black/70 p-3">
-                    <span className="text-white font-bold tracking-wider text-sm md:text-base">
+                  {showLabel && (
+                    <div
+                      className="absolute bottom-2 left-2 text-left transition-opacity duration-300"
+                      style={{
+                        fontFamily: 'Open Sans, sans-serif',
+                        fontWeight: 400,
+                        fontSize: '16px',
+                        lineHeight: '100%',
+                        letterSpacing: 0,
+                        color: 'white',
+                        borderRadius: '8px',
+                        padding: '6px 16px',
+                        maxWidth: '90%',
+                        opacity: showLabel ? 1 : 0
+                      }}
+                    >
                       {cardLabels[imageIndex]}
-                    </span>
-                  </div>
+                    </div>
+                  )}
                 </div>
               </div>
             );
           })}
+        </div>
+        {/* Search Bar Below Carousel */}
+        <div className="flex justify-center mb-16">
+          <form className="flex items-center border border-white rounded-full px-6 py-3 w-full max-w-2xl max-h-[56px] shadow-lg">
+            <span className="text-white mr-[-8px]">
+              <img src="/images/bx_map.png" alt="Map Icon" className="h-5 w-5 object-contain" />
+            </span>
+            <input
+              type="text"
+              placeholder="Search your destination"
+              className="flex-1 bg-transparent outline-none text-white placeholder-white placeholder:text-sm text-base border-0 focus:ring-0 focus:outline-none shadow-none"
+            />
+            <button
+              type="submit"
+              className="ml-16 mr-[-18px] flex items-center bg-[#13294B] text-white font-semibold px-4 py-3 rounded-full transition hover:bg-blue-700 focus:outline-none"
+            >
+              <img src="/images/iconoir_search.png" alt="Search Icon" className="h-4 w-4 mr-2 object-contain" />
+              <span className="text-sm font-semibold">Search</span>
+            </button>
+          </form>
         </div>
       </div>
     </div>
