@@ -38,12 +38,12 @@ export default function DiscoverPage() {
 
   const cardPositions = [
     { left: 50, top: 40, width: 236, height: 330, zIndex: 10, scale: 1, rotateY: 0, opacity: 1, brightness: 1, shadow: '0 10px 15px rgba(0,0,0,0.3)' },
-    { left: 23, top: 40, width: 131, height: 182, zIndex: 5, scale: 0.8, rotateY: 15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' },
+    { left: 24, top: 40, width: 131, height: 182, zIndex: 5, scale: 0.8, rotateY: 15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' },
     { left: 30, top: 40, width: 168, height: 235, zIndex: 6, scale: 0.85, rotateY: 10, opacity: 0.9, brightness: 0.8, shadow: '0 7px 10px rgba(0,0,0,0.25)' },
     { left: 38, top: 40, width: 204, height: 286, zIndex: 7, scale: 0.9, rotateY: 5, opacity: 0.95, brightness: 0.9, shadow: '0 8px 12px rgba(0,0,0,0.28)' },
     { left: 62, top: 40, width: 204, height: 286, zIndex: 7, scale: 0.9, rotateY: -5, opacity: 0.95, brightness: 0.9, shadow: '0 8px 12px rgba(0,0,0,0.28)' },
     { left: 70, top: 40, width: 168, height: 235, zIndex: 6, scale: 0.85, rotateY: -10, opacity: 0.9, brightness: 0.8, shadow: '0 7px 10px rgba(0,0,0,0.25)' },
-    { left: 77, top: 40, width: 131, height: 182, zIndex: 5, scale: 0.8, rotateY: -15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' }
+    { left: 76, top: 40, width: 131, height: 182, zIndex: 5, scale: 0.8, rotateY: -15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' }
   ];
 
   useEffect(() => {
