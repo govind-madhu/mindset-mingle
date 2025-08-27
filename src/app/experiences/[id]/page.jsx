@@ -315,60 +315,6 @@ export default function ExperienceDetailPage() {
   const [participants, setParticipants] = useState(1);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  // Dummy packages data (fallback if no packages in experience)
-  const dummyPackages = [
-    {
-      id: 1,
-      name: "Kayaking (Mangrove Trip)",
-      duration: "13 hours",
-      pricePerPerson: 699,
-      description: "Starting 3:00 PM",
-      startTime: "Starting 3:00 PM",
-      distance: "9 KM of Kayaking",
-      paddlingTime: "3.5 Hours of Paddling",
-      expenses: [
-        "Any Personal Expenses",
-        "Any Transportation Expenses",
-        "Any Food Expenses"
-      ],
-      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
-      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
-    },
-    {
-      id: 2,
-      name: "Kayaking (Mangrove Trip)",
-      duration: "13 hours",
-      pricePerPerson: 699,
-      description: "Starting 3:00 PM",
-      startTime: "Starting 3:00 PM",
-      distance: "9 KM of Kayaking",
-      paddlingTime: "3.5 Hours of Paddling",
-      expenses: [
-        "Any Personal Expenses",
-        "Any Transportation Expenses",
-        "Any Food Expenses"
-      ],
-      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
-      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
-    },
-    {
-      id: 3,
-      name: "Kayaking (Mangrove Trip)",
-      duration: "13 hours",
-      pricePerPerson: 699,
-      description: "Starting 3:00 PM",
-      startTime: "Starting 3:00 PM",
-      distance: "9 KM of Kayaking",
-      paddlingTime: "3.5 Hours of Paddling",
-      expenses: [
-        "Any Personal Expenses",
-        "Any Transportation Expenses",
-        "Any Food Expenses"
-      ],
-      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
-      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
-    }
-  ];
 
   // Fetch experience details
   useEffect(() => {
@@ -385,15 +331,13 @@ export default function ExperienceDetailPage() {
 
   // Set default package on experience load
   useEffect(() => {
-    if (experience) {
-      // Use experience packages if available, otherwise use dummy packages
-      const packages = experience.packages?.length > 0 ? experience.packages : dummyPackages;
-      setSelectedPackage(packages[0]);
+    if (experience && experience.packages?.length > 0) {
+      setSelectedPackage(experience.packages[0]);
     }
   }, [experience]);
 
-  // Get packages array (from experience or fallback to dummy)
-  const packages = experience?.packages?.length > 0 ? experience.packages : dummyPackages;
+  // Always use packages from the database
+  const packages = experience?.packages || [];
 
   // Calculate total price based on selected package
   const totalPrice = selectedPackage ? selectedPackage.pricePerPerson * participants : 0;
@@ -412,17 +356,29 @@ export default function ExperienceDetailPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
             {/* Left: Images and Details */}
             <div className="lg:col-span-2">
-              {/* Image Gallery */}
-              <div className="flex gap-3 mb-6">
-                {(experience.images?.length ? experience.images : [experience.imageUrl]).slice(0, 3).map((img, idx) => (
-                  <img
-                    key={idx}
-                    src={img || "https://via.placeholder.com/400x300"}
-                    alt={experience.title}
-                    className="rounded-lg object-cover h-48 w-1/3"
-                    style={{ minWidth: 0 }}
-                  />
-                ))}
+              {/* Image Gallery - horizontal scrollable */}
+              <div className="flex gap-3 mb-6 overflow-x-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100" style={{ WebkitOverflowScrolling: 'touch' }}>
+                {(() => {
+                  // Build images array: thumbnail first, then gallery, then fallback
+                  const images = [];
+                  if (experience.thumbnailUrl) images.push(experience.thumbnailUrl);
+                  if (Array.isArray(experience.images)) {
+                    experience.images.forEach(img => {
+                      if (img && img !== experience.thumbnailUrl && !images.includes(img)) images.push(img);
+                    });
+                  }
+                  if (images.length === 0 && experience.imageUrl) images.push(experience.imageUrl);
+                  if (images.length === 0) images.push("https://via.placeholder.com/400x300");
+                  return images.map((img, idx) => (
+                    <img
+                      key={idx}
+                      src={img}
+                      alt={experience.title}
+                      className="rounded-lg object-cover h-48 w-72 flex-shrink-0"
+                      style={{ minWidth: '18rem' }}
+                    />
+                  ));
+                })()}
               </div>
               {/* Location, Title, Rating, Duration */}
               <div className="flex items-center gap-2 text-sm text-black font-bold mb-1">
@@ -528,7 +484,8 @@ export default function ExperienceDetailPage() {
                 <div className="bg-[#e6f7f7] p-4 rounded-xl">
                   <h4 className="font-semibold mb-2 text-black text-sm">What's Included</h4>
                   <ul className="text-xs text-gray-700 space-y-1">
-                    {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => (
+                    {/* {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => ( */}
+                    {(experience.includes || []).map((item, idx) => (
                       <li key={idx}>• {item}</li>
                     ))}
                   </ul>
@@ -536,7 +493,8 @@ export default function ExperienceDetailPage() {
                 <div className="bg-[#fff0f0] p-4 rounded-xl">
                   <h4 className="font-semibold mb-2 text-black text-sm">Not Included</h4>
                   <ul className="text-xs text-gray-700 space-y-1">
-                    {(selectedPackage?.exclusions || experience.excludes || []).map((item, idx) => (
+                    {/* {(selectedPackage?.exclusions || experience.excludes || []).map((item, idx) => ( */}
+                    {(experience.notIncluded || []).map((item, idx) => (
                       <li key={idx}>• {item}</li>
                     ))}
                   </ul>

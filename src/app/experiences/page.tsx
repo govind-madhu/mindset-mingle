@@ -19,6 +19,12 @@ interface Experience {
   country?: {
     name: string;
   };
+  packages?: Array<{
+    id: string;
+    name: string;
+    pricePerPerson: number;
+    duration: string;
+  }>;
 }
 
 export default function ExperiencesPage() {
@@ -364,7 +370,19 @@ export default function ExperiencesPage() {
                     <p className="text-gray-600 text-sm mb-3 line-clamp-3 flex-grow">
                       {experience.description}
                     </p>
-                    
+                    {/* Packages Dropdown */}
+                    {experience.packages && experience.packages.length > 0 && (
+                      <div className="mb-3">
+                        <label className="block text-xs font-medium text-gray-700 mb-1">Packages:</label>
+                        <select className="w-full border rounded px-2 py-1 text-sm">
+                          {experience.packages.map(pkg => (
+                            <option key={pkg.id} value={pkg.id}>
+                              {pkg.name} ({pkg.duration}) - ${pkg.pricePerPerson}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                     {/* Location and Duration */}
                     <div className="flex items-center gap-2 text-gray-500 text-sm mb-4">
                       <div className="flex items-center flex-1 min-w-0">
