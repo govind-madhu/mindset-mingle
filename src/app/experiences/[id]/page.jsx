@@ -372,60 +372,6 @@ export default function ExperienceDetailPage() {
   const [participants, setParticipants] = useState(1);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
-  // Dummy packages data (fallback if no packages in experience)
-  const dummyPackages = [
-    {
-      id: 1,
-      name: "Kayaking (Mangrove Trip)",
-      duration: "13 hours",
-      pricePerPerson: 699,
-      description: "Starting 3:00 PM",
-      startTime: "Starting 3:00 PM",
-      distance: "9 KM of Kayaking",
-      paddlingTime: "3.5 Hours of Paddling",
-      expenses: [
-        "Any Personal Expenses",
-        "Any Transportation Expenses",
-        "Any Food Expenses"
-      ],
-      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
-      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
-    },
-    {
-      id: 2,
-      name: "Kayaking (Mangrove Trip)",
-      duration: "13 hours",
-      pricePerPerson: 699,
-      description: "Starting 3:00 PM",
-      startTime: "Starting 3:00 PM",
-      distance: "9 KM of Kayaking",
-      paddlingTime: "3.5 Hours of Paddling",
-      expenses: [
-        "Any Personal Expenses",
-        "Any Transportation Expenses",
-        "Any Food Expenses"
-      ],
-      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
-      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
-    },
-    {
-      id: 3,
-      name: "Kayaking (Mangrove Trip)",
-      duration: "13 hours",
-      pricePerPerson: 699,
-      description: "Starting 3:00 PM",
-      startTime: "Starting 3:00 PM",
-      distance: "9 KM of Kayaking",
-      paddlingTime: "3.5 Hours of Paddling",
-      expenses: [
-        "Any Personal Expenses",
-        "Any Transportation Expenses",
-        "Any Food Expenses"
-      ],
-      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
-      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
-    }
-  ];
 
   // Fetch experience details
   useEffect(() => {
@@ -442,15 +388,13 @@ export default function ExperienceDetailPage() {
 
   // Set default package on experience load
   useEffect(() => {
-    if (experience) {
-      // Use experience packages if available, otherwise use dummy packages
-      const packages = experience.packages?.length > 0 ? experience.packages : dummyPackages;
-      setSelectedPackage(packages[0]);
+    if (experience && experience.packages?.length > 0) {
+      setSelectedPackage(experience.packages[0]);
     }
   }, [experience]);
 
-  // Get packages array (from experience or fallback to dummy)
-  const packages = experience?.packages?.length > 0 ? experience.packages : dummyPackages;
+  // Always use packages from the database
+  const packages = experience?.packages || [];
 
   // Calculate total price based on selected package
   const totalPrice = selectedPackage ? selectedPackage.pricePerPerson * participants : 0;
@@ -637,7 +581,8 @@ export default function ExperienceDetailPage() {
                 <div className="bg-[#e6f7f7] p-4 rounded-xl">
                   <h4 className="font-semibold mb-2 text-black text-sm">What's Included</h4>
                   <ul className="text-xs text-gray-700 space-y-1">
-                    {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => (
+                    {/* {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => ( */}
+                    {(experience.includes || []).map((item, idx) => (
                       <li key={idx}>• {item}</li>
                     ))}
                   </ul>
@@ -645,7 +590,8 @@ export default function ExperienceDetailPage() {
                 <div className="bg-[#fff0f0] p-4 rounded-xl">
                   <h4 className="font-semibold mb-2 text-black text-sm">Not Included</h4>
                   <ul className="text-xs text-gray-700 space-y-1">
-                    {(selectedPackage?.exclusions || experience.excludes || []).map((item, idx) => (
+                    {/* {(selectedPackage?.exclusions || experience.excludes || []).map((item, idx) => ( */}
+                    {(experience.notIncluded || []).map((item, idx) => (
                       <li key={idx}>• {item}</li>
                     ))}
                   </ul>

@@ -26,6 +26,8 @@ export async function GET(
         status: true,
         requirements: true,
         includes: true,
+        notIncluded: true, // Add notIncluded field
+        experienceDate: true, // Add experienceDate field
         createdAt: true,
         updatedAt: true,
         host: {
@@ -135,7 +137,9 @@ export async function GET(
       language: experience.language,
       isFeatured: experience.isFeatured,
       status: experience.status,
-      imageUrl: (experience as any).imageUrl || (experience.media && experience.media[0]?.url),
+      imageUrl: experience.media && experience.media[0]?.url,
+      images: experience.media?.map(m => m.url) || [], // Add all images array
+      experienceDate: experience.experienceDate, // Add experienceDate
       locationName: `${experience.location?.name || 'Unknown'}, ${experience.country?.name || 'Unknown'}`,
       host: {
         id: experience.host?.id,
@@ -148,6 +152,7 @@ export async function GET(
       media: experience.media,
       requirements: experience.requirements,
       includes: experience.includes,
+      notIncluded: experience.notIncluded, // Add notIncluded field
       packages: experience.packages,
       availability: experience.availability,
       reviews: experience.reviews,
@@ -182,10 +187,12 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       maxParticipants,
       requirements,
       includes,
+      notIncluded, // Add notIncluded field
       hostId,
       countryId,
       locationId,
       imageUrl,
+      experienceDate, // Add experienceDate field
     } = body;
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
@@ -208,9 +215,11 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
+        notIncluded: notIncluded || [], // Add notIncluded field
         hostId,
         countryId,
         locationId,
+        experienceDate: experienceDate ? new Date(experienceDate) : null, // Add experienceDate handling
       },
     });
 

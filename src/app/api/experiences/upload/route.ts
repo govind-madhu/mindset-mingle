@@ -1,42 +1,48 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
-import fs from 'fs/promises';
 
 const prisma = new PrismaClient();
 
-export async function GET() {
-  return NextResponse.json({ message: 'Experience upload endpoint is working!' });
-}
-
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
   try {
-    // Parse multipart form data
     const formData = await request.formData();
-    const title = formData.get('title');
-    const description = formData.get('description');
-    const shortDescription = formData.get('shortDescription');
-    const price = formData.get('price');
-    const category = formData.get('category');
-    const language = formData.get('language');
-    const duration = formData.get('duration');
-    const maxParticipants = formData.get('maxParticipants');
-    const requirements = formData.get('requirements');
-    const includes = formData.get('includes');
-    const hostId = formData.get('hostId');
-    const countryId = formData.get('countryId');
-    const locationId = formData.get('locationId');
-    const experienceDate = formData.get('experienceDate');
-    const file = formData.get('image');
-    const userId = formData.get('userId');
-    const userRole = formData.get('userRole');
     
-    console.log('🔍 Upload API - Received form data:', {
+    // Extract form fields
+    const title = formData.get('title') as string;
+    const description = formData.get('description') as string;
+    const shortDescription = formData.get('shortDescription') as string;
+    const price = formData.get('price') as string;
+    const category = formData.get('category') as string;
+    const language = formData.get('language') as string;
+    const duration = formData.get('duration') as string;
+    const maxParticipants = formData.get('maxParticipants') as string;
+    const hostId = formData.get('hostId') as string;
+    const countryId = formData.get('countryId') as string;
+    const locationId = formData.get('locationId') as string;
+    const experienceDate = formData.get('experienceDate') as string;
+    const userId = formData.get('userId') as string;
+    const userRole = formData.get('userRole') as string;
+    
+    // Parse JSON fields
+    const requirements = JSON.parse(formData.get('requirements') as string || '[]');
+    const includes = JSON.parse(formData.get('includes') as string || '[]');
+    const notIncluded = JSON.parse(formData.get('notIncluded') as string || '[]');
+    
+    // Get thumbnail and experience images
+    const thumbnailFile = formData.get('thumbnail') as File;
+    const imageFiles = formData.getAll('images') as File[];
+
+    console.log('🔍 Creating experience with upload data:', {
       title,
-      requirements: requirements,
-      includes: includes
+      requirements,
+      includes,
+      notIncluded,
+      hasThumbnail: !!thumbnailFile,
+      imageCount: imageFiles.length
     });
-    
+
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
       return NextResponse.json({ 
         error: 'Title, description, price, hostId, countryId, and locationId are required' 
@@ -46,28 +52,25 @@ export async function POST(request: Request) {
     // Role-based validation
     if (userRole && userId) {
       if (userRole === 'COUNTRY_HEAD') {
-        // COUNTRY_HEAD can only create experiences in their country
         const country = await prisma.country.findFirst({
-          where: { countryHeadId: String(userId) }
+          where: { countryHeadId: userId }
         });
-        if (!country || country.id !== String(countryId)) {
+        if (!country || country.id !== countryId) {
           return NextResponse.json({ 
             error: 'You can only create experiences in your assigned country' 
           }, { status: 403 });
         }
       } else if (userRole === 'SUBLOCATION_PARTNER') {
-        // SUBLOCATION_PARTNER can only create experiences in their location
         const location = await prisma.location.findFirst({
-          where: { locationHeadId: String(userId) }
+          where: { locationHeadId: userId }
         });
-        if (!location || location.id !== String(locationId)) {
+        if (!location || location.id !== locationId) {
           return NextResponse.json({ 
             error: 'You can only create experiences in your assigned location' 
           }, { status: 403 });
         }
       } else if (userRole === 'HOST') {
-        // HOST can only create experiences for themselves
-        if (String(hostId) !== String(userId)) {
+        if (hostId !== userId) {
           return NextResponse.json({ 
             error: 'You can only create experiences for yourself' 
           }, { status: 403 });
@@ -78,86 +81,151 @@ export async function POST(request: Request) {
     // Create experience
     const experience = await prisma.experience.create({
       data: {
-        title: String(title),
-        description: String(description),
-        shortDescription: String(shortDescription || description).substring(0, 100),
-        price: parseFloat(String(price)),
-        category: String(category || 'General'),
-        language: String(language || 'English'),
-        duration: String(duration || '2 hours'),
-        maxParticipants: parseInt(String(maxParticipants || '10')),
-        requirements: requirements ? JSON.parse(String(requirements)) : [],
-        includes: includes ? JSON.parse(String(includes)) : [],
-        hostId: String(hostId),
-        countryId: String(countryId),
-        locationId: String(locationId),
-        experienceDate: experienceDate ? new Date(String(experienceDate)) : null,
+        title,
+        description,
+        shortDescription: shortDescription || description.substring(0, 100),
+        price: parseFloat(price),
+        category: category || 'General',
+        language: language || 'English',
+        duration: duration || '2 hours',
+        maxParticipants: parseInt(maxParticipants) || 10,
+        requirements,
+        includes,
+        notIncluded,
+        hostId,
+        countryId,
+        locationId,
+        experienceDate: experienceDate ? new Date(experienceDate) : null,
       },
     });
 
-    console.log('✅ Upload API - Experience created:', {
-      id: experience.id,
-      title: experience.title,
-      requirements: experience.requirements,
-      includes: experience.includes
-    });
-
-    let imageUrl = null;
-    
-    // Save image to uploads folder if provided
-    if (file && (file as File).size > 0) {
-      const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-      await fs.mkdir(uploadsDir, { recursive: true });
-      const ext = (file as File).name.split('.').pop();
-      const fileName = `exp_${experience.id}.${ext}`;
-      const filePath = path.join(uploadsDir, fileName);
-      const buffer = Buffer.from(await (file as File).arrayBuffer());
-      await fs.writeFile(filePath, buffer);
-      imageUrl = `/uploads/${fileName}`;
+    // Ensure uploads directory exists
+    const uploadsDir = path.join(process.cwd(), 'public/uploads');
+    try {
+      await mkdir(uploadsDir, { recursive: true });
+    } catch (error) {
+      // Directory might already exist
     }
 
-    // Save media record if image was uploaded
-    if (imageUrl) {
+    const uploadedImages = [];
+    let thumbnailUrl = '';
+
+    // Handle thumbnail upload
+    if (thumbnailFile && thumbnailFile.size > 0) {
+      const bytes = await thumbnailFile.arrayBuffer();
+      const buffer = Buffer.from(bytes);
+      
+      // Generate unique filename
+      const filename = `thumb_${Date.now()}-${Math.random().toString(36).substring(2)}-${thumbnailFile.name}`;
+      const filepath = path.join(uploadsDir, filename);
+      
+      // Save file
+      await writeFile(filepath, buffer);
+      
+      thumbnailUrl = `/uploads/${filename}`;
+      
+      // Create media record for thumbnail
       await prisma.media.create({
         data: {
-          url: imageUrl,
+          url: thumbnailUrl,
           type: 'IMAGE',
           experienceId: experience.id,
         },
       });
     }
 
+    // Handle additional images upload
+    for (const imageFile of imageFiles) {
+      if (imageFile && imageFile.size > 0) {
+        const bytes = await imageFile.arrayBuffer();
+        const buffer = Buffer.from(bytes);
+        
+        // Generate unique filename
+        const filename = `img_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
+        const filepath = path.join(uploadsDir, filename);
+        
+        // Save file
+        await writeFile(filepath, buffer);
+        
+        const imageUrl = `/uploads/${filename}`;
+        uploadedImages.push(imageUrl);
+        
+        // Create media record
+        await prisma.media.create({
+          data: {
+            url: imageUrl,
+            type: 'IMAGE',
+            experienceId: experience.id,
+          },
+        });
+      }
+    }
+
+    console.log('✅ Experience created with images:', {
+      id: experience.id,
+      title: experience.title,
+      requirements: experience.requirements,
+      includes: experience.includes,
+      notIncluded: experience.notIncluded,
+      thumbnailUrl,
+      imagesUploaded: uploadedImages.length
+    });
+
     return NextResponse.json({ 
       message: 'Experience created successfully', 
-      experienceId: experience.id,
-      imageUrl 
+      experience: {
+        id: experience.id,
+        title: experience.title,
+        description: experience.description,
+        price: experience.price,
+        thumbnail: thumbnailUrl,
+        images: uploadedImages,
+      }
     });
   } catch (error) {
-    console.error('Error uploading experience:', error);
+    console.error('Error creating experience with upload:', error);
     return NextResponse.json({ error: 'Failed to create experience' }, { status: 500 });
   }
 }
 
-export async function PUT(request: Request) {
+export async function PUT(request: NextRequest) {
   try {
     const formData = await request.formData();
-    const id = formData.get('id');
-    const title = formData.get('title');
-    const description = formData.get('description');
-    const shortDescription = formData.get('shortDescription');
-    const price = formData.get('price');
-    const category = formData.get('category');
-    const language = formData.get('language');
-    const duration = formData.get('duration');
-    const maxParticipants = formData.get('maxParticipants');
-    const requirements = formData.get('requirements');
-    const includes = formData.get('includes');
-    const hostId = formData.get('hostId');
-    const countryId = formData.get('countryId');
-    const locationId = formData.get('locationId');
-    const experienceDate = formData.get('experienceDate');
-    const file = formData.get('image');
     
+    // Extract form fields
+    const id = formData.get('id') as string;
+    const title = formData.get('title') as string;
+    const description = formData.get('description') as string;
+    const shortDescription = formData.get('shortDescription') as string;
+    const price = formData.get('price') as string;
+    const category = formData.get('category') as string;
+    const language = formData.get('language') as string;
+    const duration = formData.get('duration') as string;
+    const maxParticipants = formData.get('maxParticipants') as string;
+    const hostId = formData.get('hostId') as string;
+    const countryId = formData.get('countryId') as string;
+    const locationId = formData.get('locationId') as string;
+    const experienceDate = formData.get('experienceDate') as string;
+    
+    // Parse JSON fields
+    const requirements = JSON.parse(formData.get('requirements') as string || '[]');
+    const includes = JSON.parse(formData.get('includes') as string || '[]');
+    const notIncluded = JSON.parse(formData.get('notIncluded') as string || '[]');
+    
+    // Get thumbnail and experience images
+    const thumbnailFile = formData.get('thumbnail') as File;
+    const imageFiles = formData.getAll('images') as File[];
+
+    console.log('🔍 Updating experience with upload data:', {
+      id,
+      title,
+      requirements,
+      includes,
+      notIncluded,
+      hasThumbnail: !!thumbnailFile,
+      imageCount: imageFiles.length
+    });
+
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
       return NextResponse.json({ 
         error: 'ID, title, description, price, hostId, countryId, and locationId are required' 
@@ -166,68 +234,121 @@ export async function PUT(request: Request) {
 
     // Update experience
     const experience = await prisma.experience.update({
-      where: { id: String(id) },
+      where: { id },
       data: {
-        title: String(title),
-        description: String(description),
-        shortDescription: String(shortDescription || description).substring(0, 100),
-        price: parseFloat(String(price)),
-        category: String(category || 'General'),
-        language: String(language || 'English'),
-        duration: String(duration || '2 hours'),
-        maxParticipants: parseInt(String(maxParticipants || '10')),
-        requirements: requirements ? JSON.parse(String(requirements)) : [],
-        includes: includes ? JSON.parse(String(includes)) : [],
-        hostId: String(hostId),
-        countryId: String(countryId),
-        locationId: String(locationId),
-        experienceDate: experienceDate ? new Date(String(experienceDate)) : null,
+        title,
+        description,
+        shortDescription: shortDescription || description.substring(0, 100),
+        price: parseFloat(price),
+        category: category || 'General',
+        language: language || 'English',
+        duration: duration || '2 hours',
+        maxParticipants: parseInt(maxParticipants) || 10,
+        requirements,
+        includes,
+        notIncluded,
+        hostId,
+        countryId,
+        locationId,
+        experienceDate: experienceDate ? new Date(experienceDate) : null,
       },
     });
 
-    let imageUrl = null;
-    
-    // Save image to uploads folder if provided
-    if (file && (file as File).size > 0) {
-      const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-      await fs.mkdir(uploadsDir, { recursive: true });
-      const ext = (file as File).name.split('.').pop();
-      const fileName = `exp_${experience.id}.${ext}`;
-      const filePath = path.join(uploadsDir, fileName);
-      const buffer = Buffer.from(await (file as File).arrayBuffer());
-      await fs.writeFile(filePath, buffer);
-      imageUrl = `/uploads/${fileName}`;
+    // Ensure uploads directory exists
+    const uploadsDir = path.join(process.cwd(), 'public/uploads');
+    try {
+      await mkdir(uploadsDir, { recursive: true });
+    } catch (error) {
+      // Directory might already exist
     }
 
-    // Update or create media record if image was uploaded
-    if (imageUrl) {
-      const existingMedia = await prisma.media.findFirst({ 
-        where: { experienceId: String(id) } 
+    const uploadedImages = [];
+    let thumbnailUrl = '';
+
+    // Handle new thumbnail upload if provided
+    if (thumbnailFile && thumbnailFile.size > 0) {
+      const bytes = await thumbnailFile.arrayBuffer();
+      const buffer = Buffer.from(bytes);
+      
+      // Generate unique filename
+      const filename = `thumb_${Date.now()}-${Math.random().toString(36).substring(2)}-${thumbnailFile.name}`;
+      const filepath = path.join(uploadsDir, filename);
+      
+      // Save file
+      await writeFile(filepath, buffer);
+      
+      thumbnailUrl = `/uploads/${filename}`;
+      
+      // Delete old thumbnail media records and create new one
+      await prisma.media.deleteMany({
+        where: { 
+          experienceId: id,
+          url: { startsWith: '/uploads/thumb_' }
+        }
       });
       
-      if (existingMedia) {
-        await prisma.media.update({
-          where: { id: existingMedia.id },
-          data: { url: imageUrl, type: 'IMAGE' },
-        });
-      } else {
-        await prisma.media.create({
-          data: { 
-            url: imageUrl, 
-            type: 'IMAGE', 
-            experienceId: String(id) 
-          },
-        });
+      // Create new media record for thumbnail
+      await prisma.media.create({
+        data: {
+          url: thumbnailUrl,
+          type: 'IMAGE',
+          experienceId: id,
+        },
+      });
+    }
+
+    // Handle new additional images upload if provided
+    if (imageFiles.length > 0) {
+      for (const imageFile of imageFiles) {
+        if (imageFile && imageFile.size > 0) {
+          const bytes = await imageFile.arrayBuffer();
+          const buffer = Buffer.from(bytes);
+          
+          // Generate unique filename
+          const filename = `img_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
+          const filepath = path.join(uploadsDir, filename);
+          
+          // Save file
+          await writeFile(filepath, buffer);
+          
+          const imageUrl = `/uploads/${filename}`;
+          uploadedImages.push(imageUrl);
+          
+          // Create media record
+          await prisma.media.create({
+            data: {
+              url: imageUrl,
+              type: 'IMAGE',
+              experienceId: id,
+            },
+          });
+        }
       }
     }
 
+    console.log('✅ Experience updated with images:', {
+      id: experience.id,
+      title: experience.title,
+      requirements: experience.requirements,
+      includes: experience.includes,
+      notIncluded: experience.notIncluded,
+      newThumbnail: thumbnailUrl,
+      newImagesUploaded: uploadedImages.length
+    });
+
     return NextResponse.json({ 
       message: 'Experience updated successfully', 
-      experienceId: experience.id,
-      imageUrl 
+      experience: {
+        id: experience.id,
+        title: experience.title,
+        description: experience.description,
+        price: experience.price,
+        newThumbnail: thumbnailUrl,
+        newImages: uploadedImages,
+      }
     });
   } catch (error) {
-    console.error('Error updating experience:', error);
+    console.error('Error updating experience with upload:', error);
     return NextResponse.json({ error: 'Failed to update experience' }, { status: 500 });
   }
-} 
+}

@@ -65,7 +65,9 @@ export async function GET(request: NextRequest) {
           select: {
             url: true,
           },
-          take: 1,
+          where: {
+            type: 'IMAGE',
+          },
         },
         reviews: {
           select: {
@@ -92,6 +94,7 @@ export async function GET(request: NextRequest) {
       requirements: exp.requirements,
       isFeatured: exp.isFeatured,
       includes: exp.includes,
+      notIncluded: exp.notIncluded, // Add notIncluded field
       experienceDate: exp.experienceDate,
       host: {
         id: exp.host.id,
@@ -106,6 +109,7 @@ export async function GET(request: NextRequest) {
         name: exp.location.name,
       },
       image: exp.media?.[0]?.url || '',
+      images: exp.media?.map(m => m.url) || [], // Add all images array
       rating: exp.reviews.length > 0 
         ? exp.reviews.reduce((acc, review) => acc + review.rating, 0) / exp.reviews.length 
         : 0,
@@ -118,7 +122,8 @@ export async function GET(request: NextRequest) {
       id: exp.id,
       title: exp.title,
       requirements: exp.requirements,
-      includes: exp.includes
+      includes: exp.includes,
+      notIncluded: exp.notIncluded
     })));
 
     return NextResponse.json(formatted);
@@ -134,7 +139,8 @@ export async function POST(request: Request) {
     console.log('🔍 Creating experience with data:', {
       title: body.title,
       requirements: body.requirements,
-      includes: body.includes
+      includes: body.includes,
+      notIncluded: body.notIncluded
     });
     
     const {
@@ -148,6 +154,7 @@ export async function POST(request: Request) {
       maxParticipants,
       requirements,
       includes,
+      notIncluded, // Add notIncluded field
       hostId,
       countryId,
       locationId,
@@ -208,6 +215,7 @@ export async function POST(request: Request) {
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
+        notIncluded: notIncluded || [], // Add notIncluded field
         hostId,
         countryId,
         locationId,
@@ -219,7 +227,8 @@ export async function POST(request: Request) {
       id: experience.id,
       title: experience.title,
       requirements: experience.requirements,
-      includes: experience.includes
+      includes: experience.includes,
+      notIncluded: experience.notIncluded
     });
 
     // Create media record if imageUrl is provided
@@ -263,6 +272,7 @@ export async function PUT(request: Request) {
       maxParticipants,
       requirements,
       includes,
+      notIncluded, // Add notIncluded field
       hostId,
       countryId,
       locationId,
@@ -290,6 +300,7 @@ export async function PUT(request: Request) {
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
+        notIncluded: notIncluded || [], // Add notIncluded field
         hostId,
         countryId,
         locationId,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Search } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, X } from 'lucide-react';
 
 interface Experience {
   id: string;
@@ -17,6 +17,7 @@ interface Experience {
   requirements: any;
   isFeatured: boolean;
   includes: any;
+  notIncluded: any;
   experienceDate: string | null;
   host: {
     id: string;
@@ -31,6 +32,7 @@ interface Experience {
     name: string;
   };
   image: string;
+  images: string[];
   rating: number;
   reviewCount: number;
   createdAt: string;
@@ -79,6 +81,7 @@ export default function ExperiencesPage() {
     maxParticipants: '',
     requirements: [] as string[],
     includes: [] as string[],
+    notIncluded: [] as string[],
     hostId: '',
     countryId: '',
     locationId: '',
@@ -88,10 +91,12 @@ export default function ExperiencesPage() {
 
   const [newRequirement, setNewRequirement] = useState('');
   const [newInclude, setNewInclude] = useState('');
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string>('');
+  const [newNotInclude, setNewNotInclude] = useState('');
+  const [imageFiles, setImageFiles] = useState<File[]>([]);
+  const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
+  const [thumbnailPreview, setThumbnailPreview] = useState<string>('');
 
-  // Helper function to format experience date
   const formatExperienceDate = (dateString: string | null) => {
     if (!dateString) return 'N/A';
     const date = new Date(dateString);
@@ -104,7 +109,6 @@ export default function ExperiencesPage() {
     });
   };
 
-  // Get current user from localStorage
   useEffect(() => {
     const authData = localStorage.getItem('auth');
     if (authData) {
@@ -143,7 +147,6 @@ export default function ExperiencesPage() {
       const res = await fetch(`/api/experiences?${params.toString()}`);
       const data = await res.json();
       
-      // Handle both array and error responses
       if (Array.isArray(data)) {
         setExperiences(data);
       } else if (data.error) {
@@ -171,7 +174,7 @@ export default function ExperiencesPage() {
       
       const res = await fetch(`/api/countries?${params.toString()}`);
       const data = await res.json();
-      setCountries(data);
+      setCountries(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Error fetching countries:', error);
     }
@@ -201,14 +204,14 @@ export default function ExperiencesPage() {
         params.append('userId', currentUser.id);
         params.append('userRole', currentUser.role);
       } else if (currentUser?.role === 'HOST') {
-        // HOST can only see themselves
         params.append('userId', currentUser.id);
         params.append('userRole', currentUser.role);
       }
       
       const res = await fetch(`/api/users?${params.toString()}`);
       const data = await res.json();
-      setHosts(data);
+      // setHosts(data);
+      setHosts(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Error fetching hosts:', error);
     }
@@ -224,21 +227,15 @@ export default function ExperiencesPage() {
     setIsAddModalOpen(true);
     setSelectedExperience(null);
     
-    // Set default values based on user role
     let defaultCountryId = '';
     let defaultLocationId = '';
     let defaultHostId = '';
     
     if (currentUser?.role === 'COUNTRY_HEAD') {
-      // COUNTRY_HEAD can only create experiences for their country
-      // The API will filter countries to show only their assigned country
       defaultCountryId = '';
     } else if (currentUser?.role === 'SUBLOCATION_PARTNER') {
-      // SUBLOCATION_PARTNER can only create experiences for their location
-      // The API will filter locations to show only their assigned location
       defaultLocationId = '';
     } else if (currentUser?.role === 'HOST') {
-      // HOST can only create experiences for themselves
       defaultHostId = currentUser.id;
     }
     
@@ -253,6 +250,7 @@ export default function ExperiencesPage() {
       maxParticipants: '',
       requirements: [],
       includes: [],
+      notIncluded: [],
       hostId: defaultHostId,
       countryId: defaultCountryId,
       locationId: defaultLocationId,
@@ -261,18 +259,20 @@ export default function ExperiencesPage() {
     });
     setNewRequirement('');
     setNewInclude('');
-    setImageFile(null);
-    setImagePreview('');
+    setNewNotInclude('');
+    setImageFiles([]);
+    setImagePreviews([]);
+    setThumbnailFile(null);
+    setThumbnailPreview('');
   };
 
   const handleEdit = (experience: Experience) => {
     setSelectedExperience(experience);
     
-    // Format experienceDate for datetime-local input
     let formattedDate = '';
     if (experience.experienceDate) {
       const date = new Date(experience.experienceDate);
-      formattedDate = date.toISOString().slice(0, 16); // Format: YYYY-MM-DDTHH:MM
+      formattedDate = date.toISOString().slice(0, 16);
     }
     
     setFormData({
@@ -286,6 +286,7 @@ export default function ExperiencesPage() {
       maxParticipants: experience.maxParticipants.toString(),
       requirements: Array.isArray(experience.requirements) ? experience.requirements : [],
       includes: Array.isArray(experience.includes) ? experience.includes : [],
+      notIncluded: Array.isArray(experience.notIncluded) ? experience.notIncluded : [],
       hostId: experience.host.id,
       countryId: experience.country.id,
       locationId: experience.location.id,
@@ -294,8 +295,11 @@ export default function ExperiencesPage() {
     });
     setNewRequirement('');
     setNewInclude('');
-    setImageFile(null);
-    setImagePreview(experience.image || '');
+    setNewNotInclude('');
+    setImageFiles([]);
+    setImagePreviews(experience.images || []);
+    setThumbnailFile(null);
+    setThumbnailPreview(experience.image || '');
     setIsEditModalOpen(true);
     setMessage(null);
   };
@@ -367,10 +371,62 @@ export default function ExperiencesPage() {
     }));
   };
 
+  const addNotInclude = () => {
+    if (newNotInclude.trim()) {
+      setFormData(prev => {
+        const newData = {
+          ...prev,
+          notIncluded: [...prev.notIncluded, newNotInclude.trim()]
+        };
+        return newData;
+      });
+      setNewNotInclude('');
+    }
+  };
+
+  const removeNotInclude = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      notIncluded: prev.notIncluded.filter((_, i) => i !== index)
+    }));
+  };
+
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const files = Array.from(e.target.files);
+      setImageFiles(prev => [...prev, ...files]);
+      
+      const newPreviews = files.map(file => URL.createObjectURL(file));
+      setImagePreviews(prev => [...prev, ...newPreviews]);
+    }
+  };
+
+  const removeImage = (index: number) => {
+    setImageFiles(prev => prev.filter((_, i) => i !== index));
+    setImagePreviews(prev => {
+      const newPreviews = prev.filter((_, i) => i !== index);
+      if (prev[index].startsWith('blob:')) {
+        URL.revokeObjectURL(prev[index]);
+      }
+      return newPreviews;
+    });
+  };
+
+  const handleThumbnailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setImageFile(e.target.files[0]);
-      setImagePreview(URL.createObjectURL(e.target.files[0]));
+      const file = e.target.files[0];
+      setThumbnailFile(file);
+      
+      const previewUrl = URL.createObjectURL(file);
+      setThumbnailPreview(previewUrl);
+    }
+  };
+
+  const removeThumbnail = () => {
+    setThumbnailFile(null);
+    setThumbnailPreview('');
+    if (thumbnailPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(thumbnailPreview);
     }
   };
 
@@ -380,9 +436,7 @@ export default function ExperiencesPage() {
     setMessage(null);
     
     if (isEditModalOpen && selectedExperience) {
-      // Update experience
-      if (imageFile) {
-        // Use file upload endpoint for updates with images
+      if (thumbnailFile || imageFiles.length > 0) {
         const form = new FormData();
         form.append('id', selectedExperience.id);
         form.append('title', formData.title);
@@ -395,11 +449,19 @@ export default function ExperiencesPage() {
         form.append('maxParticipants', formData.maxParticipants);
         form.append('requirements', JSON.stringify(formData.requirements));
         form.append('includes', JSON.stringify(formData.includes));
+        form.append('notIncluded', JSON.stringify(formData.notIncluded));
         form.append('hostId', formData.hostId);
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
         form.append('experienceDate', formData.experienceDate);
-        form.append('image', imageFile);
+        
+        if (thumbnailFile) {
+          form.append('thumbnail', thumbnailFile);
+        }
+        
+        imageFiles.forEach((file) => {
+          form.append('images', file);
+        });
         
         const res = await fetch('/api/experiences/upload', {
           method: 'PUT',
@@ -418,15 +480,16 @@ export default function ExperiencesPage() {
           setMessage({ type: 'success', text: 'Experience updated successfully!' });
           setTimeout(() => {
             setIsEditModalOpen(false);
-            setImageFile(null);
-            setImagePreview('');
+            setImageFiles([]);
+            setImagePreviews([]);
+            setThumbnailFile(null);
+            setThumbnailPreview('');
             setMessage(null);
           }, 1500);
         } else {
           setMessage({ type: 'error', text: result.error || 'Failed to update experience' });
         }
       } else {
-        // Use JSON endpoint for updates without new images
         const res = await fetch(`/api/experiences/${selectedExperience.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -441,6 +504,7 @@ export default function ExperiencesPage() {
             maxParticipants: parseInt(formData.maxParticipants),
             requirements: formData.requirements,
             includes: formData.includes,
+            notIncluded: formData.notIncluded,
             hostId: formData.hostId,
             countryId: formData.countryId,
             locationId: formData.locationId,
@@ -468,9 +532,7 @@ export default function ExperiencesPage() {
         }
       }
     } else {
-      // Create experience
-      if (imageFile) {
-        // Use file upload endpoint for creation with images
+      if (thumbnailFile || imageFiles.length > 0) {
         const form = new FormData();
         form.append('title', formData.title);
         form.append('description', formData.description);
@@ -482,13 +544,20 @@ export default function ExperiencesPage() {
         form.append('maxParticipants', formData.maxParticipants);
         form.append('requirements', JSON.stringify(formData.requirements));
         form.append('includes', JSON.stringify(formData.includes));
+        form.append('notIncluded', JSON.stringify(formData.notIncluded));
         form.append('hostId', formData.hostId);
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
         form.append('experienceDate', formData.experienceDate);
-        form.append('image', imageFile);
         
-        // Add user context for role validation
+        if (thumbnailFile) {
+          form.append('thumbnail', thumbnailFile);
+        }
+        
+        imageFiles.forEach((file) => {
+          form.append('images', file);
+        });
+        
         if (currentUser) {
           form.append('userId', currentUser.id);
           form.append('userRole', currentUser.role);
@@ -511,15 +580,16 @@ export default function ExperiencesPage() {
           setMessage({ type: 'success', text: 'Experience created successfully!' });
           setTimeout(() => {
             setIsAddModalOpen(false);
-            setImageFile(null);
-            setImagePreview('');
+            setImageFiles([]);
+            setImagePreviews([]);
+            setThumbnailFile(null);
+            setThumbnailPreview('');
             setMessage(null);
           }, 1500);
         } else {
           setMessage({ type: 'error', text: result.error || 'Failed to create experience' });
         }
       } else {
-        // Use JSON endpoint for creation without images
         const res = await fetch('/api/experiences', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -534,12 +604,12 @@ export default function ExperiencesPage() {
             maxParticipants: parseInt(formData.maxParticipants),
             requirements: formData.requirements,
             includes: formData.includes,
+            notIncluded: formData.notIncluded,
             hostId: formData.hostId,
             countryId: formData.countryId,
             locationId: formData.locationId,
             imageUrl: formData.imageUrl || null,
             experienceDate: formData.experienceDate || null,
-            // Add user context for role validation
             userId: currentUser?.id,
             userRole: currentUser?.role,
           }),
@@ -721,7 +791,6 @@ export default function ExperiencesPage() {
         )}
       </div>
 
-      {/* Add/Edit Modal */}
       {(isAddModalOpen || isEditModalOpen) && (
         <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-4xl w-full max-h-[90vh] overflow-y-auto">
@@ -741,7 +810,6 @@ export default function ExperiencesPage() {
             
             <form onSubmit={handleSubmit}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {/* Basic Information */}
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Title *</label>
@@ -788,7 +856,6 @@ export default function ExperiencesPage() {
                   </div>
                 </div>
 
-                {/* Details */}
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Category</label>
@@ -851,9 +918,7 @@ export default function ExperiencesPage() {
                 </div>
               </div>
 
-              {/* Relationships */}
               <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-                {/* Host Selection - Show for all roles except HOST (who is auto-assigned) */}
                 {currentUser?.role !== 'HOST' && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Host *</label>
@@ -873,7 +938,6 @@ export default function ExperiencesPage() {
                   </div>
                 )}
                 
-                {/* Country Selection - Show for ADMIN and COUNTRY_HEAD */}
                 {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD') && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Country *</label>
@@ -893,7 +957,6 @@ export default function ExperiencesPage() {
                   </div>
                 )}
                 
-                {/* Location Selection - Show for ADMIN, COUNTRY_HEAD, and SUBLOCATION_PARTNER */}
                 {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Location *</label>
@@ -915,7 +978,6 @@ export default function ExperiencesPage() {
                 )}
               </div>
 
-              {/* Requirements */}
               <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Requirements</label>
                 <div className="flex gap-2 mb-2">
@@ -943,14 +1005,13 @@ export default function ExperiencesPage() {
                         onClick={() => removeRequirement(index)}
                         className="text-red-600 hover:text-red-800"
                       >
-                        ×
+                        <X className="h-4 w-4" />
                       </button>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Includes */}
               <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">What's Included</label>
                 <div className="flex gap-2 mb-2">
@@ -964,7 +1025,7 @@ export default function ExperiencesPage() {
                   <button
                     type="button"
                     onClick={addInclude}
-                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                    className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
                   >
                     Add
                   </button>
@@ -972,47 +1033,141 @@ export default function ExperiencesPage() {
                 <div className="space-y-1">
                   {formData.includes.map((inc, index) => (
                     <div key={index} className="flex items-center gap-2">
-                      <span className="text-sm bg-gray-100 px-2 py-1 rounded">{inc}</span>
+                      <span className="text-sm bg-green-100 px-2 py-1 rounded text-green-800">{inc}</span>
                       <button
                         type="button"
                         onClick={() => removeInclude(index)}
                         className="text-red-600 hover:text-red-800"
                       >
-                        ×
+                        <X className="h-4 w-4" />
                       </button>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Image Upload */}
               <div className="mt-6">
-                <label className="block text-sm font-medium text-gray-700">Experience Image</label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageChange}
-                  className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                />
-                {imagePreview && (
-                  <div className="mt-2">
-                    <img src={imagePreview} alt="Preview" className="h-32 w-32 object-cover rounded" />
+                <label className="block text-sm font-medium text-gray-700 mb-2">What's NOT Included</label>
+                <div className="flex gap-2 mb-2">
+                  <input
+                    type="text"
+                    value={newNotInclude}
+                    onChange={(e) => setNewNotInclude(e.target.value)}
+                    placeholder="Add something not included"
+                    className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={addNotInclude}
+                    className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700"
+                  >
+                    Add
+                  </button>
+                </div>
+                <div className="space-y-1">
+                  {formData.notIncluded.map((notInc, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <span className="text-sm bg-red-100 px-2 py-1 rounded text-red-800">{notInc}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeNotInclude(index)}
+                        className="text-red-600 hover:text-red-800"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-6">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Thumbnail Image *</label>
+                <p className="text-xs text-gray-500 mb-2">This will be the main image displayed for your experience</p>
+                
+                {thumbnailPreview ? (
+                  <div className="mt-2 relative inline-block">
+                    <img 
+                      src={thumbnailPreview} 
+                      alt="Thumbnail preview" 
+                      className="h-32 w-32 object-cover rounded border"
+                    />
+                    <button
+                      type="button"
+                      onClick={removeThumbnail}
+                      className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
                   </div>
+                ) : (
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleThumbnailChange}
+                    required={!isEditModalOpen}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                  />
                 )}
-                {imageFile && (
-                  <div className="mt-2 text-xs text-gray-500">Selected: {imageFile.name}</div>
+                
+                {isEditModalOpen && !thumbnailPreview && (
+                  <div className="mt-2 text-sm text-gray-500">
+                    Current thumbnail: 
+                    <img 
+                      src={formData.imageUrl || '/placeholder-image.jpg'} 
+                      alt="Current thumbnail" 
+                      className="h-20 w-20 object-cover rounded border mt-1"
+                    />
+                  </div>
                 )}
               </div>
 
-              {/* Form Actions */}
+              <div className="mt-6">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Additional Experience Images</label>
+                <p className="text-xs text-gray-500 mb-2">These will be displayed in the experience gallery</p>
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={handleImageChange}
+                  className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                />
+                {imagePreviews.length > 0 && (
+                  <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4">
+                    {imagePreviews.map((preview, index) => (
+                      <div key={index} className="relative">
+                        <img 
+                          src={preview} 
+                          alt={`Preview ${index + 1}`} 
+                          className="h-24 w-24 object-cover rounded border"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeImage(index)}
+                          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {imageFiles.length > 0 && (
+                  <div className="mt-2 text-xs text-gray-500">
+                    {imageFiles.length} file{imageFiles.length !== 1 ? 's' : ''} selected
+                  </div>
+                )}
+              </div>
+
               <div className="mt-6 flex justify-end space-x-3">
                 <button
                   type="button"
                   onClick={() => {
                     setIsAddModalOpen(false);
                     setIsEditModalOpen(false);
-                    setImageFile(null);
-                    setImagePreview('');
+                    setImageFiles([]);
+                    setImagePreviews([]);
+                    setThumbnailFile(null);
+                    setThumbnailPreview('');
                     setMessage(null);
                   }}
                   className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"

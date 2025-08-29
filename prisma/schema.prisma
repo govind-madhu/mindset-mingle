@@ -4,7 +4,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url      = env("NETLIFY_DATABASE_URL_UNPOOLED")
 }
 
 model User {
@@ -109,6 +109,7 @@ model Experience {
   requirements     Json                     @default("[]")
   isFeatured       Boolean                  @default(false)
   includes         Json                     @default("[]")
+  notIncluded      Json                     @default("[]")
   bookings         Booking[]
   country          Country                  @relation(fields: [countryId], references: [id])
   host             User                     @relation("ExperienceHost", fields: [hostId], references: [id])

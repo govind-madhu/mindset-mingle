@@ -37,13 +37,13 @@ export default function DiscoverPage() {
   const isAnimatingRef = useRef(false);
 
   const cardPositions = [
-    { left: 50, top: 40, width: 195, height: 270, zIndex: 10, scale: 1, rotateY: 0, opacity: 1, brightness: 1, shadow: '0 10px 15px rgba(0,0,0,0.3)' },
-    { left: 29, top: 40, width: 111, height: 225, zIndex: 5, scale: 0.8, rotateY: 15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' },
-    { left: 35, top: 40, width: 148, height: 245, zIndex: 6, scale: 0.85, rotateY: 10, opacity: 0.9, brightness: 0.8, shadow: '0 7px 10px rgba(0,0,0,0.25)' },
-    { left: 42, top: 40, width: 184, height: 265, zIndex: 7, scale: 0.9, rotateY: 5, opacity: 0.95, brightness: 0.9, shadow: '0 8px 12px rgba(0,0,0,0.28)' },
-    { left: 58, top: 40, width: 184, height: 265, zIndex: 7, scale: 0.9, rotateY: -5, opacity: 0.95, brightness: 0.9, shadow: '0 8px 12px rgba(0,0,0,0.28)' },
-    { left: 65, top: 40, width: 148, height: 245, zIndex: 6, scale: 0.85, rotateY: -10, opacity: 0.9, brightness: 0.8, shadow: '0 7px 10px rgba(0,0,0,0.25)' },
-    { left: 71, top: 40, width: 111, height: 225, zIndex: 5, scale: 0.8, rotateY: -15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' }
+    { left: 50, top: 40, width: 236, height: 330, zIndex: 10, scale: 1, rotateY: 0, opacity: 1, brightness: 1, shadow: '0 10px 15px rgba(0,0,0,0.3)' },
+    { left: 23, top: 40, width: 131, height: 182, zIndex: 5, scale: 0.8, rotateY: 15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' },
+    { left: 30, top: 40, width: 168, height: 235, zIndex: 6, scale: 0.85, rotateY: 10, opacity: 0.9, brightness: 0.8, shadow: '0 7px 10px rgba(0,0,0,0.25)' },
+    { left: 38, top: 40, width: 204, height: 286, zIndex: 7, scale: 0.9, rotateY: 5, opacity: 0.95, brightness: 0.9, shadow: '0 8px 12px rgba(0,0,0,0.28)' },
+    { left: 62, top: 40, width: 204, height: 286, zIndex: 7, scale: 0.9, rotateY: -5, opacity: 0.95, brightness: 0.9, shadow: '0 8px 12px rgba(0,0,0,0.28)' },
+    { left: 70, top: 40, width: 168, height: 235, zIndex: 6, scale: 0.85, rotateY: -10, opacity: 0.9, brightness: 0.8, shadow: '0 7px 10px rgba(0,0,0,0.25)' },
+    { left: 77, top: 40, width: 131, height: 182, zIndex: 5, scale: 0.8, rotateY: -15, opacity: 0.85, brightness: 0.7, shadow: '0 5px 8px rgba(0,0,0,0.2)' }
   ];
 
   useEffect(() => {
@@ -161,34 +161,62 @@ export default function DiscoverPage() {
             }`}
           >
             <h1
-              className="text-[56px] md:text-4xl font-extrabold text-white mb-2 leading-[100%] tracking-[0] text-center"
-              style={{ fontFamily: 'Poppins, sans-serif' }}
+              style={{
+                fontFamily: 'Poppins, sans-serif',
+                fontWeight: 700,
+                fontStyle: 'bold',
+                fontSize: '48px',
+                lineHeight: '100%',
+                letterSpacing: '0%',
+                textAlign: 'center',
+                marginBottom: '0.5rem',
+                color: 'white',
+              }}
             >
               {headings[currentHeadingIndex].line1}
             </h1>
             <h1
-              className="text-[48px] md:text-4xl font-extrabold text-white mb-4 leading-[100%] tracking-[0] text-center"
-              style={{ fontFamily: 'Poppins, sans-serif' }}
+              style={{
+                fontFamily: 'Poppins, sans-serif',
+                fontWeight: 700,
+                fontStyle: 'bold',
+                fontSize: '48px',
+                lineHeight: '100%',
+                letterSpacing: '0%',
+                textAlign: 'center',
+                marginBottom: '1rem',
+                color: 'white',
+              }}
             >
               {headings[currentHeadingIndex].line2}
             </h1>
           </div>
           <p
-            className="text-[14px] font-medium text-white max-w-2xl mx-auto leading-[100%] tracking-[0] text-center"
-            style={{ fontFamily: 'Open Sans, sans-serif' }}
+            style={{
+              fontFamily: 'Open Sans, sans-serif',
+              fontWeight: 600,
+              fontStyle: 'semibold',
+              fontSize: '16px',
+              lineHeight: '100%',
+              letterSpacing: '0%',
+              textAlign: 'center',
+              color: 'white',
+              maxWidth: '60rem',
+              margin: '0 auto',
+            }}
           >
             <span>
               Explore hidden gems, cultural experiences, and unforgettable adventures in your city.
             </span>
             <br />
-            <span className="inline-block mt-1">
+            <span style={{ display: 'inline-block', marginTop: '0.25rem' }}>
               Book with local experts and create memories that last a lifetime.
             </span>
           </p>
         </div>
 
         {/* Carousel */}
-        <div className="relative w-full max-w-6xl h-[16rem] mt-[26px]" style={{ perspective: "1000px" }}>
+        <div className="relative w-full max-w-6xl h-[22rem] mt-[26px]" style={{ perspective: "1000px" }}>
           {imagePositions.map((imageIndex, slotIndex) => {
             const transform =
               cardTransforms[imageIndex] || cardPositions[slotIndex];
