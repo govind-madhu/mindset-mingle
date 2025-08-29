@@ -1,8 +1,8 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Heart, MapPin } from 'lucide-react';
+import { Heart, MapPin, ChevronLeft, ChevronRight } from 'lucide-react';
 
 // Simple hover effects CSS
 const animations = `
@@ -30,7 +30,130 @@ const animations = `
   .pagination-button:hover {
     transform: translateY(-1px);
   }
+
+  .scrollbar-hide {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .scrollbar-hide::-webkit-scrollbar {
+    display: none;
+  }
 `;
+
+// Improved Includes Filter Component with both manual scroll and arrow controls
+const IncludesFilter = ({ experiences, activeIncludes, setActiveIncludes }) => {
+  const [allIncludes, setAllIncludes] = useState(['All']);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const scrollContainerRef = useRef(null);
+
+  // Extract unique includes from experiences
+  useEffect(() => {
+    if (experiences && experiences.length > 0) {
+      const includesSet = new Set();
+      experiences.forEach(exp => {
+        if (exp.includes && Array.isArray(exp.includes)) {
+          exp.includes.forEach(include => includesSet.add(include));
+        }
+      });
+      const uniqueIncludes = Array.from(includesSet).filter(Boolean);
+      setAllIncludes(['All', ...uniqueIncludes]);
+    }
+  }, [experiences]);
+
+  // Check scroll state
+  const checkScrollState = () => {
+    if (scrollContainerRef.current) {
+      const { scrollLeft, scrollWidth, clientWidth } = scrollContainerRef.current;
+      setCanScrollLeft(scrollLeft > 0);
+      setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 1);
+    }
+  };
+
+  // Handle manual scroll with arrows
+  const scroll = (direction) => {
+    if (scrollContainerRef.current) {
+      const scrollAmount = 200; // Adjust scroll amount as needed
+      const newScrollLeft = direction === 'left' 
+        ? scrollContainerRef.current.scrollLeft - scrollAmount
+        : scrollContainerRef.current.scrollLeft + scrollAmount;
+      
+      scrollContainerRef.current.scrollTo({
+        left: newScrollLeft,
+        behavior: 'smooth'
+      });
+    }
+  };
+
+  // Set up scroll listeners
+  useEffect(() => {
+    checkScrollState();
+    const handleScroll = () => checkScrollState();
+    const handleResize = () => checkScrollState();
+    const container = scrollContainerRef.current;
+    
+    if (container) {
+      container.addEventListener('scroll', handleScroll);
+      window.addEventListener('resize', handleResize);
+      
+      return () => {
+        container.removeEventListener('scroll', handleScroll);
+        window.removeEventListener('resize', handleResize);
+      };
+    }
+  }, [allIncludes]);
+
+  if (allIncludes.length <= 1) return null;
+
+  return (
+    <div className="flex items-center justify-center mb-6 max-w-4xl mx-auto">
+      {/* Left Arrow */}
+      {canScrollLeft && (
+        <button
+          onClick={() => scroll('left')}
+          className="mr-3 bg-white rounded-full shadow-lg p-2 hover:bg-gray-50 transition-all flex-shrink-0"
+          aria-label="Scroll left"
+        >
+          <ChevronLeft size={20} className="text-gray-600" />
+        </button>
+      )}
+
+      {/* Scrollable Filter Buttons Container */}
+      <div className="overflow-hidden flex-1 max-w-2xl">
+        <div 
+          ref={scrollContainerRef}
+          className="flex space-x-2 overflow-x-auto scrollbar-hide pb-2"
+          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+        >
+          {allIncludes.map((include) => (
+            <button
+              key={include}
+              onClick={() => setActiveIncludes(include)}
+              className={`px-4 py-2.5 rounded-full text-sm font-medium transition-all whitespace-nowrap flex-shrink-0 ${
+                activeIncludes === include
+                  ? 'bg-[#13294B] text-white shadow-md'
+                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              {include}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Right Arrow */}
+      {canScrollRight && (
+        <button
+          onClick={() => scroll('right')}
+          className="ml-3 bg-white rounded-full shadow-lg p-2 hover:bg-gray-50 transition-all flex-shrink-0"
+          aria-label="Scroll right"
+        >
+          <ChevronRight size={20} className="text-gray-600" />
+        </button>
+      )}
+    </div>
+  );
+};
 
 export default function ExperienceCards() {
   const [experiences, setExperiences] = useState([]);
@@ -38,13 +161,14 @@ export default function ExperienceCards() {
   const [error, setError] = useState(null);
   const [favorites, setFavorites] = useState({});
   const [activeCountry, setActiveCountry] = useState('All Countries');
+  const [activeIncludes, setActiveIncludes] = useState('All');
   const [countryTabs, setCountryTabs] = useState(['All Countries']);
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalExperiences, setTotalExperiences] = useState(0);
 
-  const ITEMS_PER_PAGE = 9; // ✅ always 3x3
+  const ITEMS_PER_PAGE = 9;
 
   // Fetch user's saved experiences
   useEffect(() => {
@@ -70,7 +194,9 @@ export default function ExperienceCards() {
           setLoading(true);
         }
         const countryParam = activeCountry === 'All Countries' ? '' : activeCountry;
-        const response = await fetch(`/api/experiences/cards?page=${currentPage}&limit=${ITEMS_PER_PAGE}&country=${countryParam}`);
+        const includesParam = activeIncludes === 'All' ? '' : activeIncludes;
+        
+        const response = await fetch(`/api/experiences/cards?page=${currentPage}&limit=${ITEMS_PER_PAGE}&country=${countryParam}&includes=${includesParam}`);
         if (!response.ok) throw new Error('Failed to fetch experiences');
 
         const data = await response.json();
@@ -86,7 +212,7 @@ export default function ExperienceCards() {
     };
 
     fetchExperiences();
-  }, [activeCountry, currentPage]);
+  }, [activeCountry, activeIncludes, currentPage]);
 
   // Fetch all countries (for tabs) once
   useEffect(() => {
@@ -95,7 +221,6 @@ export default function ExperienceCards() {
         const res = await fetch('/api/countries-with-locations');
         if (!res.ok) return;
         const json = await res.json();
-        // Support both shapes: array or { countries: [...] }
         const list = Array.isArray(json) ? json : (Array.isArray(json.countries) ? json.countries : []);
         const names = list
           .map((c) => c?.name)
@@ -107,10 +232,10 @@ export default function ExperienceCards() {
     fetchCountries();
   }, []);
 
-  // Reset page on country change
+  // Reset page on filter change
   useEffect(() => {
     setCurrentPage(1);
-  }, [activeCountry]);
+  }, [activeCountry, activeIncludes]);
 
   const toggleFavorite = async (id) => {
     const auth = localStorage.getItem('auth');
@@ -146,7 +271,6 @@ export default function ExperienceCards() {
     } catch { }
   };
 
-  // Use the fetched country list for tabs so they always remain visible
   const countries = countryTabs;
 
   const sortedExperiences = React.useMemo(() => {
@@ -162,34 +286,22 @@ export default function ExperienceCards() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Note: We intentionally do NOT early-return on loading/error so the
-  // heading and tabs remain visible. We render those states in the grid area.
-
   return (
     <div className="relative w-full bg-white px-3 md:px-6 py-6 overflow-hidden">
       <style dangerouslySetInnerHTML={{ __html: animations }} />
+      
       {/* Heading */}
       <h3 className="text-lg sm:text-3xl font-bold text-[#13294B] mb-3 text-center">Features Tours & Experiences</h3>
       <p className='text-center text-[#13294B] text-gray-600 text-sm mb-4'>Handpicked experiences that showcase the best of what our city has to offer.</p>
-      {/* Country Tabs */}
-      <div className="flex flex-wrap md:flex-nowrap space-x-2 overflow-x-auto md:overflow-visible mb-6 scrollbar-hide justify-center">
-        {countries.map((country) => (
-          <button
-            key={country}
-            onClick={() => setActiveCountry(country)}
-            className={`px-3 py-2.5 rounded-full text-sm font-medium transition-all ${activeCountry === country
-                ? 'bg-[#13294B] text-white'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-          >
-            {country}
-          </button>
-        ))}
-      </div>
+      
+      {/* Includes Filter */}
+      <IncludesFilter 
+        experiences={experiences}
+        activeIncludes={activeIncludes}
+        setActiveIncludes={setActiveIncludes}
+      />
 
-
-
-      {/* ✅ Grid 3x3 */}
+      {/* Grid 3x3 */}
       <>
         {/* Cards/skeleton area */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mb-8 justify-center">
@@ -260,9 +372,8 @@ export default function ExperienceCards() {
                               </span>
                             </div>
                             <div className="text-right text-white">
-                                                            <div className="text-[10px] sm:text-xs opacity-90 leading-tight">Starts at</div>
+                              <div className="text-[10px] sm:text-xs opacity-90 leading-tight">Starts at</div>
                               <div className="text-sm sm:text-base font-semibold leading-tight">₹{exp.price}</div>
-
                             </div>
                           </div>
                         </div>
@@ -278,7 +389,7 @@ export default function ExperienceCards() {
           <div className="text-center text-red-600 mb-4">{error}</div>
         )}
 
-        {/* ✅ Simple Pagination (1, 2, 3) */}
+        {/* Simple Pagination (1, 2, 3) */}
         {totalPages > 1 && (
           <div className="flex justify-center space-x-2">
             {Array.from({ length: totalPages }, (_, i) => (
@@ -290,7 +401,6 @@ export default function ExperienceCards() {
                     ? 'bg-[#13294B] text-white shadow'
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
-                
               >
                 {i + 1}
               </button>

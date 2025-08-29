@@ -10,13 +10,24 @@ export async function GET(req: NextRequest) {
     const page = parseInt(searchParams.get('page') || '1', 10);
     const limit = parseInt(searchParams.get('limit') || '9', 10);
     const country = searchParams.get('country');
+    const includes = searchParams.get('includes'); 
 
     const where: any = {};
+    
+    // Country filter
     if (country && country !== 'All Countries') {
       where.country = { name: country };
     }
 
-    // Get total count for pagination
+    // Includes filter (works with JSON column)
+    if (includes && includes !== 'All') {
+      where.includes = {
+        array_contains: [includes], // ✅ match if includes JSON array contains this string
+      };
+      console.log('Filtering by includes:', includes, 'where clause:', where);
+    }
+
+    // Get total count for pagination with the same filters
     const total = await prisma.experience.count({ where });
 
     // Fetch paginated experiences
@@ -29,7 +40,11 @@ export async function GET(req: NextRequest) {
         media: { select: { url: true }, take: 1 },
         reviews: { select: { rating: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [
+        { isFeatured: 'desc' }, // Featured items first
+        { price: 'asc' },       // Then by price ascending
+        { createdAt: 'desc' },  // Then by creation date
+      ],
       skip: (page - 1) * limit,
       take: limit,
     });
@@ -51,7 +66,7 @@ export async function GET(req: NextRequest) {
       price: exp.price,
       category: exp.category,
       includes: Array.isArray(exp.includes) ? exp.includes : [],
-      isFeatured: exp.isFeatured,
+      isFeatured: exp.isFeatured || false, // Ensure boolean value
     }));
 
     return NextResponse.json({
