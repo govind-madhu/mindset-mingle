@@ -48,6 +48,7 @@ const createPackageSchema = z.object({
   maxParticipants: z.number().int().positive('Max participants must be a positive integer'),
   description: z.string().min(3, 'Description must be at least 3 characters'),
   inclusions: z.array(z.string()).min(1, 'At least one inclusion is required'),
+  notIncluded: z.array(z.string()).min(1, 'At least one not included item is required'),
   highlights: z.array(z.string()).min(1, 'At least one highlight is required'),
 });
 
@@ -78,6 +79,7 @@ export async function POST(request: Request) {
         maxParticipants: validatedData.maxParticipants,
         description: validatedData.description,
         inclusions: validatedData.inclusions,
+        notIncluded: validatedData.notIncluded,
         highlights: validatedData.highlights,
       },
       include: {
@@ -115,4 +117,4 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
-} 
+}

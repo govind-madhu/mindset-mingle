@@ -1012,7 +1012,7 @@ export default function ExperiencesPage() {
                 </div>
               </div>
 
-              <div className="mt-6">
+              {/* <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">What's Included</label>
                 <div className="flex gap-2 mb-2">
                   <input
@@ -1044,9 +1044,9 @@ export default function ExperiencesPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </div> */}
 
-              <div className="mt-6">
+              {/* <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">What's NOT Included</label>
                 <div className="flex gap-2 mb-2">
                   <input
@@ -1078,7 +1078,7 @@ export default function ExperiencesPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </div> */}
 
               <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Thumbnail Image *</label>
