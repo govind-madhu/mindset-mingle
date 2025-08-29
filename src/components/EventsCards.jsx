@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-export default function EventsCarousel() {
+export default function EventsCarousel({ searchQuery}) {
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState("");
@@ -123,13 +123,22 @@ export default function EventsCarousel() {
       minute: '2-digit'
     });
   };
+  const filteredEvents = events
+    .filter((event) => {
+      // filter by date
+      if (selectedDate) {
+        const d = new Date(event.dateTime).toISOString().slice(0, 10);
+        if (d !== selectedDate) return false;
+      }
 
-  const filteredEvents = selectedDate
-    ? events.filter((e) => {
-        const d = new Date(e.dateTime).toISOString().slice(0, 10);
-        return d === selectedDate;
-      })
-    : events;
+      // filter by search query (country/location)
+      if (searchQuery) {
+        const location = event.location?.name || event.locationName || "";
+        return location.toLowerCase().includes(searchQuery.toLowerCase());
+      }
+
+      return true;
+    });
 
   return (
     <div className="px-6 py-8 bg-white">
@@ -139,30 +148,32 @@ export default function EventsCarousel() {
         Happening Soon
       </h2>
       
-      <div className="bg-[#E6F4F1] px-4 py-2 rounded-full flex items-center gap-2">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          strokeWidth={2}
-          stroke="#13294B"
-          className="w-5 h-5"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 11c1.657 0 3-1.343 3-3S13.657 5 12 5 9 6.343 9 8s1.343 3 3 3z"
-          />
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 22s8-7.16 8-14a8 8 0 10-16 0c0 6.84 8 14 8 14z"
-          />
-        </svg>
-        <span className="text-[#13294B] font-medium">
-          Varkala, Kerala
-        </span>
-      </div>
+ <div className="bg-[#E6F4F1] px-4 py-2 rounded-full flex items-center gap-2">
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    fill="none"
+    viewBox="0 0 24 24"
+    strokeWidth={2}
+    stroke="#13294B"
+    className="w-5 h-5"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M12 11c1.657 0 3-1.343 3-3S13.657 5 12 5 9 6.343 9 8s1.343 3 3 3z"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M12 22s8-7.16 8-14a8 8 0 10-16 0c0 6.84 8 14 8 14z"
+    />
+  </svg>
+
+  <span className="text-[#13294B] font-medium">
+    {searchQuery ? searchQuery : "All Locations"}
+  </span>
+</div>
+
     </div>
       
 

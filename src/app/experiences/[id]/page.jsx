@@ -372,6 +372,60 @@ export default function ExperienceDetailPage() {
   const [participants, setParticipants] = useState(1);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
+  // Dummy packages data (fallback if no packages in experience)
+  const dummyPackages = [
+    {
+      id: 1,
+      name: "Kayaking (Mangrove Trip)",
+      duration: "13 hours",
+      pricePerPerson: 699,
+      description: "Starting 3:00 PM",
+      startTime: "Starting 3:00 PM",
+      distance: "9 KM of Kayaking",
+      paddlingTime: "3.5 Hours of Paddling",
+      expenses: [
+        "Any Personal Expenses",
+        "Any Transportation Expenses",
+        "Any Food Expenses"
+      ],
+      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
+      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
+    },
+    {
+      id: 2,
+      name: "Kayaking (Mangrove Trip)",
+      duration: "13 hours",
+      pricePerPerson: 699,
+      description: "Starting 3:00 PM",
+      startTime: "Starting 3:00 PM",
+      distance: "9 KM of Kayaking",
+      paddlingTime: "3.5 Hours of Paddling",
+      expenses: [
+        "Any Personal Expenses",
+        "Any Transportation Expenses",
+        "Any Food Expenses"
+      ],
+      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
+      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
+    },
+    {
+      id: 3,
+      name: "Kayaking (Mangrove Trip)",
+      duration: "13 hours",
+      pricePerPerson: 699,
+      description: "Starting 3:00 PM",
+      startTime: "Starting 3:00 PM",
+      distance: "9 KM of Kayaking",
+      paddlingTime: "3.5 Hours of Paddling",
+      expenses: [
+        "Any Personal Expenses",
+        "Any Transportation Expenses",
+        "Any Food Expenses"
+      ],
+      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
+      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
+    }
+  ];
 
   // Fetch experience details
   useEffect(() => {
@@ -388,13 +442,15 @@ export default function ExperienceDetailPage() {
 
   // Set default package on experience load
   useEffect(() => {
-    if (experience && experience.packages?.length > 0) {
-      setSelectedPackage(experience.packages[0]);
+    if (experience) {
+      // Use experience packages if available, otherwise use dummy packages
+      const packages = experience.packages?.length > 0 ? experience.packages : dummyPackages;
+      setSelectedPackage(packages[0]);
     }
   }, [experience]);
 
-  // Always use packages from the database
-  const packages = experience?.packages || [];
+  // Get packages array (from experience or fallback to dummy)
+  const packages = experience?.packages?.length > 0 ? experience.packages : dummyPackages;
 
   // Calculate total price based on selected package
   const totalPrice = selectedPackage ? selectedPackage.pricePerPerson * participants : 0;
@@ -426,38 +482,38 @@ export default function ExperienceDetailPage() {
                   }}
                   aria-label="Scroll left"
                 >
-                  <svg width="24" height="24" fill="none" stroke="#327d81" strokeWidth="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg>
+                  <svg width="24" height="24" fill="none" stroke="#327d81" strokeWidth="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7" /></svg>
                 </button>
-          <div
-  id="image-gallery-scroll"
-  className="flex gap-6 overflow-x-auto hide-scrollbar scroll-smooth px-2"
-  style={{ scrollBehavior: 'smooth' }}
->
-  {(experience.images?.length ? experience.images : [experience.imageUrl])
-    .slice(0, 3)
-    .map((img, idx) => (
-      <img
-        key={`api-img-${idx}`}
-        src={img || "https://via.placeholder.com/400x300"}
-        alt={experience.title}
-        className={
-          idx === 1
-            ? "rounded-2xl object-cover h-64 w-[28rem] min-w-[28rem] max-w-[28rem] bg-gray-200"
-            : "rounded-2xl object-cover h-64 w-64 min-w-[16rem] max-w-[16rem] bg-gray-200"
-        }
-        style={{ aspectRatio: "1/1" }}
-      />
-    ))}
-  {[img1, img2, img3, img4, img5].map((staticImg, idx) => (
-    <Image
-      key={`static-img-${idx}`}
-      src={staticImg}
-      alt={`Static ${idx + 1}`}
-      className="rounded-2xl object-cover h-64 w-64 min-w-[16rem] max-w-[16rem] bg-gray-200"
-      style={{ aspectRatio: "1/1" }}
-    />
-  ))}
-</div>
+                <div
+                  id="image-gallery-scroll"
+                  className="flex gap-6 overflow-x-auto hide-scrollbar scroll-smooth px-2"
+                  style={{ scrollBehavior: 'smooth' }}
+                >
+                  {(experience.images?.length ? experience.images : [experience.imageUrl])
+                    .slice(0, 3)
+                    .map((img, idx) => (
+                      <img
+                        key={`api-img-${idx}`}
+                        src={img || "https://via.placeholder.com/400x300"}
+                        alt={experience.title}
+                        className={
+                          idx === 1
+                            ? "rounded-2xl object-cover h-64 w-[28rem] min-w-[28rem] max-w-[28rem] bg-gray-200"
+                            : "rounded-2xl object-cover h-64 w-64 min-w-[16rem] max-w-[16rem] bg-gray-200"
+                        }
+                        style={{ aspectRatio: "1/1" }}
+                      />
+                    ))}
+                  {[img1, img2, img3, img4, img5].map((staticImg, idx) => (
+                    <Image
+                      key={`static-img-${idx}`}
+                      src={staticImg}
+                      alt={`Static ${idx + 1}`}
+                      className="rounded-2xl object-cover h-64 w-64 min-w-[16rem] max-w-[16rem] bg-gray-200"
+                      style={{ aspectRatio: "1/1" }}
+                    />
+                  ))}
+                </div>
                 {/* Right scroll button */}
                 <button
                   type="button"
@@ -469,7 +525,7 @@ export default function ExperienceDetailPage() {
                   }}
                   aria-label="Scroll right"
                 >
-                  <svg width="24" height="24" fill="none" stroke="#327d81" strokeWidth="2" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+                  <svg width="24" height="24" fill="none" stroke="#327d81" strokeWidth="2" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
                 </button>
                 {/* Hide scrollbar style */}
                 <style jsx>{`
@@ -527,8 +583,8 @@ export default function ExperienceDetailPage() {
                     <div
                       key={pkg.id}
                       className={`border-2 rounded-xl cursor-pointer transition-all ${isSelected
-                          ? "border-[#327D81] bg-[#EDFBFB] shadow-sm"
-                          : "border-[#327D81] bg-white hover:border-[#0eb6bd]"
+                        ? "border-[#327D81] bg-[#EDFBFB] shadow-sm"
+                        : "border-[#327D81] bg-white hover:border-[#0eb6bd]"
                         }`}
                       onClick={() => setSelectedPackage(pkg)}
                       style={{ boxShadow: isSelected ? "0 2px 8px 0 rgba(14,182,189,0.08)" : undefined }}
@@ -581,8 +637,7 @@ export default function ExperienceDetailPage() {
                 <div className="bg-[#e6f7f7] p-4 rounded-xl">
                   <h4 className="font-semibold mb-2 text-black text-sm">What's Included</h4>
                   <ul className="text-xs text-gray-700 space-y-1">
-                    {/* {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => ( */}
-                    {(experience.includes || []).map((item, idx) => (
+                    {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => (
                       <li key={idx}>• {item}</li>
                     ))}
                   </ul>
@@ -590,8 +645,7 @@ export default function ExperienceDetailPage() {
                 <div className="bg-[#fff0f0] p-4 rounded-xl">
                   <h4 className="font-semibold mb-2 text-black text-sm">Not Included</h4>
                   <ul className="text-xs text-gray-700 space-y-1">
-                    {/* {(selectedPackage?.exclusions || experience.excludes || []).map((item, idx) => ( */}
-                    {(experience.notIncluded || []).map((item, idx) => (
+                    {(selectedPackage?.exclusions || experience.excludes || []).map((item, idx) => (
                       <li key={idx}>• {item}</li>
                     ))}
                   </ul>
@@ -653,41 +707,41 @@ export default function ExperienceDetailPage() {
                   {/* Dropdown menu */}
                   {isDropdownOpen && (
                     <div className="absolute left-0 right-0 mt-2 z-10 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto hide-scrollbar">
-                    {packages.map(pkg => (
-                      <div
-                        key={pkg.id}
-                        className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""}`}
-                        onClick={() => {
-                          setSelectedPackage(pkg);
-                          setIsDropdownOpen(false);
-                        }}
-                      >
-                        {/* First row: title + price */}
-                        <div className="flex items-center justify-between">
-                          <span className="text-[#327D81]  font-semibold">
-                            {pkg.name}
-                            {pkg.duration ? ` (${pkg.duration})` : ""}
-                          </span>
-                          <span className="text-[#327D81]  font-semibold">
-                            {formatINR(pkg.pricePerPerson)}
-                            <span className="text-xs font-normal text-gray-500 ml-1">/Person</span>
-                          </span>
-                        </div>
-
-                        {/* Second row: description */}
-                        {pkg.description && (
-                          <div className="text-xs text-black mt-1 font-normal">
-                            {pkg.description}
+                      {packages.map(pkg => (
+                        <div
+                          key={pkg.id}
+                          className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""}`}
+                          onClick={() => {
+                            setSelectedPackage(pkg);
+                            setIsDropdownOpen(false);
+                          }}
+                        >
+                          {/* First row: title + price */}
+                          <div className="flex items-center justify-between">
+                            <span className="text-[#327D81]  font-semibold">
+                              {pkg.name}
+                              {pkg.duration ? ` (${pkg.duration})` : ""}
+                            </span>
+                            <span className="text-[#327D81]  font-semibold">
+                              {formatINR(pkg.pricePerPerson)}
+                              <span className="text-xs font-normal text-gray-500 ml-1">/Person</span>
+                            </span>
                           </div>
-                        )}
-                      </div>
-                    ))}
-                    {/* Hide scrollbar style */}
-                    <style jsx>{`
+
+                          {/* Second row: description */}
+                          {pkg.description && (
+                            <div className="text-xs text-black mt-1 font-normal">
+                              {pkg.description}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                      {/* Hide scrollbar style */}
+                      <style jsx>{`
                       .hide-scrollbar::-webkit-scrollbar { display: none; }
                       .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
                     `}</style>
-                  </div>
+                    </div>
                   )}
 
                 </div>

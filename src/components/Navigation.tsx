@@ -137,57 +137,73 @@ export default function Navigation() {
       </div>
 
       {/* Mobile Menu */}
-      {isOpen && (
-        <div className="md:hidden">
-          <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3">
-            <button
-              className="block w-full text-left px-4 py-2 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
-              onClick={() => {
-                setIsOpen(false);
-                if (user) {
-                  router.push('/partner');
-                } else {
-                  router.push('/auth/login?callbackUrl=/partner');
-                }
-              }}
-            >
-              Become a Host
-            </button>
-          </div>
+{/* Mobile Menu */}
+{isOpen && (
+  <div className="md:hidden bg-white shadow-lg absolute top-16 left-0 w-full z-40">
+    <div className="px-4 py-3 space-y-3">
+      {/* Become a Host */}
+      <button
+        className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
+        onClick={() => {
+          setIsOpen(false);
+          if (user) {
+            router.push('/partner');
+          } else {
+            router.push('/auth/login?callbackUrl=/partner');
+          }
+        }}
+      >
+        Become a Host
+      </button>
 
-          <div className="pt-4 pb-3 border-t border-gray-200">
-            {user ? (
-              <button
-                onClick={() => {
-                  handleLogout();
-                  setIsOpen(false);
-                }}
-                className="flex items-center w-full px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100"
-              >
-                <LogOut className="h-5 w-5 mr-2" />
-                Sign out
-              </button>
-            ) : (
-              <div className="space-y-1">
-                <Link
-                  href="/auth/login"
-                  className="block px-4 py-2 text-base font-medium text-gray-500 hover:text-gray-800 hover:bg-gray-100"
-                  onClick={() => setIsOpen(false)}
-                >
-                  Login
-                </Link>
-                <Link
-                  href="/auth/signup"
-                  className="block px-4 py-2 text-base font-medium text-white bg-[#327d81] rounded-lg hover:bg-[#2a6a6d] transition-colors text-center"
-                  onClick={() => setIsOpen(false)}
-                >
-                  Sign Up
-                </Link>
-              </div>
-            )}
-          </div>
+      {user ? (
+        <>
+          {/* User menu items */}
+          {userMenuItems.map((item) => (
+            <Link
+              key={item.name}
+              href={item.href}
+              onClick={() => setIsOpen(false)}
+              className="flex items-center px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100"
+            >
+              <item.icon className="h-5 w-5 mr-3 text-gray-500" />
+              {item.name}
+            </Link>
+          ))}
+
+          {/* Sign out */}
+          <button
+            onClick={() => {
+              handleLogout();
+              setIsOpen(false);
+            }}
+            className="flex items-center w-full px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100"
+          >
+            <LogOut className="h-5 w-5 mr-3 text-gray-500" />
+            Sign out
+          </button>
+        </>
+      ) : (
+        <div className="space-y-2">
+          <Link
+            href="/auth/login"
+            onClick={() => setIsOpen(false)}
+            className="block w-full text-center px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-100"
+          >
+            Login
+          </Link>
+          <Link
+            href="/auth/signup"
+            onClick={() => setIsOpen(false)}
+            className="block w-full text-center px-4 py-2 bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
+          >
+            Sign Up
+          </Link>
         </div>
       )}
+    </div>
+  </div>
+)}
     </nav>
 
   );

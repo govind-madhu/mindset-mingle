@@ -27,7 +27,8 @@ const headings = [
   { line1: "Immerse Yourself in Local", line2: "Traditions" }
 ];
 
-export default function DiscoverPage() {
+export default function DiscoverPage({ onSearch }) {
+  const [query, setQuery] = useState("");
   const [currentHeadingIndex, setCurrentHeadingIndex] = useState(0);
   const [fadeIn, setFadeIn] = useState(true);
   const [imagePositions, setImagePositions] = useState([0, 1, 2, 3, 4, 5, 6]);
@@ -140,6 +141,12 @@ export default function DiscoverPage() {
     const interval = setInterval(rotateImages, 1000);
     return () => clearInterval(interval);
   }, [imagePositions, cardTransforms]);
+    const handleSubmit = (e) => {
+    e.preventDefault();
+    if (onSearch) {
+      onSearch(query); // send search term to Home
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-900 relative overflow-hidden pt-10">
@@ -274,26 +281,36 @@ export default function DiscoverPage() {
             );
           })}
         </div>
-        {/* Search Bar Below Carousel */}
-        <div className="flex justify-center mb-16">
-          <form className="flex items-center border border-white rounded-full px-6 py-3 w-full max-w-2xl max-h-[56px] shadow-lg">
-            <span className="text-white mr-[-8px]">
-              <img src="/images/bx_map.png" alt="Map Icon" className="h-5 w-5 object-contain" />
-            </span>
-            <input
-              type="text"
-              placeholder="Search your destination"
-              className="flex-1 bg-transparent outline-none text-white placeholder-white placeholder:text-sm text-base border-0 focus:ring-0 focus:outline-none shadow-none"
-            />
-            <button
-              type="submit"
-              className="ml-16 mr-[-18px] flex items-center bg-[#13294B] text-white font-semibold px-4 py-3 rounded-full transition hover:bg-blue-700 focus:outline-none"
-            >
-              <img src="/images/iconoir_search.png" alt="Search Icon" className="h-4 w-4 mr-2 object-contain" />
-              <span className="text-sm font-semibold">Search</span>
-            </button>
-          </form>
-        </div>
+{/* Search Bar Below Carousel */}
+<div className="flex justify-center w-full px-4 mb-16">
+  <form className="flex items-center border border-white rounded-full w-full max-w-2xl shadow-lg overflow-hidden" onSubmit={handleSubmit} >
+    {/* Map Icon */}
+    <span className="pl-4 pr-2 text-white flex items-center">
+      <img
+        src="/images/bx_map.png"
+        alt="Map Icon"
+        className="h-5 w-5 object-contain"
+      />
+    </span>
+
+    {/* Input */}
+    <input
+          type="text"
+          placeholder="Search your destination"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)} 
+          className="flex-1 bg-transparent outline-none text-white placeholder-white text-sm sm:text-base py-3 border-0 focus:ring-0 focus:outline-none"
+        />
+        <button
+          type="submit"
+          className="flex items-center bg-[#13294B] text-white font-semibold px-4 sm:px-6 py-3 rounded-full hover:bg-blue-700 mr-2"
+        >
+          <img src="/images/iconoir_search.png" alt="Search Icon" className="h-4 w-4 mr-2" />
+          <span className="text-sm sm:text-base font-semibold">Search</span>
+        </button>
+  </form>
+</div>
+
       </div>
     </div>
   );
