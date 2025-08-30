@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Search, CreditCard, Calendar } from 'lucide-react';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 
 // 💡 Types
 type CommissionStatus = 'pending' | 'paid';
@@ -27,7 +28,7 @@ type Commission = {
   payoutDate: string | null;
 };
 
-export default function CommissionsPage() {
+function CommissionsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCommission, setSelectedCommission] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -214,3 +215,5 @@ export default function CommissionsPage() {
     </div>
   );
 }
+
+export default withAdminAuth(CommissionsPage);

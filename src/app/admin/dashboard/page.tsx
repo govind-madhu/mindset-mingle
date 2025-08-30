@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 import {
   Users,
   Calendar,
@@ -15,7 +16,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 
-export default function AdminDashboard() {
+function AdminDashboard() {
   const router = useRouter();
   const [stats, setStats] = useState({
     totalUsers: 0,
@@ -278,3 +279,5 @@ export default function AdminDashboard() {
     </div>
   );
 }
+
+export default withAdminAuth(AdminDashboard);

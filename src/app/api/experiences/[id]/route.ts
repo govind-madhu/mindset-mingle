@@ -72,6 +72,8 @@ export async function GET(
             pricePerPerson: true,
             maxParticipants: true,
             inclusions: true,
+            notIncluded: true,
+            schedule: true,
             description: true,
             highlights: true,
           },

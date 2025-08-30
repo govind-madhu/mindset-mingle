@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, X } from 'lucide-react';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 
 interface Experience {
   id: string;
@@ -56,7 +57,7 @@ interface Host {
   lastName: string;
 }
 
-export default function ExperiencesPage() {
+function ExperiencesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [countries, setCountries] = useState<Country[]>([]);
@@ -1012,7 +1013,7 @@ export default function ExperiencesPage() {
                 </div>
               </div>
 
-              <div className="mt-6">
+              {/* <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">What's Included</label>
                 <div className="flex gap-2 mb-2">
                   <input
@@ -1044,9 +1045,9 @@ export default function ExperiencesPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </div> */}
 
-              <div className="mt-6">
+              {/* <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">What's NOT Included</label>
                 <div className="flex gap-2 mb-2">
                   <input
@@ -1078,7 +1079,7 @@ export default function ExperiencesPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </div> */}
 
               <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Thumbnail Image *</label>
@@ -1189,3 +1190,5 @@ export default function ExperiencesPage() {
     </div>
   );
 }
+
+export default withAdminAuth(ExperiencesPage);

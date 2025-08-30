@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSign } from 'lucide-react';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 
 interface Experience {
   id: string;
@@ -19,6 +20,8 @@ interface Package {
   maxParticipants: number;
   description: string;
   inclusions: string[];
+  notIncluded: string[];
+  schedule: string[];
   highlights: string[];
   createdAt: string;
   experience: {
@@ -29,7 +32,7 @@ interface Package {
   };
 }
 
-export default function PackagesPage() {
+function PackagesPage() {
   const [packages, setPackages] = useState<Package[]>([]);
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -44,6 +47,8 @@ export default function PackagesPage() {
     maxParticipants: '',
     description: '',
     inclusions: [''],
+    notIncluded: [''],
+    schedule: [''],
     highlights: [''],
   });
   const [loading, setLoading] = useState(true);
@@ -116,6 +121,8 @@ export default function PackagesPage() {
       maxParticipants: '',
       description: '',
       inclusions: [''],
+      notIncluded: [''],
+      schedule: [''],
       highlights: [''],
     });
   };
@@ -130,6 +137,8 @@ export default function PackagesPage() {
       maxParticipants: pkg.maxParticipants.toString(),
       description: pkg.description,
       inclusions: pkg.inclusions.length > 0 ? pkg.inclusions : [''],
+      notIncluded: pkg.notIncluded?.length > 0 ? pkg.notIncluded : [''],
+      schedule: pkg.schedule?.length > 0 ? pkg.schedule : [''],
       highlights: pkg.highlights.length > 0 ? pkg.highlights : [''],
     });
     setIsEditModalOpen(true);
@@ -187,12 +196,24 @@ export default function PackagesPage() {
       return;
     }
     
-    // Filter out empty inclusions and highlights
+    // Filter out empty inclusions, notIncluded, schedule, and highlights
     const filteredInclusions = formData.inclusions.filter(item => item.trim() !== '');
+    const filteredNotIncluded = formData.notIncluded.filter(item => item.trim() !== '');
+    const filteredSchedule = formData.schedule.filter(item => item.trim() !== '');
     const filteredHighlights = formData.highlights.filter(item => item.trim() !== '');
 
     if (filteredInclusions.length === 0) {
       alert('Please add at least one inclusion');
+      return;
+    }
+
+    if (filteredNotIncluded.length === 0) {
+      alert('Please add at least one not included item');
+      return;
+    }
+
+    if (filteredSchedule.length === 0) {
+      alert('Please add at least one schedule item');
       return;
     }
 
@@ -206,6 +227,8 @@ export default function PackagesPage() {
       pricePerPerson: parseFloat(formData.pricePerPerson),
       maxParticipants: parseInt(formData.maxParticipants),
       inclusions: filteredInclusions,
+      notIncluded: filteredNotIncluded,
+      schedule: filteredSchedule,
       highlights: filteredHighlights,
     };
 
@@ -260,6 +283,8 @@ export default function PackagesPage() {
             maxParticipants: '',
             description: '',
             inclusions: [''],
+            notIncluded: [''],
+            schedule: [''],
             highlights: [''],
           });
         }
@@ -291,6 +316,48 @@ export default function PackagesPage() {
     setFormData(prev => ({
       ...prev,
       inclusions: prev.inclusions.map((item, i) => i === index ? value : item),
+    }));
+  };
+
+  const addNotIncluded = () => {
+    setFormData(prev => ({
+      ...prev,
+      notIncluded: [...prev.notIncluded, ''],
+    }));
+  };
+
+  const removeNotIncluded = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      notIncluded: prev.notIncluded.filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateNotIncluded = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      notIncluded: prev.notIncluded.map((item, i) => i === index ? value : item),
+    }));
+  };
+
+  const addSchedule = () => {
+    setFormData(prev => ({
+      ...prev,
+      schedule: [...prev.schedule, ''],
+    }));
+  };
+
+  const removeSchedule = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      schedule: prev.schedule.filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateSchedule = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      schedule: prev.schedule.map((item, i) => i === index ? value : item),
     }));
   };
 
@@ -566,6 +633,64 @@ export default function PackagesPage() {
                 </div>
 
                 <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Not Included</label>
+                  {formData.notIncluded.map((notIncluded, index) => (
+                    <div key={index} className="flex items-center mb-2">
+                      <input
+                        type="text"
+                        value={notIncluded}
+                        onChange={(e) => updateNotIncluded(index, e.target.value)}
+                        className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                        placeholder="e.g., Personal expenses, Transportation"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeNotIncluded(index)}
+                        className="ml-2 p-2 text-red-600 hover:text-red-800"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addNotIncluded}
+                    className="text-indigo-600 hover:text-indigo-800 text-sm"
+                  >
+                    + Add Not Included Item
+                  </button>
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Schedule</label>
+                  {formData.schedule.map((scheduleItem, index) => (
+                    <div key={index} className="flex items-center mb-2">
+                      <input
+                        type="text"
+                        value={scheduleItem}
+                        onChange={(e) => updateSchedule(index, e.target.value)}
+                        className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                        placeholder="e.g., 9:00 AM - Departure, 12:00 PM - Lunch break"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeSchedule(index)}
+                        className="ml-2 p-2 text-red-600 hover:text-red-800"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addSchedule}
+                    className="text-indigo-600 hover:text-indigo-800 text-sm"
+                  >
+                    + Add Schedule Item
+                  </button>
+                </div>
+
+                <div className="md:col-span-2">
                   <label className="block text-sm font-medium text-gray-700 mb-2">Highlights</label>
                   {formData.highlights.map((highlight, index) => (
                     <div key={index} className="flex items-center mb-2">
@@ -620,4 +745,6 @@ export default function PackagesPage() {
       )}
     </div>
   );
-} 
+}
+
+export default withAdminAuth(PackagesPage);

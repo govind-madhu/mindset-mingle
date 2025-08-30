@@ -1,0 +1,193 @@
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+
+interface AuthState {
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+  };
+}
+
+interface WithAuthOptions {
+  requiredRoles?: string[]; // Specific roles required
+  adminOnly?: boolean; // Shorthand for admin roles
+  redirectTo?: string; // Custom redirect path
+}
+
+const withAuth = <P extends object>(
+  WrappedComponent: React.ComponentType<P>,
+  options: WithAuthOptions = {}
+) => {
+  return function AuthenticatedComponent(props: P) {
+    const [authState, setAuthState] = useState<AuthState>({
+      isAuthenticated: false,
+      isLoading: true,
+    });
+    const router = useRouter();
+
+    const {
+      requiredRoles = [],
+      adminOnly = false,
+      redirectTo = '/auth/login'
+    } = options;
+
+    // Define admin roles
+    const adminRoles = ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'];
+
+    useEffect(() => {
+      checkAuth();
+    }, []);
+
+    const getCookieValue = (name: string): string | null => {
+      if (typeof document === 'undefined') return null;
+      
+      const value = `; ${document.cookie}`;
+      const parts = value.split(`; ${name}=`);
+      if (parts.length === 2) {
+        const cookieValue = parts.pop()?.split(';').shift();
+        return cookieValue ? decodeURIComponent(cookieValue) : null;
+      }
+      return null;
+    };
+
+    const hasRequiredRole = (userRole: string): boolean => {
+      // If admin only, check if user has admin role
+      if (adminOnly && !adminRoles.includes(userRole)) {
+        return false;
+      }
+
+      // If specific roles required, check if user has one of them
+      if (requiredRoles.length > 0 && !requiredRoles.includes(userRole)) {
+        return false;
+      }
+
+      return true;
+    };
+
+    const checkAuth = async () => {
+      try {
+        let userData = null;
+
+        // Method 1: Check for user data in cookie
+        const userCookie = getCookieValue('user');
+        if (userCookie) {
+          try {
+            userData = JSON.parse(userCookie);
+          } catch (parseError) {
+            console.error('Failed to parse user cookie:', parseError);
+          }
+        }
+
+        // Method 2: Check localStorage as fallback
+        if (!userData) {
+          const authData = localStorage.getItem('auth');
+          if (authData) {
+            try {
+              userData = JSON.parse(authData);
+            } catch (parseError) {
+              console.error('Failed to parse auth data:', parseError);
+              localStorage.removeItem('auth');
+            }
+          }
+        }
+
+        // Method 3: Server-side verification
+        if (!userData) {
+          const response = await fetch('/api/auth/verify', {
+            method: 'GET',
+            credentials: 'include',
+          });
+
+          if (response.ok) {
+            userData = await response.json();
+          }
+        }
+
+        // Check if user is authenticated
+        if (!userData) {
+          redirectToLogin();
+          return;
+        }
+
+        // Check role-based access
+        if (!hasRequiredRole(userData.role)) {
+          redirectToUnauthorized();
+          return;
+        }
+
+        // User is authenticated and authorized
+        setAuthState({
+          isAuthenticated: true,
+          isLoading: false,
+          user: userData,
+        });
+
+      } catch (error) {
+        console.error('Auth check failed:', error);
+        redirectToLogin();
+      }
+    };
+
+    const redirectToLogin = () => {
+      // Clean up any invalid auth data
+      localStorage.removeItem('auth');
+      document.cookie = 'user=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+      
+      setAuthState({
+        isAuthenticated: false,
+        isLoading: false,
+      });
+      
+      router.push(redirectTo);
+    };
+
+    const redirectToUnauthorized = () => {
+      setAuthState({
+        isAuthenticated: false,
+        isLoading: false,
+      });
+      
+      router.push('/unauthorized'); // Create this page for role-based access denial
+    };
+
+    // Loading state
+    if (authState.isLoading) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-gray-50">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto"></div>
+            <p className="mt-4 text-gray-600">Verifying authentication...</p>
+          </div>
+        </div>
+      );
+    }
+
+    // Not authenticated or authorized
+    if (!authState.isAuthenticated) {
+      return null; // Will redirect via useEffect
+    }
+
+    // Authenticated and authorized - render the protected component
+    return <WrappedComponent {...props} />;
+  };
+};
+
+export default withAuth;
+
+// Convenience functions for different access levels
+export const withAdminAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
+//   withAuth(WrappedComponent, { adminOnly: true });
+  withAuth(WrappedComponent, { requiredRoles: ['SUBLOCATION_PARTNER', 'COUNTRY_HEAD', 'ADMIN'] });
+
+export const withSuperAdminAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
+  withAuth(WrappedComponent, { requiredRoles: ['ADMIN'] });
+
+export const withCountryHeadAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
+  withAuth(WrappedComponent, { requiredRoles: ['COUNTRY_HEAD', 'ADMIN'] });
+
+export const withPartnerAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
+  withAuth(WrappedComponent, { requiredRoles: ['SUBLOCATION_PARTNER', 'COUNTRY_HEAD', 'ADMIN'] });

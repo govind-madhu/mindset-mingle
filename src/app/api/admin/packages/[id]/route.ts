@@ -13,6 +13,8 @@ const updatePackageSchema = z.object({
   maxParticipants: z.number().int().positive('Max participants must be a positive integer').optional(),
   description: z.string().min(3, 'Description must be at least 3 characters').optional(),
   inclusions: z.array(z.string()).min(1, 'At least one inclusion is required').optional(),
+  notIncluded: z.array(z.string()).min(1, 'At least one not included item is required').optional(),
+  schedule: z.array(z.string()).min(1, 'At least one schedule item is required').optional(),
   highlights: z.array(z.string()).min(1, 'At least one highlight is required').optional(),
 });
 
@@ -128,4 +130,4 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
       { status: 500 }
     );
   }
-} 
+}

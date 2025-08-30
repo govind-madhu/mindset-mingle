@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { UserRole } from '@prisma/client';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 
 interface UserModalProps {
   isOpen: boolean;
@@ -28,7 +29,7 @@ const userSchema = z.object({
 
 type UserFormData = z.infer<typeof userSchema>;
 
-export default function UserModal({
+function UserModal({
   isOpen,
   onClose,
   onSubmit,
@@ -213,3 +214,5 @@ export default function UserModal({
     </div>
   );
 } 
+
+export default withAdminAuth(UserModal);
