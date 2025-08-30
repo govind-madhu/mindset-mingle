@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, X } from 'lucide-react';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 
 interface Experience {
   id: string;
@@ -56,7 +57,7 @@ interface Host {
   lastName: string;
 }
 
-export default function ExperiencesPage() {
+function ExperiencesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [countries, setCountries] = useState<Country[]>([]);
@@ -1189,3 +1190,5 @@ export default function ExperiencesPage() {
     </div>
   );
 }
+
+export default withAdminAuth(ExperiencesPage);

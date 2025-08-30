@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 import { 
   Users, 
   Calendar, 
@@ -10,7 +11,7 @@ import {
   Star 
 } from 'lucide-react';
 
-export default function AnalyticsPage() {
+function AnalyticsPage() {
   const [timeRange, setTimeRange] = useState('month');
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -354,3 +355,5 @@ export default function AnalyticsPage() {
     </div>
   );
 }
+
+export default withAdminAuth(AnalyticsPage);

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 
 const prisma = new PrismaClient();
 
@@ -25,7 +26,6 @@ export async function POST(request: Request) {
         },
       },
     });
-    console.log('User found:', user);
 
     if (!user) {
       return NextResponse.json(
@@ -34,7 +34,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Verify password using bcrypt
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     
     if (!isPasswordValid) {
@@ -44,11 +43,19 @@ export async function POST(request: Request) {
       );
     }
 
-    // In a real app, you would generate a JWT token here
-    const token = 'dummy-token';
+    // Generate proper JWT token
+    const token = jwt.sign(
+      { 
+        userId: user.id,
+        email: user.email,
+        role: user.role?.name 
+      },
+      process.env.JWT_SECRET!,
+      { expiresIn: '7d' }
+    );
 
     const response = NextResponse.json({
-      token,
+      message: 'Login successful',
       user: {
         id: user.id,
         email: user.email,
@@ -56,15 +63,13 @@ export async function POST(request: Request) {
         role: user.role,
       },
     });
+
+    // Set secure HTTP-only cookie with JWT
     response.headers.set(
       'Set-Cookie',
-      `user=${encodeURIComponent(JSON.stringify({
-        id: user.id,
-        name: user.firstName,
-        email: user.email,
-        role: user.role?.name || user.role
-      }))}; Path=/; Max-Age=604800`
+      `auth-token=${token}; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict`
     );
+
     return response;
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -80,4 +85,4 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
-} 
+}

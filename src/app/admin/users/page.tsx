@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, Mail, Phone, RefreshCw } from 'lucide-react';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 
 interface User {
   id: string;
@@ -13,7 +14,7 @@ interface User {
   createdAt: string;
 }
 
-export default function UsersPage() {
+function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -449,3 +450,5 @@ export default function UsersPage() {
     </div>
   );
 }
+
+export default withAdminAuth(UsersPage);

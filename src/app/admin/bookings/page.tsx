@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 import {
   Search,
   Calendar,
@@ -10,7 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 
-export default function BookingsPage() {
+function BookingsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBooking, setSelectedBooking] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -345,3 +346,5 @@ export default function BookingsPage() {
     </div>
   );
 }
+
+export default withAdminAuth(BookingsPage);

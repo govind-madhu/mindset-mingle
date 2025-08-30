@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 import {
   Users,
   Globe,
@@ -28,7 +29,7 @@ const navigationItems = [
   { name: 'Analytics', href: '/admin/analytics', icon: BarChart, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
 ];
 
-export default function AdminLayout({
+function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -208,3 +209,5 @@ export default function AdminLayout({
     </div>
   );
 } 
+
+export default withAdminAuth(AdminLayout);

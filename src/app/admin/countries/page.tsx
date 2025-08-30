@@ -2,6 +2,7 @@
 
 import { useState, useEffect, ChangeEvent, FormEvent } from 'react';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 
 // 🌍 Define Country Type (based on API response)
 type Country = {
@@ -13,7 +14,7 @@ type Country = {
   experienceCount: number;
 };
 
-export default function CountriesPage() {
+function CountriesPage() {
   const [countries, setCountries] = useState<Country[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -342,3 +343,6 @@ export default function CountriesPage() {
     </div>
   );
 }
+
+
+export default withAdminAuth(CountriesPage);

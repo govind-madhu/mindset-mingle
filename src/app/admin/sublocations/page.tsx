@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 
 type Experience = any;
 
@@ -22,7 +23,7 @@ type Location = RawLocation & {
   countryId: string;
 };
 
-export default function SubLocationsPage() {
+function SubLocationsPage() {
   const [locations, setLocations] = useState<(Location & { countryName: string })[]>([]);
   const [countries, setCountries] = useState<{ id: string; name: string }[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -491,3 +492,5 @@ export default function SubLocationsPage() {
     </div>
   );
 }
+
+export default withAdminAuth(SubLocationsPage);

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSign } from 'lucide-react';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
 
 interface Experience {
   id: string;
@@ -31,7 +32,7 @@ interface Package {
   };
 }
 
-export default function PackagesPage() {
+function PackagesPage() {
   const [packages, setPackages] = useState<Package[]>([]);
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -745,3 +746,5 @@ export default function PackagesPage() {
     </div>
   );
 }
+
+export default withAdminAuth(PackagesPage);
