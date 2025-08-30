@@ -131,7 +131,8 @@ model ExperiencePackage {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
   inclusions      String[]
-  notIncluded     String[]   // Add this line
+  notIncluded     String[]
+  schedule        String[]   // Add this line
   description     String
   highlights      String[]
   bookings        Booking[]

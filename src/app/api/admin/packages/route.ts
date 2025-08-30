@@ -49,6 +49,7 @@ const createPackageSchema = z.object({
   description: z.string().min(3, 'Description must be at least 3 characters'),
   inclusions: z.array(z.string()).min(1, 'At least one inclusion is required'),
   notIncluded: z.array(z.string()).min(1, 'At least one not included item is required'),
+  schedule: z.array(z.string()).min(1, 'At least one schedule item is required'),
   highlights: z.array(z.string()).min(1, 'At least one highlight is required'),
 });
 
@@ -80,6 +81,7 @@ export async function POST(request: Request) {
         description: validatedData.description,
         inclusions: validatedData.inclusions,
         notIncluded: validatedData.notIncluded,
+        schedule: validatedData.schedule,
         highlights: validatedData.highlights,
       },
       include: {
