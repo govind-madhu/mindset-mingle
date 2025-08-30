@@ -231,16 +231,15 @@ export default function ExperienceDetailPage() {
               </div>
 
               <h3 className="text-lg sm:text-2xl text-black font-semibold mb-2">{experience.title}</h3>
-              <div className="flex items-center gap-2 mb-4 text-black text-sm font-semibold">
+              {/* <div className="flex items-center gap-2 mb-4 text-black text-sm font-semibold">
                 <span>⭐ {experience.avgRating?.toFixed(1) || "0.0"}</span>
                 <span>({experience.reviewCount || 0} reviews)</span>
 
-                {/* Duration with clock icon */}
                 <span className="flex items-center gap-1">
                   <FaRegClock className="text-black" />
                   {experience.duration || selectedPackage?.duration || ""}
                 </span>
-              </div>
+              </div> */}
 
 
               {/* About This */}
