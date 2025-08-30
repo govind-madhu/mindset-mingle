@@ -130,12 +130,12 @@ export default function EventsCarousel({ searchQuery }) {
   return (
     <div className="px-6 py-8 mb-2 bg-white">
       {/* Title row */}
-      <div className="flex flex-col items-center">
+      <div className="flex flex-col mb-5 items-center">
         <h2 className="text-lg sm:text-3xl font-bold text-[#13294B] mb-3 text-center">
           Happening Soon
         </h2>
-
-        <div className="bg-[#E6F4F1] px-4 py-2 rounded-full flex items-center gap-2">
+    
+        <div className="bg-[#E6F4F1] mb-2 px-4 py-2 rounded-full flex items-center gap-2">
           <svg
             xmlns="http://www.w3.org/2000/svg"
             fill="none"
@@ -162,7 +162,7 @@ export default function EventsCarousel({ searchQuery }) {
       </div>
 
       {/* Controls row */}
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex justify-between items-center mb-8">
         <div className="flex items-center gap-2">
           <div className="relative inline-block">
             <button

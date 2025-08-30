@@ -514,7 +514,7 @@ export default function DiscoverPage({ onSearch }) {
               className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-white mb-1 md:mb-2 leading-tight"
               style={{
                 fontFamily: 'Poppins, sans-serif',
-                fontWeight: 800,
+                fontWeight: 700,
                 // lineHeight: '1',
                 letterSpacing: '0%',
                 textAlign: 'center',  
@@ -526,7 +526,7 @@ export default function DiscoverPage({ onSearch }) {
               className="text-xl sm:text-2xl md:text-3xl lg:text-4xl font-bold text-white mb-2 md:mb-4 leading-tight"
               style={{
                 fontFamily: 'Poppins, sans-serif',
-                fontWeight: 800,
+                fontWeight: 700,
                 // lineHeight: '1',
                 letterSpacing: '0%',
                 textAlign: 'center',
@@ -535,7 +535,7 @@ export default function DiscoverPage({ onSearch }) {
               {headings[currentHeadingIndex].line2}
             </h1>
           </div>
-          <p style={{fontWeight:"500px",fontSize:"16px"}} className="text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
+          <p style={{fontWeight:"500px"}} className="text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
             <span className="">
               Explore hidden gems, cultural experiences, and unforgettable adventures in your city.
             </span>
@@ -588,7 +588,7 @@ export default function DiscoverPage({ onSearch }) {
                   />
                   {showLabel && (
                     <div
-                      className="absolute bottom-1 md:bottom-2 left-1 md:left-2 text-left transition-opacity duration-300 bg-black/40 backdrop-blur-sm rounded-md"
+                      className="absolute bottom-1 md:bottom-2 left-1 md:left-2 text-left transition-opacity duration-300 rounded-md"
                       style={{
                         fontFamily: 'Open Sans, sans-serif',
                         fontWeight: 400,
@@ -610,7 +610,7 @@ export default function DiscoverPage({ onSearch }) {
           })}
         </div>
 
-<div className="flex justify-center w-full px-4 mb-4 md:mb-16 mt-3 md:mt-2">
+<div className="flex justify-center w-full px-4 mb-10  md:mb-16 mt-3 md:mt-2">
   <div className="flex items-center w-full max-w-xl border border-white rounded-full shadow-lg bg-transparent p-1 md:p-1.5">
     
     {/* Map Icon */}
