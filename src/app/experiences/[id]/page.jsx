@@ -28,66 +28,14 @@ export default function ExperienceDetailPage() {
   const [participants, setParticipants] = useState(1);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [showBooking, setShowBooking] = useState(false);
+  const [selectedDate, setSelectedDate] = useState("");
+
   useEffect(() => {
     // lock body scroll when drawer open
     document.body.style.overflow = showBooking ? "hidden" : "";
     return () => (document.body.style.overflow = "");
   }, [showBooking]);
-
-  // Dummy packages data (fallback if no packages in experience)
-  const dummyPackages = [
-    {
-      id: 1,
-      name: "Kayaking (Mangrove Trip)",
-      duration: "13 hours",
-      pricePerPerson: 699,
-      description: "Starting 3:00 PM",
-      startTime: "Starting 3:00 PM",
-      distance: "9 KM of Kayaking",
-      paddlingTime: "3.5 Hours of Paddling",
-      expenses: [
-        "Any Personal Expenses",
-        "Any Transportation Expenses",
-        "Any Food Expenses"
-      ],
-      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
-      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
-    },
-    {
-      id: 2,
-      name: "Kayaking (Mangrove Trip)",
-      duration: "13 hours",
-      pricePerPerson: 699,
-      description: "Starting 3:00 PM",
-      startTime: "Starting 3:00 PM",
-      distance: "9 KM of Kayaking",
-      paddlingTime: "3.5 Hours of Paddling",
-      expenses: [
-        "Any Personal Expenses",
-        "Any Transportation Expenses",
-        "Any Food Expenses"
-      ],
-      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
-      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
-    },
-    {
-      id: 3,
-      name: "Kayaking (Mangrove Trip)",
-      duration: "13 hours",
-      pricePerPerson: 699,
-      description: "Starting 3:00 PM",
-      startTime: "Starting 3:00 PM",
-      distance: "9 KM of Kayaking",
-      paddlingTime: "3.5 Hours of Paddling",
-      expenses: [
-        "Any Personal Expenses",
-        "Any Transportation Expenses",
-        "Any Food Expenses"
-      ],
-      inclusions: ["Professional Guide", "Safety Equipment", "Basic Insurance"],
-      exclusions: ["Personal Expenses", "Transportation", "Food & Beverages"]
-    }
-  ];
+  
   useEffect(() => {
     const gallery = galleryRef.current;
     if (!gallery) return;
@@ -120,8 +68,6 @@ export default function ExperienceDetailPage() {
     return () => gallery.removeEventListener("scroll", handleScroll);
   }, []);
 
-
-
   // Fetch experience details
   useEffect(() => {
     if (!id) return;
@@ -140,13 +86,13 @@ export default function ExperienceDetailPage() {
   useEffect(() => {
     if (experience) {
       // Use experience packages if available, otherwise use dummy packages
-      const packages = experience.packages?.length > 0 ? experience.packages : dummyPackages;
+      const packages = experience.packages
       setSelectedPackage(packages[0]);
     }
   }, [experience]);
 
   // Get packages array (from experience or fallback to dummy)
-  const packages = experience?.packages?.length > 0 ? experience.packages : dummyPackages;
+  const packages = experience?.packages
 
   // Calculate total price based on selected package
   const totalPrice = selectedPackage ? selectedPackage.pricePerPerson * participants : 0;
@@ -154,17 +100,18 @@ export default function ExperienceDetailPage() {
   // Always render Navigation
   return (
     <>
-      <div className="relative z-50"><Navigation />
+      <div className="relative z-50">
+        <Navigation />
       </div>
       {loading ? (
         <div className="h-[80vh] flex items-center justify-center">Loading...</div>
       ) : !experience ? (
         <div className="h-[80vh] flex items-center justify-center">Experience not found.</div>
       ) : (
-        <main className="px-2 py-4 sm:px-3 sm:py-25 max-w-7xl mx-auto pt-20 relative z-10">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
+        <main className="px-2 py-4 sm:px-6 sm:py-8 max-w-7xl mx-auto pt-20 relative z-10">
+          <div className="flex flex-col lg:flex-row gap-8 mb-8">
             {/* Left: Images and Details */}
-            <div className="lg:col-span-2">
+            <div className="flex-1 lg:max-w-[calc(100%-380px)]">
               {/* Image Gallery */}
               <div className="relative mb-6">
                 {/* Left scroll button */}
@@ -217,10 +164,11 @@ export default function ExperienceDetailPage() {
 
                 {/* Hide scrollbar style */}
                 <style jsx>{`
-    .hide-scrollbar::-webkit-scrollbar { display: none; }
-    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-  `}</style>
+                  .hide-scrollbar::-webkit-scrollbar { display: none; }
+                  .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+                `}</style>
               </div>
+              
               {/* Location, Title, Rating, Duration */}
               <div className="flex items-center gap-2 text-sm text-black font-bold mb-1">
                 {/* Location + text inline */}
@@ -231,16 +179,6 @@ export default function ExperienceDetailPage() {
               </div>
 
               <h3 className="text-lg sm:text-2xl text-black font-semibold mb-2">{experience.title}</h3>
-              {/* <div className="flex items-center gap-2 mb-4 text-black text-sm font-semibold">
-                <span>⭐ {experience.avgRating?.toFixed(1) || "0.0"}</span>
-                <span>({experience.reviewCount || 0} reviews)</span>
-
-                <span className="flex items-center gap-1">
-                  <FaRegClock className="text-black" />
-                  {experience.duration || selectedPackage?.duration || ""}
-                </span>
-              </div> */}
-
 
               {/* About This */}
               <h2 className="font-semibold text-black text-lg mb-1">About Experience</h2>
@@ -263,14 +201,7 @@ export default function ExperienceDetailPage() {
 
               {/* Packages Section */}
               <h3 className="font-semibold text-black text-base mb-2">Packages</h3>
-              <div
-                className="
-    mb-6 
-    flex gap-4 overflow-x-auto 
-    sm:grid sm:grid-cols-1 sm:gap-4 sm:overflow-x-visible scrollbar-hide
-    scrollbar-hide
-  "
-              >
+              <div className="mb-6 flex gap-4 overflow-x-auto sm:block sm:space-y-4 sm:overflow-x-visible scrollbar-hide">
                 {packages.map((pkg) => {
                   const isSelected = selectedPackage?.id === pkg.id;
                   return (
@@ -335,8 +266,6 @@ export default function ExperienceDetailPage() {
                 })}
               </div>
 
-
-
               {/* What's Included / Not Included */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
                 <div className="bg-[#e6f7f7] p-4 rounded-xl">
@@ -371,157 +300,172 @@ export default function ExperienceDetailPage() {
               </div>
             </div>
 
-            {/* Right: Booking Sidebar */}
-            <div className="border rounded-2xl p-4 sm:p-6 shadow-md bg-white w-full lg:w-[350px] lg:sticky lg:top-24 hidden lg:block">
-              {/* Price Section */}
-              <div className="mb-4">
-                <div className=" text-sm font-semibold">Price Starting From</div>
-                <div className="flex items-end gap-2">
-                  <span className="text-2xl font-bold text-gray-400 line-through">{formatINR(experience.price)}</span>
-                  <span className="text-3xl font-bold text-[#327d81]">{formatINR(selectedPackage?.pricePerPerson || experience.price)}</span>
-                  <span className="text-gray-500 text-xl">/Person</span>
+            {/* Right: Booking Sidebar - Fixed for Desktop */}
+            <div className="w-full lg:w-[350px] lg:flex-shrink-0">
+              <div className="hidden lg:block border rounded-2xl p-6 shadow-md bg-white sticky top-24 h-fit">
+                {/* Price Section */}
+                <div className="mb-4">
+                  <div className="text-sm font-semibold">Price Starting From</div>
+                  <div className="flex items-end gap-2">
+                    <span className="text-2xl font-bold text-gray-400 line-through">{formatINR(experience.price)}</span>
+                    <span className="text-3xl font-bold text-[#327d81]">{formatINR(selectedPackage?.pricePerPerson || experience.price)}</span>
+                    <span className="text-gray-500 text-xl">/Person</span>
+                  </div>
                 </div>
-              </div>
-              <hr className="my-4" />
+                <hr className="my-4" />
 
-              {/* Booking Details Title */}
-              <div className="font-bold text-lg mb-4">Booking Details</div>
+                {/* Booking Details Title */}
+                <div className="font-bold text-lg mb-4">Booking Details</div>
 
-              {/* Package Dropdown Styled */}
-              <div className="mb-4">
-                <label className="block text-sm font-medium mb-1">Package Type</label>
-                <div className="relative">
-                  {/* Dropdown trigger */}
-                  <button
-                    type="button"
-                    className="w-full border-2 border-[#327D81] rounded-xl px-3 py-3 bg-[#EDFBFB] text-[#327d81] focus:outline-none text-left"
-                    onClick={() => setIsDropdownOpen((open) => !open)}
-                  >
-                    {/* First row: name + price */}
-                    <div className="flex items-center justify-between font-semibold">
-                      <span>
-                        {selectedPackage
-                          ? `${selectedPackage.name}${selectedPackage.duration ? ` (${selectedPackage.duration})` : ""}`
-                          : "Select a package"}
-                      </span>
+                {/* Package Dropdown Styled */}
+                <div className="mb-4">
+                  <label className="block text-sm font-medium mb-1">Package Type</label>
+                  <div className="relative">
+                    {/* Dropdown trigger */}
+                    <button
+                      type="button"
+                      className="w-full border-2 border-[#327D81] rounded-xl px-3 py-3 bg-[#EDFBFB] text-[#327d81] focus:outline-none text-left"
+                      onClick={() => setIsDropdownOpen((open) => !open)}
+                    >
+                      {/* First row: name + price */}
+                      <div className="flex items-center justify-between font-semibold">
+                        <span>
+                          {selectedPackage
+                            ? `${selectedPackage.name}${selectedPackage.duration ? ` (${selectedPackage.duration})` : ""}`
+                            : "Select a package"}
+                        </span>
 
-                      <span className="flex items-center gap-1 font-bold text-[#327d81] text-base">
-                        {selectedPackage ? formatINR(selectedPackage.pricePerPerson) : ""}
-                        <span className="text-xs font-normal text-gray-500">/Person</span>
-                        <FaChevronDown
-                          className={`ml-1 transition-transform ${isDropdownOpen ? "rotate-180" : ""}`}
-                        />
-                      </span>
-                    </div>
+                        <span className="flex items-center gap-1 font-bold text-[#327d81] text-base">
+                          {selectedPackage ? formatINR(selectedPackage.pricePerPerson) : ""}
+                          <span className="text-xs font-normal text-gray-500">/Person</span>
+                          <FaChevronDown
+                            className={`ml-1 transition-transform ${isDropdownOpen ? "rotate-180" : ""}`}
+                          />
+                        </span>
+                      </div>
 
-                    {/* Second row: description */}
-                    {selectedPackage?.description && (
-                      <div className="text-xs text-black mt-2 font-normal">
-                        {selectedPackage.description}
+                      {/* Second row: description */}
+                      {selectedPackage?.description && (
+                        <div className="text-xs text-black mt-2 font-normal">
+                          {selectedPackage.description}
+                        </div>
+                      )}
+                    </button>
+
+                    {/* Dropdown menu */}
+                    {isDropdownOpen && (
+                      <div className="absolute left-0 right-0 mt-2 z-10 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto hide-scrollbar">
+                        {packages.map(pkg => (
+                          <div
+                            key={pkg.id}
+                            className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""}`}
+                            onClick={() => {
+                              setSelectedPackage(pkg);
+                              setIsDropdownOpen(false);
+                            }}
+                          >
+                            {/* First row: title + price */}
+                            <div className="flex items-center justify-between">
+                              <span className="text-[#327D81] font-semibold">
+                                {pkg.name}
+                                {pkg.duration ? ` (${pkg.duration})` : ""}
+                              </span>
+                              <span className="text-[#327D81] font-semibold">
+                                {formatINR(pkg.pricePerPerson)}
+                                <span className="text-xs font-normal text-gray-500 ml-1">/Person</span>
+                              </span>
+                            </div>
+
+                            {/* Second row: description */}
+                            {pkg.description && (
+                              <div className="text-xs text-black mt-1 font-normal">
+                                {pkg.description}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        {/* Hide scrollbar style */}
+                        <style jsx>{`
+                          .hide-scrollbar::-webkit-scrollbar { display: none; }
+                          .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+                        `}</style>
                       </div>
                     )}
-                  </button>
+                  </div>
+                </div>
 
-                  {/* Dropdown menu */}
-                  {isDropdownOpen && (
-                    <div className="absolute left-0 right-0 mt-2 z-10 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto hide-scrollbar">
-                      {packages.map(pkg => (
-                        <div
-                          key={pkg.id}
-                          className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""}`}
-                          onClick={() => {
-                            setSelectedPackage(pkg);
-                            setIsDropdownOpen(false);
-                          }}
-                        >
-                          {/* First row: title + price */}
-                          <div className="flex items-center justify-between">
-                            <span className="text-[#327D81]  font-semibold">
-                              {pkg.name}
-                              {pkg.duration ? ` (${pkg.duration})` : ""}
-                            </span>
-                            <span className="text-[#327D81]  font-semibold">
-                              {formatINR(pkg.pricePerPerson)}
-                              <span className="text-xs font-normal text-gray-500 ml-1">/Person</span>
-                            </span>
-                          </div>
+                {/* Date and Travelers */}
+               <div className="flex gap-2 mb-4">
+  {/* Date Picker */}
+  <div className="flex-1 relative">
+    <input
+      type="date"
+      value={selectedDate}
+      onChange={e => setSelectedDate(e.target.value)}
+      className="w-full border rounded px-3 py-2 pl-9 text-sm"
+    />
+    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+  </div>
 
-                          {/* Second row: description */}
-                          {pkg.description && (
-                            <div className="text-xs text-black mt-1 font-normal">
-                              {pkg.description}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                      {/* Hide scrollbar style */}
-                      <style jsx>{`
-                      .hide-scrollbar::-webkit-scrollbar { display: none; }
-                      .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-                    `}</style>
-                    </div>
-                  )}
+  {/* Participants */}
+  <div className="flex-1 relative">
+    <input
+      type="number"
+      min={1}
+      max={selectedPackage?.maxParticipants || experience.maxParticipants}
+      value={participants}
+      onChange={e =>
+        setParticipants(
+          Math.max(
+            1,
+            Math.min(
+              selectedPackage?.maxParticipants || experience.maxParticipants,
+              Number(e.target.value)
+            )
+          )
+        )
+      }
+      className="w-full border rounded px-3 py-2 pl-9 text-sm"
+    />
+    <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+  </div>
+</div>
 
+
+                {/* Price Breakdown */}
+                <div className="mb-2 flex justify-between text-sm">
+                  <span>
+                    {selectedPackage ? `${formatINR(selectedPackage.pricePerPerson)} x ${participants} Guests` : ""}
+                  </span>
+                  <span className="font-semibold">{formatINR(totalPrice)}</span>
+                </div>
+                <div className="mb-2 flex justify-between text-sm">
+                  <span>Booking Service fee</span>
+                  <span className="font-semibold">{formatINR(0)}</span>
+                </div>
+                <hr className="my-2" />
+                <div className="mb-4 flex justify-between font-bold text-base">
+                  <span>Total</span>
+                  <span>{formatINR(totalPrice)}</span>
+                </div>
+
+                {/* Book Now Button */}
+                <button
+                  className="w-full bg-[#13294B] text-white py-3 rounded-full font-semibold hover:bg-[#327d81] transition mb-2"
+                  disabled={!selectedPackage}
+                >
+                  Book Now
+                </button>
+                <div className="text-xs text-gray-400 text-center mt-auto">
+                  Free cancellation up to 24 hours before the tour
                 </div>
               </div>
-
-              {/* Date and Travelers */}
-              <div className="flex gap-2 mb-4">
-                <div className="flex-1 relative">
-                  <input
-                    type="text"
-                    placeholder="dd/mm/yyyy"
-                    className="w-full border rounded px-3 py-2 pl-9 text-sm"
-                    disabled
-                  />
-                  <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                </div>
-                <div className="flex-1 relative">
-                  <input
-                    type="number"
-                    min={1}
-                    max={selectedPackage?.maxParticipants || experience.maxParticipants}
-                    value={participants}
-                    onChange={e => setParticipants(Math.max(1, Math.min(selectedPackage?.maxParticipants || experience.maxParticipants, Number(e.target.value))))}
-                    className="w-full border rounded px-3 py-2 pl-9 text-sm"
-                  />
-                  <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                </div>
-              </div>
-
-              {/* Price Breakdown */}
-              <div className="mb-2 flex justify-between text-sm">
-                <span>
-                  {selectedPackage ? `${formatINR(selectedPackage.pricePerPerson)} x ${participants} Guests` : ""}
-                </span>
-                <span className="font-semibold">{formatINR(totalPrice)}</span>
-              </div>
-              <div className="mb-2 flex justify-between text-sm">
-                <span>Booking Service fee</span>
-                <span className="font-semibold">{formatINR(0)}</span>
-              </div>
-              <hr className="my-2" />
-              <div className="mb-4 flex justify-between font-bold text-base">
-                <span>Total</span>
-                <span>{formatINR(totalPrice)}</span>
-              </div>
-
-              {/* Book Now Button */}
-              <button
-                className="w-full bg-[#13294B] text-white py-3 rounded-full font-semibold hover:bg-[#327d81] transition mb-2"
-                disabled={!selectedPackage}
-              >
-                Book Now
-              </button>
-              <div className="text-xs text-gray-400 text-center mt-auto">
-                Free cancellation up to 24 hours before the tour
-              </div>
-
             </div>
           </div>
+
           {/* MOBILE STICKY BAR */}
           {/* Sticky bottom bar - mobile */}
-          <div className="fixed bottom-0 left-0 right-0 bg-white shadow-[0_-2px_12px_rgba(0,0,0,0.08)] px-4 py-3 flex items-center justify-between sm:hidden z-50">
+          <div className="fixed bottom-0 left-0 right-0 bg-white shadow-[0_-2px_12px_rgba(0,0,0,0.08)] px-4 py-3 flex items-center justify-between lg:hidden z-50">
             <div>
               <p className="text-xs text-gray-500">Price Starting From</p>
               <p className="text-lg font-bold text-[#327D81]">
@@ -536,182 +480,183 @@ export default function ExperienceDetailPage() {
               Book Now
             </button>
           </div>
+
           {/* Full-screen Booking Modal - mobile only */}
-{showBooking && (
-  <div className="fixed inset-0 bg-white z-50 flex flex-col sm:hidden">
-    <br /><br />
-    {/* Close Button */}
-    <div className="flex justify-end p-4">
-      <button
-        onClick={() => setShowBooking(false)}
-        className="text-gray-500 hover:text-gray-700"
-      >
-        <FaTimes size={20} />
-      </button>
-    </div>
-
-    <div className="px-4 pb-4 flex-1 flex flex-col">
-      {/* Price Section */}
-      <div className="mb-6">
-        <div className="text-sm text-gray-600 mb-1">Price Starting From</div>
-        <div className="flex items-end gap-2">
-          <span className="text-lg text-gray-400 line-through">{formatINR(experience.price)}</span>
-          <span className="text-2xl font-bold text-[#327d81]">{formatINR(selectedPackage?.pricePerPerson || experience.price)}</span>
-          <span className="text-gray-600 text-sm">/Person</span>
-        </div>
-      </div>
-
-      <hr className="border-gray-200 mb-6" />
-
-      {/* Booking Details Title */}
-      <div className="font-semibold text-lg mb-4 text-gray-900">Booking Details</div>
-
-      {/* Package Dropdown */}
-      <div className="mb-4">
-        <label className="block text-sm font-medium mb-2 text-gray-700">Package Type</label>
-        <div className="relative">
-          <button
-            type="button"
-            className="w-full border-2 border-[#327D81] rounded-xl px-3 py-3 bg-[#EDFBFB] text-left focus:outline-none"
-            onClick={() => setIsDropdownOpen((open) => !open)}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex-1">
-                <div className="font-semibold text-[#327d81]">
-                  {selectedPackage
-                    ? `${selectedPackage.name}${selectedPackage.duration ? ` (${selectedPackage.duration})` : ""}`
-                    : "Select a package"}
-                </div>
-                {selectedPackage?.description && (
-                  <div className="text-xs text-black mt-1 font-normal">
-                    {selectedPackage.description}
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center gap-1 ml-4">
-                <div className="text-right">
-                  <div className="font-bold text-[#327d81] text-base">
-                    {selectedPackage ? formatINR(selectedPackage.pricePerPerson) : ""}
-                  </div>
-                  <div className="text-xs font-normal text-gray-500">/Person</div>
-                </div>
-                <FaChevronDown
-                  className={`text-[#327d81] transition-transform ml-1 ${isDropdownOpen ? "rotate-180" : ""}`}
-                  size={14}
-                />
-              </div>
-            </div>
-          </button>
-
-          {/* Dropdown menu */}
-          {isDropdownOpen && (
-            <div className="absolute left-0 right-0 mt-2 z-10 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto hide-scrollbar">
-              {packages.map(pkg => (
-                <div
-                  key={pkg.id}
-                  className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${
-                    selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""
-                  }`}
-                  onClick={() => {
-                    setSelectedPackage(pkg);
-                    setIsDropdownOpen(false);
-                  }}
+          {showBooking && (
+            <div className="fixed inset-0 bg-white z-50 flex flex-col lg:hidden">
+              <br /><br />
+              {/* Close Button */}
+              <div className="flex justify-end p-4">
+                <button
+                  onClick={() => setShowBooking(false)}
+                  className="text-gray-500 hover:text-gray-700"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <div className="font-semibold text-[#327D81]">
-                        {pkg.name}
-                        {pkg.duration ? ` (${pkg.duration})` : ""}
-                      </div>
-                      {pkg.description && (
-                        <div className="text-xs text-black mt-1 font-normal">
-                          {pkg.description}
+                  <FaTimes size={20} />
+                </button>
+              </div>
+
+              <div className="px-4 pb-4 flex-1 flex flex-col">
+                {/* Price Section */}
+                <div className="mb-6">
+                  <div className="text-sm text-gray-600 mb-1">Price Starting From</div>
+                  <div className="flex items-end gap-2">
+                    <span className="text-lg text-gray-400 line-through">{formatINR(experience.price)}</span>
+                    <span className="text-2xl font-bold text-[#327d81]">{formatINR(selectedPackage?.pricePerPerson || experience.price)}</span>
+                    <span className="text-gray-600 text-sm">/Person</span>
+                  </div>
+                </div>
+
+                <hr className="border-gray-200 mb-6" />
+
+                {/* Booking Details Title */}
+                <div className="font-semibold text-lg mb-4 text-gray-900">Booking Details</div>
+
+                {/* Package Dropdown */}
+                <div className="mb-4">
+                  <label className="block text-sm font-medium mb-2 text-gray-700">Package Type</label>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      className="w-full border-2 border-[#327D81] rounded-xl px-3 py-3 bg-[#EDFBFB] text-left focus:outline-none"
+                      onClick={() => setIsDropdownOpen((open) => !open)}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1">
+                          <div className="font-semibold text-[#327d81]">
+                            {selectedPackage
+                              ? `${selectedPackage.name}${selectedPackage.duration ? ` (${selectedPackage.duration})` : ""}`
+                              : "Select a package"}
+                          </div>
+                          {selectedPackage?.description && (
+                            <div className="text-xs text-black mt-1 font-normal">
+                              {selectedPackage.description}
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                    <div className="text-right ml-4">
-                      <div className="font-semibold text-[#327D81]">
-                        {formatINR(pkg.pricePerPerson)}
+                        <div className="flex items-center gap-1 ml-4">
+                          <div className="text-right">
+                            <div className="font-bold text-[#327d81] text-base">
+                              {selectedPackage ? formatINR(selectedPackage.pricePerPerson) : ""}
+                            </div>
+                            <div className="text-xs font-normal text-gray-500">/Person</div>
+                          </div>
+                          <FaChevronDown
+                            className={`text-[#327d81] transition-transform ml-1 ${isDropdownOpen ? "rotate-180" : ""}`}
+                            size={14}
+                          />
+                        </div>
                       </div>
-                      <div className="text-xs font-normal text-gray-500 ml-1">/Person</div>
+                    </button>
+
+                    {/* Dropdown menu */}
+                    {isDropdownOpen && (
+                      <div className="absolute left-0 right-0 mt-2 z-10 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto hide-scrollbar">
+                        {packages.map(pkg => (
+                          <div
+                            key={pkg.id}
+                            className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${
+                              selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""
+                            }`}
+                            onClick={() => {
+                              setSelectedPackage(pkg);
+                              setIsDropdownOpen(false);
+                            }}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1">
+                                <div className="font-semibold text-[#327D81]">
+                                  {pkg.name}
+                                  {pkg.duration ? ` (${pkg.duration})` : ""}
+                                </div>
+                                {pkg.description && (
+                                  <div className="text-xs text-black mt-1 font-normal">
+                                    {pkg.description}
+                                  </div>
+                                )}
+                              </div>
+                              <div className="text-right ml-4">
+                                <div className="font-semibold text-[#327D81]">
+                                  {formatINR(pkg.pricePerPerson)}
+                                </div>
+                                <div className="text-xs font-normal text-gray-500 ml-1">/Person</div>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                        {/* Hide scrollbar style */}
+                        <style jsx>{`
+                          .hide-scrollbar::-webkit-scrollbar { display: none; }
+                          .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+                        `}</style>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Date and Travelers Row */}
+                <div className="grid grid-cols-2 gap-3 mb-6">
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-700">Date</label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        placeholder="dd/mm/yyyy"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-3 pl-10 text-sm focus:outline-none focus:border-[#327d81] bg-gray-50"
+                        disabled
+                      />
+                      <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium mb-2 text-gray-700">Travelers</label>
+                    <div className="relative">
+                      <input
+                        type="number"
+                        min={1}
+                        max={selectedPackage?.maxParticipants || experience.maxParticipants}
+                        value={participants}
+                        onChange={e => setParticipants(Math.max(1, Math.min(selectedPackage?.maxParticipants || experience.maxParticipants, Number(e.target.value))))}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-3 pl-10 text-sm focus:outline-none focus:border-[#327d81]"
+                      />
+                      <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                     </div>
                   </div>
                 </div>
-              ))}
-              {/* Hide scrollbar style */}
-              <style jsx>{`
-                .hide-scrollbar::-webkit-scrollbar { display: none; }
-                .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-              `}</style>
+
+                {/* Price Breakdown */}
+                <div className="space-y-3 mb-6">
+                  <div className="flex justify-between text-sm text-gray-700">
+                    <span>
+                      {selectedPackage ? `${formatINR(selectedPackage.pricePerPerson)} x ${participants} Guests` : ""}
+                    </span>
+                    <span className="font-medium">₹{totalPrice}</span>
+                  </div>
+                  <div className="flex justify-between text-sm text-gray-700">
+                    <span>Booking Service fee</span>
+                    <span className="font-medium">₹0</span>
+                  </div>
+                  <hr className="border-gray-200" />
+                  <div className="flex justify-between font-semibold text-base text-gray-900">
+                    <span>Total</span>
+                    <span>₹{totalPrice}</span>
+                  </div>
+                </div>
+
+                {/* Book Now Button */}
+                <div className="mt-auto">
+                  <button
+                    className="w-full bg-[#13294B] text-white py-4 rounded-lg font-semibold hover:bg-[#1a3a5c] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={!selectedPackage}
+                  >
+                    Book Now
+                  </button>
+                  <div className="text-xs text-gray-500 text-center mt-3">
+                    Free cancellation up to 24 hours before the tour
+                  </div>
+                </div>
+              </div>
             </div>
           )}
-        </div>
-      </div>
-
-      {/* Date and Travelers Row */}
-      <div className="grid grid-cols-2 gap-3 mb-6">
-        <div>
-          <label className="block text-sm font-medium mb-2 text-gray-700">Date</label>
-          <div className="relative">
-            <input
-              type="text"
-              placeholder="dd/mm/yyyy"
-              className="w-full border border-gray-300 rounded-lg px-3 py-3 pl-10 text-sm focus:outline-none focus:border-[#327d81] bg-gray-50"
-              disabled
-            />
-            <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
-          </div>
-        </div>
-        <div>
-          <label className="block text-sm font-medium mb-2 text-gray-700">Travelers</label>
-          <div className="relative">
-            <input
-              type="number"
-              min={1}
-              max={selectedPackage?.maxParticipants || experience.maxParticipants}
-              value={participants}
-              onChange={e => setParticipants(Math.max(1, Math.min(selectedPackage?.maxParticipants || experience.maxParticipants, Number(e.target.value))))}
-              className="w-full border border-gray-300 rounded-lg px-3 py-3 pl-10 text-sm focus:outline-none focus:border-[#327d81]"
-            />
-            <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
-          </div>
-        </div>
-      </div>
-
-      {/* Price Breakdown */}
-      <div className="space-y-3 mb-6">
-        <div className="flex justify-between text-sm text-gray-700">
-          <span>
-            {selectedPackage ? `${formatINR(selectedPackage.pricePerPerson)} x ${participants} Guests` : ""}
-          </span>
-          <span className="font-medium">₹{totalPrice}</span>
-        </div>
-        <div className="flex justify-between text-sm text-gray-700">
-          <span>Booking Service fee</span>
-          <span className="font-medium">₹0</span>
-        </div>
-        <hr className="border-gray-200" />
-        <div className="flex justify-between font-semibold text-base text-gray-900">
-          <span>Total</span>
-          <span>₹{totalPrice}</span>
-        </div>
-      </div>
-
-      {/* Book Now Button */}
-      <div className="mt-auto">
-        <button
-          className="w-full bg-[#13294B] text-white py-4 rounded-lg font-semibold hover:bg-[#1a3a5c] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          disabled={!selectedPackage}
-        >
-          Book Now
-        </button>
-        <div className="text-xs text-gray-500 text-center mt-3">
-          Free cancellation up to 24 hours before the tour
-        </div>
-      </div>
-    </div>
-  </div>
-)}
         </main>
       )}
     </>
