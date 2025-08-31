@@ -81,19 +81,6 @@ export default function CommunityStats() {
             </div>
           ))}
         </div>
-
-        {/* Bottom decorative elements */}
-        <div className="flex justify-center mt-16">
-          <div className="flex space-x-2">
-            {[...Array(3)].map((_, i) => (
-              <div
-                key={i}
-                className="w-2 h-2 rounded-full bg-teal-400 opacity-60 animate-pulse"
-                style={{ animationDelay: `${i * 0.2}s` }}
-              ></div>
-            ))}
-          </div>
-        </div>
       </div>
     </div>
   );

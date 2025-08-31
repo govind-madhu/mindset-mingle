@@ -14,19 +14,7 @@ export default function Home() {
     <main className="min-h-screen" style={{ backgroundColor: 'white' }}>
       <Navigation />
       <HomePage />
-      {/* <HomeExplorePage/> */}
-      {/* <ExperienceDetailPage/> */}
-      {/* <EventDetailPage/> */}
-      {/* <DiscoverPage /> */}
-      {/* <HeroSection /> */}
-      {/* <EventsCards /> */}
-      {/* <QuickStats /> */}
-      {/* <ExperienceCards /> */}
-      {/* <ChooseCountry /> */}
-      {/* <FeaturedExperiences /> */}
-      {/* <UpcomingEvents /> */}
-      {/* <BecomeHost /> */}
-      <Footer />
+      {/* <Footer /> */}
     </main>
 
   );
