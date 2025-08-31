@@ -14,6 +14,11 @@ interface User {
   createdAt: string;
 }
 
+interface Message {
+  type: 'success' | 'error';
+  text: string;
+}
+
 function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -30,6 +35,17 @@ function UsersPage() {
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Function to show a message
+  const showMessage = (type: 'success' | 'error', text: string) => {
+    setMessage({ type, text });
+    
+    // Auto-remove message after 4 seconds
+    setTimeout(() => {
+      setMessage(null);
+    }, 4000);
+  };
 
   // Get current user role from localStorage
   useEffect(() => {
@@ -54,6 +70,7 @@ function UsersPage() {
       setUsers(data);
     } catch (error) {
       console.error('Failed to fetch users:', error);
+      showMessage('error', 'Failed to fetch users');
     } finally {
       setRefreshing(false);
       setLoading(false);
@@ -80,13 +97,13 @@ function UsersPage() {
     
     // Prevent COUNTRY_HEAD from editing ADMIN or COUNTRY_HEAD users
     if (currentUserRole === 'COUNTRY_HEAD' && (userRole === 'ADMIN' || userRole === 'COUNTRY_HEAD')) {
-      alert('You do not have permission to edit Admin or Country Head users.');
+      showMessage('error', 'You do not have permission to edit Admin or Country Head users.');
       return;
     }
     
     // Prevent SUBLOCATION_PARTNER from editing non-HOST users
     if (currentUserRole === 'SUBLOCATION_PARTNER' && userRole !== 'HOST') {
-      alert('You can only edit Host users.');
+      showMessage('error', 'You can only edit Host users.');
       return;
     }
     
@@ -104,7 +121,7 @@ function UsersPage() {
   const handleDelete = async (userId: string) => {
     // Only ADMIN can delete users
     if (currentUserRole !== 'ADMIN') {
-      alert('Only administrators can delete users.');
+      showMessage('error', 'Only administrators can delete users.');
       return;
     }
     
@@ -119,12 +136,13 @@ function UsersPage() {
         });
         if (!res.ok) {
           const errorData = await res.json();
-          alert(errorData.error || 'Failed to delete user');
+          showMessage('error', errorData.error || 'Failed to delete user');
         } else {
           setUsers((prev) => prev.filter((u) => u.id !== userId));
+          showMessage('success', 'User deleted successfully');
         }
       } catch (err) {
-        alert('Failed to delete user');
+        showMessage('error', 'Failed to delete user');
       }
     }
   };
@@ -134,13 +152,13 @@ function UsersPage() {
     
     // Prevent COUNTRY_HEAD from creating or updating ADMIN or COUNTRY_HEAD users
     if (currentUserRole === 'COUNTRY_HEAD' && (formData.role === 'ADMIN' || formData.role === 'COUNTRY_HEAD')) {
-      alert('You do not have permission to create or update Admin or Country Head users.');
+      showMessage('error', 'You do not have permission to create or update Admin or Country Head users.');
       return;
     }
     
     // Prevent SUBLOCATION_PARTNER from creating or updating non-HOST users
     if (currentUserRole === 'SUBLOCATION_PARTNER' && formData.role !== 'HOST') {
-      alert('You can only create or update Host users.');
+      showMessage('error', 'You can only create or update Host users.');
       return;
     }
     
@@ -159,15 +177,16 @@ function UsersPage() {
         });
         if (!res.ok) {
           const errorData = await res.json();
-          alert(errorData.error || 'Failed to update user');
+          showMessage('error', errorData.error || 'Failed to update user');
         } else {
           // Refresh the users list to show updated data
           fetchUsers();
           setIsEditModalOpen(false);
           setSelectedUser(null);
+          showMessage('success', 'User updated successfully');
         }
       } catch (err) {
-        alert('Failed to update user');
+        showMessage('error', 'Failed to update user');
       }
     } else {
       // Call the API to create a new user
@@ -185,15 +204,16 @@ function UsersPage() {
         });
         if (!res.ok) {
           const errorData = await res.json();
-          alert(errorData.error || 'Failed to create user');
+          showMessage('error', errorData.error || 'Failed to create user');
         } else {
           // Refresh the users list to show new user
           fetchUsers();
           setIsAddModalOpen(false);
           setFormData({ firstName: '', email: '', phone: '', role: 'CUSTOMER', password: '' });
+          showMessage('success', 'User created successfully');
         }
       } catch (err) {
-        alert('Failed to create user');
+        showMessage('error', 'Failed to create user');
       }
     }
   };
@@ -221,6 +241,29 @@ function UsersPage() {
 
   return (
     <div className="space-y-6">
+      {/* Message Display - Above Table */}
+      {message && (
+        <div className={`p-4 rounded-md ${
+          message.type === 'success' 
+            ? 'bg-green-50 border border-green-200' 
+            : 'bg-red-50 border border-red-200'
+        }`}>
+          <span className={`text-sm font-medium ${
+            message.type === 'success' ? 'text-green-800' : 'text-red-800'
+          }`}>
+            {message.text}
+          </span>
+          <button
+            onClick={() => setMessage(null)}
+            className={`ml-4 text-sm ${
+              message.type === 'success' ? 'text-green-600 hover:text-green-800' : 'text-red-600 hover:text-red-800'
+            }`}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-semibold text-gray-900">Users</h1>
         <div className="flex space-x-3">

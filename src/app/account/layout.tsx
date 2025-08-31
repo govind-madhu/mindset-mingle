@@ -39,12 +39,12 @@ export default function AccountLayout({
       icon: Heart,
       description: 'Your saved experiences and wishlist'
     },
-    {
-      name: 'Settings',
-      href: '/account/settings',
-      icon: Settings,
-      description: 'Account settings and preferences'
-    }
+    // {
+    //   name: 'Settings',
+    //   href: '/account/settings',
+    //   icon: Settings,
+    //   description: 'Account settings and preferences'
+    // }
   ];
 
   return (

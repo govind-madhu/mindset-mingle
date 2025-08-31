@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Menu, X, User, LogOut, Settings, Calendar, Heart } from 'lucide-react';
+import { Menu, X, User, LogOut, Calendar, Heart } from 'lucide-react';
 import Image from 'next/image';
 
 function getUserFromCookie() {
@@ -24,6 +24,7 @@ export default function Navigation() {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [user, setUser] = useState<any>(null);
   const [hasAnimated, setHasAnimated] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -39,31 +40,65 @@ export default function Navigation() {
 
     // Listen for cookie changes (e.g., login/logout in another tab)
     const interval = setInterval(() => {
-      setUser(getUserFromCookie());
+      const currentUser = getUserFromCookie();
+      setUser(currentUser);
     }, 1000);
     return () => clearInterval(interval);
   }, []);
 
-  const handleLogout = () => {
-    // Clear user cookie
-    document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    
+    try {
+      // Call logout API to clear server-side cookies
+      const response = await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include', // Include cookies in request
+      });
 
-    // Clear auth data from localStorage
-    localStorage.removeItem('auth');
+      if (response.ok) {
+        // Clear client-side data
+        localStorage.removeItem('auth');
+        localStorage.removeItem('logoAnimationPlayed'); // Optional: reset animation
 
-    // Reset user state
-    setUser(null);
-    setIsUserMenuOpen(false);
+        // Clear cookies manually (fallback)
+        document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+        document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 
-    // Redirect to home page
-    router.push('/');
+        // Reset component state
+        setUser(null);
+        setIsUserMenuOpen(false);
+        setIsOpen(false);
+
+        // Redirect to home page
+        router.push('/');
+      } else {
+        console.error('Logout failed');
+        // Still clear local data even if API fails
+        localStorage.removeItem('auth');
+        document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+        document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+        setUser(null);
+        router.push('/');
+      }
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Fallback: clear local data
+      localStorage.removeItem('auth');
+      document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      setUser(null);
+      router.push('/');
+    } finally {
+      setIsLoggingOut(false);
+    }
   };
 
   const userMenuItems = [
     { name: 'Profile', href: '/account/profile', icon: User },
     { name: 'My Bookings', href: '/account/bookings', icon: Calendar },
     { name: 'Saved Experiences', href: '/account/saved', icon: Heart },
-    { name: 'Settings', href: '/account/settings', icon: Settings },
+    // { name: 'Settings', href: '/account/settings', icon: Settings },
   ];
 
   return (
@@ -86,36 +121,52 @@ export default function Navigation() {
           <div className="hidden md:flex items-center space-x-4">
             {user ? (
               <>
+                {/* User Welcome */}
+                <span className="text-gray-700 text-sm">
+                  Welcome, {user.name}
+                </span>
+                
+                {/* Become a Host Button */}
                 <button
-                  onClick={() => {
-                    if (user) {
-                      router.push('/partner');
-                    } else {
-                      router.push('/auth/login?callbackUrl=/partner');
-                    }
-                  }}
+                  // onClick={() => router.push('/partner')}
                   className="bg-[#327d81] text-white px-4 py-2 rounded-lg hover:bg-[#2a6a6d] transition-colors"
                 >
                   Become a Host
                 </button>
+
+                {/* Admin Dashboard Button (if user has admin role) */}
+                {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) && (
+                  <button
+                    onClick={() => router.push('/admin/dashboard')}
+                    className="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors"
+                  >
+                    Admin
+                  </button>
+                )}
+
+                {/* Logout Button */}
                 <button
                   onClick={handleLogout}
-                  className="flex items-center text-gray-600 hover:text-[#327d81] transition-colors"
+                  disabled={isLoggingOut}
+                  className="flex items-center text-gray-600 hover:text-[#327d81] transition-colors disabled:opacity-50"
                 >
                   <LogOut className="h-5 w-5 mr-2" />
-                  Sign out
+                  {isLoggingOut ? 'Signing out...' : 'Sign out'}
                 </button>
               </>
             ) : (
               <>
+                {/* Login Button */}
+                <Link
+                  href="/auth/login"
+                  className="text-gray-600 hover:text-[#327d81] transition-colors px-4 py-2"
+                >
+                  Login
+                </Link>
+
+                {/* Become a Host Button */}
                 <button
-                  onClick={() => {
-                    if (user) {
-                      router.push('/partner');
-                    } else {
-                      router.push('/auth/login?callbackUrl=/partner');
-                    }
-                  }}
+                  // onClick={() => router.push('/auth/login?callbackUrl=/partner')}
                   className="bg-[#327d81] text-white px-4 py-2 rounded-lg hover:bg-[#2a6a6d] transition-colors"
                 >
                   Become a Host
@@ -137,74 +188,93 @@ export default function Navigation() {
       </div>
 
       {/* Mobile Menu */}
-{/* Mobile Menu */}
-{isOpen && (
-  <div className="md:hidden bg-white shadow-lg absolute top-16 left-0 w-full z-40">
-    <div className="px-4 py-3 space-y-3">
-      {/* Become a Host */}
-      <button
-        className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
-        onClick={() => {
-          setIsOpen(false);
-          if (user) {
-            router.push('/partner');
-          } else {
-            router.push('/auth/login?callbackUrl=/partner');
-          }
-        }}
-      >
-        Become a Host
-      </button>
+      {isOpen && (
+        <div className="md:hidden bg-white shadow-lg absolute top-16 left-0 w-full z-40">
+          <div className="px-4 py-3 space-y-3">
+            {user ? (
+              <>
+                {/* User Welcome */}
+                <div className="px-4 py-2 border-b border-gray-200">
+                  <p className="text-sm text-gray-600">Welcome,</p>
+                  <p className="font-medium text-gray-900">{user.name}</p>
+                </div>
 
-      {user ? (
-        <>
-          {/* User menu items */}
-          {userMenuItems.map((item) => (
-            <Link
-              key={item.name}
-              href={item.href}
-              onClick={() => setIsOpen(false)}
-              className="flex items-center px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100"
-            >
-              <item.icon className="h-5 w-5 mr-3 text-gray-500" />
-              {item.name}
-            </Link>
-          ))}
+                {/* Become a Host */}
+                <button
+                  className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
+                  onClick={() => {
+                    setIsOpen(false);
+                    router.push('/partner');
+                  }}
+                >
+                  Become a Host
+                </button>
 
-          {/* Sign out */}
-          <button
-            onClick={() => {
-              handleLogout();
-              setIsOpen(false);
-            }}
-            className="flex items-center w-full px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100"
-          >
-            <LogOut className="h-5 w-5 mr-3 text-gray-500" />
-            Sign out
-          </button>
-        </>
-      ) : (
-        <div className="space-y-2">
-          <Link
-            href="/auth/login"
-            onClick={() => setIsOpen(false)}
-            className="block w-full text-center px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-100"
-          >
-            Login
-          </Link>
-          <Link
-            href="/auth/signup"
-            onClick={() => setIsOpen(false)}
-            className="block w-full text-center px-4 py-2 bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
-          >
-            Sign Up
-          </Link>
+                {/* Admin Dashboard (if admin) */}
+                {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) && (
+                  <button
+                    className="w-full text-center px-4 py-3 text-base font-medium bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
+                    onClick={() => {
+                      setIsOpen(false);
+                      router.push('/admin/dashboard');
+                    }}
+                  >
+                    Admin Dashboard
+                  </button>
+                )}
+
+                {/* User menu items */}
+                {userMenuItems.map((item) => (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100"
+                  >
+                    <item.icon className="h-5 w-5 mr-3 text-gray-500" />
+                    {item.name}
+                  </Link>
+                ))}
+
+                {/* Sign out */}
+                <button
+                  onClick={() => {
+                    handleLogout();
+                    setIsOpen(false);
+                  }}
+                  disabled={isLoggingOut}
+                  className="flex items-center w-full px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                >
+                  <LogOut className="h-5 w-5 mr-3 text-gray-500" />
+                  {isLoggingOut ? 'Signing out...' : 'Sign out'}
+                </button>
+              </>
+            ) : (
+              <>
+                {/* Login Button */}
+                <Link
+                  href="/auth/login"
+                  onClick={() => setIsOpen(false)}
+                  className="block w-full text-center px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-100"
+                >
+                  Login
+                </Link>
+
+                {/* Become a Host */}
+                <button
+                  className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
+                  onClick={() => {
+                    setIsOpen(false);
+                    router.push('/auth/login?callbackUrl=/partner');
+                  }}
+                >
+                  Become a Host
+                </button>
+              </>
+            )}
+          </div>
         </div>
       )}
-    </div>
-  </div>
-)}
     </nav>
-
   );
-} 
+}

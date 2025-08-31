@@ -136,8 +136,10 @@ function ExperiencesPage() {
     }
   }, [formData.countryId]);
 
-  const fetchExperiences = async () => {
-    setLoading(true);
+  const fetchExperiences = async (showLoading = true) => {
+    if (showLoading) {
+      setLoading(true);
+    }
     try {
       const params = new URLSearchParams();
       if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER' || currentUser?.role === 'HOST') {
@@ -157,11 +159,15 @@ function ExperiencesPage() {
         console.error('Unexpected API response:', data);
         setExperiences([]);
       }
-      setLoading(false);
+      if (showLoading) {
+        setLoading(false);
+      }
     } catch (error) {
       console.error('Error fetching experiences:', error);
       setExperiences([]);
-      setLoading(false);
+      if (showLoading) {
+        setLoading(false);
+      }
     }
   };
 
@@ -302,7 +308,6 @@ function ExperiencesPage() {
     setThumbnailFile(null);
     setThumbnailPreview(experience.image || '');
     setIsEditModalOpen(true);
-    setMessage(null);
   };
 
   const handleDelete = async (experienceId: string) => {
@@ -320,14 +325,18 @@ function ExperiencesPage() {
         }
         
         if (res.ok) {
-          fetchExperiences();
+          fetchExperiences(false);
+          setMessage({ type: 'success', text: 'Experience deleted successfully!' });
+          setTimeout(() => setMessage(null), 3000);
           console.log('Experience deleted:', result);
         } else {
-          alert(result.error || 'Failed to delete experience');
+          setMessage({ type: 'error', text: result.error || 'Failed to delete experience' });
+          setTimeout(() => setMessage(null), 5000);
         }
       } catch (error) {
         console.error('Error deleting experience:', error);
-        alert('Failed to delete experience');
+        setMessage({ type: 'error', text: 'Failed to delete experience' });
+        setTimeout(() => setMessage(null), 5000);
       }
     }
   };
@@ -434,7 +443,6 @@ function ExperiencesPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitLoading(true);
-    setMessage(null);
     
     if (isEditModalOpen && selectedExperience) {
       if (thumbnailFile || imageFiles.length > 0) {
@@ -477,7 +485,7 @@ function ExperiencesPage() {
         }
         
         if (res.ok) {
-          fetchExperiences();
+          fetchExperiences(false);
           setMessage({ type: 'success', text: 'Experience updated successfully!' });
           setTimeout(() => {
             setIsEditModalOpen(false);
@@ -486,9 +494,10 @@ function ExperiencesPage() {
             setThumbnailFile(null);
             setThumbnailPreview('');
             setMessage(null);
-          }, 1500);
+          }, 3000);
         } else {
           setMessage({ type: 'error', text: result.error || 'Failed to update experience' });
+          setTimeout(() => setMessage(null), 5000);
         }
       } else {
         const res = await fetch(`/api/experiences/${selectedExperience.id}`, {
@@ -522,14 +531,15 @@ function ExperiencesPage() {
         }
         
         if (res.ok) {
-          fetchExperiences();
+          fetchExperiences(false);
           setMessage({ type: 'success', text: 'Experience updated successfully!' });
           setTimeout(() => {
             setIsEditModalOpen(false);
             setMessage(null);
-          }, 1500);
+          }, 3000);
         } else {
           setMessage({ type: 'error', text: result.error || 'Failed to update experience' });
+          setTimeout(() => setMessage(null), 5000);
         }
       }
     } else {
@@ -577,7 +587,7 @@ function ExperiencesPage() {
         }
         
         if (res.ok) {
-          fetchExperiences();
+          fetchExperiences(false);
           setMessage({ type: 'success', text: 'Experience created successfully!' });
           setTimeout(() => {
             setIsAddModalOpen(false);
@@ -586,9 +596,10 @@ function ExperiencesPage() {
             setThumbnailFile(null);
             setThumbnailPreview('');
             setMessage(null);
-          }, 1500);
+          }, 3000);
         } else {
           setMessage({ type: 'error', text: result.error || 'Failed to create experience' });
+          setTimeout(() => setMessage(null), 5000);
         }
       } else {
         const res = await fetch('/api/experiences', {
@@ -624,14 +635,15 @@ function ExperiencesPage() {
         }
         
         if (res.ok) {
-          fetchExperiences();
+          fetchExperiences(false);
           setMessage({ type: 'success', text: 'Experience created successfully!' });
           setTimeout(() => {
             setIsAddModalOpen(false);
             setMessage(null);
-          }, 1500);
+          }, 3000);
         } else {
           setMessage({ type: 'error', text: result.error || 'Failed to create experience' });
+          setTimeout(() => setMessage(null), 5000);
         }
       }
     }
@@ -693,6 +705,24 @@ function ExperiencesPage() {
           onChange={(e) => setSearchQuery(e.target.value)}
         />
       </div>
+
+      {message && (
+        <div className={`mb-6 p-4 rounded-md border ${
+          message.type === 'success' 
+            ? 'bg-green-50 text-green-800 border-green-200' 
+            : 'bg-red-50 text-red-800 border-red-200'
+        }`}>
+          <div className="flex items-center justify-between">
+            <span>{message.text}</span>
+            <button
+              onClick={() => setMessage(null)}
+              className="ml-4 text-gray-400 hover:text-gray-600"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="bg-white shadow overflow-hidden sm:rounded-md">
         {loading ? (
@@ -798,16 +828,6 @@ function ExperiencesPage() {
             <h2 className="text-lg font-medium mb-4">
               {isEditModalOpen ? 'Edit Experience' : 'Add Experience'}
             </h2>
-            
-            {message && (
-              <div className={`mb-4 p-3 rounded-md ${
-                message.type === 'success' 
-                  ? 'bg-green-50 text-green-800 border border-green-200' 
-                  : 'bg-red-50 text-red-800 border border-red-200'
-              }`}>
-                {message.text}
-              </div>
-            )}
             
             <form onSubmit={handleSubmit}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1169,7 +1189,6 @@ function ExperiencesPage() {
                     setImagePreviews([]);
                     setThumbnailFile(null);
                     setThumbnailPreview('');
-                    setMessage(null);
                   }}
                   className="px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
                 >

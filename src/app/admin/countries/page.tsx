@@ -14,6 +14,11 @@ type Country = {
   experienceCount: number;
 };
 
+interface Message {
+  type: 'success' | 'error';
+  text: string;
+}
+
 function CountriesPage() {
   const [countries, setCountries] = useState<Country[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -27,6 +32,17 @@ function CountriesPage() {
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState<Message | null>(null);
+
+  // Function to show a message
+  const showMessage = (type: 'success' | 'error', text: string) => {
+    setMessage({ type, text });
+    
+    // Auto-remove message after 4 seconds
+    setTimeout(() => {
+      setMessage(null);
+    }, 4000);
+  };
 
   // Fetch countries from API
   useEffect(() => {
@@ -38,6 +54,7 @@ function CountriesPage() {
         setCountries(data);
       } catch (error) {
         console.error('Failed to fetch countries:', error);
+        showMessage('error', 'Failed to fetch countries');
       } finally {
         setLoading(false);
       }
@@ -77,12 +94,13 @@ function CountriesPage() {
         });
         if (!res.ok) {
           const errorData = await res.json();
-          alert(errorData.error || 'Failed to delete country');
+          showMessage('error', errorData.error || 'Failed to delete country');
         } else {
           setCountries((prev) => prev.filter((c) => c.id !== countryId));
+          showMessage('success', 'Country deleted successfully');
         }
       } catch (err) {
-        alert('Failed to delete country');
+        showMessage('error', 'Failed to delete country');
       }
     }
   };
@@ -107,20 +125,26 @@ function CountriesPage() {
           form.append('id', selectedCountry.id);
         }
         const method = isEditModalOpen ? 'PUT' : 'POST';
-        const res = await fetch('/api/countries/upload', {
-          method,
-          body: form,
-        });
-        if (!res.ok) {
-          const errorData = await res.json();
-          alert(errorData.error || `Failed to ${isEditModalOpen ? 'update' : 'create'} country`);
-        } else {
-          const country = await res.json();
-          if (isEditModalOpen) {
-            setCountries((prev) => prev.map((c) => c.id === country.id ? { ...c, ...country } : c));
+        try {
+          const res = await fetch('/api/countries/upload', {
+            method,
+            body: form,
+          });
+          if (!res.ok) {
+            const errorData = await res.json();
+            showMessage('error', errorData.error || `Failed to ${isEditModalOpen ? 'update' : 'create'} country`);
           } else {
-            setCountries((prev) => [country, ...prev]);
+            const country = await res.json();
+            if (isEditModalOpen) {
+              setCountries((prev) => prev.map((c) => c.id === country.id ? { ...c, ...country } : c));
+              showMessage('success', 'Country updated successfully');
+            } else {
+              setCountries((prev) => [country, ...prev]);
+              showMessage('success', 'Country created successfully');
+            }
           }
+        } catch (err) {
+          showMessage('error', `Failed to ${isEditModalOpen ? 'update' : 'create'} country`);
         }
       } else {
         // Use JSON endpoint for creation or update without image
@@ -132,21 +156,27 @@ function CountriesPage() {
           payload.id = selectedCountry.id;
         }
         const method = isEditModalOpen ? 'PUT' : 'POST';
-        const res = await fetch('/api/countries', {
-          method,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        if (!res.ok) {
-          const errorData = await res.json();
-          alert(errorData.error || `Failed to ${isEditModalOpen ? 'update' : 'create'} country`);
-        } else {
-          const country = await res.json();
-          if (isEditModalOpen) {
-            setCountries((prev) => prev.map((c) => c.id === country.id ? { ...c, ...country } : c));
+        try {
+          const res = await fetch('/api/countries', {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          if (!res.ok) {
+            const errorData = await res.json();
+            showMessage('error', errorData.error || `Failed to ${isEditModalOpen ? 'update' : 'create'} country`);
           } else {
-            setCountries((prev) => [country, ...prev]);
+            const country = await res.json();
+            if (isEditModalOpen) {
+              setCountries((prev) => prev.map((c) => c.id === country.id ? { ...c, ...country } : c));
+              showMessage('success', 'Country updated successfully');
+            } else {
+              setCountries((prev) => [country, ...prev]);
+              showMessage('success', 'Country created successfully');
+            }
           }
+        } catch (err) {
+          showMessage('error', `Failed to ${isEditModalOpen ? 'update' : 'create'} country`);
         }
       }
     }
@@ -185,6 +215,29 @@ function CountriesPage() {
           onChange={(e) => setSearchQuery(e.target.value)}
         />
       </div>
+
+      {/* Message Display - Above Table */}
+      {message && (
+        <div className={`p-4 rounded-md ${
+          message.type === 'success' 
+            ? 'bg-green-50 border border-green-200' 
+            : 'bg-red-50 border border-red-200'
+        }`}>
+          <span className={`text-sm font-medium ${
+            message.type === 'success' ? 'text-green-800' : 'text-red-800'
+          }`}>
+            {message.text}
+          </span>
+          <button
+            onClick={() => setMessage(null)}
+            className={`ml-4 text-sm ${
+              message.type === 'success' ? 'text-green-600 hover:text-green-800' : 'text-red-600 hover:text-red-800'
+            }`}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="bg-white shadow overflow-hidden sm:rounded-md">
         {loading ? (

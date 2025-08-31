@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSign } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSign, X, CheckCircle, XCircle } from 'lucide-react';
 import withAuth, { withAdminAuth } from '@/components/withAuth';
 
 interface Experience {
@@ -53,6 +53,12 @@ function PackagesPage() {
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const showMessage = (type: 'success' | 'error', text: string) => {
+    setMessage({ type, text });
+    setTimeout(() => setMessage(null), 5000);
+  };
 
   const fetchPackages = async () => {
     setRefreshing(true);
@@ -152,12 +158,13 @@ function PackagesPage() {
         });
         if (!res.ok) {
           const errorData = await res.json();
-          alert(errorData.error || 'Failed to delete package');
+          showMessage('error', errorData.error || 'Failed to delete package');
         } else {
           fetchPackages();
+          showMessage('success', 'Package deleted successfully');
         }
       } catch (err) {
-        alert('Failed to delete package');
+        showMessage('error', 'Failed to delete package');
       }
     }
   };
@@ -246,15 +253,16 @@ function PackagesPage() {
             const errorMessages = errorData.details.map((err: any) => err.message).join('\n');
             alert(`Validation errors:\n${errorMessages}`);
           } else {
-            alert(errorData.error || 'Failed to update package');
+            showMessage('error', errorData.error || 'Failed to update package');
           }
         } else {
           fetchPackages();
           setIsEditModalOpen(false);
           setSelectedPackage(null);
+          showMessage('success', 'Package updated successfully');
         }
       } catch (err) {
-        alert('Failed to update package');
+        showMessage('error', 'Failed to update package');
       }
     } else {
       try {
@@ -270,7 +278,7 @@ function PackagesPage() {
             const errorMessages = errorData.details.map((err: any) => err.message).join('\n');
             alert(`Validation errors:\n${errorMessages}`);
           } else {
-            alert(errorData.error || 'Failed to create package');
+            showMessage('error', errorData.error || 'Failed to create package');
           }
         } else {
           fetchPackages();
@@ -287,9 +295,10 @@ function PackagesPage() {
             schedule: [''],
             highlights: [''],
           });
+          showMessage('success', 'Package created successfully');
         }
       } catch (err) {
-        alert('Failed to create package');
+        showMessage('error', 'Failed to create package');
       }
     }
   };
@@ -384,6 +393,47 @@ function PackagesPage() {
 
   return (
     <div className="space-y-6">
+      {/* Success/Error Message Banner */}
+      {message && (
+        <div className={`rounded-md p-4 ${
+          message.type === 'success' 
+            ? 'bg-green-50 border border-green-200' 
+            : 'bg-red-50 border border-red-200'
+        }`}>
+          <div className="flex">
+            <div className="flex-shrink-0">
+              {message.type === 'success' ? (
+                <CheckCircle className="h-5 w-5 text-green-400" />
+              ) : (
+                <XCircle className="h-5 w-5 text-red-400" />
+              )}
+            </div>
+            <div className="ml-3">
+              <p className={`text-sm font-medium ${
+                message.type === 'success' ? 'text-green-800' : 'text-red-800'
+              }`}>
+                {message.text}
+              </p>
+            </div>
+            <div className="ml-auto pl-3">
+              <div className="-mx-1.5 -my-1.5">
+                <button
+                  type="button"
+                  onClick={() => setMessage(null)}
+                  className={`inline-flex rounded-md p-1.5 focus:outline-none focus:ring-2 focus:ring-offset-2 ${
+                    message.type === 'success'
+                      ? 'bg-green-50 text-green-500 hover:bg-green-100 focus:ring-green-600 focus:ring-offset-green-50'
+                      : 'bg-red-50 text-red-500 hover:bg-red-100 focus:ring-red-600 focus:ring-offset-red-50'
+                  }`}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-semibold text-gray-900">Experience Packages</h1>
         <div className="flex space-x-3">

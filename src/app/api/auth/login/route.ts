@@ -43,7 +43,15 @@ export async function POST(request: Request) {
       );
     }
 
-    // Generate proper JWT token
+    // Create user data
+    const userData = {
+      id: user.id,
+      email: user.email,
+      name: user.firstName,
+      role: user.role?.name || 'USER',
+    };
+
+    // Generate JWT token
     const token = jwt.sign(
       { 
         userId: user.id,
@@ -56,18 +64,20 @@ export async function POST(request: Request) {
 
     const response = NextResponse.json({
       message: 'Login successful',
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.firstName,
-        role: user.role,
-      },
+      user: userData,
     });
 
-    // Set secure HTTP-only cookie with JWT
-    response.headers.set(
+    // Set two cookies:
+    // 1. HttpOnly secure cookie for server-side auth
+    response.headers.append(
       'Set-Cookie',
       `auth-token=${token}; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict`
+    );
+
+    // 2. Accessible cookie for client-side UI (user info only, no sensitive data)
+    response.headers.append(
+      'Set-Cookie',
+      `user=${encodeURIComponent(JSON.stringify(userData))}; Path=/; Max-Age=604800; Secure; SameSite=Strict`
     );
 
     return response;

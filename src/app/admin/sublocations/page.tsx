@@ -23,6 +23,11 @@ type Location = RawLocation & {
   countryId: string;
 };
 
+interface Message {
+  type: 'success' | 'error';
+  text: string;
+}
+
 function SubLocationsPage() {
   const [locations, setLocations] = useState<(Location & { countryName: string })[]>([]);
   const [countries, setCountries] = useState<{ id: string; name: string }[]>([]);
@@ -40,7 +45,17 @@ function SubLocationsPage() {
   const [imagePreview, setImagePreview] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [submitLoading, setSubmitLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
+
+  // Function to show a message
+  const showMessage = (type: 'success' | 'error', text: string) => {
+    setMessage({ type, text });
+    
+    // Auto-remove message after 4 seconds
+    setTimeout(() => {
+      setMessage(null);
+    }, 4000);
+  };
 
   const fetchLocations = async () => {
     setLoading(true);
@@ -59,6 +74,7 @@ function SubLocationsPage() {
       setCountries(allCountries);
     } catch (error) {
       console.error('Failed to fetch locations:', error);
+      showMessage('error', 'Failed to fetch locations');
     } finally {
       setLoading(false);
     }
@@ -109,14 +125,14 @@ function SubLocationsPage() {
         
         if (res.ok) {
           fetchLocations(); // Refresh locations
+          showMessage('success', 'Location deleted successfully');
           console.log('Location deleted:', result);
-          // You could add a toast notification here
         } else {
-          alert(result.error || 'Failed to delete location');
+          showMessage('error', result.error || 'Failed to delete location');
         }
       } catch (error) {
         console.error('Error deleting location:', error);
-        alert('Failed to delete location');
+        showMessage('error', 'Failed to delete location');
       }
     }
   };
@@ -145,63 +161,69 @@ function SubLocationsPage() {
         form.append('description', formData.description);
         form.append('image', imageFile);
         
-        const res = await fetch('/api/locations/upload', {
-          method: 'PUT',
-          body: form,
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch('/api/locations/upload', {
+            method: 'PUT',
+            body: form,
+          });
+          
+          let result: { error?: string; message?: string } = {};
+          try {
+            result = await res.json();
+          } catch (err) {
+            result = { error: 'No response body' };
+          }
+          
+          if (res.ok) {
+            fetchLocations(); // Refresh locations
+            showMessage('success', 'Location updated successfully');
+            setTimeout(() => {
+              setIsAddModalOpen(false);
+              setIsEditModalOpen(false);
+              setImageFile(null);
+              setImagePreview('');
+            }, 1500);
+          } else {
+            showMessage('error', result.error || 'Failed to update location');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchLocations(); // Refresh locations
-          setMessage({ type: 'success', text: 'Location updated successfully!' });
-          setTimeout(() => {
-            setIsAddModalOpen(false);
-            setIsEditModalOpen(false);
-            setImageFile(null);
-            setImagePreview('');
-            setMessage(null);
-          }, 1500);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to update location' });
+          showMessage('error', 'Failed to update location');
         }
       } else {
         // Use JSON endpoint for updates without new images
-        const res = await fetch(`/api/locations/${selectedLocation.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: formData.name,
-            countryId: formData.countryId,
-            description: formData.description,
-            imageUrl: formData.image || null
-          }),
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch(`/api/locations/${selectedLocation.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: formData.name,
+              countryId: formData.countryId,
+              description: formData.description,
+              imageUrl: formData.image || null
+            }),
+          });
+          
+          let result: { error?: string; message?: string } = {};
+          try {
+            result = await res.json();
+          } catch (err) {
+            result = { error: 'No response body' };
+          }
+          
+          if (res.ok) {
+            fetchLocations(); // Refresh locations
+            showMessage('success', 'Location updated successfully');
+            setTimeout(() => {
+              setIsAddModalOpen(false);
+              setIsEditModalOpen(false);
+              setImageFile(null);
+              setImagePreview('');
+            }, 1500);
+          } else {
+            showMessage('error', result.error || 'Failed to update location');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchLocations(); // Refresh locations
-          setMessage({ type: 'success', text: 'Location updated successfully!' });
-          setTimeout(() => {
-            setIsAddModalOpen(false);
-            setIsEditModalOpen(false);
-            setImageFile(null);
-            setImagePreview('');
-            setMessage(null);
-          }, 1500);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to update location' });
+          showMessage('error', 'Failed to update location');
         }
       }
     } else {
@@ -214,63 +236,69 @@ function SubLocationsPage() {
         form.append('description', formData.description);
         form.append('image', imageFile);
         
-        const res = await fetch('/api/locations/upload', {
-          method: 'POST',
-          body: form,
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch('/api/locations/upload', {
+            method: 'POST',
+            body: form,
+          });
+          
+          let result: { error?: string; message?: string } = {};
+          try {
+            result = await res.json();
+          } catch (err) {
+            result = { error: 'No response body' };
+          }
+          
+          if (res.ok) {
+            fetchLocations(); // Refresh locations
+            showMessage('success', 'Location created successfully');
+            setTimeout(() => {
+              setIsAddModalOpen(false);
+              setIsEditModalOpen(false);
+              setImageFile(null);
+              setImagePreview('');
+            }, 1500);
+          } else {
+            showMessage('error', result.error || 'Failed to create location');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchLocations(); // Refresh locations
-          setMessage({ type: 'success', text: 'Location created successfully!' });
-          setTimeout(() => {
-            setIsAddModalOpen(false);
-            setIsEditModalOpen(false);
-            setImageFile(null);
-            setImagePreview('');
-            setMessage(null);
-          }, 1500);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to create location' });
+          showMessage('error', 'Failed to create location');
         }
       } else {
         // Use JSON endpoint for creation without images
-        const res = await fetch('/api/locations', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: formData.name,
-            countryId: formData.countryId,
-            description: formData.description,
-            imageUrl: null
-          }),
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch('/api/locations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: formData.name,
+              countryId: formData.countryId,
+              description: formData.description,
+              imageUrl: null
+            }),
+          });
+          
+          let result: { error?: string; message?: string } = {};
+          try {
+            result = await res.json();
+          } catch (err) {
+            result = { error: 'No response body' };
+          }
+          
+          if (res.ok) {
+            fetchLocations(); // Refresh locations
+            showMessage('success', 'Location created successfully');
+            setTimeout(() => {
+              setIsAddModalOpen(false);
+              setIsEditModalOpen(false);
+              setImageFile(null);
+              setImagePreview('');
+            }, 1500);
+          } else {
+            showMessage('error', result.error || 'Failed to create location');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchLocations(); // Refresh locations
-          setMessage({ type: 'success', text: 'Location created successfully!' });
-          setTimeout(() => {
-            setIsAddModalOpen(false);
-            setIsEditModalOpen(false);
-            setImageFile(null);
-            setImagePreview('');
-            setMessage(null);
-          }, 1500);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to create location' });
+          showMessage('error', 'Failed to create location');
         }
       }
     }
@@ -303,6 +331,29 @@ function SubLocationsPage() {
           onChange={(e) => setSearchQuery(e.target.value)}
         />
       </div>
+
+      {/* Message Display - Above Table */}
+      {message && (
+        <div className={`p-4 rounded-md ${
+          message.type === 'success' 
+            ? 'bg-green-50 border border-green-200' 
+            : 'bg-red-50 border border-red-200'
+        }`}>
+          <span className={`text-sm font-medium ${
+            message.type === 'success' ? 'text-green-800' : 'text-red-800'
+          }`}>
+            {message.text}
+          </span>
+          <button
+            onClick={() => setMessage(null)}
+            className={`ml-4 text-sm ${
+              message.type === 'success' ? 'text-green-600 hover:text-green-800' : 'text-red-600 hover:text-red-800'
+            }`}
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="bg-white shadow overflow-hidden sm:rounded-md">
         {loading ? (
@@ -384,7 +435,7 @@ function SubLocationsPage() {
               {isEditModalOpen ? 'Edit Location' : 'Add Location'}
             </h2>
             
-            {message && (
+            {/* {message && (
               <div className={`mb-4 p-3 rounded-md ${
                 message.type === 'success' 
                   ? 'bg-green-50 text-green-800 border border-green-200' 
@@ -392,7 +443,7 @@ function SubLocationsPage() {
               }`}>
                 {message.text}
               </div>
-            )}
+            )} */}
             
             <form onSubmit={handleSubmit}>
               <div className="space-y-4">
