@@ -35,7 +35,7 @@ export default function ExperienceDetailPage() {
     document.body.style.overflow = showBooking ? "hidden" : "";
     return () => (document.body.style.overflow = "");
   }, [showBooking]);
-  
+
   useEffect(() => {
     const gallery = galleryRef.current;
     if (!gallery) return;
@@ -168,7 +168,7 @@ export default function ExperienceDetailPage() {
                   .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
                 `}</style>
               </div>
-              
+
               {/* Location, Title, Rating, Duration */}
               <div className="flex items-center gap-2 text-sm text-black font-bold mb-1">
                 {/* Location + text inline */}
@@ -231,7 +231,7 @@ export default function ExperienceDetailPage() {
                           <span className="font-semibold text-base sm:text-lg text-black">
                             {pkg.name}
                           </span>
-                          <span className="ml-2 px-2 py-0.5 rounded-full bg-white border border-[#13294B] text-[#13294B] text-xs sm:text-sm font-semibold">
+                          <span className="ml-2 px-2 py-0.5 rounded-full bg-white border border-[#13294B] text-[#13294B] text-xs sm:text-sm ">
                             {pkg.duration}
                           </span>
                         </div>
@@ -330,10 +330,10 @@ export default function ExperienceDetailPage() {
                       {/* First row: name + price */}
                       <div className="flex items-center justify-between font-semibold">
                         <span>
-                          {selectedPackage
-                            ? `${selectedPackage.name}${selectedPackage.duration ? ` (${selectedPackage.duration})` : ""}`
-                            : "Select a package"}
+                          {selectedPackage?.name || "Select a package"}
                         </span>
+
+
 
                         <span className="flex items-center gap-1 font-bold text-[#327d81] text-base">
                           {selectedPackage ? formatINR(selectedPackage.pricePerPerson) : ""}
@@ -368,7 +368,6 @@ export default function ExperienceDetailPage() {
                             <div className="flex items-center justify-between">
                               <span className="text-[#327D81] font-semibold">
                                 {pkg.name}
-                                {pkg.duration ? ` (${pkg.duration})` : ""}
                               </span>
                               <span className="text-[#327D81] font-semibold">
                                 {formatINR(pkg.pricePerPerson)}
@@ -395,41 +394,41 @@ export default function ExperienceDetailPage() {
                 </div>
 
                 {/* Date and Travelers */}
-               <div className="flex gap-2 mb-4">
-  {/* Date Picker */}
-  <div className="flex-1 relative">
-    <input
-      type="date"
-      value={selectedDate}
-      onChange={e => setSelectedDate(e.target.value)}
-      className="w-full border rounded px-3 py-2 pl-9 text-sm"
-    />
-    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-  </div>
+                <div className="flex gap-2 mb-4">
+                  {/* Date Picker */}
+                  <div className="flex-1 relative">
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={e => setSelectedDate(e.target.value)}
+                      className="w-full border rounded px-3 py-2 pl-9 text-sm"
+                    />
+                    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  </div>
 
-  {/* Participants */}
-  <div className="flex-1 relative">
-    <input
-      type="number"
-      min={1}
-      max={selectedPackage?.maxParticipants || experience.maxParticipants}
-      value={participants}
-      onChange={e =>
-        setParticipants(
-          Math.max(
-            1,
-            Math.min(
-              selectedPackage?.maxParticipants || experience.maxParticipants,
-              Number(e.target.value)
-            )
-          )
-        )
-      }
-      className="w-full border rounded px-3 py-2 pl-9 text-sm"
-    />
-    <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-  </div>
-</div>
+                  {/* Participants */}
+                  <div className="flex-1 relative">
+                    <input
+                      type="number"
+                      min={1}
+                      max={selectedPackage?.maxParticipants || experience.maxParticipants}
+                      value={participants}
+                      onChange={e =>
+                        setParticipants(
+                          Math.max(
+                            1,
+                            Math.min(
+                              selectedPackage?.maxParticipants || experience.maxParticipants,
+                              Number(e.target.value)
+                            )
+                          )
+                        )
+                      }
+                      className="w-full border rounded px-3 py-2 pl-9 text-sm"
+                    />
+                    <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  </div>
+                </div>
 
 
                 {/* Price Breakdown */}
@@ -554,9 +553,8 @@ export default function ExperienceDetailPage() {
                         {packages.map(pkg => (
                           <div
                             key={pkg.id}
-                            className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${
-                              selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""
-                            }`}
+                            className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""
+                              }`}
                             onClick={() => {
                               setSelectedPackage(pkg);
                               setIsDropdownOpen(false);
