@@ -316,6 +316,7 @@ export default function ExperienceCards({ country = null }) {
       }
     };
     fetchAllExperiences();
+    console.log('Country prop:', country);
   }, [country]);
 
   // Fetch experiences with pagination
@@ -389,7 +390,18 @@ export default function ExperienceCards({ country = null }) {
       }
     } catch { }
   };
-
+ useEffect(() => {
+    if (!country || country === "All") {
+      setExperiences(allExperiences);
+    } else {
+      const filtered = allExperiences.filter(
+        exp =>
+          exp.country?.name?.toLowerCase() === country.toLowerCase() ||
+          exp.country?.code?.toLowerCase() === country.toLowerCase()
+      );
+      setExperiences(filtered);
+    }
+  }, [country, allExperiences]);
   const sortedExperiences = React.useMemo(() => {
     return [...experiences].sort((a, b) => {
       if (a.isFeatured && !b.isFeatured) return -1;
@@ -420,11 +432,11 @@ export default function ExperienceCards({ country = null }) {
       {/* Grid 3x3 */}
       <>
         {/* Cards/skeleton area */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mb-8 justify-center">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-6 mb-8 justify-center">
           {(isInitialLoad && loading) || paginationLoading
             ? Array.from({ length: 9 }).map((_, i) => (
                 <div key={i} className="relative overflow-hidden rounded-2xl shadow-md">
-                  <div className="h-64 sm:h-[25rem] bg-gray-200 animate-pulse" />
+                  <div className="h-50 sm:h-[18rem] bg-gray-200 animate-pulse" />
                 </div>
               ))
             : sortedExperiences.length === 0
@@ -436,7 +448,7 @@ export default function ExperienceCards({ country = null }) {
                   <Link key={exp.id} href={`/experiences/${exp.id}`} passHref legacyBehavior>
                     <a className="relative block overflow-hidden rounded-2xl shadow-md card-hover border border-transparent hover:border-[#0C8CE9]/30">
                       {/* Image */}
-                      <div className="relative h-64 sm:h-[25rem]">
+                      <div className="relative h-64 sm:h-[18rem]">
                         <Image
                           src={exp.image || "/images/experiences/placeholder.jpg"}
                           alt={exp.title}
