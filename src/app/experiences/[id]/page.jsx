@@ -113,7 +113,7 @@ export default function ExperienceDetailPage() {
             {/* Left: Images and Details */}
             <div className="flex-1 lg:max-w-[calc(100%-380px)]">
               {/* Image Gallery */}
-              <div className="relative mb-6">
+              <div className="relative mb-6 pt-[4rem]">
                 {/* Left scroll button */}
                 <button
                   type="button"
