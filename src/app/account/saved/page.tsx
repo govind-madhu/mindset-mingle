@@ -112,7 +112,7 @@ export default function SavedExperiencesPage() {
               </div>
               <div className="mt-4 flex items-center justify-between">
                 <span className="text-lg font-medium text-gray-900">
-                  ${experience.price}
+                ₹{experience.price}
                 </span>
                 <button
                   type="button"

@@ -19,7 +19,10 @@ body {
   color: var(--text);
   min-height: 100vh;
 }
-
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  display: none;
+}
 @layer base {
   body {
     @apply bg-gradient-to-br from-[#f4f6ef] via-white to-[#f4f6ef] min-h-screen;

@@ -78,7 +78,7 @@ function CommissionsPage() {
             <CreditCard className="h-6 w-6 text-gray-400" />
             <div className="ml-5 w-0 flex-1">
               <dt className="text-sm font-medium text-gray-500 truncate">Total Pending</dt>
-              <dd className="text-2xl font-semibold text-gray-900">${totalPendingAmount}</dd>
+              <dd className="text-2xl font-semibold text-gray-900"> ₹{totalPendingAmount}</dd>
             </div>
           </div>
         </div>
@@ -87,7 +87,7 @@ function CommissionsPage() {
             <CreditCard className="h-6 w-6 text-green-400" />
             <div className="ml-5 w-0 flex-1">
               <dt className="text-sm font-medium text-gray-500 truncate">Total Paid</dt>
-              <dd className="text-2xl font-semibold text-gray-900">${totalPaidAmount}</dd>
+              <dd className="text-2xl font-semibold text-gray-900"> ₹{totalPaidAmount}</dd>
             </div>
           </div>
         </div>

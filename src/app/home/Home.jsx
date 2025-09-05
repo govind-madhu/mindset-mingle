@@ -17,7 +17,7 @@ export default function HomePage() {
       {/* Middle Content */}
       <div className="flex-1">
         <EventsCards searchQuery={searchQuery} />
-        <ExperienceCards country={searchQuery} />
+        <ExperienceCards location={searchQuery} />
         <CommunitySection />
       </div>
       <Footer />

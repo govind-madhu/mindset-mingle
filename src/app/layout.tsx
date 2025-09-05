@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { ToastProvider } from "@/components/ToastContainer";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -22,9 +23,11 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} scroll-smooth`}>
       <body className="min-h-screen antialiased bg-white">
-        <main className="relative">
-          {children}
-        </main>
+        <ToastProvider>
+          <main className="relative">
+            {children}
+          </main>
+        </ToastProvider>
       </body>
     </html>
   );

@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Heart, MapPin, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Heart, MapPin, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
 
 // Simple hover effects CSS
 const animations = `
@@ -270,7 +270,44 @@ const IncludesFilter = ({ experiences, activeIncludes, setActiveIncludes }) => {
   );
 };
 
-export default function ExperienceCards({ country = null }) {
+// Sorting Component
+const SortFilter = ({ sortBy, setSortBy, location }) => {
+  // Get the current location name for display
+  const currentLocationName = typeof location === 'string' ? location : location?.name || '';
+  
+  const sortOptions = [
+    { value: 'featured', label: 'Featured First' },
+    { value: 'price-low', label: 'Price: Low to High' },
+    { value: 'price-high', label: 'Price: High to Low' },
+    { value: 'current-location', label: currentLocationName ? `${currentLocationName} First` : 'Current Location First' },
+    { value: 'location-asc', label: 'Location: A to Z' },
+    { value: 'location-desc', label: 'Location: Z to A' },
+    { value: 'title-asc', label: 'Title: A to Z' },
+    { value: 'title-desc', label: 'Title: Z to A' }
+  ];
+
+  return (
+    <div className="flex items-center justify-center mb-6">
+      <div className="flex items-center space-x-2">
+        <ArrowUpDown size={18} className="text-gray-600" />
+        <span className="text-sm font-medium text-gray-700">Sort by:</span>
+        <select
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value)}
+          className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#13294B] focus:border-transparent bg-white"
+        >
+          {sortOptions.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  );
+};
+
+export default function ExperienceCards({ location = null }) {
   const [experiences, setExperiences] = useState([]);
   const [allExperiences, setAllExperiences] = useState([]); // Store all experiences for filtering
   const [loading, setLoading] = useState(true);
@@ -279,6 +316,13 @@ export default function ExperienceCards({ country = null }) {
   const [favorites, setFavorites] = useState({});
   const [activeLocation, setActiveLocation] = useState('All Locations');
   const [activeIncludes, setActiveIncludes] = useState('All');
+  const [sortBy, setSortBy] = useState(() => {
+    // If location prop is provided, default to current-location sorting
+    if (location) {
+      return 'current-location';
+    }
+    return 'featured';
+  });
   const [isInitialLoad, setIsInitialLoad] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -306,18 +350,34 @@ export default function ExperienceCards({ country = null }) {
   useEffect(() => {
     const fetchAllExperiences = async () => {
       try {
-        const countryParam = country ? country : '';
-        const response = await fetch(`/api/experiences/cards?limit=1000&country=${countryParam}`); // Fetch all experiences for the specific country
+        // Handle both string and object location props
+        let locationParam = '';
+        if (typeof location === 'string') {
+          locationParam = location;
+        } else if (location && location.name) {
+          locationParam = location.name;
+        }
+        console.log('=== FETCH ALL EXPERIENCES ===');
+        console.log('Location prop received:', location);
+        console.log('Location prop type:', typeof location);
+        console.log('Location prop length:', location?.length || 'N/A');
+        console.log('Location name extracted:', locationParam);
+        console.log('Location name length:', locationParam?.length || 'N/A');
+        console.log('Fetching all experiences for Location:', locationParam);
+        
+        const allExpUrl = `/api/experiences/cards?limit=1000&location=${encodeURIComponent(locationParam)}`;
+        console.log('Fetch all experiences URL:', allExpUrl);
+        const response = await fetch(allExpUrl); // Fetch all experiences for the specific location
         if (!response.ok) throw new Error('Failed to fetch experiences');
         const data = await response.json();
+        console.log('All experiences fetched:', data.experiences?.length || 0);
         setAllExperiences(data.experiences || data);
       } catch (err) {
         console.error('Error fetching all experiences:', err);
       }
     };
     fetchAllExperiences();
-    console.log('Country prop:', country);
-  }, [country]);
+  }, [location]);
 
   // Fetch experiences with pagination
   useEffect(() => {
@@ -329,14 +389,53 @@ export default function ExperienceCards({ country = null }) {
           setPaginationLoading(true);
         }
         
-        const countryParam = country ? country : '';
-        const locationParam = activeLocation === 'All Locations' ? '' : activeLocation;
-        const includesParam = activeIncludes === 'All' ? '' : activeIncludes;
+        // Use the location prop if provided, otherwise use activeLocation filter
+        let locationParam = '';
+        if (typeof location === 'string') {
+          // If location is a string, use it directly
+          locationParam = location;
+          console.log('Using location prop (string):', locationParam);
+        } else if (location && location.name) {
+          // If location prop is an object with name, use the name
+          locationParam = location.name;
+          console.log('Using location prop (object):', locationParam);
+        } else if (activeLocation !== 'All Locations') {
+          // Otherwise use the active location filter
+          locationParam = activeLocation;
+          console.log('Using active location filter:', locationParam);
+        }
         
-        const response = await fetch(`/api/experiences/cards?page=${currentPage}&limit=${ITEMS_PER_PAGE}&country=${countryParam}&location=${locationParam}&includes=${includesParam}`);
+        const includesParam = activeIncludes === 'All' ? '' : activeIncludes;
+        console.log('=== FRONTEND API CALL ===');
+        console.log('Location prop received:', location);
+        console.log('Location prop type:', typeof location);
+        console.log('Location prop length:', location?.length || 'N/A');
+        console.log('Location parameter being sent to API:', locationParam);
+        console.log('Location parameter length:', locationParam?.length || 'N/A');
+        console.log('Includes parameter:', includesParam);
+        console.log('Page:', currentPage);
+        
+        if (locationParam) {
+          console.log(`✅ FILTERING: Will show only "${locationParam}" experiences`);
+        } else {
+          console.log('✅ NO FILTER: Will show all experiences');
+        }
+        
+        const apiUrl = `/api/experiences/cards?page=${currentPage}&limit=${ITEMS_PER_PAGE}&location=${encodeURIComponent(locationParam)}&includes=${encodeURIComponent(includesParam)}`;
+        console.log('Full API URL:', apiUrl);
+        
+        const response = await fetch(apiUrl);
         if (!response.ok) throw new Error('Failed to fetch experiences');
 
         const data = await response.json();
+        console.log('=== API RESPONSE ===');
+        console.log('Total experiences in response:', data.total);
+        console.log('Experiences returned for this page:', data.experiences?.length || 0);
+        console.log('Sample experience locations:', data.experiences?.slice(0, 2).map(exp => ({
+          title: exp.title,
+          location: exp.location?.name,
+          country: exp.country?.name
+        })));
         setExperiences(data.experiences || data);
         setTotalExperiences(data.total || (data.experiences || data).length);
         setTotalPages(Math.ceil((data.total || (data.experiences || data).length) / ITEMS_PER_PAGE));
@@ -350,12 +449,15 @@ export default function ExperienceCards({ country = null }) {
     };
 
     fetchExperiences();
-  }, [country, activeLocation, activeIncludes, currentPage]);
+  }, [location, activeLocation, activeIncludes, currentPage]);
 
   // Reset page on filter change
   useEffect(() => {
     setCurrentPage(1);
-  }, [country, activeLocation, activeIncludes]);
+  }, [location, activeLocation, activeIncludes, sortBy]);
+
+  // Instant sorting - no loading state needed
+  // Removed sorting state management for immediate response
 
   const toggleFavorite = async (id) => {
     const auth = localStorage.getItem('auth');
@@ -390,25 +492,105 @@ export default function ExperienceCards({ country = null }) {
       }
     } catch { }
   };
- useEffect(() => {
-    if (!country || country === "All") {
-      setExperiences(allExperiences);
-    } else {
-      const filtered = allExperiences.filter(
-        exp =>
-          exp.country?.name?.toLowerCase() === country.toLowerCase() ||
-          exp.country?.code?.toLowerCase() === country.toLowerCase()
-      );
-      setExperiences(filtered);
-    }
-  }, [country, allExperiences]);
+// Removed redundant client-side filtering since we now handle it server-side
+
+
+
   const sortedExperiences = React.useMemo(() => {
-    return [...experiences].sort((a, b) => {
-      if (a.isFeatured && !b.isFeatured) return -1;
-      if (!a.isFeatured && b.isFeatured) return 1;
-      return a.price - b.price;
+    const sorted = [...experiences].sort((a, b) => {
+      switch (sortBy) {
+        case 'featured':
+          if (a.isFeatured && !b.isFeatured) return -1;
+          if (!a.isFeatured && b.isFeatured) return 1;
+          return a.price - b.price;
+        
+        case 'price-low':
+          return a.price - b.price;
+        
+        case 'price-high':
+          return b.price - a.price;
+        
+        case 'current-location':
+          // Get the target location from props
+          const currentTargetLocation = typeof location === 'string' ? location : location?.name || '';
+          
+          if (currentTargetLocation) {
+            const aMatchesCurrent = (a.location?.name || '').toLowerCase() === currentTargetLocation.toLowerCase();
+            const bMatchesCurrent = (b.location?.name || '').toLowerCase() === currentTargetLocation.toLowerCase();
+            
+            // Prioritize current location experiences first
+            if (aMatchesCurrent && !bMatchesCurrent) return -1;
+            if (!aMatchesCurrent && bMatchesCurrent) return 1;
+            
+            // Within current location, sort by featured status, then price
+            if (aMatchesCurrent && bMatchesCurrent) {
+              if (a.isFeatured && !b.isFeatured) return -1;
+              if (!a.isFeatured && b.isFeatured) return 1;
+              return a.price - b.price;
+            }
+            
+            // For non-current location experiences, sort by featured status, then price
+            if (a.isFeatured && !b.isFeatured) return -1;
+            if (!a.isFeatured && b.isFeatured) return 1;
+            return a.price - b.price;
+          }
+          
+          // Fallback to featured first if no location prop
+          if (a.isFeatured && !b.isFeatured) return -1;
+          if (!a.isFeatured && b.isFeatured) return 1;
+          return a.price - b.price;
+        
+        case 'location-asc':
+          // Get the target location from props
+          const targetLocation = typeof location === 'string' ? location : location?.name || '';
+          
+          const locationA = a.location?.name || '';
+          const locationB = b.location?.name || '';
+          
+          // If we have a target location, prioritize experiences from that location
+          if (targetLocation) {
+            const aMatches = locationA.toLowerCase() === targetLocation.toLowerCase();
+            const bMatches = locationB.toLowerCase() === targetLocation.toLowerCase();
+            
+            if (aMatches && !bMatches) return -1;
+            if (!aMatches && bMatches) return 1;
+          }
+          
+          // Then sort alphabetically
+          return locationA.localeCompare(locationB);
+        
+        case 'location-desc':
+          // Get the target location from props
+          const targetLocation2 = typeof location === 'string' ? location : location?.name || '';
+          
+          const locationA2 = a.location?.name || '';
+          const locationB2 = b.location?.name || '';
+          
+          // If we have a target location, prioritize experiences from that location
+          if (targetLocation2) {
+            const aMatches2 = locationA2.toLowerCase() === targetLocation2.toLowerCase();
+            const bMatches2 = locationB2.toLowerCase() === targetLocation2.toLowerCase();
+            
+            if (aMatches2 && !bMatches2) return -1;
+            if (!aMatches2 && bMatches2) return 1;
+          }
+          
+          // Then sort alphabetically in reverse
+          return locationB2.localeCompare(locationA2);
+        
+        case 'title-asc':
+          return a.title.localeCompare(b.title);
+        
+        case 'title-desc':
+          return b.title.localeCompare(a.title);
+        
+        default:
+          return 0;
+      }
     });
-  }, [experiences]);
+    
+    return sorted;
+  }, [experiences, sortBy]);
 
   const goToPage = (page) => {
     setCurrentPage(page);
@@ -429,6 +611,13 @@ export default function ExperienceCards({ country = null }) {
         setActiveIncludes={setActiveIncludes}
       />
 
+      {/* Sort Filter */}
+      {/* <SortFilter 
+        sortBy={sortBy}
+        setSortBy={setSortBy}
+        location={location}
+      /> */}
+
       {/* Grid 3x3 */}
       <>
         {/* Cards/skeleton area */}
@@ -439,7 +628,7 @@ export default function ExperienceCards({ country = null }) {
                   <div className="h-50 sm:h-[18rem] bg-gray-200 animate-pulse" />
                 </div>
               ))
-            : sortedExperiences.length === 0
+            : !loading && !paginationLoading && sortedExperiences.length === 0
               ? (
                 <div className="col-span-full text-center py-12 text-gray-500">No experiences found.</div>
               )
@@ -518,7 +707,7 @@ export default function ExperienceCards({ country = null }) {
         )}
 
         {/* Simple Pagination (1, 2, 3) */}
-        {totalPages > 1 && !loading && (
+        {totalPages > 1 && !loading && !paginationLoading && (
           <div className="flex justify-center space-x-2">
             {Array.from({ length: totalPages }, (_, i) => (
               <button

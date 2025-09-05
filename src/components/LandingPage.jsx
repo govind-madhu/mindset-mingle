@@ -179,12 +179,11 @@ useEffect(() => {
   }, [imagePositions, cardTransforms, isMobile]);
 
 const handleSubmit = (e) => {
-  if (e) e.preventDefault();
+  if (e && e.preventDefault) e.preventDefault();  // only call if it's an event
   if (onSearch) {
-    onSearch(query.trim()); // send empty string if cleared
+    onSearch(query.trim());
   }
 };
-
 
   return (
     <div className="bg-gray-900 relative overflow-hidden pt-6 md:pt-10">
@@ -334,7 +333,7 @@ const handleSubmit = (e) => {
         {/* (Optional) keep button for UX but no need to click */}
         <button
           type="button"
-          onClick={() => handleSubmit(query)}
+          onClick={handleSubmit}
           className="flex items-center gap-2 bg-[#13294B] text-white font-medium px-4 md:px-5 py-2 rounded-full hover:bg-[#0f2140] transition"
         >
           <img 

@@ -15,6 +15,7 @@ import {
   X,
   ExternalLink,
   LogOut,
+  CalendarDays,
 } from 'lucide-react';
 
 // Define navigation items with role-based access
@@ -23,6 +24,7 @@ const navigationItems = [
   { name: 'Countries', href: '/admin/countries', icon: Globe, roles: ['ADMIN', 'COUNTRY_HEAD'] },
   { name: 'Sub-locations', href: '/admin/sublocations', icon: MapPin, roles: ['ADMIN', 'COUNTRY_HEAD'] },
   { name: 'Experiences', href: '/admin/experiences', icon: Calendar, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
+  { name: 'Events', href: '/admin/events', icon: CalendarDays, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
   { name: 'Packages', href: '/admin/packages', icon: Calendar, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
   { name: 'Bookings', href: '/admin/bookings', icon: Calendar, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
   { name: 'Commissions', href: '/admin/commissions', icon: CreditCard, roles: ['ADMIN', 'COUNTRY_HEAD'] },

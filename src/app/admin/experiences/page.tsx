@@ -790,7 +790,7 @@ function ExperiencesPage() {
                       {formatExperienceDate(experience.experienceDate)}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      ${experience.price}
+                    ₹{experience.price}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
