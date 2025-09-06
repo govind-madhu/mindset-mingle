@@ -328,7 +328,7 @@ export default function ExperienceCards({ location = null }) {
   const [totalPages, setTotalPages] = useState(1);
   const [totalExperiences, setTotalExperiences] = useState(0);
 
-  const ITEMS_PER_PAGE = 9;
+  const ITEMS_PER_PAGE = 8;
 
   // Fetch user's saved experiences
   useEffect(() => {
@@ -623,7 +623,7 @@ export default function ExperienceCards({ location = null }) {
         {/* Cards/skeleton area */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-6 mb-8 justify-center">
           {(isInitialLoad && loading) || paginationLoading
-            ? Array.from({ length: 9 }).map((_, i) => (
+            ? Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="relative overflow-hidden rounded-2xl shadow-md">
                   <div className="h-50 sm:h-[18rem] bg-gray-200 animate-pulse" />
                 </div>
@@ -701,11 +701,6 @@ export default function ExperienceCards({ location = null }) {
               )}
         </div>
 
-        {/* Error notice below grid but keep heading/tabs visible */}
-        {!loading && !paginationLoading && error && (
-          <div className="text-center text-red-600 mb-4">{error}</div>
-        )}
-
         {/* Simple Pagination (1, 2, 3) */}
         {totalPages > 1 && !loading && !paginationLoading && (
           <div className="flex justify-center space-x-2">
@@ -730,16 +725,6 @@ export default function ExperienceCards({ location = null }) {
         {!loading && !paginationLoading && totalExperiences > 0 && (
           <div className="text-center mt-4 text-sm text-gray-600">
             Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, totalExperiences)} of {totalExperiences} experiences
-          </div>
-        )}
-
-        {/* Loading indicator during pagination */}
-        {paginationLoading && (
-          <div className="text-center mt-4 text-sm text-gray-600">
-            <div className="inline-flex items-center">
-              <div className="w-4 h-4 border-2 border-gray-300 border-t-[#13294B] rounded-full animate-spin mr-2"></div>
-              Loading experiences...
-            </div>
           </div>
         )}
       </>
