@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSign, X, CheckCircle, XCircle } from 'lucide-react';
 import withAuth, { withAdminAuth } from '@/components/withAuth';
+import Pagination from '@/components/Pagination';
 
 interface Experience {
   id: string;
@@ -39,6 +40,9 @@ function PackagesPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [packageToDelete, setPackageToDelete] = useState<Package | null>(null);
+  const [submitLoading, setSubmitLoading] = useState(false);
   const [formData, setFormData] = useState({
     experienceId: '',
     name: '',
@@ -55,32 +59,58 @@ function PackagesPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPackages, setTotalPackages] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const itemsPerPage = 10;
+
   const showMessage = (type: 'success' | 'error', text: string) => {
     setMessage({ type, text });
     setTimeout(() => setMessage(null), 5000);
   };
 
-  const fetchPackages = async () => {
-    setRefreshing(true);
+  const fetchPackages = async (page = currentPage, showLoading = true) => {
+    if (showLoading) {
+      setRefreshing(true);
+    }
     try {
-      const res = await fetch('/api/admin/packages');
+      const params = new URLSearchParams();
+      params.append('page', page.toString());
+      params.append('limit', itemsPerPage.toString());
+
+      const res = await fetch(`/api/admin/packages?${params.toString()}`);
       const data = await res.json();
-      
-      // Handle both array and error responses
-      if (Array.isArray(data)) {
+
+      if (data.packages && Array.isArray(data.packages)) {
+        setPackages(data.packages);
+        setTotalPackages(data.pagination.total);
+        setTotalPages(data.pagination.totalPages);
+      } else if (Array.isArray(data)) {
+        // Fallback for non-paginated response
         setPackages(data);
+        setTotalPackages(data.length);
+        setTotalPages(Math.ceil(data.length / itemsPerPage));
       } else if (data.error) {
         console.error('API Error:', data.error);
         setPackages([]);
+        setTotalPackages(0);
+        setTotalPages(0);
       } else {
         console.error('Unexpected API response:', data);
         setPackages([]);
+        setTotalPackages(0);
+        setTotalPages(0);
       }
     } catch (error) {
       console.error('Failed to fetch packages:', error);
       setPackages([]);
+      setTotalPackages(0);
+      setTotalPages(0);
     } finally {
-      setRefreshing(false);
+      if (showLoading) {
+        setRefreshing(false);
+      }
       setLoading(false);
     }
   };
@@ -89,7 +119,7 @@ function PackagesPage() {
     try {
       const res = await fetch('/api/admin/experiences/list');
       const data = await res.json();
-      
+
       // Handle both array and error responses
       if (Array.isArray(data)) {
         setExperiences(data);
@@ -107,9 +137,13 @@ function PackagesPage() {
   };
 
   useEffect(() => {
-    fetchPackages();
+    fetchPackages(1);
     fetchExperiences();
   }, []);
+
+  useEffect(() => {
+    fetchPackages(currentPage, false);
+  }, [currentPage]);
 
   const filteredPackages = Array.isArray(packages) ? packages.filter(pkg =>
     pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -150,28 +184,53 @@ function PackagesPage() {
     setIsEditModalOpen(true);
   };
 
-  const handleDelete = async (packageId: string) => {
-    if (confirm('Are you sure you want to delete this package?')) {
-      try {
-        const res = await fetch(`/api/admin/packages/${packageId}`, {
-          method: 'DELETE',
-        });
-        if (!res.ok) {
-          const errorData = await res.json();
-          showMessage('error', errorData.error || 'Failed to delete package');
-        } else {
-          fetchPackages();
-          showMessage('success', 'Package deleted successfully');
-        }
-      } catch (err) {
-        showMessage('error', 'Failed to delete package');
+  const handleDeleteClick = (pkg: Package) => {
+    setPackageToDelete(pkg);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!packageToDelete) return;
+    
+    setSubmitLoading(true);
+    
+    // Optimistic update - remove from UI immediately
+    const originalPackages = [...packages];
+    setPackages(prev => prev.filter(pkg => pkg.id !== packageToDelete.id));
+    setTotalPackages(prev => prev - 1);
+    setIsDeleteModalOpen(false);
+    setPackageToDelete(null);
+    showMessage('success', 'Package deleted successfully');
+    
+    try {
+      const res = await fetch(`/api/admin/packages/${packageToDelete.id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        // Revert optimistic update on error
+        setPackages(originalPackages);
+        setTotalPackages(prev => prev + 1);
+        const errorData = await res.json();
+        showMessage('error', errorData.error || 'Failed to delete package');
       }
+    } catch (err) {
+      // Revert optimistic update on error
+      setPackages(originalPackages);
+      setTotalPackages(prev => prev + 1);
+      showMessage('error', 'Failed to delete package');
+    } finally {
+      setSubmitLoading(false);
     }
+  };
+
+  const handleDeleteCancel = () => {
+    setIsDeleteModalOpen(false);
+    setPackageToDelete(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // Frontend validation
     if (!formData.experienceId) {
       alert('Please select an experience');
@@ -202,7 +261,7 @@ function PackagesPage() {
       alert('Please enter a description (at least 3 characters)');
       return;
     }
-    
+
     // Filter out empty inclusions, notIncluded, schedule, and highlights
     const filteredInclusions = formData.inclusions.filter(item => item.trim() !== '');
     const filteredNotIncluded = formData.notIncluded.filter(item => item.trim() !== '');
@@ -240,6 +299,23 @@ function PackagesPage() {
     };
 
     if (isEditModalOpen && selectedPackage) {
+      // Optimistic update - update UI immediately
+      const updatedPackage = {
+        ...selectedPackage,
+        ...submitData,
+        experience: selectedPackage.experience // Keep existing experience data
+      };
+      
+      const originalPackages = [...packages];
+      setPackages(prev => prev.map(pkg => 
+        pkg.id === selectedPackage.id ? updatedPackage : pkg
+      ));
+      
+      // Close modal immediately
+      setIsEditModalOpen(false);
+      setSelectedPackage(null);
+      showMessage('success', 'Package updated successfully');
+      
       try {
         const res = await fetch(`/api/admin/packages/${selectedPackage.id}`, {
           method: 'PUT',
@@ -247,64 +323,99 @@ function PackagesPage() {
           body: JSON.stringify(submitData),
         });
         if (!res.ok) {
+          // Revert optimistic update on error
+          setPackages(originalPackages);
           const errorData = await res.json();
           if (errorData.details) {
-            // Show specific validation errors
             const errorMessages = errorData.details.map((err: any) => err.message).join('\n');
             alert(`Validation errors:\n${errorMessages}`);
           } else {
             showMessage('error', errorData.error || 'Failed to update package');
           }
-        } else {
-          fetchPackages();
-          setIsEditModalOpen(false);
-          setSelectedPackage(null);
-          showMessage('success', 'Package updated successfully');
         }
       } catch (err) {
+        // Revert optimistic update on error
+        setPackages(originalPackages);
         showMessage('error', 'Failed to update package');
       }
     } else {
+      // Find the selected experience for optimistic update
+      const selectedExperience = experiences.find(exp => exp.id === submitData.experienceId);
+      
+      // Create temporary package for optimistic update
+      const tempPackage = {
+        id: `temp-${Date.now()}`, // Temporary ID
+        ...submitData,
+        createdAt: new Date().toISOString(),
+        experience: selectedExperience ? {
+          id: selectedExperience.id,
+          title: selectedExperience.title,
+          country: selectedExperience.country,
+          location: selectedExperience.location
+        } : {
+          id: submitData.experienceId,
+          title: 'Loading...',
+          country: { name: 'Loading...' },
+          location: { name: 'Loading...' }
+        }
+      };
+      
+      // Optimistic update - add to UI immediately
+      setPackages(prev => [tempPackage, ...prev]);
+      setTotalPackages(prev => prev + 1);
+      
+      // Close modal and reset form immediately
+      setIsAddModalOpen(false);
+      setFormData({
+        experienceId: '',
+        name: '',
+        duration: '',
+        pricePerPerson: '',
+        maxParticipants: '',
+        description: '',
+        inclusions: [''],
+        notIncluded: [''],
+        schedule: [''],
+        highlights: [''],
+      });
+      showMessage('success', 'Package created successfully');
+      
       try {
         const res = await fetch('/api/admin/packages', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(submitData),
         });
+        
         if (!res.ok) {
+          // Revert optimistic update on error
+          setPackages(prev => prev.filter(pkg => pkg.id !== tempPackage.id));
+          setTotalPackages(prev => prev - 1);
           const errorData = await res.json();
           if (errorData.details) {
-            // Show specific validation errors
             const errorMessages = errorData.details.map((err: any) => err.message).join('\n');
             alert(`Validation errors:\n${errorMessages}`);
           } else {
             showMessage('error', errorData.error || 'Failed to create package');
           }
         } else {
-          fetchPackages();
-          setIsAddModalOpen(false);
-          setFormData({
-            experienceId: '',
-            name: '',
-            duration: '',
-            pricePerPerson: '',
-            maxParticipants: '',
-            description: '',
-            inclusions: [''],
-            notIncluded: [''],
-            schedule: [''],
-            highlights: [''],
-          });
-          showMessage('success', 'Package created successfully');
+          // Replace temporary package with real one from server
+          const newPackage = await res.json();
+          setPackages(prev => prev.map(pkg => 
+            pkg.id === tempPackage.id ? newPackage : pkg
+          ));
         }
       } catch (err) {
+        // Revert optimistic update on error
+        setPackages(prev => prev.filter(pkg => pkg.id !== tempPackage.id));
+        setTotalPackages(prev => prev - 1);
         showMessage('error', 'Failed to create package');
       }
     }
   };
 
   const handleRefresh = () => {
-    fetchPackages();
+    fetchPackages(currentPage);
   };
 
   const addInclusion = () => {
@@ -547,7 +658,7 @@ function PackagesPage() {
                         <Edit className="h-5 w-5" />
                       </button>
                       <button
-                        onClick={() => handleDelete(pkg.id)}
+                        onClick={() => handleDeleteClick(pkg)}
                         className="text-red-600 hover:text-red-900"
                       >
                         <Trash2 className="h-5 w-5" />
@@ -560,6 +671,58 @@ function PackagesPage() {
           </div>
         )}
       </div>
+
+      {/* Pagination */}
+      {totalPackages > itemsPerPage && (
+        <div className="mt-6">
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalPackages}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+            <div className="p-6">
+              <div className="flex items-center mb-4">
+                <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+                  <Trash2 className="h-6 w-6 text-red-600" />
+                </div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  Delete Package
+                </h3>
+                <p className="text-sm text-gray-500 mb-4">
+                  Are you sure you want to delete "{packageToDelete?.name}"? This action cannot be undone.
+                </p>
+              </div>
+              <div className="flex space-x-3">
+                <button
+                  onClick={handleDeleteCancel}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteConfirm}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {submitLoading ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add/Edit Modal */}
       {(isAddModalOpen || isEditModalOpen) && (

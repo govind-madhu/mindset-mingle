@@ -1,8 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Search, X } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, X, Calendar } from 'lucide-react';
 import withAuth, { withAdminAuth } from '@/components/withAuth';
+import { useToast } from '@/components/ToastContainer';
+import Pagination from '@/components/Pagination';
 
 interface Experience {
   id: string;
@@ -64,11 +66,18 @@ function ExperiencesPage() {
   const [locations, setLocations] = useState<Location[]>([]);
   const [hosts, setHosts] = useState<Host[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalExperiences, setTotalExperiences] = useState(0);
+  const itemsPerPage = 10;
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedExperience, setSelectedExperience] = useState<Experience | null>(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [experienceToDelete, setExperienceToDelete] = useState<Experience | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const { showSuccess, showError } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   
   const [formData, setFormData] = useState({
@@ -128,7 +137,7 @@ function ExperiencesPage() {
       fetchCountries();
       fetchHosts();
     }
-  }, [currentUser]);
+  }, [currentUser, currentPage]);
 
   useEffect(() => {
     if (formData.countryId) {
@@ -142,6 +151,9 @@ function ExperiencesPage() {
     }
     try {
       const params = new URLSearchParams();
+      params.append('page', currentPage.toString());
+      params.append('limit', itemsPerPage.toString());
+      
       if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER' || currentUser?.role === 'HOST') {
         params.append('userId', currentUser.id);
         params.append('userRole', currentUser.role);
@@ -150,14 +162,20 @@ function ExperiencesPage() {
       const res = await fetch(`/api/experiences?${params.toString()}`);
       const data = await res.json();
       
-      if (Array.isArray(data)) {
+      if (data.experiences && Array.isArray(data.experiences)) {
+        setExperiences(data.experiences);
+        setTotalExperiences(data.total || data.experiences.length);
+      } else if (Array.isArray(data)) {
         setExperiences(data);
+        setTotalExperiences(data.length);
       } else if (data.error) {
         console.error('API Error:', data.error);
         setExperiences([]);
+        setTotalExperiences(0);
       } else {
         console.error('Unexpected API response:', data);
         setExperiences([]);
+        setTotalExperiences(0);
       }
       if (showLoading) {
         setLoading(false);
@@ -165,6 +183,7 @@ function ExperiencesPage() {
     } catch (error) {
       console.error('Error fetching experiences:', error);
       setExperiences([]);
+      setTotalExperiences(0);
       if (showLoading) {
         setLoading(false);
       }
@@ -310,36 +329,50 @@ function ExperiencesPage() {
     setIsEditModalOpen(true);
   };
 
-  const handleDelete = async (experienceId: string) => {
-    if (confirm('Are you sure you want to delete this experience?')) {
-      try {
-        const res = await fetch(`/api/experiences/${experienceId}`, {
-          method: 'DELETE',
-        });
-        
-        let result: { error?: string; message?: string } = {};
-        try {
-          result = await res.json();
-        } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchExperiences(false);
-          setMessage({ type: 'success', text: 'Experience deleted successfully!' });
-          setTimeout(() => setMessage(null), 3000);
-          console.log('Experience deleted:', result);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to delete experience' });
-          setTimeout(() => setMessage(null), 5000);
-        }
-      } catch (error) {
-        console.error('Error deleting experience:', error);
-        setMessage({ type: 'error', text: 'Failed to delete experience' });
-        setTimeout(() => setMessage(null), 5000);
+  const handleDeleteClick = (experience: Experience) => {
+    setExperienceToDelete(experience);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!experienceToDelete) return;
+    
+    setSubmitLoading(true);
+    
+    // Optimistic update - remove from UI immediately
+    const originalExperiences = [...experiences];
+    setExperiences(prev => prev.filter(exp => exp.id !== experienceToDelete.id));
+    setTotalExperiences(prev => prev - 1);
+    setIsDeleteModalOpen(false);
+    setExperienceToDelete(null);
+    showSuccess('Experience deleted successfully');
+    
+    try {
+      const res = await fetch(`/api/experiences/${experienceToDelete.id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        // Revert optimistic update on error
+        setExperiences(originalExperiences);
+        setTotalExperiences(prev => prev + 1);
+        const errorData = await res.json();
+        showError(errorData.error || 'Failed to delete experience');
       }
+    } catch (err) {
+      // Revert optimistic update on error
+      setExperiences(originalExperiences);
+      setTotalExperiences(prev => prev + 1);
+      showError('Failed to delete experience');
+    } finally {
+      setSubmitLoading(false);
     }
   };
+
+  const handleDeleteCancel = () => {
+    setIsDeleteModalOpen(false);
+    setExperienceToDelete(null);
+  };
+
 
   const addRequirement = () => {
     if (newRequirement.trim()) {
@@ -445,6 +478,28 @@ function ExperiencesPage() {
     setSubmitLoading(true);
     
     if (isEditModalOpen && selectedExperience) {
+      // Optimistic update for edit
+      const updatedExperience = {
+        ...selectedExperience,
+        title: formData.title,
+        description: formData.description,
+        shortDescription: formData.shortDescription,
+        price: parseFloat(formData.price),
+        category: formData.category,
+        language: formData.language,
+        duration: formData.duration,
+        maxParticipants: parseInt(formData.maxParticipants),
+        requirements: formData.requirements,
+        includes: formData.includes,
+        notIncluded: formData.notIncluded,
+        experienceDate: formData.experienceDate || null
+      };
+      
+      const originalExperiences = [...experiences];
+      setExperiences(prev => prev.map(exp => exp.id === selectedExperience.id ? updatedExperience : exp));
+      setIsEditModalOpen(false);
+      showSuccess('Experience updated successfully');
+      
       if (thumbnailFile || imageFiles.length > 0) {
         const form = new FormData();
         form.append('id', selectedExperience.id);
@@ -472,77 +527,98 @@ function ExperiencesPage() {
           form.append('images', file);
         });
         
-        const res = await fetch('/api/experiences/upload', {
-          method: 'PUT',
-          body: form,
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch('/api/experiences/upload', {
+            method: 'PUT',
+            body: form,
+          });
+          
+          if (!res.ok) {
+            // Revert optimistic update on error
+            setExperiences(originalExperiences);
+            const errorData = await res.json();
+            showError(errorData.error || 'Failed to update experience');
+          } else {
+            // Refresh data to get updated images
+            fetchExperiences(false);
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchExperiences(false);
-          setMessage({ type: 'success', text: 'Experience updated successfully!' });
-          setTimeout(() => {
-            setIsEditModalOpen(false);
-            setImageFiles([]);
-            setImagePreviews([]);
-            setThumbnailFile(null);
-            setThumbnailPreview('');
-            setMessage(null);
-          }, 3000);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to update experience' });
-          setTimeout(() => setMessage(null), 5000);
+          // Revert optimistic update on error
+          setExperiences(originalExperiences);
+          showError('Failed to update experience');
         }
       } else {
-        const res = await fetch(`/api/experiences/${selectedExperience.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: formData.title,
-            description: formData.description,
-            shortDescription: formData.shortDescription,
-            price: formData.price,
-            category: formData.category,
-            language: formData.language,
-            duration: formData.duration,
-            maxParticipants: parseInt(formData.maxParticipants),
-            requirements: formData.requirements,
-            includes: formData.includes,
-            notIncluded: formData.notIncluded,
-            hostId: formData.hostId,
-            countryId: formData.countryId,
-            locationId: formData.locationId,
-            imageUrl: formData.imageUrl || null,
-            experienceDate: formData.experienceDate || null
-          }),
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch(`/api/experiences/${selectedExperience.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: formData.title,
+              description: formData.description,
+              shortDescription: formData.shortDescription,
+              price: formData.price,
+              category: formData.category,
+              language: formData.language,
+              duration: formData.duration,
+              maxParticipants: parseInt(formData.maxParticipants),
+              requirements: formData.requirements,
+              includes: formData.includes,
+              notIncluded: formData.notIncluded,
+              hostId: formData.hostId,
+              countryId: formData.countryId,
+              locationId: formData.locationId,
+              imageUrl: formData.imageUrl || null,
+              experienceDate: formData.experienceDate || null
+            }),
+          });
+          
+          if (!res.ok) {
+            // Revert optimistic update on error
+            setExperiences(originalExperiences);
+            const errorData = await res.json();
+            showError(errorData.error || 'Failed to update experience');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchExperiences(false);
-          setMessage({ type: 'success', text: 'Experience updated successfully!' });
-          setTimeout(() => {
-            setIsEditModalOpen(false);
-            setMessage(null);
-          }, 3000);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to update experience' });
-          setTimeout(() => setMessage(null), 5000);
+          // Revert optimistic update on error
+          setExperiences(originalExperiences);
+          showError('Failed to update experience');
         }
       }
     } else {
+      // Optimistic update for create
+      const tempId = `temp-${Date.now()}`;
+      const newExperience = {
+        id: tempId,
+        title: formData.title,
+        description: formData.description,
+        shortDescription: formData.shortDescription,
+        price: parseFloat(formData.price),
+        category: formData.category,
+        language: formData.language,
+        duration: formData.duration,
+        maxParticipants: parseInt(formData.maxParticipants),
+        requirements: formData.requirements,
+        includes: formData.includes,
+        notIncluded: formData.notIncluded,
+        experienceDate: formData.experienceDate || null,
+        status: 'active',
+        isFeatured: false,
+        host: { id: formData.hostId, name: 'Loading...' },
+        country: { id: formData.countryId, name: 'Loading...' },
+        location: { id: formData.locationId, name: 'Loading...' },
+        image: formData.imageUrl || '',
+        images: [],
+        rating: 0,
+        reviewCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      } as Experience;
+      
+      setExperiences(prev => [newExperience, ...prev]);
+      setTotalExperiences(prev => prev + 1);
+      setIsAddModalOpen(false);
+      showSuccess('Experience created successfully');
+      
       if (thumbnailFile || imageFiles.length > 0) {
         const form = new FormData();
         form.append('title', formData.title);
@@ -574,76 +650,72 @@ function ExperiencesPage() {
           form.append('userRole', currentUser.role);
         }
         
-        const res = await fetch('/api/experiences/upload', {
-          method: 'POST',
-          body: form,
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch('/api/experiences/upload', {
+            method: 'POST',
+            body: form,
+          });
+          
+          if (res.ok) {
+            const result = await res.json();
+            // Replace temp experience with real data
+            setExperiences(prev => prev.map(exp => exp.id === tempId ? { ...result.experience } : exp));
+          } else {
+            // Remove temp experience on error
+            setExperiences(prev => prev.filter(exp => exp.id !== tempId));
+            setTotalExperiences(prev => prev - 1);
+            const errorData = await res.json();
+            showError(errorData.error || 'Failed to create experience');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchExperiences(false);
-          setMessage({ type: 'success', text: 'Experience created successfully!' });
-          setTimeout(() => {
-            setIsAddModalOpen(false);
-            setImageFiles([]);
-            setImagePreviews([]);
-            setThumbnailFile(null);
-            setThumbnailPreview('');
-            setMessage(null);
-          }, 3000);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to create experience' });
-          setTimeout(() => setMessage(null), 5000);
+          // Remove temp experience on error
+          setExperiences(prev => prev.filter(exp => exp.id !== tempId));
+          setTotalExperiences(prev => prev - 1);
+          showError('Failed to create experience');
         }
       } else {
-        const res = await fetch('/api/experiences', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            title: formData.title,
-            description: formData.description,
-            shortDescription: formData.shortDescription,
-            price: formData.price,
-            category: formData.category,
-            language: formData.language,
-            duration: formData.duration,
-            maxParticipants: parseInt(formData.maxParticipants),
-            requirements: formData.requirements,
-            includes: formData.includes,
-            notIncluded: formData.notIncluded,
-            hostId: formData.hostId,
-            countryId: formData.countryId,
-            locationId: formData.locationId,
-            imageUrl: formData.imageUrl || null,
-            experienceDate: formData.experienceDate || null,
-            userId: currentUser?.id,
-            userRole: currentUser?.role,
-          }),
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch('/api/experiences', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: formData.title,
+              description: formData.description,
+              shortDescription: formData.shortDescription,
+              price: formData.price,
+              category: formData.category,
+              language: formData.language,
+              duration: formData.duration,
+              maxParticipants: parseInt(formData.maxParticipants),
+              requirements: formData.requirements,
+              includes: formData.includes,
+              notIncluded: formData.notIncluded,
+              hostId: formData.hostId,
+              countryId: formData.countryId,
+              locationId: formData.locationId,
+              imageUrl: formData.imageUrl || null,
+              experienceDate: formData.experienceDate || null,
+              userId: currentUser?.id,
+              userRole: currentUser?.role,
+            }),
+          });
+          
+          if (res.ok) {
+            const result = await res.json();
+            // Replace temp experience with real data
+            setExperiences(prev => prev.map(exp => exp.id === tempId ? { ...result.experience } : exp));
+          } else {
+            // Remove temp experience on error
+            setExperiences(prev => prev.filter(exp => exp.id !== tempId));
+            setTotalExperiences(prev => prev - 1);
+            const errorData = await res.json();
+            showError(errorData.error || 'Failed to create experience');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchExperiences(false);
-          setMessage({ type: 'success', text: 'Experience created successfully!' });
-          setTimeout(() => {
-            setIsAddModalOpen(false);
-            setMessage(null);
-          }, 3000);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to create experience' });
-          setTimeout(() => setMessage(null), 5000);
+          // Remove temp experience on error
+          setExperiences(prev => prev.filter(exp => exp.id !== tempId));
+          setTotalExperiences(prev => prev - 1);
+          showError('Failed to create experience');
         }
       }
     }
@@ -706,23 +778,6 @@ function ExperiencesPage() {
         />
       </div>
 
-      {message && (
-        <div className={`mb-6 p-4 rounded-md border ${
-          message.type === 'success' 
-            ? 'bg-green-50 text-green-800 border-green-200' 
-            : 'bg-red-50 text-red-800 border-red-200'
-        }`}>
-          <div className="flex items-center justify-between">
-            <span>{message.text}</span>
-            <button
-              onClick={() => setMessage(null)}
-              className="ml-4 text-gray-400 hover:text-gray-600"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      )}
 
       <div className="bg-white shadow overflow-hidden sm:rounded-md">
         {loading ? (
@@ -808,7 +863,7 @@ function ExperiencesPage() {
                         <Edit className="h-5 w-5" />
                       </button>
                       <button
-                        onClick={() => handleDelete(experience.id)}
+                        onClick={() => handleDeleteClick(experience)}
                         className="text-red-600 hover:text-red-900"
                       >
                         <Trash2 className="h-5 w-5" />
@@ -821,6 +876,58 @@ function ExperiencesPage() {
           </div>
         )}
       </div>
+
+      {/* Pagination */}
+      {!loading && totalExperiences > 0 && (
+        <div className="mt-6">
+        <Pagination
+          currentPage={currentPage}
+          totalPages={Math.ceil(totalExperiences / itemsPerPage)}
+          totalItems={totalExperiences}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+        />
+      </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+            <div className="p-6">
+              <div className="flex items-center mb-4">
+                <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+                  <Trash2 className="h-6 w-6 text-red-600" />
+                </div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  Delete Experience
+                </h3>
+                <p className="text-sm text-gray-500 mb-4">
+                  Are you sure you want to delete "{experienceToDelete?.title}"? This action cannot be undone.
+                </p>
+              </div>
+              <div className="flex space-x-3">
+                <button
+                  onClick={handleDeleteCancel}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteConfirm}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {submitLoading ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {(isAddModalOpen || isEditModalOpen) && (
         <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50">
@@ -927,14 +1034,23 @@ function ExperiencesPage() {
                   
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Experience Date *</label>
-                    <input
-                      type="datetime-local"
-                      value={formData.experienceDate}
-                      onChange={(e) => setFormData({ ...formData, experienceDate: e.target.value })}
-                      required
-                      min={new Date().toISOString().slice(0, 16)}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                    />
+                    <div className="relative">
+                      <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4 pointer-events-none" />
+                      <input
+                        type="date"
+                        value={formData.experienceDate ? formData.experienceDate.split('T')[0] : ''}
+                        onChange={(e) => setFormData({ ...formData, experienceDate: e.target.value })}
+                        onClick={(e) => {
+                          const input = e.target as HTMLInputElement;
+                          if (input.showPicker) {
+                            input.showPicker();
+                          }
+                        }}
+                        required
+                        min={new Date().toISOString().split('T')[0]}
+                        className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 pl-10 pr-3 sm:text-sm cursor-pointer"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>

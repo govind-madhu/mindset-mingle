@@ -5,6 +5,8 @@ const prisma = new PrismaClient();
 
 export async function GET(request: NextRequest) {
   try {
+    console.log('Upcoming events API called');
+    
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '6');
@@ -12,15 +14,19 @@ export async function GET(request: NextRequest) {
     const sortOrder = searchParams.get('sortOrder') || 'asc';
     const filter = searchParams.get('filter') || '';
 
+    console.log('Query params:', { page, limit, sortBy, sortOrder, filter });
+
     const skip = (page - 1) * limit;
 
-    // Build where clause
+    // Build where clause - be more flexible with status
     const where: any = {
-      status: 'ACTIVE',
       dateTime: {
         gte: new Date() // Only upcoming events
       }
     };
+    
+    // Only add status filter if we're sure events have ACTIVE status
+    // For now, let's be more permissive to see if we have any events at all
 
     // Apply filters
     if (filter) {
@@ -84,6 +90,9 @@ export async function GET(request: NextRequest) {
         orderBy.dateTime = 'asc';
     }
 
+    console.log('Where clause:', JSON.stringify(where, null, 2));
+    console.log('OrderBy clause:', JSON.stringify(orderBy, null, 2));
+
     // Fetch events with related data
     const events = await prisma.event.findMany({
       where,
@@ -105,8 +114,30 @@ export async function GET(request: NextRequest) {
       take: limit
     });
 
+    console.log(`Found ${events.length} events`);
+
     // Get total count for pagination
     const total = await prisma.event.count({ where });
+    
+    console.log(`Total events in database: ${total}`);
+
+    // If no events found, let's check if there are any events at all
+    if (events.length === 0) {
+      const allEventsCount = await prisma.event.count();
+      console.log(`No upcoming events found. Total events in database: ${allEventsCount}`);
+      
+      if (allEventsCount === 0) {
+        console.log('No events in database at all. Returning empty array.');
+        return NextResponse.json({
+          events: [],
+          hasMore: false,
+          total: 0,
+          page,
+          limit,
+          message: 'No events found in database'
+        });
+      }
+    }
 
     // Transform the data to match the frontend interface
     const transformedEvents = events.map(event => ({
@@ -142,8 +173,21 @@ export async function GET(request: NextRequest) {
 
   } catch (error) {
     console.error('Error fetching upcoming events:', error);
+    console.error('Error details:', error);
+    
+    // Try a simple query to check database connection
+    try {
+      const simpleCount = await prisma.event.count();
+      console.log(`Simple event count (all events): ${simpleCount}`);
+    } catch (dbError) {
+      console.error('Database connection error:', dbError);
+    }
+    
     return NextResponse.json(
-      { error: 'Failed to fetch upcoming events' },
+      { 
+        error: 'Failed to fetch upcoming events',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      },
       { status: 500 }
     );
   }

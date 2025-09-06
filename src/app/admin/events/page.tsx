@@ -1,12 +1,13 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, X } from 'lucide-react';
+import { Plus, Edit, Trash2, X, Search } from 'lucide-react';
 import { withAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
+import Pagination from '@/components/Pagination';
 
 interface Event {
-  id: string;
+  id: number;
   title: string;
   description: string;
   dateTime: string;
@@ -63,7 +64,9 @@ function EventsPage() {
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [eventToDelete, setEventToDelete] = useState<Event | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
   const { showSuccess, showError } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
@@ -310,31 +313,46 @@ function EventsPage() {
     setIsEditModalOpen(true);
   };
 
-  const handleDelete = async (eventId: string) => {
-    if (confirm('Are you sure you want to delete this event?')) {
+  const handleDeleteClick = (event: Event) => {
+    setEventToDelete(event);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!eventToDelete) return;
+    
+    setSubmitLoading(true);
+    try {
+      const res = await fetch(`/api/events/${eventToDelete.id}`, {
+        method: 'DELETE',
+      });
+      
+      let result: { error?: string; message?: string } = {};
       try {
-        const res = await fetch(`/api/events/${eventId}`, {
-          method: 'DELETE',
-        });
-        
-        let result: { error?: string; message?: string } = {};
-        try {
-          result = await res.json();
-        } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchEvents(currentPage, false);
-          showSuccess('Event deleted successfully!', 'The event has been permanently removed.');
-        } else {
-          showError('Failed to delete event', 'An error occurred while deleting the event.');
-        }
-      } catch (error) {
-        console.error('Error deleting event:', error);
-        showError('Failed to delete event', 'An error occurred while deleting the event.');
+        result = await res.json();
+      } catch (err) {
+        result = { error: 'No response body' };
       }
+      
+      if (res.ok) {
+        fetchEvents(currentPage, false);
+        showSuccess('Event deleted successfully!', 'The event has been permanently removed.');
+        setIsDeleteModalOpen(false);
+        setEventToDelete(null);
+      } else {
+        showError('Failed to delete event', result.error || 'An error occurred while deleting the event.');
+      }
+    } catch (error) {
+      console.error('Error deleting event:', error);
+      showError('Failed to delete event', 'An error occurred while deleting the event.');
+    } finally {
+      setSubmitLoading(false);
     }
+  };
+
+  const handleDeleteCancel = () => {
+    setIsDeleteModalOpen(false);
+    setEventToDelete(null);
   };
 
   const addAgendaItem = () => {
@@ -380,7 +398,7 @@ function EventsPage() {
       if (isEditModalOpen && selectedEvent) {
         // --- UPDATE EVENT ---
         const form = new FormData();
-        form.append('id', selectedEvent.id);
+        form.append('id', selectedEvent.id.toString());
         form.append('title', formData.title);
         form.append('description', formData.description);
         form.append('dateTime', formData.dateTime);
@@ -548,7 +566,7 @@ function EventsPage() {
 
       <div className="relative mb-6">
         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-          <div className="h-5 w-5 text-gray-400">🔍</div>
+        <Search className="h-5 w-5 text-gray-400" />
         </div>
         <input
           type="text"
@@ -651,7 +669,7 @@ function EventsPage() {
                           <Edit className="h-5 w-5" />
                         </button>
                         <button
-                          onClick={() => handleDelete(event.id)}
+                          onClick={() => handleDeleteClick(event)}
                           className="text-red-600 hover:text-red-900"
                         >
                           <Trash2 className="h-5 w-5" />
@@ -666,57 +684,59 @@ function EventsPage() {
         )}
       </div>
 
-      {/* Pagination Controls */}
-      {totalPages > 1 && (
-        <div className="bg-white px-4 py-3 flex items-center justify-center border-t border-gray-200 sm:px-6 mt-4">
-          <div className="flex justify-center w-full">
-            <nav className="relative z-0 inline-flex rounded-md shadow-sm -space-x-px" aria-label="Pagination">
-              <button
-                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                disabled={currentPage === 1 || isLoadingPage}
-                className="relative inline-flex items-center px-2 py-2 rounded-l-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Previous
-              </button>
-              {Array.from({ length: Math.min(totalPages, 10) }, (_, i) => {
-                let page;
-                if (totalPages <= 10) {
-                  page = i + 1;
-                } else if (currentPage <= 5) {
-                  page = i + 1;
-                } else if (currentPage >= totalPages - 4) {
-                  page = totalPages - 9 + i;
-                } else {
-                  page = currentPage - 4 + i;
-                }
-                return (
-                  <button
-                    key={page}
-                    onClick={() => setCurrentPage(page)}
-                    disabled={isLoadingPage}
-                    className={`relative inline-flex items-center px-4 py-2 border text-sm font-medium ${
-                      page === currentPage
-                        ? 'z-10 bg-indigo-50 border-indigo-500 text-indigo-600'
-                        : 'bg-white border-gray-300 text-gray-500 hover:bg-gray-50'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    {page}
-                  </button>
-                );
-              })}
-              <button
-                onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
-                disabled={currentPage === totalPages || isLoadingPage}
-                className="relative inline-flex items-center px-2 py-2 rounded-r-md border border-gray-300 bg-white text-sm font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Next
-              </button>
-            </nav>
+      {/* Pagination */}
+      {totalEvents > itemsPerPage && (
+        <div className="mt-6">
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalEvents}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+            <div className="p-6">
+              <div className="flex items-center mb-4">
+                <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+                  <Trash2 className="h-6 w-6 text-red-600" />
+                </div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  Delete Event
+                </h3>
+                <p className="text-sm text-gray-500 mb-4">
+                  Are you sure you want to delete "{eventToDelete?.title}"? This action cannot be undone.
+                </p>
+              </div>
+              <div className="flex space-x-3">
+                <button
+                  onClick={handleDeleteCancel}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteConfirm}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {submitLoading ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Modal */}
+      {/* Add/Edit Modal */}
       {(isAddModalOpen || isEditModalOpen) && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[95vh] flex flex-col">
@@ -738,7 +758,7 @@ function EventsPage() {
             
             {/* Modal Body */}
             <div className="flex-1 overflow-y-auto p-6">
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form id="event-form" onSubmit={handleSubmit} className="space-y-6">
                 {/* Form Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Left Column */}
@@ -779,6 +799,7 @@ function EventsPage() {
                         type="datetime-local"
                         value={formData.dateTime}
                         onChange={(e) => setFormData({ ...formData, dateTime: e.target.value })}
+                        min={new Date().toISOString().slice(0, 16)}
                         required
                         className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                       />

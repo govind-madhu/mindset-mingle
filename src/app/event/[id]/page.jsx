@@ -192,7 +192,9 @@ export default function EventDetailPage() {
               {/* Price Display */}
               <div className="mb-6">
                 <div className="flex justify-between items-center">
-                  <span className="text-2xl font-bold text-gray-800">${event.price}</span>
+                  <span className="text-2xl font-bold text-gray-800">
+                    {event.price === 0 ? 'Free' : `$${event.price}`}
+                  </span>
                   <span className="text-sm text-gray-500">per person</span>
                 </div>
                 <p className="text-sm text-gray-600 mt-1">
@@ -201,7 +203,7 @@ export default function EventDetailPage() {
               </div>
 
               {/* Select Time */}
-              <div className="mb-6">
+              {/* <div className="mb-6">
                 <h3 className="font-semibold text-gray-800 text-base mb-3">Select Time</h3>
                 <div className="grid grid-cols-3 gap-2">
                   {["10:00 AM", "1:00 PM", "4:00 PM"].map((time) => (
@@ -222,7 +224,7 @@ export default function EventDetailPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </div> */}
 
               {/* Participants */}
               <div className="mb-6">
@@ -244,7 +246,9 @@ export default function EventDetailPage() {
               <div className="mb-6">
                 <div className="flex justify-between items-center">
                   <h3 className="font-semibold text-gray-800 text-base">Total</h3>
-                  <span className="font-bold text-xl text-gray-800">${totalPrice.toFixed(2)}</span>
+                  <span className="font-bold text-xl text-gray-800">
+                    {totalPrice === 0 ? 'Free' : `$${totalPrice.toFixed(2)}`}
+                  </span>
                 </div>
               </div>
 

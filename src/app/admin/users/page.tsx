@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, Mail, Phone, RefreshCw } from 'lucide-react';
 import withAuth, { withAdminAuth } from '@/components/withAuth';
+import Pagination from '@/components/Pagination';
 
 interface User {
   id: string;
@@ -25,6 +26,9 @@ function UsersPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     firstName: '',
@@ -36,6 +40,12 @@ function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const itemsPerPage = 10;
 
   // Function to show a message
   const showMessage = (type: 'success' | 'error', text: string) => {
@@ -62,24 +72,53 @@ function UsersPage() {
     }
   }, []);
 
-  const fetchUsers = async () => {
-    setRefreshing(true);
+  const fetchUsers = async (page = currentPage, showLoading = true) => {
+    if (showLoading) {
+      setRefreshing(true);
+    }
     try {
-      const res = await fetch('/api/admin/users');
+      const params = new URLSearchParams();
+      params.append('page', page.toString());
+      params.append('limit', itemsPerPage.toString());
+      
+      const res = await fetch(`/api/admin/users?${params.toString()}`);
       const data = await res.json();
-      setUsers(data);
+      
+      if (data.users && Array.isArray(data.users)) {
+        setUsers(data.users);
+        setTotalUsers(data.pagination.total);
+        setTotalPages(data.pagination.totalPages);
+      } else if (Array.isArray(data)) {
+        // Fallback for non-paginated response
+        setUsers(data);
+        setTotalUsers(data.length);
+        setTotalPages(Math.ceil(data.length / itemsPerPage));
+      } else {
+        setUsers([]);
+        setTotalUsers(0);
+        setTotalPages(0);
+      }
     } catch (error) {
       console.error('Failed to fetch users:', error);
       showMessage('error', 'Failed to fetch users');
+      setUsers([]);
+      setTotalUsers(0);
+      setTotalPages(0);
     } finally {
-      setRefreshing(false);
+      if (showLoading) {
+        setRefreshing(false);
+      }
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchUsers();
+    fetchUsers(1);
   }, []);
+
+  useEffect(() => {
+    fetchUsers(currentPage, false);
+  }, [currentPage]);
 
   const filteredUsers = users.filter(user =>
     (user.firstName?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
@@ -118,33 +157,46 @@ function UsersPage() {
     setIsEditModalOpen(true);
   };
 
-  const handleDelete = async (userId: string) => {
+  const handleDeleteClick = (user: User) => {
     // Only ADMIN can delete users
     if (currentUserRole !== 'ADMIN') {
       showMessage('error', 'Only administrators can delete users.');
       return;
     }
     
-    // Find the user to check their role
-    const userToDelete = users.find(user => user.id === userId);
+    setUserToDelete(user);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
     if (!userToDelete) return;
     
-    if (confirm('Are you sure you want to delete this user?')) {
-      try {
-        const res = await fetch(`/api/admin/users/${userId}`, {
-          method: 'DELETE',
-        });
-        if (!res.ok) {
-          const errorData = await res.json();
-          showMessage('error', errorData.error || 'Failed to delete user');
-        } else {
-          setUsers((prev) => prev.filter((u) => u.id !== userId));
-          showMessage('success', 'User deleted successfully');
-        }
-      } catch (err) {
-        showMessage('error', 'Failed to delete user');
+    setDeleteLoading(true);
+    try {
+      const res = await fetch(`/api/admin/users/${userToDelete.id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        const errorData = await res.json();
+        showMessage('error', errorData.error || 'Failed to delete user');
+      } else {
+        // Optimistically update UI for fast performance
+        setUsers((prev) => prev.filter((u) => u.id !== userToDelete.id));
+        setTotalUsers(prev => prev - 1);
+        showMessage('success', 'User deleted successfully');
+        handleDeleteCancel();
       }
+    } catch (err) {
+      showMessage('error', 'Failed to delete user');
+    } finally {
+      setDeleteLoading(false);
     }
+  };
+
+  const handleDeleteCancel = () => {
+    setIsDeleteModalOpen(false);
+    setUserToDelete(null);
+    setDeleteLoading(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -180,7 +232,7 @@ function UsersPage() {
           showMessage('error', errorData.error || 'Failed to update user');
         } else {
           // Refresh the users list to show updated data
-          fetchUsers();
+          fetchUsers(currentPage, false);
           setIsEditModalOpen(false);
           setSelectedUser(null);
           showMessage('success', 'User updated successfully');
@@ -207,7 +259,7 @@ function UsersPage() {
           showMessage('error', errorData.error || 'Failed to create user');
         } else {
           // Refresh the users list to show new user
-          fetchUsers();
+          fetchUsers(currentPage, false);
           setIsAddModalOpen(false);
           setFormData({ firstName: '', email: '', phone: '', role: 'CUSTOMER', password: '' });
           showMessage('success', 'User created successfully');
@@ -219,7 +271,7 @@ function UsersPage() {
   };
 
   const handleRefresh = () => {
-    fetchUsers();
+    fetchUsers(currentPage);
   };
 
   // Helper function to check if current user can modify a specific user
@@ -302,89 +354,112 @@ function UsersPage() {
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading users...</div>
         ) : (
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Joined</th>
-                <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredUsers.map((user) => (
-                <tr key={user.id}>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="flex-shrink-0 h-10 w-10">
-                        <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
-                          <span className="text-gray-500 font-medium">
-                            {user.firstName?.charAt(0)}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="ml-4">
-                        <div className="text-sm font-medium text-gray-900">{user.firstName} {user.lastName || ''}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <div className="text-sm text-gray-900 flex items-center">
-                      <Mail className="h-4 w-4 mr-2 text-gray-400" />
-                      {user.email}
-                    </div>
-                    {user.phone && (
-                      <div className="text-sm text-gray-500 flex items-center">
-                        <Phone className="h-4 w-4 mr-2 text-gray-400" />
-                        {user.phone}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
-                      {typeof user.role === 'string' ? user.role : user.role?.name}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
-                    <span className="text-xs text-gray-500">
-                      {new Date(user.createdAt).toLocaleDateString()}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                    {(() => {
-                      const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
-                      const canModify = canModifyUser(userRole);
-                      const canDelete = canDeleteUser();
-                      
-                      return (
-                        <>
-                          <button
-                            onClick={() => handleEdit(user)}
-                            disabled={!canModify}
-                            className={`mr-4 ${canModify ? 'text-indigo-600 hover:text-indigo-900' : 'text-gray-400 cursor-not-allowed'}`}
-                            title={canModify ? 'Edit user' : 'Cannot edit this user'}
-                          >
-                            <Edit className="h-5 w-5" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(user.id)}
-                            disabled={!canDelete}
-                            className={canDelete ? 'text-red-600 hover:text-red-900' : 'text-gray-400 cursor-not-allowed'}
-                            title={canDelete ? 'Delete user' : 'Only administrators can delete users'}
-                          >
-                            <Trash2 className="h-5 w-5" />
-                          </button>
-                        </>
-                      );
-                    })()}
-                  </td>
+          <>
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Joined</th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {filteredUsers.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-6 py-4 text-center text-gray-500">
+                      No users found
+                    </td>
+                  </tr>
+                ) : (
+                  filteredUsers.map((user) => (
+                    <tr key={user.id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <div className="flex-shrink-0 h-10 w-10">
+                            <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
+                              <span className="text-gray-500 font-medium">
+                                {user.firstName?.charAt(0)}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="ml-4">
+                            <div className="text-sm font-medium text-gray-900">{user.firstName} {user.lastName || ''}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900 flex items-center">
+                          <Mail className="h-4 w-4 mr-2 text-gray-400" />
+                          {user.email}
+                        </div>
+                        {user.phone && (
+                          <div className="text-sm text-gray-500 flex items-center">
+                            <Phone className="h-4 w-4 mr-2 text-gray-400" />
+                            {user.phone}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                          {typeof user.role === 'string' ? user.role : user.role?.name}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-xs text-gray-500">
+                          {new Date(user.createdAt).toLocaleDateString()}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        {(() => {
+                          const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
+                          const canModify = canModifyUser(userRole);
+                          const canDelete = canDeleteUser();
+                          
+                          return (
+                            <>
+                              <button
+                                onClick={() => handleEdit(user)}
+                                disabled={!canModify}
+                                className={`mr-4 ${canModify ? 'text-indigo-600 hover:text-indigo-900' : 'text-gray-400 cursor-not-allowed'}`}
+                                title={canModify ? 'Edit user' : 'Cannot edit this user'}
+                              >
+                                <Edit className="h-5 w-5" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteClick(user)}
+                                disabled={!canDelete}
+                                className={canDelete ? 'text-red-600 hover:text-red-900' : 'text-gray-400 cursor-not-allowed'}
+                                title={canDelete ? 'Delete user' : 'Only administrators can delete users'}
+                              >
+                                <Trash2 className="h-5 w-5" />
+                              </button>
+                            </>
+                          );
+                        })()}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </>
         )}
       </div>
+      
+      {/* Pagination */}
+      {totalUsers > itemsPerPage && (
+        <div className="mt-6">
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalUsers}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      )}
 
       {(isAddModalOpen || isEditModalOpen) && (
         <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center">
@@ -487,6 +562,45 @@ function UsersPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+            <div className="p-6">
+              <div className="flex items-center mb-4">
+                <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+                  <Trash2 className="h-6 w-6 text-red-600" />
+                </div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  Delete User
+                </h3>
+                <p className="text-sm text-gray-500 mb-4">
+                  Are you sure you want to delete "{userToDelete?.firstName} {userToDelete?.lastName || ''}"? This action cannot be undone.
+                </p>
+              </div>
+              <div className="flex space-x-3">
+                <button
+                  onClick={handleDeleteCancel}
+                  disabled={deleteLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteConfirm}
+                  disabled={deleteLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {deleteLoading ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

@@ -136,3 +136,104 @@ export async function GET(request: NextRequest) {
     );
   }
 }
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+    
+    console.log('Creating event without image:', body);
+    
+    const {
+      title,
+      description,
+      dateTime,
+      price,
+      type,
+      maxParticipants,
+      agenda,
+      hostId,
+      countryId,
+      locationId,
+      imageUrl,
+      userId,
+      userRole
+    } = body;
+
+    // Validate required fields
+    if (!title || !description || !dateTime || !hostId || !locationId) {
+      return NextResponse.json({ 
+        error: 'Title, description, dateTime, hostId, and locationId are required' 
+      }, { status: 400 });
+    }
+
+    // Role-based validation
+    if (userRole && userId) {
+      if (userRole === 'COUNTRY_HEAD') {
+        const country = await prisma.country.findFirst({
+          where: { countryHeadId: userId }
+        });
+        if (!country || country.id !== countryId) {
+          return NextResponse.json({ 
+            error: 'You can only create events in your assigned country' 
+          }, { status: 403 });
+        }
+      } else if (userRole === 'SUBLOCATION_PARTNER') {
+        const location = await prisma.location.findFirst({
+          where: { locationHeadId: userId }
+        });
+        if (!location || location.id !== locationId) {
+          return NextResponse.json({ 
+            error: 'You can only create events in your assigned location' 
+          }, { status: 403 });
+        }
+      } else if (userRole === 'HOST') {
+        if (hostId !== userId) {
+          return NextResponse.json({ 
+            error: 'You can only create events for yourself' 
+          }, { status: 403 });
+        }
+      }
+    }
+
+    // Create event
+    const event = await prisma.event.create({
+      data: {
+        title,
+        description,
+        dateTime: new Date(dateTime),
+        price: price || 0,
+        type: type || 'WORKSHOP',
+        maxParticipants: maxParticipants || 10,
+        agenda: agenda || [],
+        hostId,
+        locationId,
+        imageUrl: imageUrl || null,
+        status: 'ACTIVE',
+      },
+    });
+
+    console.log('✅ Event created successfully:', {
+      id: event.id,
+      title: event.title,
+      price: event.price
+    });
+
+    return NextResponse.json({ 
+      message: 'Event created successfully', 
+      event: {
+        id: event.id,
+        title: event.title,
+        description: event.description,
+        price: event.price,
+        imageUrl: event.imageUrl,
+      }
+    });
+
+  } catch (error) {
+    console.error('Error creating event:', error);
+    return NextResponse.json({ 
+      error: 'Failed to create event',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    }, { status: 500 });
+  }
+}

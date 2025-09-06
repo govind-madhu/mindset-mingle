@@ -477,8 +477,6 @@ export default function ExperienceDetailPage() {
                           {selectedPackage?.name || "Select a package"}
                         </span>
 
-
-
                         <span className="flex items-center gap-1 font-bold text-[#327d81] text-base">
                           {selectedPackage ? formatINR(selectedPackage.pricePerPerson) : ""}
                           <span className="text-xs font-normal text-gray-500">/Person</span>
@@ -537,33 +535,39 @@ export default function ExperienceDetailPage() {
                   </div>
                 </div>
 
-                {/* Date and Travelers */}
-                <div className="flex gap-4 mb-4">
-                  {/* Date Picker */}
+                {/* Date and Travelers - FIXED VERSION */}
+                <div className="flex gap-2 mb-4">
                   {/* Date Picker */}
                   <div className="flex-1 relative">
-                    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                    <div className="relative">
+                    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
                     <input
                       type="date"
                       value={selectedDate}
                       onChange={e => setSelectedDate(e.target.value)}
                       min={today}
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 pl-9 text-sm focus:outline-none focus:border-[#327d81] bg-white"
-                      placeholder="dd/mm/yyyy"
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] bg-white cursor-pointer"
+                      style={{
+                        colorScheme: 'light'
+                      }}
+                      onFocus={(e) => {
+                        e.target.showPicker?.();
+                      }}
                     />
+                    </div>
+           
                   </div>
-
 
                   {/* Participants */}
                   <div className="flex-1">
                     <div className="relative">
-                      <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
+                      <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
                       <input
                         type="number"
                         min={1}
-                        max={selectedPackage?.maxParticipants || experience.maxParticipants}
+                        max={selectedPackage?.maxParticipants || experience.maxParticipants || 50}
                         value={participants}
-                        placeholder="Number of guests"
+                        placeholder="Guests"
                         onChange={e => {
                           const value = e.target.value;
                           setParticipants(value);
@@ -572,7 +576,7 @@ export default function ExperienceDetailPage() {
                             setParticipantsError("");
                           } else {
                             const numValue = Number(value);
-                            const maxParticipants = selectedPackage?.maxParticipants || experience.maxParticipants || Infinity;
+                            const maxParticipants = selectedPackage?.maxParticipants || experience.maxParticipants || 50;
 
                             if (numValue < 1) {
                               setParticipantsError("Minimum 1 participant required");
@@ -588,8 +592,9 @@ export default function ExperienceDetailPage() {
                             setParticipantsError("Please enter number of participants");
                           }
                         }}
-                        className={`w-full border border-gray-300 rounded-lg px-3 py-2 pl-9 text-sm focus:outline-none focus:border-[#327d81] ${participantsError ? "border-red-500" : ""
-                          }`}
+                        className={`w-full border rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] ${
+                          participantsError ? "border-red-500" : "border-gray-300"
+                        }`}
                       />
                     </div>
                     {participantsError && (
@@ -597,8 +602,6 @@ export default function ExperienceDetailPage() {
                     )}
                   </div>
                 </div>
-
-
 
                 {/* Price Breakdown */}
                 <div className="mb-2 flex justify-between text-sm">
@@ -760,163 +763,71 @@ export default function ExperienceDetailPage() {
                   </div>
                 </div>
 
-              {/* Date and Travelers Row */}
-              // Fixed Date Picker for Desktop (Booking Sidebar)
-<div className="flex gap-4 mb-4">
-  {/* Date Picker - Fixed */}
-  <div className="flex-1 relative">
-    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
-    <input
-      type="date"
-      value={selectedDate}
-      onChange={e => setSelectedDate(e.target.value)}
-      min={today}
-      className="w-full border border-gray-300 rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] bg-white cursor-pointer"
-      style={{
-        colorScheme: 'light',
-        // Hide the default calendar icon and show custom placeholder
-        position: 'relative'
-      }}
-      // Custom placeholder behavior
-      onFocus={(e) => {
-        e.target.showPicker?.(); // Modern browsers
-      }}
-      placeholder="Select date"
-    />
-    {/* Custom placeholder overlay when no date selected */}
-    {!selectedDate && (
-      <div 
-        className="absolute left-10 top-1/2 -translate-y-1/2 text-gray-400 text-sm pointer-events-none"
-        style={{ zIndex: 5 }}
-      >
-        dd/mm/yyyy
-      </div>
-    )}
-  </div>
+                {/* Date and Travelers - FIXED VERSION FOR MOBILE */}
+                <div className="grid grid-cols-2 gap-3 mb-6">
+                  {/* Date Picker - Mobile */}
+                  <div className="relative">
+                  <div className="relative">
+                    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
+                    <input
+                      type="date"
+                      value={selectedDate}
+                      onChange={e => setSelectedDate(e.target.value)}
+                      min={today}
+                      className="w-full border border-gray-300 rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] bg-white cursor-pointer"
+                      style={{
+                        colorScheme: 'light'
+                      }}
+                      onFocus={(e) => {
+                        e.target.showPicker?.();
+                      }}
+                    />
+                    </div>
+                  </div>
 
-  {/* Participants - Fixed */}
-  <div className="flex-1">
-    <div className="relative">
-      <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
-      <input
-        type="number"
-        min={1}
-        max={selectedPackage?.maxParticipants || experience.maxParticipants}
-        value={participants}
-        placeholder="Guests"
-        onChange={e => {
-          const value = e.target.value;
-          setParticipants(value);
+                  {/* Participants - Mobile */}
+                  <div className="relative">
+                    <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
+                    <input
+                      type="number"
+                      min={1}
+                      max={selectedPackage?.maxParticipants || experience.maxParticipants || 50}
+                      value={participants}
+                      placeholder="Guests"
+                      onChange={e => {
+                        const value = e.target.value;
+                        setParticipants(value);
 
-          if (value === "") {
-            setParticipantsError("");
-          } else {
-            const numValue = Number(value);
-            const maxParticipants = selectedPackage?.maxParticipants || experience.maxParticipants || Infinity;
+                        if (value === "") {
+                          setParticipantsError("");
+                        } else {
+                          const numValue = Number(value);
+                          const maxParticipants =
+                            selectedPackage?.maxParticipants || experience.maxParticipants || 50;
 
-            if (numValue < 1) {
-              setParticipantsError("Minimum 1 participant required");
-            } else if (numValue > maxParticipants) {
-              setParticipantsError(`Maximum ${maxParticipants} participants allowed`);
-            } else {
-              setParticipantsError("");
-            }
-          }
-        }}
-        onBlur={() => {
-          if (participants === "") {
-            setParticipantsError("Please enter number of participants");
-          }
-        }}
-        className={`w-full border rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] ${
-          participantsError ? "border-red-500" : "border-gray-300"
-        }`}
-      />
-    </div>
-    {participantsError && (
-      <p className="text-xs text-red-500 mt-1">{participantsError}</p>
-    )}
-  </div>
-</div>
-
-{/* Mobile Date Picker Fix */}
-<div className="grid grid-cols-2 gap-3 mb-6">
-  {/* Date Picker - Mobile */}
-  <div className="flex-1">
-    <div className="relative">
-      <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
-      <input
-        type="date"
-        value={selectedDate}
-        onChange={e => setSelectedDate(e.target.value)}
-        min={today}
-        className="w-full border border-gray-300 rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] bg-white cursor-pointer"
-        style={{
-          colorScheme: 'light'
-        }}
-        onFocus={(e) => {
-          e.target.showPicker?.(); // Opens date picker on focus
-        }}
-        placeholder="Select date"
-      />
-      {/* Custom placeholder for mobile */}
-      {!selectedDate && (
-        <div 
-          className="absolute left-10 top-1/2 -translate-y-1/2 text-gray-400 text-sm pointer-events-none"
-          style={{ zIndex: 5 }}
-        >
-          dd/mm/yyyy
-        </div>
-      )}
-    </div>
-    {selectedDate === "" && (
-      <p className="text-xs text-red-500 mt-1">Please select a date</p>
-    )}
-  </div>
-
-  {/* Participants - Mobile */}
-  <div className="relative">
-    <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
-    <input
-      type="number"
-      min={1}
-      max={selectedPackage?.maxParticipants || experience.maxParticipants}
-      value={participants}
-      placeholder="Guests"
-      onChange={e => {
-        const value = e.target.value;
-        setParticipants(value);
-
-        if (value === "") {
-          setParticipantsError("");
-        } else {
-          const numValue = Number(value);
-          const maxParticipants =
-            selectedPackage?.maxParticipants || experience.maxParticipants || Infinity;
-
-          if (numValue < 1) {
-            setParticipantsError("Minimum 1 participant required");
-          } else if (numValue > maxParticipants) {
-            setParticipantsError(`Maximum ${maxParticipants} participants allowed`);
-          } else {
-            setParticipantsError("");
-          }
-        }
-      }}
-      onBlur={() => {
-        if (participants === "") {
-          setParticipantsError("Please enter number of participants");
-        }
-      }}
-      className={`w-full border rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] ${
-        participantsError ? "border-red-500" : "border-gray-300"
-      }`}
-    />
-    {participantsError && (
-      <p className="text-xs text-red-500 mt-1">{participantsError}</p>
-    )}
-  </div>
-</div>
+                          if (numValue < 1) {
+                            setParticipantsError("Minimum 1 participant required");
+                          } else if (numValue > maxParticipants) {
+                            setParticipantsError(`Maximum ${maxParticipants} participants allowed`);
+                          } else {
+                            setParticipantsError("");
+                          }
+                        }
+                      }}
+                      onBlur={() => {
+                        if (participants === "") {
+                          setParticipantsError("Please enter number of participants");
+                        }
+                      }}
+                      className={`w-full border rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] ${
+                        participantsError ? "border-red-500" : "border-gray-300"
+                      }`}
+                    />
+                    {participantsError && (
+                      <p className="text-xs text-red-500 mt-1">{participantsError}</p>
+                    )}
+                  </div>
+                </div>
 
                 {/* Price Breakdown */}
                 <div className="space-y-3 mb-6">
@@ -924,16 +835,16 @@ export default function ExperienceDetailPage() {
                     <span>
                       {selectedPackage && participants ? `${formatINR(selectedPackage.pricePerPerson)} x ${participants} Guests` : ""}
                     </span>
-                    <span className="font-medium">₹{totalPrice}</span>
+                    <span className="font-medium">{formatINR(totalPrice)}</span>
                   </div>
                   <div className="flex justify-between text-sm text-gray-700">
                     <span>Booking Service fee</span>
-                    <span className="font-medium">₹0</span>
+                    <span className="font-medium">{formatINR(0)}</span>
                   </div>
                   <hr className="border-gray-200" />
                   <div className="flex justify-between font-semibold text-base text-gray-900">
                     <span>Total</span>
-                    <span>₹{totalPrice}</span>
+                    <span>{formatINR(totalPrice)}</span>
                   </div>
                 </div>
 

@@ -34,17 +34,19 @@ export async function POST(request: NextRequest) {
       type,
       agenda,
       hasImage: !!imageFile,
-      isPaid: isPaid === 'true'
+      isPaid: isPaid === 'true',
+      userId,
+      userRole
     });
 
-    if (!title || !description || !dateTime || !hostId || !countryId || !locationId) {
+    if (!title || !description || !dateTime || !hostId || !locationId) {
       return NextResponse.json({ 
-        error: 'Title, description, dateTime, hostId, countryId, and locationId are required' 
+        error: 'Title, description, dateTime, hostId, and locationId are required' 
       }, { status: 400 });
     }
 
-    // Role-based validation
-    if (userRole && userId) {
+    // Role-based validation (skip for ADMIN users)
+    if (userRole && userId && userRole !== 'ADMIN') {
       if (userRole === 'COUNTRY_HEAD') {
         const country = await prisma.country.findFirst({
           where: { countryHeadId: userId }
@@ -75,21 +77,80 @@ export async function POST(request: NextRequest) {
     // Determine price based on isPaid flag
     const eventPrice = isPaid === 'true' ? parseFloat(price) || 0 : 0;
 
-    // Create event
-    const event = await prisma.event.create({
-      data: {
-        title,
-        description,
-        dateTime: new Date(dateTime),
-        price: eventPrice,
-        type: type || 'WORKSHOP',
-        maxParticipants: parseInt(maxParticipants) || 10,
-        agenda,
-        hostId,
-        locationId,
-        status: 'ACTIVE',
-      },
+    // Create event - explicitly omit id to let database auto-generate
+    console.log('Creating event with data:', {
+      title,
+      description,
+      dateTime: new Date(dateTime),
+      price: eventPrice,
+      type: type || 'WORKSHOP',
+      maxParticipants: parseInt(maxParticipants) || 10,
+      agenda,
+      hostId,
+      locationId,
+      status: 'ACTIVE',
     });
+
+    // Try to create event with error handling for ID issues
+    let event;
+    try {
+      event = await prisma.event.create({
+        data: {
+          title,
+          description,
+          dateTime: new Date(dateTime),
+          price: eventPrice,
+          type: type || 'WORKSHOP',
+          maxParticipants: parseInt(maxParticipants) || 10,
+          agenda,
+          hostId,
+          locationId,
+          status: 'ACTIVE',
+        },
+      });
+    } catch (createError) {
+      console.error('Event creation failed:', createError);
+      
+      // If it's an ID constraint issue, try to fix the sequence
+      if (createError instanceof Error && createError.message.includes('constraint violation on the fields: (`id`)')) {
+        console.log('Attempting to fix sequence issue...');
+        
+        // Get the current max ID and try to reset the sequence
+        const maxEvent = await prisma.event.findFirst({
+          orderBy: { id: 'desc' },
+          select: { id: true }
+        });
+        
+        const nextId = (maxEvent?.id || 0) + 1;
+        console.log('Next ID should be:', nextId);
+        
+        // Try using raw SQL to reset the sequence
+        try {
+          await prisma.$executeRaw`SELECT setval(pg_get_serial_sequence('"Event"', 'id'), ${nextId}, false);`;
+          
+          // Now try creating the event again
+          event = await prisma.event.create({
+            data: {
+              title,
+              description,
+              dateTime: new Date(dateTime),
+              price: eventPrice,
+              type: type || 'WORKSHOP',
+              maxParticipants: parseInt(maxParticipants) || 10,
+              agenda,
+              hostId,
+              locationId,
+              status: 'ACTIVE',
+            },
+          });
+        } catch (sequenceError) {
+          console.error('Sequence fix failed:', sequenceError);
+          throw createError; // Re-throw original error
+        }
+      } else {
+        throw createError; // Re-throw if not an ID issue
+      }
+    }
 
     // Ensure uploads directory exists
     const uploadsDir = path.join(process.cwd(), 'public/uploads');
@@ -152,7 +213,14 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error('Error creating event with upload:', error);
-    return NextResponse.json({ error: 'Failed to create event' }, { status: 500 });
+    console.error('Full error details:', {
+      message: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    return NextResponse.json({ 
+      error: 'Failed to create event',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    }, { status: 500 });
   }
 }
 
@@ -197,7 +265,7 @@ export async function PUT(request: NextRequest) {
     // Determine price based on isPaid flag
     const eventPrice = isPaid === 'true' ? parseFloat(price) || 0 : 0;
 
-    // Update event
+    // Update event (using string ID)
     const event = await prisma.event.update({
       where: { id },
       data: {

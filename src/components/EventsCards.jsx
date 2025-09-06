@@ -23,9 +23,19 @@ export default function EventsCarousel({ searchQuery }) {
       try {
         const res = await fetch("/api/events/upcoming?page=1&limit=50");
         const data = await res.json();
-        setEvents(data.events || data);
+        
+        // Ensure we always set an array
+        if (data.events && Array.isArray(data.events)) {
+          setEvents(data.events);
+        } else if (Array.isArray(data)) {
+          setEvents(data);
+        } else {
+          console.error('Invalid events data structure:', data);
+          setEvents([]);
+        }
       } catch (err) {
-        console.error(err);
+        console.error('Error fetching events:', err);
+        setEvents([]);
       } finally {
         setLoading(false);
       }
@@ -94,9 +104,9 @@ export default function EventsCarousel({ searchQuery }) {
   };
 
   const formatDateLabel = (ymd) => {
-    if (!ymd) return "Select Date";
+    if (!ymd) return "Select End Date";
     const [year, month, day] = ymd.split("-");
-    return `${day}/${month}/${year}`;
+    return `Until ${day}/${month}/${year}`;
   };
 
   const formatEventDateTime = (iso) => {
@@ -111,11 +121,20 @@ export default function EventsCarousel({ searchQuery }) {
     });
   };
 
-  const filteredEvents = events.filter((event) => {
-    // filter by date
+  const filteredEvents = Array.isArray(events) ? events.filter((event) => {
+    // filter by date range (from today to selected date)
     if (selectedDate) {
-      const d = new Date(event.dateTime).toISOString().slice(0, 10);
-      if (d !== selectedDate) return false;
+      const eventDate = new Date(event.dateTime);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0); // Start of today
+      
+      const selectedDateObj = new Date(selectedDate);
+      selectedDateObj.setHours(23, 59, 59, 999); // End of selected date
+      
+      // Show events from today up to the selected date
+      if (eventDate < today || eventDate > selectedDateObj) {
+        return false;
+      }
     }
 
     // filter by search query (country/location)
@@ -125,7 +144,7 @@ export default function EventsCarousel({ searchQuery }) {
     }
 
     return true;
-  });
+  }) : [];
 
   return (
     <div className="px-6 py-8 mb-2 bg-white">
@@ -176,6 +195,7 @@ export default function EventsCarousel({ searchQuery }) {
               type="date"
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
+              min={new Date().toISOString().split('T')[0]}
               className="absolute left-2 top-2 w-4 h-4 opacity-0 pointer-events-none text-[#13294B]"
               aria-hidden="true"
               tabIndex={-1}

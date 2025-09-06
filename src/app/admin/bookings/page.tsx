@@ -320,7 +320,7 @@ function BookingsPage() {
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Amount</h3>
                   <p className="mt-1 text-sm text-gray-900">
-                    ${selectedBooking.totalPrice ?? selectedBooking.payment?.amount ?? 0}
+                  ₹{selectedBooking.totalPrice ?? selectedBooking.payment?.amount ?? 0}
                   </p>
                 </div>
                 <div>
