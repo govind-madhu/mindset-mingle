@@ -16,12 +16,15 @@ export async function GET(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get user from database
+    // Get user from database - INCLUDE ROLE RELATION
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },
+      include: {
+        role: true,
+      },
     });
 
-    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role)) {
+    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -77,16 +80,16 @@ export async function GET(
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
-    // Role-based access control
-    if (user.role === 'COUNTRY_HEAD') {
+    // Role-based access control - USE user.role.name
+    if (user.role.name === 'COUNTRY_HEAD') {
       if (event.location.country.countryAdminId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role === 'SUBLOCATION_PARTNER') {
+    } else if (user.role.name === 'SUBLOCATION_PARTNER') {
       if (event.location.sublocationPartnerId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role === 'HOST') {
+    } else if (user.role.name === 'HOST') {
       if (event.hostId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
@@ -114,12 +117,15 @@ export async function PATCH(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get user from database
+    // Get user from database - INCLUDE ROLE RELATION
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },
+      include: {
+        role: true,
+      },
     });
 
-    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role)) {
+    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -142,16 +148,16 @@ export async function PATCH(
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
-    // Role-based access control
-    if (user.role === 'COUNTRY_HEAD') {
+    // Role-based access control - USE user.role.name
+    if (user.role.name === 'COUNTRY_HEAD') {
       if (existingEvent.location.country.countryAdminId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role === 'SUBLOCATION_PARTNER') {
+    } else if (user.role.name === 'SUBLOCATION_PARTNER') {
       if (existingEvent.location.sublocationPartnerId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role === 'HOST') {
+    } else if (user.role.name === 'HOST') {
       if (existingEvent.hostId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
@@ -189,15 +195,15 @@ export async function PATCH(
         );
       }
 
-      // Role-based validation for new location
-      if (user.role === 'COUNTRY_HEAD') {
+      // Role-based validation for new location - USE user.role.name
+      if (user.role.name === 'COUNTRY_HEAD') {
         if (newLocation.country.countryAdminId !== user.id) {
           return NextResponse.json(
             { error: 'You can only move events within your assigned country' },
             { status: 403 }
           );
         }
-      } else if (user.role === 'SUBLOCATION_PARTNER') {
+      } else if (user.role.name === 'SUBLOCATION_PARTNER') {
         if (newLocation.sublocationPartnerId !== user.id) {
           return NextResponse.json(
             { error: 'You can only move events within your assigned sublocation' },
@@ -213,9 +219,12 @@ export async function PATCH(
     if (updateData.hostId && updateData.hostId !== existingEvent.hostId) {
       const newHost = await prisma.user.findUnique({
         where: { id: updateData.hostId },
+        include: {
+          role: true,
+        },
       });
 
-      if (!newHost || newHost.role !== 'HOST') {
+      if (!newHost || newHost.role.name !== 'HOST') {
         return NextResponse.json(
           { error: 'Invalid host' },
           { status: 400 }
@@ -281,12 +290,15 @@ export async function DELETE(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get user from database
+    // Get user from database - INCLUDE ROLE RELATION
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },
+      include: {
+        role: true,
+      },
     });
 
-    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role)) {
+    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -307,16 +319,16 @@ export async function DELETE(
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
-    // Role-based access control
-    if (user.role === 'COUNTRY_HEAD') {
+    // Role-based access control - USE user.role.name
+    if (user.role.name === 'COUNTRY_HEAD') {
       if (existingEvent.location.country.countryAdminId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role === 'SUBLOCATION_PARTNER') {
+    } else if (user.role.name === 'SUBLOCATION_PARTNER') {
       if (existingEvent.location.sublocationPartnerId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role === 'HOST') {
+    } else if (user.role.name === 'HOST') {
       if (existingEvent.hostId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
