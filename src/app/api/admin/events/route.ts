@@ -13,12 +13,15 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get user from database
+    // Get user from database - INCLUDE ROLE RELATION
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },
+      include: {
+        role: true,
+      },
     });
 
-    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role)) {
+    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -38,7 +41,8 @@ export async function GET(request: NextRequest) {
       where.OR = [
         { title: { contains: search, mode: 'insensitive' } },
         { description: { contains: search, mode: 'insensitive' } },
-        { host: { name: { contains: search, mode: 'insensitive' } } },
+        { host: { firstName: { contains: search, mode: 'insensitive' } } },
+        { host: { lastName: { contains: search, mode: 'insensitive' } } },
         { location: { name: { contains: search, mode: 'insensitive' } } },
       ];
     }
@@ -52,17 +56,17 @@ export async function GET(request: NextRequest) {
     }
 
     // Role-based filtering
-    if (user.role === 'COUNTRY_HEAD') {
+    if (user.role.name === 'COUNTRY_HEAD') {
       where.location = {
         country: {
-          countryAdminId: user.id,
+          countryHeadId: user.id,
         },
       };
-    } else if (user.role === 'SUBLOCATION_PARTNER') {
+    } else if (user.role.name === 'SUBLOCATION_PARTNER') {
       where.location = {
-        sublocationPartnerId: user.id,
+        locationHeadId: user.id,
       };
-    } else if (user.role === 'HOST') {
+    } else if (user.role.name === 'HOST') {
       where.hostId = user.id;
     }
 
@@ -74,7 +78,8 @@ export async function GET(request: NextRequest) {
           host: {
             select: {
               id: true,
-              name: true,
+              firstName: true,
+              lastName: true,
               email: true,
             },
           },
@@ -130,12 +135,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get user from database
+    // Get user from database - INCLUDE ROLE RELATION
     const user = await prisma.user.findUnique({
       where: { email: session.user.email },
+      include: {
+        role: true,
+      },
     });
 
-    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role)) {
+    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -180,9 +188,12 @@ export async function POST(request: NextRequest) {
     // Verify host exists and has HOST role
     const host = await prisma.user.findUnique({
       where: { id: hostId },
+      include: {
+        role: true,
+      },
     });
 
-    if (!host || host.role !== 'HOST') {
+    if (!host || host.role.name !== 'HOST') {
       return NextResponse.json(
         { error: 'Invalid host' },
         { status: 400 }
@@ -190,21 +201,21 @@ export async function POST(request: NextRequest) {
     }
 
     // Role-based validation
-    if (user.role === 'COUNTRY_HEAD') {
-      if (location.country.countryAdminId !== user.id) {
+    if (user.role.name === 'COUNTRY_HEAD') {
+      if (location.country.countryHeadId !== user.id) {
         return NextResponse.json(
           { error: 'You can only create events in your assigned country' },
           { status: 403 }
         );
       }
-    } else if (user.role === 'SUBLOCATION_PARTNER') {
-      if (location.sublocationPartnerId !== user.id) {
+    } else if (user.role.name === 'SUBLOCATION_PARTNER') {
+      if (location.locationHeadId !== user.id) {
         return NextResponse.json(
           { error: 'You can only create events in your assigned sublocation' },
           { status: 403 }
         );
       }
-    } else if (user.role === 'HOST') {
+    } else if (user.role.name === 'HOST') {
       if (hostId !== user.id) {
         return NextResponse.json(
           { error: 'You can only create events for yourself' },
@@ -232,7 +243,8 @@ export async function POST(request: NextRequest) {
         host: {
           select: {
             id: true,
-            name: true,
+            firstName: true,
+            lastName: true,
             email: true,
           },
         },

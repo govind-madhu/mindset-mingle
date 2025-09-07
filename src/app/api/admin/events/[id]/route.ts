@@ -34,7 +34,8 @@ export async function GET(
         host: {
           select: {
             id: true,
-            name: true,
+            firstName: true,
+            lastName: true,
             email: true,
             phone: true,
           },
@@ -43,10 +44,11 @@ export async function GET(
           select: {
             id: true,
             name: true,
-            address: true,
+            locationHeadId: true,
             country: {
               select: {
                 name: true,
+                countryHeadId: true,
               },
             },
           },
@@ -56,7 +58,8 @@ export async function GET(
             user: {
               select: {
                 id: true,
-                name: true,
+                firstName: true,
+                lastName: true,
                 email: true,
               },
             },
@@ -68,7 +71,8 @@ export async function GET(
             user: {
               select: {
                 id: true,
-                name: true,
+                firstName: true,
+                lastName: true,
               },
             },
           },
@@ -82,11 +86,11 @@ export async function GET(
 
     // Role-based access control - USE user.role.name
     if (user.role.name === 'COUNTRY_HEAD') {
-      if (event.location.country.countryAdminId !== user.id) {
+      if (event.location.country.countryHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     } else if (user.role.name === 'SUBLOCATION_PARTNER') {
-      if (event.location.sublocationPartnerId !== user.id) {
+      if (event.location.locationHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     } else if (user.role.name === 'HOST') {
@@ -150,11 +154,11 @@ export async function PATCH(
 
     // Role-based access control - USE user.role.name
     if (user.role.name === 'COUNTRY_HEAD') {
-      if (existingEvent.location.country.countryAdminId !== user.id) {
+      if (existingEvent.location.country.countryHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     } else if (user.role.name === 'SUBLOCATION_PARTNER') {
-      if (existingEvent.location.sublocationPartnerId !== user.id) {
+      if (existingEvent.location.locationHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     } else if (user.role.name === 'HOST') {
@@ -197,14 +201,14 @@ export async function PATCH(
 
       // Role-based validation for new location - USE user.role.name
       if (user.role.name === 'COUNTRY_HEAD') {
-        if (newLocation.country.countryAdminId !== user.id) {
+        if (newLocation.country.countryHeadId !== user.id) {
           return NextResponse.json(
             { error: 'You can only move events within your assigned country' },
             { status: 403 }
           );
         }
       } else if (user.role.name === 'SUBLOCATION_PARTNER') {
-        if (newLocation.sublocationPartnerId !== user.id) {
+        if (newLocation.locationHeadId !== user.id) {
           return NextResponse.json(
             { error: 'You can only move events within your assigned sublocation' },
             { status: 403 }
@@ -242,7 +246,8 @@ export async function PATCH(
         host: {
           select: {
             id: true,
-            name: true,
+            firstName: true,
+            lastName: true,
             email: true,
           },
         },
@@ -321,11 +326,11 @@ export async function DELETE(
 
     // Role-based access control - USE user.role.name
     if (user.role.name === 'COUNTRY_HEAD') {
-      if (existingEvent.location.country.countryAdminId !== user.id) {
+      if (existingEvent.location.country.countryHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     } else if (user.role.name === 'SUBLOCATION_PARTNER') {
-      if (existingEvent.location.sublocationPartnerId !== user.id) {
+      if (existingEvent.location.locationHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
     } else if (user.role.name === 'HOST') {

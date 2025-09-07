@@ -121,7 +121,7 @@ export async function POST(request: NextRequest) {
           select: { id: true }
         });
         
-        const nextId = (maxEvent?.id || 0) + 1;
+        const nextId = (parseInt(maxEvent?.id as string) || 0) + 1;
         console.log('Next ID should be:', nextId);
         
         // Try using raw SQL to reset the sequence
