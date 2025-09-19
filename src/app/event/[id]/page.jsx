@@ -512,11 +512,84 @@ export default function EventDetailPage() {
                 >
                   {/* Price Section */}
                   <div className="mb-6">
-                    <div className="text-sm text-gray-500 mb-1">Price Starting From</div>
+                    <div 
+                      className="text-gray-500 mb-1"
+                      style={{
+                        fontFamily: 'Open Sans, sans-serif',
+                        fontWeight: 600,
+                        fontSize: '14px',
+                        lineHeight: '100%',
+                        letterSpacing: '0%',
+                        color: '#000000'
+                      }}
+                    >
+                      Price Starting From
+                    </div>
                     <div className="flex items-baseline">
-                      <span className="text-lg text-gray-400 line-through mr-2">₹999</span>
-                      <span className="text-2xl font-bold text-teal-600">₹{event.price}</span>
-                      <span className="text-gray-600 ml-1">/Person</span>
+                      <span 
+                        className="mr-[10px] relative inline-block"
+                        style={{
+                          fontFamily: 'Open Sans, sans-serif',
+                          fontWeight: 400,
+                          fontSize: '34px',
+                          lineHeight: '100%',
+                          letterSpacing: '0%',
+                          color: '#A3A3A3',
+                          padding: '0 2px'
+                        }}
+                      >
+                        ₹999
+                        <span 
+                          style={{
+                            position: 'absolute',
+                            left: '0',
+                            top: '50%',
+                            width: '100%',
+                            height: '1px',
+                            backgroundColor: '#A3A3A3',
+                            transform: 'translateY(-50%)',
+                            opacity: 0.7
+                          }}
+                        />
+                      </span>
+                      <span 
+                        style={{
+                          fontFamily: 'Open Sans, sans-serif',
+                          fontWeight: 700,
+                          fontSize: '34px',
+                          lineHeight: '100%',
+                          letterSpacing: '0%',
+                          color: '#327D81' // text-teal-600 equivalent
+                        }}
+                      >
+                        ₹{event.price}
+                      </span>
+                      <span 
+                        style={{
+                          fontFamily: 'Open Sans, sans-serif',
+                          fontWeight: 300,
+                          fontSize: '34px',
+                          lineHeight: '100%',
+                          letterSpacing: '0%',
+                          color: '#327D81', // text-gray-600 equivalent
+                          // marginLeft: '4px'
+                        }}
+                      >
+                        /
+                      </span>
+                      <span 
+                        style={{
+                          fontFamily: 'Open Sans, sans-serif',
+                          fontWeight: 300,
+                          fontSize: '24px',
+                          lineHeight: '100%',
+                          letterSpacing: '0%',
+                          color: '#327D81', // text-gray-600 equivalent
+                          // marginLeft: '4px'
+                        }}
+                      >
+                        Person
+                      </span>
                     </div>
                   </div>
 
