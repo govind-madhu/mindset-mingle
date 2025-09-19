@@ -420,6 +420,9 @@ export default function ExperienceDetailPage() {
                     {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => (
                       <li key={idx}>• {item}</li>
                     ))}
+                    {(!selectedPackage?.inclusions?.length && !experience.inclusions?.length) && (
+                      <li className="text-gray-400 italic">No inclusions specified</li>
+                    )}
                   </ul>
                 </div>
                 <div className="bg-[#fff0f0] p-4 rounded-xl">
@@ -542,7 +545,7 @@ export default function ExperienceDetailPage() {
                   {/* Date Picker */}
                   <div className="flex-1 relative">
                     <div className="relative">
-                      <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-0" size={14} />
+                      <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
                       <input
                         type="date"
                         value={selectedDate}
@@ -593,9 +596,8 @@ export default function ExperienceDetailPage() {
                             setParticipantsError("Please enter number of participants");
                           }
                         }}
-                        className={`w-full border rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] ${
-                          participantsError ? "border-red-500" : "border-gray-300"
-                        }`}
+                        className={`w-full border rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] ${participantsError ? "border-red-500" : "border-gray-300"
+                          }`}
                       />
                     </div>
                     {participantsError && (
@@ -789,21 +791,21 @@ export default function ExperienceDetailPage() {
                 <div className="grid grid-cols-2 gap-3 mb-6">
                   {/* Date Picker - Mobile */}
                   <div className="relative">
-                  <div className="relative">
-                    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-0" size={14} />
-                    <input
-                      type="date"
-                      value={selectedDate}
-                      onChange={e => setSelectedDate(e.target.value)}
-                      min={today}
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] bg-white cursor-pointer"
-                      style={{
-                        colorScheme: 'light'
-                      }}
-                      onFocus={(e) => {
-                        e.target.showPicker?.();
-                      }}
-                    />
+                    <div className="relative">
+                      <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
+                      <input
+                        type="date"
+                        value={selectedDate}
+                        onChange={e => setSelectedDate(e.target.value)}
+                        min={today}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] bg-white cursor-pointer"
+                        style={{
+                          colorScheme: 'light'
+                        }}
+                        onFocus={(e) => {
+                          e.target.showPicker?.();
+                        }}
+                      />
                     </div>
                   </div>
 
@@ -841,9 +843,8 @@ export default function ExperienceDetailPage() {
                           setParticipantsError("Please enter number of participants");
                         }
                       }}
-                      className={`w-full border rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] ${
-                        participantsError ? "border-red-500" : "border-gray-300"
-                      }`}
+                      className={`w-full border rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] ${participantsError ? "border-red-500" : "border-gray-300"
+                        }`}
                     />
                     {participantsError && (
                       <p className="text-xs text-red-500 mt-1">{participantsError}</p>

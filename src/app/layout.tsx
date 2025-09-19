@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Poppins } from 'next/font/google'
 import "./globals.css";
 import { ToastProvider } from "@/components/ToastContainer";
 
@@ -8,6 +8,11 @@ const inter = Inter({
   display: "swap",
   variable: "--font-inter",
 });
+
+const poppins = Poppins({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+})
 
 export const metadata: Metadata = {
   title: "Mindset Mingle - Connect Through Experiences",
