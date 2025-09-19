@@ -875,7 +875,7 @@ function PackagesPage() {
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Schedule</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Highlights</label>
                   {formData.schedule.map((scheduleItem, index) => (
                     <div key={index} className="flex items-center mb-2">
                       <input
@@ -899,7 +899,7 @@ function PackagesPage() {
                     onClick={addSchedule}
                     className="text-indigo-600 hover:text-indigo-800 text-sm"
                   >
-                    + Add Schedule Item
+                    + Add Highlights 
                   </button>
                 </div>
 
