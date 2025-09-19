@@ -110,6 +110,7 @@ model Experience {
   isFeatured       Boolean                  @default(false)
   includes         Json                     @default("[]")
   notIncluded      Json                     @default("[]")
+  highlights       Json                     @default("[]")
   bookings         Booking[]
   country          Country                  @relation(fields: [countryId], references: [id])
   host             User                     @relation("ExperienceHost", fields: [hostId], references: [id])

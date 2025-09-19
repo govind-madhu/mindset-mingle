@@ -173,6 +173,8 @@ export default function ExperienceDetailPage() {
   const [showBooking, setShowBooking] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");// start with empty
   const [participantsError, setParticipantsError] = useState("");
+  const [showPaymentDropdown, setShowPaymentDropdown] = useState(false);
+  const [paymentOption, setPaymentOption] = useState("");
   const today = new Date().toISOString().split("T")[0];
   useEffect(() => {
     // lock body scroll when drawer open
@@ -496,7 +498,7 @@ export default function ExperienceDetailPage() {
 
                     {/* Dropdown menu */}
                     {isDropdownOpen && (
-                      <div className="absolute left-0 right-0 mt-2 z-10 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto hide-scrollbar">
+                      <div className="absolute left-0 right-0 mt-2 z-30 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto hide-scrollbar">
                         {packages.map(pkg => (
                           <div
                             key={pkg.id}
@@ -540,28 +542,27 @@ export default function ExperienceDetailPage() {
                   {/* Date Picker */}
                   <div className="flex-1 relative">
                     <div className="relative">
-                    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
-                    <input
-                      type="date"
-                      value={selectedDate}
-                      onChange={e => setSelectedDate(e.target.value)}
-                      min={today}
-                      className="w-full border border-gray-300 rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] bg-white cursor-pointer"
-                      style={{
-                        colorScheme: 'light'
-                      }}
-                      onFocus={(e) => {
-                        e.target.showPicker?.();
-                      }}
-                    />
+                      <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-0" size={14} />
+                      <input
+                        type="date"
+                        value={selectedDate}
+                        onChange={e => setSelectedDate(e.target.value)}
+                        min={today}
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 pl-10 text-sm focus:outline-none focus:border-[#327d81] bg-white cursor-pointer"
+                        style={{
+                          colorScheme: 'light'
+                        }}
+                        onFocus={(e) => {
+                          e.target.showPicker?.();
+                        }}
+                      />
                     </div>
-           
                   </div>
 
                   {/* Participants */}
                   <div className="flex-1">
                     <div className="relative">
-                      <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
+                      <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-0" size={14} />
                       <input
                         type="number"
                         min={1}
@@ -621,12 +622,33 @@ export default function ExperienceDetailPage() {
                 </div>
 
                 {/* Book Now Button */}
-                <button
-                  className="w-full bg-[#13294B] text-white py-3 rounded-full font-semibold hover:bg-[#327d81] transition mb-2"
-                  disabled={!selectedPackage}
-                >
-                  Book Now
-                </button>
+                <div className="relative">
+                  <button
+                    className="w-full bg-[#13294B] text-white py-3 rounded-full font-semibold hover:bg-[#327d81] transition mb-2"
+                    disabled={!selectedPackage}
+                    onClick={() => setShowPaymentDropdown((v) => !v)}
+                    type="button"
+                  >
+                    Book Now
+                  </button>
+                  {showPaymentDropdown && (
+                    <div className="absolute left-0 right-0 mb-2 bottom-full z-40 bg-white border border-[#b2e0ea] rounded-xl shadow-lg p-4 flex flex-col gap-2 animate-fade-in">
+                      <span className="font-semibold text-gray-700 mb-2">Select Payment Option</span>
+                      <button
+                        className={`w-full px-4 py-2 rounded-lg border text-left transition font-medium ${paymentOption === "advance" ? "bg-[#EDFBFB] border-[#327D81] text-[#327D81]" : "border-gray-200 hover:bg-gray-50"}`}
+                        onClick={() => setPaymentOption("advance")}
+                      >
+                        Advance Payment
+                      </button>
+                      <button
+                        className={`w-full px-4 py-2 rounded-lg border text-left transition font-medium ${paymentOption === "full" ? "bg-[#EDFBFB] border-[#327D81] text-[#327D81]" : "border-gray-200 hover:bg-gray-50"}`}
+                        onClick={() => setPaymentOption("full")}
+                      >
+                        Full Payment
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <div className="text-xs text-gray-400 text-center mt-auto">
                   Free cancellation up to 24 hours before the tour
                 </div>
@@ -721,7 +743,7 @@ export default function ExperienceDetailPage() {
 
                     {/* Dropdown menu */}
                     {isDropdownOpen && (
-                      <div className="absolute left-0 right-0 mt-2 z-10 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto hide-scrollbar">
+                      <div className="absolute left-0 right-0 mt-2 z-30 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto hide-scrollbar">
                         {packages.map(pkg => (
                           <div
                             key={pkg.id}
@@ -768,7 +790,7 @@ export default function ExperienceDetailPage() {
                   {/* Date Picker - Mobile */}
                   <div className="relative">
                   <div className="relative">
-                    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
+                    <FaCalendarAlt className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-0" size={14} />
                     <input
                       type="date"
                       value={selectedDate}
@@ -787,7 +809,7 @@ export default function ExperienceDetailPage() {
 
                   {/* Participants - Mobile */}
                   <div className="relative">
-                    <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-10" size={14} />
+                    <FaUserFriends className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none z-0" size={14} />
                     <input
                       type="number"
                       min={1}

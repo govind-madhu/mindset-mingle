@@ -121,49 +121,50 @@ export default function Navigation() {
           <div className="hidden md:flex items-center space-x-4">
             {user ? (
               <>
-                {/* User Welcome */}
-                <span className="text-gray-700 text-sm">
-                  Welcome, {user.name}
-                </span>
-                
-                {/* Become a Host Button */}
-                <button
-                  // onClick={() => router.push('/partner')}
-                  className="bg-[#327d81] text-white px-4 py-2 rounded-lg hover:bg-[#2a6a6d] transition-colors"
-                >
-                  Become a Host
-                </button>
-
-                {/* Admin Dashboard Button (if user has admin role) */}
-                {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) && (
+                {/* User Dropdown */}
+                <div className="relative">
                   <button
-                    onClick={() => router.push('/admin/dashboard')}
-                    className="bg-gray-600 text-white px-4 py-2 rounded-lg hover:bg-gray-700 transition-colors"
+                    onClick={() => setIsUserMenuOpen((v) => !v)}
+                    className="flex items-center gap-2 text-gray-700 text-sm font-medium focus:outline-none hover:text-[#327d81]"
                   >
-                    Admin
+                    <User className="h-5 w-5" />
+                    {user.name}
+                    <svg className={`w-4 h-4 ml-1 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7" /></svg>
                   </button>
-                )}
-
-                {/* Logout Button */}
-                <button
-                  onClick={handleLogout}
-                  disabled={isLoggingOut}
-                  className="flex items-center text-gray-600 hover:text-[#327d81] transition-colors disabled:opacity-50"
-                >
-                  <LogOut className="h-5 w-5 mr-2" />
-                  {isLoggingOut ? 'Signing out...' : 'Sign out'}
-                </button>
+                  {isUserMenuOpen && (
+                    <div className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-lg z-50 animate-fade-in">
+                      <Link href="/account/profile" className="block px-4 py-3 text-gray-800 hover:bg-gray-100">Profile</Link>
+                      <Link href="/account/bookings" className="block px-4 py-3 text-gray-800 hover:bg-gray-100">My Bookings</Link>
+                      <Link href="/account/saved" className="block px-4 py-3 text-gray-800 hover:bg-gray-100">Saved Experiences</Link>
+                      <button
+                        // onClick={() => router.push('/partner')}
+                        className="w-full text-left px-4 py-3 text-[#327d81] hover:bg-[#e6f7f7] font-medium"
+                        onClick={() => router.push('/partner')}
+                      >
+                        Become a Host
+                      </button>
+                      {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) && (
+                        <button
+                          onClick={() => router.push('/admin/dashboard')}
+                          className="w-full text-left px-4 py-3 text-gray-700 hover:bg-gray-100 font-medium"
+                        >
+                          Admin
+                        </button>
+                      )}
+                      <button
+                        onClick={handleLogout}
+                        disabled={isLoggingOut}
+                        className="w-full text-left px-4 py-3 text-gray-600 hover:bg-gray-100 flex items-center disabled:opacity-50"
+                      >
+                        <LogOut className="h-5 w-5 mr-2" />
+                        {isLoggingOut ? 'Signing out...' : 'Sign out'}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </>
             ) : (
               <>
-                {/* Login Button */}
-                <Link
-                  href="/auth/login"
-                  className="text-gray-600 hover:text-[#327d81] transition-colors px-4 py-2"
-                >
-                  Login
-                </Link>
-
                 {/* Become a Host Button */}
                 <button
                   // onClick={() => router.push('/auth/login?callbackUrl=/partner')}
@@ -171,6 +172,13 @@ export default function Navigation() {
                 >
                   Become a Host
                 </button>
+                     {/* Login Button */}
+                <Link
+                  href="/auth/login"
+                  className="text-gray-600 hover:text-[#327d81] transition-colors px-4 py-2"
+                >
+                  Login
+                </Link>
               </>
             )}
           </div>
@@ -274,6 +282,19 @@ export default function Navigation() {
             )}
           </div>
         </div>
+      )}
+
+      {/* Dropdown animation style */}
+      {isUserMenuOpen && (
+        <style jsx>{`
+          .animate-fade-in {
+            animation: fadeIn 0.2s ease;
+          }
+          @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+          }
+        `}</style>
       )}
     </nav>
   );

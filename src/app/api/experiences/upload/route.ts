@@ -26,19 +26,26 @@ export async function POST(request: NextRequest) {
     const userRole = formData.get('userRole') as string;
     
     // Parse JSON fields
-    const requirements = JSON.parse(formData.get('requirements') as string || '[]');
+    // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
     const includes = JSON.parse(formData.get('includes') as string || '[]');
-    const notIncluded = JSON.parse(formData.get('notIncluded') as string || '[]');
+    // const notIncluded = JSON.parse(formData.get('notIncluded') as string || '[]');
+    const highlights = JSON.parse(formData.get('highlights') as string || '[]');
     
     // Get thumbnail and experience images
-    const thumbnailFile = formData.get('thumbnail') as File;
-    const imageFiles = formData.getAll('images') as File[];
+    const thumbnailFile = formData.get('thumbnail');
+    let imageFiles: File[] = [];
+    try {
+      imageFiles = (formData.getAll('images') as File[]).filter(f => f instanceof File && f.size > 0);
+    } catch {
+      imageFiles = [];
+    }
 
     console.log('🔍 Creating experience with upload data:', {
       title,
-      requirements,
+      // requirements,
       includes,
-      notIncluded,
+      // notIncluded,
+      highlights,
       hasThumbnail: !!thumbnailFile,
       imageCount: imageFiles.length
     });
@@ -89,9 +96,8 @@ export async function POST(request: NextRequest) {
         language: language || 'English',
         duration: duration || '2 hours',
         maxParticipants: parseInt(maxParticipants) || 10,
-        requirements,
         includes,
-        notIncluded,
+        highlights,
         hostId,
         countryId,
         locationId,
@@ -111,7 +117,7 @@ export async function POST(request: NextRequest) {
     let thumbnailUrl = '';
 
     // Handle thumbnail upload
-    if (thumbnailFile && thumbnailFile.size > 0) {
+    if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
       const bytes = await thumbnailFile.arrayBuffer();
       const buffer = Buffer.from(bytes);
       
@@ -136,7 +142,7 @@ export async function POST(request: NextRequest) {
 
     // Handle additional images upload
     for (const imageFile of imageFiles) {
-      if (imageFile && imageFile.size > 0) {
+      if (imageFile && imageFile instanceof File && imageFile.size > 0) {
         const bytes = await imageFile.arrayBuffer();
         const buffer = Buffer.from(bytes);
         
@@ -164,9 +170,9 @@ export async function POST(request: NextRequest) {
     console.log('✅ Experience created with images:', {
       id: experience.id,
       title: experience.title,
-      requirements: experience.requirements,
+      // requirements: experience.requirements,
       includes: experience.includes,
-      notIncluded: experience.notIncluded,
+      // notIncluded: experience.notIncluded,
       thumbnailUrl,
       imagesUploaded: uploadedImages.length
     });
@@ -178,6 +184,7 @@ export async function POST(request: NextRequest) {
         title: experience.title,
         description: experience.description,
         price: experience.price,
+        highlights: experience.highlights,
         thumbnail: thumbnailUrl,
         images: uploadedImages,
       }
@@ -199,8 +206,8 @@ export async function PUT(request: NextRequest) {
     const shortDescription = formData.get('shortDescription') as string;
     const price = formData.get('price') as string;
     const category = formData.get('category') as string;
-    const language = formData.get('language') as string;
-    const duration = formData.get('duration') as string;
+    // const language = formData.get('language') as string;
+    // const duration = formData.get('duration') as string;
     const maxParticipants = formData.get('maxParticipants') as string;
     const hostId = formData.get('hostId') as string;
     const countryId = formData.get('countryId') as string;
@@ -208,20 +215,27 @@ export async function PUT(request: NextRequest) {
     const experienceDate = formData.get('experienceDate') as string;
     
     // Parse JSON fields
-    const requirements = JSON.parse(formData.get('requirements') as string || '[]');
+    // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
     const includes = JSON.parse(formData.get('includes') as string || '[]');
-    const notIncluded = JSON.parse(formData.get('notIncluded') as string || '[]');
+    // const notIncluded = JSON.parse(formData.get('notIncluded') as string || '[]');
+    const highlights = JSON.parse(formData.get('highlights') as string || '[]');
     
     // Get thumbnail and experience images
     const thumbnailFile = formData.get('thumbnail') as File;
-    const imageFiles = formData.getAll('images') as File[];
+    let imageFiles: File[] = [];
+    try {
+      imageFiles = (formData.getAll('images') as File[]).filter(f => f instanceof File && f.size > 0);
+    } catch {
+      imageFiles = [];
+    }
 
     console.log('🔍 Updating experience with upload data:', {
       id,
       title,
-      requirements,
+      // requirements,
       includes,
-      notIncluded,
+      // notIncluded,
+      highlights,
       hasThumbnail: !!thumbnailFile,
       imageCount: imageFiles.length
     });
@@ -241,12 +255,13 @@ export async function PUT(request: NextRequest) {
         shortDescription: shortDescription || description.substring(0, 100),
         price: parseFloat(price),
         category: category || 'General',
-        language: language || 'English',
-        duration: duration || '2 hours',
+        // language: language || 'English',
+        // duration: duration || '2 hours',
         maxParticipants: parseInt(maxParticipants) || 10,
-        requirements,
+        // requirements,
         includes,
-        notIncluded,
+        // notIncluded,
+        highlights: highlights,
         hostId,
         countryId,
         locationId,
@@ -329,9 +344,9 @@ export async function PUT(request: NextRequest) {
     console.log('✅ Experience updated with images:', {
       id: experience.id,
       title: experience.title,
-      requirements: experience.requirements,
+      // requirements: experience.requirements,
       includes: experience.includes,
-      notIncluded: experience.notIncluded,
+      // notIncluded: experience.notIncluded,
       newThumbnail: thumbnailUrl,
       newImagesUploaded: uploadedImages.length
     });

@@ -14,14 +14,12 @@ interface Experience {
   price: number;
   status: string;
   category: string;
-  language: string;
-  duration: string;
+  // duration: string;
   maxParticipants: number;
-  requirements: any;
+  // requirements: string[];
   isFeatured: boolean;
-  includes: any;
-  notIncluded: any;
-  experienceDate: string | null;
+  includes: string[];
+  // notIncluded: string[];
   host: {
     id: string;
     name: string;
@@ -79,24 +77,20 @@ function ExperiencesPage() {
   const [submitLoading, setSubmitLoading] = useState(false);
   const { showSuccess, showError } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
-  
+  const [newHighlight, setNewHighlight] = useState('');
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     shortDescription: '',
     price: '',
     category: '',
-    language: '',
-    duration: '',
     maxParticipants: '',
-    requirements: [] as string[],
     includes: [] as string[],
-    notIncluded: [] as string[],
+    highlights: [] as string[],
     hostId: '',
     countryId: '',
     locationId: '',
     imageUrl: '',
-    experienceDate: '',
   });
 
   const [newRequirement, setNewRequirement] = useState('');
@@ -107,17 +101,17 @@ function ExperiencesPage() {
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string>('');
 
-  const formatExperienceDate = (dateString: string | null) => {
-    if (!dateString) return 'N/A';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
+  // const formatExperienceDate = (dateString: string | null) => {
+  //   if (!dateString) return 'N/A';
+  //   const date = new Date(dateString);
+  //   return date.toLocaleDateString('en-US', {
+  //     year: 'numeric',
+  //     month: 'short',
+  //     day: 'numeric',
+  //     hour: '2-digit',
+  //     minute: '2-digit'
+  //   });
+  // };
 
   useEffect(() => {
     const authData = localStorage.getItem('auth');
@@ -189,6 +183,21 @@ function ExperiencesPage() {
       }
     }
   };
+  const addHighlight = () => {
+  if (newHighlight.trim()) {
+    setFormData(prev => ({
+      ...prev,
+      highlights: [...prev.highlights, newHighlight.trim()]
+    }));
+    setNewHighlight('');
+  }
+};
+const removeHighlight = (index: number) => {
+  setFormData(prev => ({
+    ...prev,
+    highlights: prev.highlights.filter((_, i) => i !== index)
+  }));
+};
 
   const fetchCountries = async () => {
     try {
@@ -271,17 +280,13 @@ function ExperiencesPage() {
       shortDescription: '',
       price: '',
       category: '',
-      language: '',
-      duration: '',
       maxParticipants: '',
-      requirements: [],
       includes: [],
-      notIncluded: [],
+      highlights: [],
       hostId: defaultHostId,
       countryId: defaultCountryId,
       locationId: defaultLocationId,
       imageUrl: '',
-      experienceDate: '',
     });
     setNewRequirement('');
     setNewInclude('');
@@ -295,11 +300,11 @@ function ExperiencesPage() {
   const handleEdit = (experience: Experience) => {
     setSelectedExperience(experience);
     
-    let formattedDate = '';
-    if (experience.experienceDate) {
-      const date = new Date(experience.experienceDate);
-      formattedDate = date.toISOString().slice(0, 16);
-    }
+    // let formattedDate = '';
+    // if (experience.experienceDate) {
+    //   // const date = new Date(experience.experienceDate);
+    //   formattedDate = date.toISOString().slice(0, 16);
+    // }
     
     setFormData({
       title: experience.title,
@@ -307,17 +312,18 @@ function ExperiencesPage() {
       shortDescription: experience.shortDescription,
       price: experience.price.toString(),
       category: experience.category,
-      language: experience.language,
-      duration: experience.duration,
+      // language: experience.language,
+      // duration: experience.duration,
       maxParticipants: experience.maxParticipants.toString(),
-      requirements: Array.isArray(experience.requirements) ? experience.requirements : [],
+      // requirements: Array.isArray(experience.requirements) ? experience.requirements : [],
       includes: Array.isArray(experience.includes) ? experience.includes : [],
-      notIncluded: Array.isArray(experience.notIncluded) ? experience.notIncluded : [],
+      // notIncluded: Array.isArray(experience.notIncluded) ? experience.notIncluded : [],
+      highlights: Array.isArray((experience as any).highlights) ? (experience as any).highlights : [],
       hostId: experience.host.id,
       countryId: experience.country.id,
       locationId: experience.location.id,
       imageUrl: experience.image,
-      experienceDate: formattedDate,
+      // experienceDate: formattedDate,
     });
     setNewRequirement('');
     setNewInclude('');
@@ -374,35 +380,32 @@ function ExperiencesPage() {
   };
 
 
-  const addRequirement = () => {
-    if (newRequirement.trim()) {
-      setFormData(prev => {
-        const newData = {
-          ...prev,
-          requirements: [...prev.requirements, newRequirement.trim()]
-        };
-        return newData;
-      });
-      setNewRequirement('');
-    }
-  };
+  // const addRequirement = () => {
+  //   if (newRequirement.trim()) {
+  //     setFormData(prev => {
+  //       const newData = {
+  //         ...prev,
+  //         requirements: [...prev.requirements, newRequirement.trim()]
+  //       };
+  //       return newData;
+  //     });
+  //     setNewRequirement('');
+  //   }
+  // };
 
-  const removeRequirement = (index: number) => {
-    setFormData(prev => ({
-      ...prev,
-      requirements: prev.requirements.filter((_, i) => i !== index)
-    }));
-  };
+  // const removeRequirement = (index: number) => {
+  //   setFormData(prev => ({
+  //     ...prev,
+  //     requirements: prev.requirements.filter((_, i) => i !== index)
+  //   }));
+  // };
 
   const addInclude = () => {
     if (newInclude.trim()) {
-      setFormData(prev => {
-        const newData = {
-          ...prev,
-          includes: [...prev.includes, newInclude.trim()]
-        };
-        return newData;
-      });
+      setFormData(prev => ({
+        ...prev,
+        includes: [...prev.includes, newInclude.trim()]
+      }));
       setNewInclude('');
     }
   };
@@ -414,25 +417,25 @@ function ExperiencesPage() {
     }));
   };
 
-  const addNotInclude = () => {
-    if (newNotInclude.trim()) {
-      setFormData(prev => {
-        const newData = {
-          ...prev,
-          notIncluded: [...prev.notIncluded, newNotInclude.trim()]
-        };
-        return newData;
-      });
-      setNewNotInclude('');
-    }
-  };
+  // const addNotInclude = () => {
+  //   if (newNotInclude.trim()) {
+  //     setFormData(prev => {
+  //       const newData = {
+  //         ...prev,
+  //         // notIncluded: [...prev.notIncluded, newNotInclude.trim()]
+  //       };
+  //       return newData;
+  //     });
+  //     setNewNotInclude('');
+  //   }
+  // };
 
-  const removeNotInclude = (index: number) => {
-    setFormData(prev => ({
-      ...prev,
-      notIncluded: prev.notIncluded.filter((_, i) => i !== index)
-    }));
-  };
+  // const removeNotInclude = (index: number) => {
+  //   setFormData(prev => ({
+  //     ...prev,
+  //     notIncluded: prev.notIncluded.filter((_, i) => i !== index)
+  //   }));
+  // };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -476,7 +479,6 @@ function ExperiencesPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitLoading(true);
-    
     if (isEditModalOpen && selectedExperience) {
       // Optimistic update for edit
       const updatedExperience = {
@@ -486,13 +488,15 @@ function ExperiencesPage() {
         shortDescription: formData.shortDescription,
         price: parseFloat(formData.price),
         category: formData.category,
-        language: formData.language,
-        duration: formData.duration,
+        // language: formData.language,
+        // duration: formData.duration,
         maxParticipants: parseInt(formData.maxParticipants),
-        requirements: formData.requirements,
+        // requirements: formData.requirements,
         includes: formData.includes,
-        notIncluded: formData.notIncluded,
-        experienceDate: formData.experienceDate || null
+        highlights: formData.highlights,
+        hostId: formData.hostId,
+        countryId: formData.countryId,
+        locationId: formData.locationId,
       };
       
       const originalExperiences = [...experiences];
@@ -508,42 +512,31 @@ function ExperiencesPage() {
         form.append('shortDescription', formData.shortDescription);
         form.append('price', formData.price);
         form.append('category', formData.category);
-        form.append('language', formData.language);
-        form.append('duration', formData.duration);
         form.append('maxParticipants', formData.maxParticipants);
-        form.append('requirements', JSON.stringify(formData.requirements));
         form.append('includes', JSON.stringify(formData.includes));
-        form.append('notIncluded', JSON.stringify(formData.notIncluded));
+        form.append('highlights', JSON.stringify(formData.highlights));
         form.append('hostId', formData.hostId);
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
-        form.append('experienceDate', formData.experienceDate);
-        
         if (thumbnailFile) {
           form.append('thumbnail', thumbnailFile);
         }
-        
         imageFiles.forEach((file) => {
           form.append('images', file);
         });
-        
         try {
           const res = await fetch('/api/experiences/upload', {
             method: 'PUT',
             body: form,
           });
-          
           if (!res.ok) {
-            // Revert optimistic update on error
             setExperiences(originalExperiences);
             const errorData = await res.json();
             showError(errorData.error || 'Failed to update experience');
           } else {
-            // Refresh data to get updated images
             fetchExperiences(false);
           }
         } catch (err) {
-          // Revert optimistic update on error
           setExperiences(originalExperiences);
           showError('Failed to update experience');
         }
@@ -558,28 +551,21 @@ function ExperiencesPage() {
               shortDescription: formData.shortDescription,
               price: formData.price,
               category: formData.category,
-              language: formData.language,
-              duration: formData.duration,
               maxParticipants: parseInt(formData.maxParticipants),
-              requirements: formData.requirements,
               includes: formData.includes,
-              notIncluded: formData.notIncluded,
+              highlights: formData.highlights,
               hostId: formData.hostId,
               countryId: formData.countryId,
               locationId: formData.locationId,
               imageUrl: formData.imageUrl || null,
-              experienceDate: formData.experienceDate || null
             }),
           });
-          
           if (!res.ok) {
-            // Revert optimistic update on error
             setExperiences(originalExperiences);
             const errorData = await res.json();
             showError(errorData.error || 'Failed to update experience');
           }
         } catch (err) {
-          // Revert optimistic update on error
           setExperiences(originalExperiences);
           showError('Failed to update experience');
         }
@@ -594,13 +580,9 @@ function ExperiencesPage() {
         shortDescription: formData.shortDescription,
         price: parseFloat(formData.price),
         category: formData.category,
-        language: formData.language,
-        duration: formData.duration,
         maxParticipants: parseInt(formData.maxParticipants),
-        requirements: formData.requirements,
         includes: formData.includes,
-        notIncluded: formData.notIncluded,
-        experienceDate: formData.experienceDate || null,
+        highlights: formData.highlights,
         status: 'active',
         isFeatured: false,
         host: { id: formData.hostId, name: 'Loading...' },
@@ -613,12 +595,10 @@ function ExperiencesPage() {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       } as Experience;
-      
       setExperiences(prev => [newExperience, ...prev]);
       setTotalExperiences(prev => prev + 1);
       setIsAddModalOpen(false);
       showSuccess('Experience created successfully');
-      
       if (thumbnailFile || imageFiles.length > 0) {
         const form = new FormData();
         form.append('title', formData.title);
@@ -626,49 +606,37 @@ function ExperiencesPage() {
         form.append('shortDescription', formData.shortDescription);
         form.append('price', formData.price);
         form.append('category', formData.category);
-        form.append('language', formData.language);
-        form.append('duration', formData.duration);
         form.append('maxParticipants', formData.maxParticipants);
-        form.append('requirements', JSON.stringify(formData.requirements));
         form.append('includes', JSON.stringify(formData.includes));
-        form.append('notIncluded', JSON.stringify(formData.notIncluded));
+        form.append('highlights', JSON.stringify(formData.highlights));
         form.append('hostId', formData.hostId);
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
-        form.append('experienceDate', formData.experienceDate);
-        
-        if (thumbnailFile) {
-          form.append('thumbnail', thumbnailFile);
-        }
-        
-        imageFiles.forEach((file) => {
-          form.append('images', file);
-        });
-        
         if (currentUser) {
           form.append('userId', currentUser.id);
           form.append('userRole', currentUser.role);
         }
-        
+        if (thumbnailFile) {
+          form.append('thumbnail', thumbnailFile);
+        }
+        imageFiles.forEach((file) => {
+          form.append('images', file);
+        });
         try {
           const res = await fetch('/api/experiences/upload', {
             method: 'POST',
             body: form,
           });
-          
           if (res.ok) {
             const result = await res.json();
-            // Replace temp experience with real data
             setExperiences(prev => prev.map(exp => exp.id === tempId ? { ...result.experience } : exp));
           } else {
-            // Remove temp experience on error
             setExperiences(prev => prev.filter(exp => exp.id !== tempId));
             setTotalExperiences(prev => prev - 1);
             const errorData = await res.json();
             showError(errorData.error || 'Failed to create experience');
           }
         } catch (err) {
-          // Remove temp experience on error
           setExperiences(prev => prev.filter(exp => exp.id !== tempId));
           setTotalExperiences(prev => prev - 1);
           showError('Failed to create experience');
@@ -684,42 +652,33 @@ function ExperiencesPage() {
               shortDescription: formData.shortDescription,
               price: formData.price,
               category: formData.category,
-              language: formData.language,
-              duration: formData.duration,
               maxParticipants: parseInt(formData.maxParticipants),
-              requirements: formData.requirements,
               includes: formData.includes,
-              notIncluded: formData.notIncluded,
+              highlights: formData.highlights,
               hostId: formData.hostId,
               countryId: formData.countryId,
               locationId: formData.locationId,
               imageUrl: formData.imageUrl || null,
-              experienceDate: formData.experienceDate || null,
               userId: currentUser?.id,
               userRole: currentUser?.role,
             }),
           });
-          
           if (res.ok) {
             const result = await res.json();
-            // Replace temp experience with real data
             setExperiences(prev => prev.map(exp => exp.id === tempId ? { ...result.experience } : exp));
           } else {
-            // Remove temp experience on error
             setExperiences(prev => prev.filter(exp => exp.id !== tempId));
             setTotalExperiences(prev => prev - 1);
             const errorData = await res.json();
             showError(errorData.error || 'Failed to create experience');
           }
         } catch (err) {
-          // Remove temp experience on error
           setExperiences(prev => prev.filter(exp => exp.id !== tempId));
           setTotalExperiences(prev => prev - 1);
           showError('Failed to create experience');
         }
       }
     }
-    
     setSubmitLoading(false);
   };
 
@@ -797,13 +756,7 @@ function ExperiencesPage() {
                     Category
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Price
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Rating
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
@@ -826,34 +779,26 @@ function ExperiencesPage() {
                           <div className="text-sm font-medium text-gray-900">
                             {experience.title}
                           </div>
-                          <div className="text-sm text-gray-500">
+                          {/* <div className="text-sm text-gray-500">
                             {experience.host.name}
-                          </div>
+                          </div> */}
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">{experience.location.name}</div>
-                      <div className="text-sm text-gray-500">{experience.country.name}</div>
+                      <div className="text-sm text-gray-900">{experience.location?.name || '-'}</div>
+                      <div className="text-sm text-gray-500">{experience.country?.name || '-'}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
                         {experience.category}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    {/* <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {formatExperienceDate(experience.experienceDate)}
-                    </td>
+                    </td> */}
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     ₹{experience.price}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <span className="text-sm text-gray-900">{experience.rating.toFixed(1)}</span>
-                        <span className="ml-1 text-sm text-gray-500">
-                          ({experience.reviewCount} reviews)
-                        </span>
-                      </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <button
@@ -970,18 +915,6 @@ function ExperiencesPage() {
                       className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                     />
                   </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Price *</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={formData.price}
-                      onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                      required
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                    />
-                  </div>
                 </div>
 
                 <div className="space-y-4">
@@ -1002,17 +935,19 @@ function ExperiencesPage() {
                     </select>
                   </div>
                   
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Language</label>
+                <div>
+                    <label className="block text-sm font-medium text-gray-700">Price *</label>
                     <input
-                      type="text"
-                      value={formData.language}
-                      onChange={(e) => setFormData({ ...formData, language: e.target.value })}
+                      type="number"
+                      step="0.01"
+                      value={formData.price}
+                      onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                      required
                       className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                     />
                   </div>
                   
-                  <div>
+                  {/* <div>
                     <label className="block text-sm font-medium text-gray-700">Duration</label>
                     <input
                       type="text"
@@ -1020,7 +955,7 @@ function ExperiencesPage() {
                       onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
                       className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                     />
-                  </div>
+                  </div> */}
                   
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Max Participants</label>
@@ -1032,7 +967,7 @@ function ExperiencesPage() {
                     />
                   </div>
                   
-                  <div>
+                  {/* <div>
                     <label className="block text-sm font-medium text-gray-700">Experience Date *</label>
                     <div className="relative">
                       <Calendar className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4 pointer-events-none" />
@@ -1051,7 +986,7 @@ function ExperiencesPage() {
                         className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 pl-10 pr-3 sm:text-sm cursor-pointer"
                       />
                     </div>
-                  </div>
+                  </div> */}
                 </div>
               </div>
 
@@ -1115,7 +1050,7 @@ function ExperiencesPage() {
                 )}
               </div>
 
-              <div className="mt-6">
+              {/* <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Requirements</label>
                 <div className="flex gap-2 mb-2">
                   <input
@@ -1147,9 +1082,9 @@ function ExperiencesPage() {
                     </div>
                   ))}
                 </div>
-              </div>
+              </div> */}
 
-              {/* <div className="mt-6">
+              <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">What's Included</label>
                 <div className="flex gap-2 mb-2">
                   <input
@@ -1162,7 +1097,7 @@ function ExperiencesPage() {
                   <button
                     type="button"
                     onClick={addInclude}
-                    className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700"
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
                   >
                     Add
                   </button>
@@ -1181,7 +1116,7 @@ function ExperiencesPage() {
                     </div>
                   ))}
                 </div>
-              </div> */}
+              </div>
 
               {/* <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">What's NOT Included</label>
@@ -1196,7 +1131,7 @@ function ExperiencesPage() {
                   <button
                     type="button"
                     onClick={addNotInclude}
-                    className="px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700"
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
                   >
                     Add
                   </button>
@@ -1216,6 +1151,40 @@ function ExperiencesPage() {
                   ))}
                 </div>
               </div> */}
+
+              <div className="mt-6">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Experience Highlights</label>
+                <div className="flex gap-2 mb-2">
+                  <input
+                    type="text"
+                    value={newHighlight}
+                    onChange={(e) => setNewHighlight(e.target.value)}
+                    placeholder="Add a highlight"
+                    className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={addHighlight}
+                    className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                  >
+                    Add
+                  </button>
+                </div>
+                <div className="space-y-1">
+                  {formData.highlights.map((highlight, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <span className="text-sm bg-yellow-100 px-2 py-1 rounded text-yellow-800">{highlight}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeHighlight(index)}
+                        className="text-red-600 hover:text-red-800"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
               <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Thumbnail Image *</label>
@@ -1313,7 +1282,7 @@ function ExperiencesPage() {
                 <button
                   type="submit"
                   disabled={submitLoading}
-                  className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50"
+                  className="px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-indigo-700 disabled:opacity-50"
                 >
                   {submitLoading ? 'Processing...' : (isEditModalOpen ? 'Update' : 'Create')}
                 </button>

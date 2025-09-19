@@ -385,7 +385,7 @@ function UsersPage() {
                             </div>
                           </div>
                           <div className="ml-4">
-                            <div className="text-sm font-medium text-gray-900">{user.firstName} {user.lastName || ''}</div>
+                            <div className="text-sm font-medium text-gray-900">{user.firstName}</div>
                           </div>
                         </div>
                       </td>
