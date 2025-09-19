@@ -331,13 +331,12 @@ export default function ExperienceDetailPage() {
               <p className="text-black mb-4">{experience.description}</p>
 
               {/* Tour Highlights */}
-              {(selectedPackage?.highlights?.length > 0 || experience.highlights?.length > 0) && (
+              {(experience?.highlights?.length > 0) && (
                 <>
                   <h3 className="font-semibold text-black text-base mb-1">Tour Highlights</h3>
                   <ul className="list-disc pl-5 text-black mb-4 text-sm">
-                    {(selectedPackage?.highlights && selectedPackage.highlights.length > 0
-                      ? selectedPackage.highlights
-                      : experience.highlights || []
+                    {(experience?.highlights && experience.highlights.length > 0
+                      ? experience.highlights: []
                     ).map((h, i) => (
                       <li key={i}>{h}</li>
                     ))}
