@@ -120,8 +120,13 @@ export async function POST(request: NextRequest) {
           orderBy: { id: 'desc' },
           select: { id: true }
         });
-        
-        const nextId = (parseInt(maxEvent?.id as string) || 0) + 1;
+        let nextId = 1;
+        if (typeof maxEvent?.id === 'number') {
+          nextId = maxEvent.id + 1;
+        } else if (typeof maxEvent?.id === 'string') {
+          nextId = parseInt(maxEvent.id, 10) + 1;
+        }
+        console.log('Next ID should be:', nextId);
         console.log('Next ID should be:', nextId);
         
         // Try using raw SQL to reset the sequence
@@ -187,7 +192,7 @@ export async function POST(request: NextRequest) {
         data: {
           url: imageUrl,
           type: 'IMAGE',
-          eventId: event.id,
+          eventId: event.id, // event.id is Int
         },
       });
     }
@@ -314,7 +319,7 @@ export async function PUT(request: NextRequest) {
       // Delete old event media records and create new one
       await prisma.media.deleteMany({
         where: { 
-          eventId: id, // eventId is string in Media
+          eventId: parseInt(id, 10), // eventId is Int? in Media
           type: 'IMAGE'
         }
       });
@@ -323,7 +328,7 @@ export async function PUT(request: NextRequest) {
         data: {
           url: imageUrl,
           type: 'IMAGE',
-          eventId: id, // eventId is string in Media
+          eventId: parseInt(id, 10), // eventId is Int? in Media
         },
       });
     }
