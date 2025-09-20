@@ -175,6 +175,7 @@ model Event {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
   agenda          String[]
+  bookings        Booking[] 
   imageUrl        String?
   host            User     @relation("EventHost", fields: [hostId], references: [id])
   location        Location @relation(fields: [locationId], references: [id])
@@ -192,7 +193,8 @@ model Booking {
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   totalPrice     Float?
-  eventId        String?
+  eventId        Int?                
+  event          Event?              @relation(fields: [eventId], references: [id]) 
   affiliateTrack AffiliateTracking[]
   experience     Experience?         @relation(fields: [experienceId], references: [id])
   package        ExperiencePackage?  @relation(fields: [packageId], references: [id])

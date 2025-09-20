@@ -265,9 +265,9 @@ export async function PUT(request: NextRequest) {
     // Determine price based on isPaid flag
     const eventPrice = isPaid === 'true' ? parseFloat(price) || 0 : 0;
 
-    // Update event (using string ID)
+    // Update event (using int ID)
     const event = await prisma.event.update({
-      where: { id },
+      where: { id: parseInt(id, 10) },
       data: {
         title,
         description,
@@ -307,24 +307,23 @@ export async function PUT(request: NextRequest) {
       
       // Update event with new image URL
       await prisma.event.update({
-        where: { id },
+        where: { id: parseInt(id, 10) },
         data: { imageUrl }
       });
 
       // Delete old event media records and create new one
       await prisma.media.deleteMany({
         where: { 
-          eventId: id,
+          eventId: id, // eventId is string in Media
           type: 'IMAGE'
         }
       });
-      
       // Create new media record for event image
       await prisma.media.create({
         data: {
           url: imageUrl,
           type: 'IMAGE',
-          eventId: id,
+          eventId: id, // eventId is string in Media
         },
       });
     }

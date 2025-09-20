@@ -246,7 +246,7 @@ export async function PUT(request: NextRequest) {
 
     // Update experience
     const experience = await prisma.experience.update({
-      where: { id },
+      where: { id }, // id is a string (cuid)
       data: {
         title,
         description,
