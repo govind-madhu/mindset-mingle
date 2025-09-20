@@ -9,9 +9,14 @@ const updateUserSchema = z.object({
   firstName: z.string().min(2).optional(),
   lastName: z.string().min(2).optional(),
   email: z.string().email().optional(),
-  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'CUSTOMER', 'HOST']).optional(),
+  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']).optional(),
   phone: z.string().optional(),
   password: z.string().min(8).optional(),
+  commissionPercentage: z
+    .number({ invalid_type_error: 'commissionPercentage must be a number' })
+    .min(0, 'Commission must be at least 0%')
+    .max(100, 'Commission cannot exceed 100%')
+    .optional(),
 });
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
@@ -37,9 +42,14 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       delete updateData.role;
     }
 
-    const existingUser = await prisma.user.findUnique({ where: { id: params.id } });
+    const existingUser = await prisma.user.findUnique({ where: { id: params.id }, include: { role: { select: { name: true } } } });
     if (!existingUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Disallow editing CUSTOMER users entirely
+    if (existingUser.role?.name === 'CUSTOMER') {
+      return NextResponse.json({ error: 'Editing Customer users is not allowed.' }, { status: 400 });
     }
 
     const user = await prisma.user.update({
@@ -51,6 +61,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
         lastName: true,
         email: true,
         phone: true,
+        commissionPercentage: true,
         role: true,
         createdAt: true,
       },

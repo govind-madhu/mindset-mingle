@@ -12,6 +12,7 @@ interface User {
   email: string;
   phone?: string;
   role: { name: string } | string;
+  commissionPercentage?: number;
   createdAt: string;
 }
 
@@ -32,10 +33,12 @@ function UsersPage() {
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     firstName: '',
+    lastName: '',
     email: '',
     phone: '',
     role: 'CUSTOMER',
-    password: ''
+    password: '',
+    commissionPercentage: 0,
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -127,12 +130,17 @@ function UsersPage() {
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
-    const defaultRole = currentUserRole === 'SUBLOCATION_PARTNER' ? 'HOST' : 'CUSTOMER';
-    setFormData({ firstName: '', email: '', phone: '', role: defaultRole, password: '' });
+    const defaultRole = 'HOST';
+    setFormData({ firstName: '', lastName: '', email: '', phone: '', role: defaultRole, password: '', commissionPercentage: 0 });
   };
 
   const handleEdit = (user: User) => {
     const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
+    // Disallow editing CUSTOMER users entirely
+    if (userRole === 'CUSTOMER') {
+      showMessage('error', 'Editing Customer users is not allowed.');
+      return;
+    }
     
     // Prevent COUNTRY_HEAD from editing ADMIN or COUNTRY_HEAD users
     if (currentUserRole === 'COUNTRY_HEAD' && (userRole === 'ADMIN' || userRole === 'COUNTRY_HEAD')) {
@@ -149,10 +157,12 @@ function UsersPage() {
     setSelectedUser(user);
     setFormData({
       firstName: user.firstName,
+      lastName: user.lastName || '',
       email: user.email,
       phone: user.phone || '',
       role: userRole,
-      password: ''
+      password: '',
+      commissionPercentage: typeof user.commissionPercentage === 'number' ? user.commissionPercentage : 0,
     });
     setIsEditModalOpen(true);
   };
@@ -222,9 +232,11 @@ function UsersPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             firstName: formData.firstName,
+            lastName: formData.lastName,
             email: formData.email,
             phone: formData.phone,
             role: formData.role,
+            commissionPercentage: Number(formData.commissionPercentage),
           }),
         });
         if (!res.ok) {
@@ -247,11 +259,13 @@ function UsersPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            name: formData.firstName,
+            firstName: formData.firstName,
+            lastName: formData.lastName,
             email: formData.email,
             phone: formData.phone,
             role: formData.role,
             password: formData.password,
+            commissionPercentage: Number(formData.commissionPercentage),
           }),
         });
         if (!res.ok) {
@@ -261,7 +275,7 @@ function UsersPage() {
           // Refresh the users list to show new user
           fetchUsers(currentPage, false);
           setIsAddModalOpen(false);
-          setFormData({ firstName: '', email: '', phone: '', role: 'CUSTOMER', password: '' });
+          setFormData({ firstName: '', lastName: '', email: '', phone: '', role: 'CUSTOMER', password: '', commissionPercentage: 0 });
           showMessage('success', 'User created successfully');
         }
       } catch (err) {
@@ -278,12 +292,13 @@ function UsersPage() {
   const canModifyUser = (userRole: string) => {
     if (currentUserRole === 'ADMIN') return true;
     if (currentUserRole === 'COUNTRY_HEAD') {
-      return userRole !== 'ADMIN' && userRole !== 'COUNTRY_HEAD';
+      return userRole !== 'ADMIN' && userRole !== 'COUNTRY_HEAD' && userRole !== 'CUSTOMER';
     }
     if (currentUserRole === 'SUBLOCATION_PARTNER') {
       return userRole === 'HOST';
     }
-    return false;
+    // By default, do not allow editing CUSTOMER
+    return userRole !== 'CUSTOMER';
   };
 
   // Helper function to check if current user can delete users
@@ -350,17 +365,18 @@ function UsersPage() {
         />
       </div>
 
-      <div className="bg-white shadow overflow-hidden sm:rounded-md">
+      <div className="bg-white shadow sm:rounded-md overflow-x-auto">
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading users...</div>
         ) : (
           <>
-            <table className="min-w-full divide-y divide-gray-200">
+            <table className="min-w-[900px] w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Commission (%)</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Joined</th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
@@ -368,7 +384,7 @@ function UsersPage() {
               <tbody className="bg-white divide-y divide-gray-200">
                 {filteredUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-4 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
                       No users found
                     </td>
                   </tr>
@@ -385,7 +401,7 @@ function UsersPage() {
                             </div>
                           </div>
                           <div className="ml-4">
-                            <div className="text-sm font-medium text-gray-900">{user.firstName}</div>
+                            <div className="text-sm font-medium text-gray-900">{`${user.firstName} ${user.lastName || ''}`.trim()}</div>
                           </div>
                         </div>
                       </td>
@@ -404,6 +420,11 @@ function UsersPage() {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
                           {typeof user.role === 'string' ? user.role : user.role?.name}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="text-xs text-gray-500">
+                          {user.commissionPercentage !== undefined ? user.commissionPercentage + '%' : '-'}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -462,8 +483,8 @@ function UsersPage() {
       )}
 
       {(isAddModalOpen || isEditModalOpen) && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full">
+        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <h2 className="text-lg font-medium mb-4">
               {isEditModalOpen ? 'Edit User' : 'Add User'}
             </h2>
@@ -475,6 +496,16 @@ function UsersPage() {
                     type="text"
                     value={formData.firstName}
                     onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Last Name</label>
+                  <input
+                    type="text"
+                    value={formData.lastName}
+                    onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                     className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                     required
                   />
@@ -499,6 +530,23 @@ function UsersPage() {
                   />
                 </div>
                 <div>
+                  <label className="block text-sm font-medium text-gray-700">Commission (%)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.01}
+                    value={formData.commissionPercentage}
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? 0 : Number(e.target.value);
+                      const bounded = Math.max(0, Math.min(100, isNaN(val) ? 0 : val));
+                      setFormData({ ...formData, commissionPercentage: bounded });
+                    }}
+                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    placeholder="e.g. 10"
+                  />
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-gray-700">Role</label>
                   <select
                     value={formData.role}
@@ -507,11 +555,10 @@ function UsersPage() {
                     required
                   >
                     {currentUserRole === 'COUNTRY_HEAD' ? (
-                      // COUNTRY_HEAD can only create SUBLOCATION_PARTNER, HOST, and CUSTOMER
+                      // COUNTRY_HEAD can only create SUBLOCATION_PARTNER and HOST (no Customer)
                       <>
                         <option value="SUBLOCATION_PARTNER">Location Head</option>
                         <option value="HOST">Host</option>
-                        <option value="CUSTOMER">Customer</option>
                       </>
                     ) : currentUserRole === 'SUBLOCATION_PARTNER' ? (
                       // SUBLOCATION_PARTNER can only create HOST
@@ -519,13 +566,12 @@ function UsersPage() {
                         <option value="HOST">Host</option>
                       </>
                     ) : (
-                      // ADMIN can create all roles
+                      // ADMIN can create all roles except CUSTOMER
                       <>
                         <option value="ADMIN">Admin</option>
                         <option value="COUNTRY_HEAD">Country Head</option>
                         <option value="SUBLOCATION_PARTNER">Location Head</option>
                         <option value="HOST">Host</option>
-                        <option value="CUSTOMER">Customer</option>
                       </>
                     )}
                   </select>
@@ -533,6 +579,9 @@ function UsersPage() {
                 {!isEditModalOpen && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Password</label>
+                    <span className="mt-1 block text-xs text-gray-500">
+                      Must contain at least one uppercase letter, one lowercase letter, one number, and one special character.
+                    </span>
                     <input
                       type="password"
                       value={formData.password}

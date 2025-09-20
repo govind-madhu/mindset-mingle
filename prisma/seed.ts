@@ -36,6 +36,7 @@ async function main() {
   );
 
   const adminRole = await prisma.role.findUnique({ where: { name: 'ADMIN' } });
+  const sublocationRole = await prisma.role.findUnique({ where: { name: 'SUBLOCATION_PARTNER' } });
   const hostRole = await prisma.role.findUnique({ where: { name: 'HOST' } });
   const customerRole = await prisma.role.findUnique({ where: { name: 'CUSTOMER' } });
 
@@ -121,7 +122,7 @@ async function main() {
           passwordHash: hostPasswordHash,
           firstName: 'Made',
           lastName: 'Sutrisna',
-          roleId: hostRole.id,
+          roleId: sublocationRole.id,
           status: Status.ACTIVE
         }
       }
@@ -129,292 +130,54 @@ async function main() {
     include: { locationHead: true }
   });
 
-  // Seed sample events for Ubud
-  await prisma.event.createMany({
-    data: [
-      {
-        id: "1",
-        title: 'Bali Travel Meetup',
-        description: 'Meet fellow travelers and share stories in Bali. Enjoy networking, games, and local snacks in a relaxed setting.',
-        dateTime: new Date('2025-08-01T18:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 0,
-        type: 'Meetup',
-        maxParticipants: 50,
-        status: Status.ACTIVE,
-        agenda: ['6:00 PM - Welcome', '6:30 PM - Stories', '7:30 PM - Mixer'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "2",
-        title: 'Balinese Cuisine Workshop',
-        description: 'Learn to cook authentic Balinese dishes with a local chef. Includes hands-on cooking and tasting session.',
-        dateTime: new Date('2025-08-05T14:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 40,
-        type: 'Workshop',
-        maxParticipants: 20,
-        status: Status.ACTIVE,
-        agenda: ['2:00 PM - Spices', '2:30 PM - Cooking', '4:00 PM - Tasting'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "3",
-        title: 'Sunrise Yoga Gathering',
-        description: 'Start your day with a rejuvenating yoga session surrounded by Ubud’s lush rice fields. All levels welcome.',
-        dateTime: new Date('2025-08-10T06:30:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 15,
-        type: 'Wellness',
-        maxParticipants: 30,
-        status: Status.ACTIVE,
-        agenda: ['6:30 AM - Arrival', '7:00 AM - Yoga', '8:00 AM - Healthy Breakfast'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "4",
-        title: 'Cultural Dance Night',
-        description: 'Experience the magic of Balinese dance and music. Includes a short workshop and live performance.',
-        dateTime: new Date('2025-08-15T19:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 20,
-        type: 'Cultural',
-        maxParticipants: 60,
-        status: Status.ACTIVE,
-        agenda: ['7:00 PM - Welcome', '7:30 PM - Dance Workshop', '8:30 PM - Performance'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "5",
-        title: 'Remote Work Networking',
-        description: 'Connect with other digital nomads and remote workers in Ubud. Share tips, stories, and make new friends.',
-        dateTime: new Date('2025-08-20T17:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 0,
-        type: 'Networking',
-        maxParticipants: 40,
-        status: Status.ACTIVE,
-        agenda: ['5:00 PM - Check-in', '5:30 PM - Networking', '7:00 PM - Closing'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "6",
-        title: 'Ubud Art Walk',
-        description: 'Join a guided walk through Ubud’s art galleries and artisan studios. Includes local snacks and a painting demo.',
-        dateTime: new Date('2025-08-22T10:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 10,
-        type: 'Tour',
-        maxParticipants: 25,
-        status: Status.ACTIVE,
-        agenda: ['10:00 AM - Gallery Tour', '11:30 AM - Studio Visit', '12:30 PM - Snacks & Q&A'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "7",
-        title: 'Tropical Coding Retreat',
-        description: 'A focused co-working and mentorship day for developers in a serene tropical setting.',
-        dateTime: new Date('2025-08-25T09:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 25,
-        type: 'Workshop',
-        maxParticipants: 30,
-        status: Status.ACTIVE,
-        agenda: ['9:00 AM - Kickoff', '9:30 AM - Sessions', '12:00 PM - Group Lunch', '2:00 PM - Code Lab'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "8",
-        title: 'Jungle Meditation Evening',
-        description: 'A calming group meditation experience in the jungle, led by a local mindfulness guide.',
-        dateTime: new Date('2025-08-28T17:30:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 12,
-        type: 'Wellness',
-        maxParticipants: 40,
-        status: Status.ACTIVE,
-        agenda: ['5:30 PM - Walk to Site', '6:00 PM - Guided Meditation', '7:00 PM - Tea Circle'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "9",
-        title: 'Sustainable Living Panel',
-        description: 'Hear from local sustainability experts about eco-tourism, permaculture, and conscious living in Bali.',
-        dateTime: new Date('2025-08-30T15:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 5,
-        type: 'Seminar',
-        maxParticipants: 100,
-        status: Status.ACTIVE,
-        agenda: ['3:00 PM - Introductions', '3:30 PM - Talks', '5:00 PM - Panel Discussion'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "10",
-        title: 'Indie Film Screening Night',
-        description: 'Enjoy an outdoor screening of independent Balinese and international short films.',
-        dateTime: new Date('2025-09-01T20:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 8,
-        type: 'Entertainment',
-        maxParticipants: 80,
-        status: Status.ACTIVE,
-        agenda: ['8:00 PM - Doors Open', '8:30 PM - Screenings Begin', '10:00 PM - Closing'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "11",
-        title: 'Bamboo Architecture Tour',
-        description: 'Visit unique bamboo structures around Ubud and learn about sustainable building techniques.',
-        dateTime: new Date('2025-09-03T11:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 18,
-        type: 'Tour',
-        maxParticipants: 30,
-        status: Status.ACTIVE,
-        agenda: ['11:00 AM - Tour Start', '12:30 PM - Q&A with Architect', '1:00 PM - Lunch'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "12",
-        title: 'Balinese Language Basics',
-        description: 'A beginner-friendly crash course on conversational Balinese phrases for travelers.',
-        dateTime: new Date('2025-09-05T13:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 10,
-        type: 'Workshop',
-        maxParticipants: 25,
-        status: Status.ACTIVE,
-        agenda: ['1:00 PM - Greetings', '2:00 PM - Common Phrases', '3:00 PM - Practice Groups'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "13",
-        title: 'Balinese Batik Painting',
-        description: 'Create your own batik cloth using traditional Balinese techniques with a master artisan.',
-        dateTime: new Date('2025-09-07T10:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 30,
-        type: 'Art',
-        maxParticipants: 15,
-        status: Status.ACTIVE,
-        agenda: ['10:00 AM - Materials Overview', '10:30 AM - Drawing & Dyeing', '12:30 PM - Gallery View'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "14",
-        title: 'Spiritual Ceremony Tour',
-        description: 'Observe and participate in an authentic Balinese temple ceremony with local guides.',
-        dateTime: new Date('2025-09-09T16:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 22,
-        type: 'Cultural',
-        maxParticipants: 30,
-        status: Status.ACTIVE,
-        agenda: ['4:00 PM - Temple Walk', '4:30 PM - Ceremony Briefing', '5:00 PM - Ceremony'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "15",
-        title: 'Startup Founders Roundtable',
-        description: 'An open discussion for founders and tech enthusiasts on building startups in Southeast Asia.',
-        dateTime: new Date('2025-09-12T17:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 0,
-        type: 'Networking',
-        maxParticipants: 40,
-        status: Status.ACTIVE,
-        agenda: ['5:00 PM - Arrival & Icebreaker', '5:30 PM - Open Table', '7:00 PM - Mixer'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "16",
-        title: 'Ubud Eco Market Tour',
-        description: 'Discover local eco-brands, sustainable food, and crafts in a walking tour of Ubud’s green markets.',
-        dateTime: new Date('2025-09-14T09:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 7,
-        type: 'Tour',
-        maxParticipants: 35,
-        status: Status.ACTIVE,
-        agenda: ['9:00 AM - Meet & Greet', '9:30 AM - Market Tour', '11:00 AM - Snacks & Rest'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "17",
-        title: 'Live Acoustic Night',
-        description: 'Enjoy live acoustic music in a cozy candlelit garden setting with local and guest performers.',
-        dateTime: new Date('2025-09-16T19:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 10,
-        type: 'Entertainment',
-        maxParticipants: 70,
-        status: Status.ACTIVE,
-        agenda: ['7:00 PM - Welcome', '7:30 PM - Live Music', '9:00 PM - Jam Session'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "18",
-        title: 'Photography Walk: Rice Terraces',
-        description: 'Capture the beauty of Bali’s rice terraces with a local photography guide.',
-        dateTime: new Date('2025-09-18T08:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 20,
-        type: 'Workshop',
-        maxParticipants: 20,
-        status: Status.ACTIVE,
-        agenda: ['8:00 AM - Meet & Setup', '8:30 AM - Walk Begins', '10:30 AM - Photo Review'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "19",
-        title: 'Intro to Balinese Gamelan',
-        description: 'Try your hand at traditional gamelan instruments with guidance from master musicians.',
-        dateTime: new Date('2025-09-20T14:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 15,
-        type: 'Music',
-        maxParticipants: 25,
-        status: Status.ACTIVE,
-        agenda: ['2:00 PM - Intro & Warm-up', '2:30 PM - Group Play', '3:30 PM - Wrap-Up'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-      {
-        id: "20",
-        title: 'Nature Sketching Class',
-        description: 'Draw Bali’s natural wonders with instruction from a local artist in a peaceful garden.',
-        dateTime: new Date('2025-09-22T09:00:00Z'),
-        locationId: ubud.id,
-        hostId: ubud.locationHead.id,
-        price: 18,
-        type: 'Art',
-        maxParticipants: 20,
-        status: Status.ACTIVE,
-        agenda: ['9:00 AM - Materials & Setup', '9:30 AM - Sketching', '11:30 AM - Critique & Share'],
-        imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
-      },
-    ],
-    skipDuplicates: true,
-  });
+  // Seed sample events for Ubud (create individually to get numeric IDs)
+  const eventPayloads = [
+    {
+      title: 'Bali Travel Meetup',
+      description: 'Meet fellow travelers and share stories in Bali. Enjoy networking, games, and local snacks in a relaxed setting.',
+      dateTime: new Date('2025-08-01T18:00:00Z'),
+      locationId: ubud.id,
+      hostId: ubud.locationHead.id,
+      price: 0,
+      type: 'Meetup',
+      maxParticipants: 50,
+      status: Status.ACTIVE,
+      agenda: ['6:00 PM - Welcome', '6:30 PM - Stories', '7:30 PM - Mixer'],
+      imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
+    },
+    {
+      title: 'Balinese Cuisine Workshop',
+      description: 'Learn to cook authentic Balinese dishes with a local chef. Includes hands-on cooking and tasting session.',
+      dateTime: new Date('2025-08-05T14:00:00Z'),
+      locationId: ubud.id,
+      hostId: ubud.locationHead.id,
+      price: 40,
+      type: 'Workshop',
+      maxParticipants: 20,
+      status: Status.ACTIVE,
+      agenda: ['2:00 PM - Spices', '2:30 PM - Cooking', '4:00 PM - Tasting'],
+      imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
+    },
+    {
+      title: 'Sunrise Yoga Gathering',
+      description: 'Start your day with a rejuvenating yoga session surrounded by Ubud’s lush rice fields. All levels welcome.',
+      dateTime: new Date('2025-08-10T06:30:00Z'),
+      locationId: ubud.id,
+      hostId: ubud.locationHead.id,
+      price: 15,
+      type: 'Wellness',
+      maxParticipants: 30,
+      status: Status.ACTIVE,
+      agenda: ['6:30 AM - Arrival', '7:00 AM - Yoga', '8:00 AM - Healthy Breakfast'],
+      imageUrl: 'https://sheencotraveldmc.com/wp-content/uploads/2018/08/Events.jpg',
+    },
+  /* ...keep a representative subset to keep seed fast... */
+  ];
+  const createdEvents = [];
+  for (const data of eventPayloads) {
+    const e = await prisma.event.create({ data });
+    createdEvents.push(e);
+  }
   
 
 
@@ -429,7 +192,7 @@ async function main() {
           passwordHash: hostPasswordHash,
           firstName: 'Ketut',
           lastName: 'Ayu',
-          roleId: hostRole.id,
+          roleId: sublocationRole.id,
           status: Status.ACTIVE
         }
       }
@@ -511,7 +274,7 @@ async function main() {
           passwordHash: hostPasswordHash,
           firstName: 'Somchai',
           lastName: 'Pattanakul',
-          roleId: hostRole.id,
+          roleId: sublocationRole.id,
           status: Status.ACTIVE
         }
       }
@@ -530,7 +293,7 @@ async function main() {
           passwordHash: hostPasswordHash,
           firstName: 'Yuki',
           lastName: 'Tanaka',
-          roleId: hostRole.id,
+          roleId: sublocationRole.id,
           status: Status.ACTIVE
         }
       }
@@ -549,7 +312,7 @@ async function main() {
           passwordHash: hostPasswordHash,
           firstName: 'Ahmed',
           lastName: 'Alami',
-          roleId: hostRole.id,
+          roleId: sublocationRole.id,
           status: Status.ACTIVE
         }
       }
@@ -568,7 +331,7 @@ async function main() {
           passwordHash: hostPasswordHash,
           firstName: 'Priya',
           lastName: 'Sharma',
-          roleId: hostRole.id,
+          roleId: sublocationRole.id,
           status: Status.ACTIVE
         }
       }
@@ -841,6 +604,54 @@ async function main() {
     });
   }
 
+  // Add sample packages and availability for the first two experiences
+  const allExperiences = await prisma.experience.findMany({ orderBy: { createdAt: 'asc' } });
+  if (allExperiences.length >= 2) {
+    const [e1, e2] = allExperiences;
+    await prisma.experiencePackage.createMany({
+      data: [
+        {
+          experienceId: e1.id,
+          name: 'Standard',
+          duration: '2h',
+          pricePerPerson: 45,
+          maxParticipants: 10,
+          inclusions: ['Ingredients', 'Recipe booklet'],
+          description: 'Great for first-timers',
+          highlights: ['Hands-on', 'Local chef'],
+        },
+        {
+          experienceId: e1.id,
+          name: 'Premium',
+          duration: '3h',
+          pricePerPerson: 65,
+          maxParticipants: 8,
+          inclusions: ['Everything in Standard', 'Dessert'],
+          description: 'Includes dessert and gift',
+          highlights: ['Small group', 'Bonus dessert'],
+        },
+        {
+          experienceId: e2.id,
+          name: 'Morning Flow',
+          duration: '1.5h',
+          pricePerPerson: 25,
+          maxParticipants: 15,
+          inclusions: ['Yoga mat rental', 'Tea'],
+          description: 'Perfect start to the day',
+          highlights: ['Sunrise views', 'All levels'],
+        },
+      ]
+    });
+    await prisma.experienceAvailability.createMany({
+      data: [
+        { experienceId: e1.id, day: 'Monday', startTime: '10:00', endTime: '12:00', slotsAvailable: 10 },
+        { experienceId: e1.id, day: 'Wednesday', startTime: '14:00', endTime: '16:00', slotsAvailable: 10 },
+        { experienceId: e2.id, day: 'Tuesday', startTime: '06:30', endTime: '08:00', slotsAvailable: 15 },
+        { experienceId: e2.id, day: 'Thursday', startTime: '06:30', endTime: '08:00', slotsAvailable: 15 },
+      ]
+    });
+  }
+
   // Create a customer user for reviews and bookings
   const customer = await prisma.user.upsert({
     where: { email: 'customer@example.com' },
@@ -856,30 +667,93 @@ async function main() {
   });
 
   // Bookings
-  await prisma.booking.create({
+  const booking1 = await prisma.booking.create({
     data: {
       experienceId: exp1.id,
       userId: customer.id,
       date: new Date('2024-07-01T09:00:00Z'),
       time: '09:00',
       participants: 2,
-      status: BookingStatus.CONFIRMED
+      status: BookingStatus.CONFIRMED,
+      totalPrice: exp1.price * 2,
     }
   });
 
-  await prisma.booking.create({
+  const booking2 = await prisma.booking.create({
     data: {
       experienceId: exp2.id,
       userId: customer.id,
       date: new Date('2024-07-02T06:00:00Z'),
       time: '06:00',
       participants: 1,
-      status: BookingStatus.PENDING
+      status: BookingStatus.PENDING,
+      totalPrice: exp2.price * 1,
     }
   });
 
-  // Create reviews for events
-  const eventIds = ["1", "2", "3", "4", "5"];
+  // Payment for confirmed booking
+  await prisma.payment.create({
+    data: {
+      bookingId: booking1.id,
+      amount: booking1.totalPrice || exp1.price * 2,
+      paymentMethod: 'CARD',
+      status: 'PAID',
+      refunded: false,
+    }
+  });
+
+  // Commission for confirmed booking (10% example)
+  await prisma.commission.create({
+    data: {
+      userId: ubud.locationHead.id,
+      bookingId: booking1.id,
+      amount: booking1.totalPrice || exp1.price * 2,
+      roleLevel: 'HOST',
+      commissionAmount: ((booking1.totalPrice || exp1.price * 2) * 0.10),
+      status: 'DUE',
+    }
+  });
+
+  // Partner profile for a host user
+  await prisma.partner.create({
+    data: {
+      userId: ubud.locationHead.id,
+      businessName: 'Ubud Experiences Co.',
+      website: 'https://ubud-experiences.example.com',
+      approvalStatus: PartnerStatus.APPROVED,
+    }
+  });
+
+  // Affiliate and tracking for customer
+  const affiliate = await prisma.affiliate.create({
+    data: {
+      userId: customer.id,
+      code: 'WELCOME10',
+      type: 'REFERRAL',
+      earnings: 0,
+    }
+  });
+
+  await prisma.affiliateTracking.create({
+    data: {
+      affiliateId: affiliate.id,
+      bookingId: booking1.id,
+      clicks: 12,
+      conversions: 1,
+      commissionEarned: ((booking1.totalPrice || exp1.price * 2) * 0.05),
+    }
+  });
+
+  // Saved experiences for customer
+  await prisma.savedExperience.createMany({
+    data: [
+      { userId: customer.id, experienceId: exp1.id },
+      { userId: customer.id, experienceId: exp2.id },
+    ]
+  });
+
+  // Create reviews for events using created numeric IDs
+  const eventIds = createdEvents.map(e => e.id).slice(0, 5);
   const reviewData = [
     { rating: 5, comment: "Amazing experience! The host was incredibly knowledgeable and friendly." },
     { rating: 4, comment: "Great event, well organized and lots of fun. Would definitely recommend!" },
@@ -900,23 +774,15 @@ async function main() {
     });
   }
 
-  // Create additional reviews for more events
-  const additionalReviewData = [
-    { rating: 4, comment: "Really fun and educational experience. The instructor was patient and helpful." },
-    { rating: 5, comment: "Absolutely loved this! The location was perfect and the activities were well-planned." },
-    { rating: 4, comment: "Great value for money. Met some amazing people and learned a lot." },
-    { rating: 5, comment: "This exceeded all my expectations. Highly recommend to anyone visiting the area." },
-    { rating: 4, comment: "Well-organized event with a friendly atmosphere. Would definitely do it again!" }
-  ];
-
-  for (let i = 0; i < 5; i++) {
+  // Extra reviews
+  for (let i = 0; i < Math.min(eventIds.length, 3); i++) {
     await prisma.review.create({
       data: {
-        eventId: eventIds[i % eventIds.length], // Cycle through events
+        eventId: eventIds[i],
         userId: customer.id,
-        rating: additionalReviewData[i].rating,
-        comment: additionalReviewData[i].comment,
-        date: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000) // Random date within last 30 days
+        rating: 4,
+        comment: 'Well-organized and enjoyable.',
+        date: new Date(Date.now() - Math.random() * 30 * 24 * 60 * 60 * 1000)
       }
     });
   }
@@ -929,7 +795,7 @@ const countryHead = await prisma.user.upsert({
     passwordHash: adminPasswordHash,
     firstName: 'Country',
     lastName: 'Head',
-    role: { connect: { name: 'ADMIN' } },
+    role: { connect: { name: 'COUNTRY_HEAD' } },
     status: Status.ACTIVE,
   },
 });

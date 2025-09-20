@@ -33,11 +33,17 @@ export async function GET() {
 
 // POST /api/admin/users
 const createUserSchema = z.object({
-  name: z.string().min(2),
+  firstName: z.string().min(2),
+  lastName: z.string().min(1),
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'CUSTOMER', 'HOST']),
+  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']),
   phone: z.string().optional(),
+  commissionPercentage: z
+    .number({ invalid_type_error: 'commissionPercentage must be a number' })
+    .min(0, 'Commission must be at least 0%')
+    .max(100, 'Commission cannot exceed 100%')
+    .optional(),
 });
 
 export async function POST(request: Request) {
@@ -64,11 +70,12 @@ export async function POST(request: Request) {
     // Create new user
     const user = await prisma.user.create({
       data: {
-        firstName: validatedData.name,
-        lastName: validatedData.name,
+        firstName: validatedData.firstName,
+        lastName: validatedData.lastName,
         email: validatedData.email,
         passwordHash: hashedPassword,
         phone: validatedData.phone,
+        commissionPercentage: validatedData.commissionPercentage ?? 0,
         role: {
           connect: { name: validatedData.role },
         },
@@ -76,8 +83,10 @@ export async function POST(request: Request) {
       select: {
         id: true,
         firstName: true,
+        lastName: true,
         email: true,
         phone: true,
+        commissionPercentage: true,
         role: true,
         createdAt: true,
       },
@@ -105,7 +114,12 @@ const updateUserSchema = z.object({
   firstName: z.string().min(2).optional(),
   lastName: z.string().min(2).optional(),
   email: z.string().email().optional(),
-  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'CUSTOMER', 'HOST']).optional(),
+  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']).optional(),
+  commissionPercentage: z
+    .number({ invalid_type_error: 'commissionPercentage must be a number' })
+    .min(0, 'Commission must be at least 0%')
+    .max(100, 'Commission cannot exceed 100%')
+    .optional(),
 });
 
 export async function PUT(
@@ -123,12 +137,21 @@ export async function PUT(
     // Check if user exists
     const existingUser = await prisma.user.findUnique({
       where: { id: params.id },
+      include: { role: { select: { name: true } } },
     });
 
     if (!existingUser) {
       return NextResponse.json(
         { error: 'User not found' },
         { status: 404 }
+      );
+    }
+
+    // Disallow editing CUSTOMER users entirely
+    if (existingUser.role?.name === 'CUSTOMER') {
+      return NextResponse.json(
+        { error: 'Editing Customer users is not allowed.' },
+        { status: 400 }
       );
     }
 
@@ -141,6 +164,7 @@ export async function PUT(
       firstName: true,
       lastName: true,
       email: true,
+      commissionPercentage: true,
       role: true,
       createdAt: true,
     },
