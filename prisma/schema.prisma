@@ -72,7 +72,7 @@ model Location {
   description    String?
   events         Event[]
   experiences    Experience[]
-  highlights     Highlight[]
+  highlights     Highlight[]  
   country        Country      @relation(fields: [countryId], references: [id])
   locationHead   User         @relation("LocationHead", fields: [locationHeadId], references: [id])
   media          Media[]
@@ -104,10 +104,11 @@ model Experience {
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
   isFeatured       Boolean                  @default(false)
+  thumbnailUrl     String?
   imageUrl         String?
   requirements     Json                     @default("[]")
   includes         Json                     @default("[]")
-  experienceDate   DateTime?
+  highlights       Json                     @default("[]")
   bookings         Booking[]
   country          Country                  @relation(fields: [countryId], references: [id])
   host             User                     @relation("ExperienceHost", fields: [hostId], references: [id])

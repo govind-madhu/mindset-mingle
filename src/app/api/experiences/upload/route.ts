@@ -21,14 +21,13 @@ export async function POST(request: NextRequest) {
     const hostId = formData.get('hostId') as string;
     const countryId = formData.get('countryId') as string;
     const locationId = formData.get('locationId') as string;
-    const experienceDate = formData.get('experienceDate') as string;
+    // const experienceDate = formData.get('experienceDate') as string;
     const userId = formData.get('userId') as string;
     const userRole = formData.get('userRole') as string;
     
     // Parse JSON fields
     // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
     const includes = JSON.parse(formData.get('includes') as string || '[]');
-    // const notIncluded = JSON.parse(formData.get('notIncluded') as string || '[]');
     const highlights = JSON.parse(formData.get('highlights') as string || '[]');
     
     // Get thumbnail and experience images
@@ -101,7 +100,7 @@ export async function POST(request: NextRequest) {
         hostId,
         countryId,
         locationId,
-        experienceDate: experienceDate ? new Date(experienceDate) : null,
+        // experienceDate: experienceDate ? new Date(experienceDate) : null,
       },
     });
 
@@ -172,7 +171,6 @@ export async function POST(request: NextRequest) {
       title: experience.title,
       // requirements: experience.requirements,
       includes: experience.includes,
-      // notIncluded: experience.notIncluded,
       thumbnailUrl,
       imagesUploaded: uploadedImages.length
     });
@@ -212,7 +210,7 @@ export async function PUT(request: NextRequest) {
     const hostId = formData.get('hostId') as string;
     const countryId = formData.get('countryId') as string;
     const locationId = formData.get('locationId') as string;
-    const experienceDate = formData.get('experienceDate') as string;
+    // const experienceDate = formData.get('experienceDate') as string;
     
     // Parse JSON fields
     // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
@@ -265,7 +263,7 @@ export async function PUT(request: NextRequest) {
         hostId,
         countryId,
         locationId,
-        experienceDate: experienceDate ? new Date(experienceDate) : null,
+        // experienceDate: experienceDate ? new Date(experienceDate) : null,
       },
     });
 

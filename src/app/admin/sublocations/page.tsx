@@ -382,17 +382,8 @@ function SubLocationsPage() {
                   <tr key={location.id}>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <div className="h-10 w-10 flex-shrink-0">
-                          <img
-                            className="h-10 w-10 rounded-full object-cover"
-                            src={location.image}
-                            alt={location.name}
-                          />
-                        </div>
-                        <div className="ml-4">
                           <div className="text-sm font-medium text-gray-900">
-                            {location.name}
-                          </div>
+                            {location.name} 
                         </div>
                       </div>
                     </td>
@@ -481,25 +472,25 @@ function SubLocationsPage() {
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Image (Optional)
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                  />
-                  {imagePreview && (
-                    <div className="mt-2">
-                      <img src={imagePreview} alt="Preview" className="h-16 w-16 object-cover rounded" />
-                    </div>
-                  )}
-                  {imageFile && (
-                    <div className="mt-2 text-xs text-gray-500">Selected: {imageFile.name}</div>
-                  )}
-                </div>
+                  {/* <div>
+                    <label className="block text-sm font-medium text-gray-700">
+                      Image (Optional)
+                    </label>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageChange}
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    />
+                    {imagePreview && (
+                      <div className="mt-2">
+                        <img src={imagePreview} alt="Preview" className="h-16 w-16 object-cover rounded" />
+                      </div>
+                    )}
+                    {imageFile && (
+                      <div className="mt-2 text-xs text-gray-500">Selected: {imageFile.name}</div>
+                    )}
+                  </div> */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700">
                     Description
