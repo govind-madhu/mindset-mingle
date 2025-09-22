@@ -44,12 +44,50 @@ const createUserSchema = z.object({
     .min(0, 'Commission must be at least 0%')
     .max(100, 'Commission cannot exceed 100%')
     .optional(),
+  // For Location Head assignment
+  countryId: z.string().optional(),
+  locationIds: z.array(z.string()).optional(),
+}).superRefine((data, ctx) => {
+  if (data.role === 'COUNTRY_HEAD') {
+    if (!data.countryId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['countryId'],
+        message: 'countryId is required when role is COUNTRY_HEAD',
+      });
+    }
+  }
+  if (data.role === 'SUBLOCATION_PARTNER') {
+    if (!data.countryId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['countryId'],
+        message: 'countryId is required when role is SUBLOCATION_PARTNER',
+      });
+    }
+    if (!Array.isArray(data.locationIds) || data.locationIds.length === 0) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['locationIds'],
+        message: 'At least one locationId is required when role is SUBLOCATION_PARTNER',
+      });
+    }
+  }
 });
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+    console.log('[POST /api/admin/users] Incoming body:', {
+      ...body,
+      password: body?.password ? '***' : undefined,
+    });
     const validatedData = createUserSchema.parse(body);
+    console.log('[POST /api/admin/users] Parsed role and assignment:', {
+      role: validatedData.role,
+      countryId: validatedData.countryId,
+      locationIds: validatedData.locationIds,
+    });
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
@@ -79,6 +117,17 @@ export async function POST(request: Request) {
         role: {
           connect: { name: validatedData.role },
         },
+        // Store assignment info directly based on role
+        ...(validatedData.role === 'SUBLOCATION_PARTNER'
+          ? {
+              locationCountryId: validatedData.countryId ?? null,
+              locationIds: Array.isArray(validatedData.locationIds) ? validatedData.locationIds : [],
+            }
+          : validatedData.role === 'COUNTRY_HEAD'
+          ? {
+              locationCountryId: validatedData.countryId ?? null,
+            }
+          : {}),
       },
       select: {
         id: true,
@@ -91,6 +140,42 @@ export async function POST(request: Request) {
         createdAt: true,
       },
     });
+
+    // If creating a Location Head, assign country and locations
+    if (validatedData.role === 'SUBLOCATION_PARTNER') {
+      const { countryId, locationIds } = validatedData as any;
+      // Optionally link country access
+      if (countryId) {
+        try {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { countries: { set: [{ id: countryId }] } },
+          });
+        } catch (e) {
+          // ignore linking errors, continue
+        }
+      }
+      if (Array.isArray(locationIds) && locationIds.length > 0) {
+        await prisma.location.updateMany({
+          where: { id: { in: locationIds } },
+          data: { locationHeadId: user.id },
+        });
+      }
+    }
+    // If creating a Country Head, optionally link country access
+    if (validatedData.role === 'COUNTRY_HEAD') {
+      const { countryId } = validatedData as any;
+      if (countryId) {
+        try {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { countries: { set: [{ id: countryId }] } },
+          });
+        } catch (e) {
+          // ignore linking errors, continue
+        }
+      }
+    }
 
     return NextResponse.json(user, { status: 201 });
   } catch (error) {

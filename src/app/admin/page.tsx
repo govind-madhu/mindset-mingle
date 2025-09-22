@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import withAuth, { withAdminAuth } from '@/components/withAuth';
+import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
 import {
   Users,
   Globe,
@@ -22,14 +22,18 @@ function AdminDashboard() {
     totalRevenue: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [role, setRole] = useState<string | null>(null);
 
   useEffect(() => {
-    // Check if user is authenticated
-    const isAuthenticated = localStorage.getItem('isAuthenticated');
-    const userRole = localStorage.getItem('userRole');
-
-    if (!isAuthenticated || userRole !== 'admin') {
-      router.push('/auth/login');
+    // Determine role from localStorage auth (HOC enforces authorization)
+    try {
+      const authData = localStorage.getItem('auth');
+      if (authData) {
+        const parsed = JSON.parse(authData);
+        setRole(parsed.role || null);
+      }
+    } catch {
+      setRole(null);
     }
 
     // Fetch analytics overview from API
@@ -53,13 +57,14 @@ function AdminDashboard() {
     fetchStats();
   }, [router]);
 
-  const dashboardItems = [
+  const allDashboardItems = [
     {
       title: 'Users',
       value: stats.totalUsers,
       icon: Users,
       color: 'bg-blue-500',
       href: '/admin/users',
+      roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'],
     },
     {
       title: 'Experiences',
@@ -67,6 +72,15 @@ function AdminDashboard() {
       icon: Package,
       color: 'bg-green-500',
       href: '/admin/experiences',
+      roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'],
+    },
+    {
+      title: 'Events',
+      value: 'Manage',
+      icon: Calendar,
+      color: 'bg-teal-500',
+      href: '/admin/events',
+      roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'],
     },
     {
       title: 'Countries',
@@ -74,6 +88,7 @@ function AdminDashboard() {
       icon: Globe,
       color: 'bg-purple-500',
       href: '/admin/countries',
+      roles: ['ADMIN', 'COUNTRY_HEAD'],
     },
     {
       title: 'Sub-locations',
@@ -81,6 +96,7 @@ function AdminDashboard() {
       icon: MapPin,
       color: 'bg-yellow-500',
       href: '/admin/sublocations',
+      roles: ['ADMIN', 'COUNTRY_HEAD'],
     },
     {
       title: 'Bookings',
@@ -88,6 +104,7 @@ function AdminDashboard() {
       icon: Calendar,
       color: 'bg-red-500',
       href: '/admin/bookings',
+      roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'],
     },
     {
       title: 'Commissions',
@@ -95,6 +112,7 @@ function AdminDashboard() {
       icon: CreditCard,
       color: 'bg-indigo-500',
       href: '/admin/commissions',
+      roles: ['ADMIN', 'COUNTRY_HEAD'],
     },
     {
       title: 'Analytics',
@@ -102,8 +120,13 @@ function AdminDashboard() {
       icon: BarChart3,
       color: 'bg-pink-500',
       href: '/admin/analytics',
+      roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'],
     },
   ];
+
+  const dashboardItems = role
+    ? allDashboardItems.filter((i) => i.roles.includes(role))
+    : allDashboardItems;
 
   return (
     <div className="p-6">
@@ -175,34 +198,46 @@ function AdminDashboard() {
         <div className="bg-white rounded-lg shadow-md p-6">
           <h2 className="text-lg font-semibold mb-4">Quick Actions</h2>
           <div className="grid grid-cols-2 gap-4">
+            {/* For HOST, show only Experiences and Events actions; others for admin roles */}
             <button
-              onClick={() => router.push('/admin/experiences/new')}
+              onClick={() => router.push('/admin/experiences')}
               className="flex items-center justify-center space-x-2 bg-indigo-500 text-white px-4 py-2 rounded-md hover:bg-indigo-600 transition-colors"
             >
               <Package className="w-4 h-4" />
               <span>Add Experience</span>
             </button>
             <button
-              onClick={() => router.push('/admin/users/new')}
-              className="flex items-center justify-center space-x-2 bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 transition-colors"
+              onClick={() => router.push('/admin/events')}
+              className="flex items-center justify-center space-x-2 bg-teal-500 text-white px-4 py-2 rounded-md hover:bg-teal-600 transition-colors"
             >
-              <Users className="w-4 h-4" />
-              <span>Add User</span>
+              <Calendar className="w-4 h-4" />
+              <span>Add Event</span>
             </button>
-            <button
-              onClick={() => router.push('/admin/countries/new')}
-              className="flex items-center justify-center space-x-2 bg-purple-500 text-white px-4 py-2 rounded-md hover:bg-purple-600 transition-colors"
-            >
-              <Globe className="w-4 h-4" />
-              <span>Add Country</span>
-            </button>
-            <button
-              onClick={() => router.push('/admin/sublocations/new')}
-              className="flex items-center justify-center space-x-2 bg-yellow-500 text-white px-4 py-2 rounded-md hover:bg-yellow-600 transition-colors"
-            >
-              <MapPin className="w-4 h-4" />
-              <span>Add Location</span>
-            </button>
+            {role !== 'HOST' && (
+              <>
+                <button
+                  onClick={() => router.push('/admin/users/new')}
+                  className="flex items-center justify-center space-x-2 bg-green-500 text-white px-4 py-2 rounded-md hover:bg-green-600 transition-colors"
+                >
+                  <Users className="w-4 h-4" />
+                  <span>Add User</span>
+                </button>
+                <button
+                  onClick={() => router.push('/admin/countries/new')}
+                  className="flex items-center justify-center space-x-2 bg-purple-500 text-white px-4 py-2 rounded-md hover:bg-purple-600 transition-colors"
+                >
+                  <Globe className="w-4 h-4" />
+                  <span>Add Country</span>
+                </button>
+                <button
+                  onClick={() => router.push('/admin/sublocations/new')}
+                  className="flex items-center justify-center space-x-2 bg-yellow-500 text-white px-4 py-2 rounded-md hover:bg-yellow-600 transition-colors"
+                >
+                  <MapPin className="w-4 h-4" />
+                  <span>Add Location</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -210,4 +245,4 @@ function AdminDashboard() {
   );
 }
 
-export default withAdminAuth(AdminDashboard);
+export default withHostOrAdminAuth(AdminDashboard);

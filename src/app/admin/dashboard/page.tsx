@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import withAuth, { withAdminAuth } from '@/components/withAuth';
+import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
+
 import {
   Users,
   Calendar,
@@ -280,4 +281,4 @@ function AdminDashboard() {
   );
 }
 
-export default withAdminAuth(AdminDashboard);
+export default withHostOrAdminAuth(AdminDashboard);

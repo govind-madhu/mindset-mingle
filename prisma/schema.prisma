@@ -8,33 +8,36 @@ datasource db {
 }
 
 model User {
-  id               String            @id @default(cuid())
-  roleId           String
-  firstName        String
-  lastName         String
-  email            String            @unique
-  phone            String?
-  dob              DateTime?
-  profilePicture   String?
-  status           Status            @default(ACTIVE)
-  passwordHash     String
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
-  address          String?
-  bio              String?
-  affiliates       Affiliate[]
-  bookings         Booking[]
-  commissions      Commission[]
-  countryHeadOf    Country[]         @relation("CountryHeadAccess")
-  events           Event[]           @relation("EventHost")
-  experiences      Experience[]      @relation("ExperienceHost")
-  locations        Location[]        @relation("LocationHead")
-  partner          Partner?          @relation("UserPartner")
-  reviews          Review[]
-  savedExperiences SavedExperience[]
-  role             Role              @relation(fields: [roleId], references: [id])
-  countries        Country[]         @relation("CountryUserAccess")
-  commissionPercentage Float          @default(0)
+  id                   String            @id @default(cuid())
+  roleId               String
+  firstName            String
+  lastName             String
+  email                String            @unique
+  phone                String?
+  dob                  DateTime?
+  profilePicture       String?
+  status               Status            @default(ACTIVE)
+  passwordHash         String
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+  address              String?
+  bio                  String?
+  commissionPercentage Float             @default(0)
+  affiliates           Affiliate[]
+  bookings             Booking[]
+  commissions          Commission[]
+  countryHeadOf        Country[]         @relation("CountryHeadAccess")
+  events               Event[]           @relation("EventHost")
+  experiences          Experience[]      @relation("ExperienceHost")
+  locations            Location[]        @relation("LocationHead")
+  partner              Partner?          @relation("UserPartner")
+  reviews              Review[]
+  savedExperiences     SavedExperience[]
+  role                 Role              @relation(fields: [roleId], references: [id])
+  countries            Country[]         @relation("CountryUserAccess")
+  // Location Partner assignment fields
+  locationCountryId    String?
+  locationIds          String[]          @default([])
 }
 
 model Role {
@@ -66,15 +69,15 @@ model Location {
   id             String       @id @default(cuid())
   name           String
   countryId      String
-  locationHeadId String
+  locationHeadId String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   description    String?
   events         Event[]
   experiences    Experience[]
-  highlights     Highlight[]  
+  highlights     Highlight[]
   country        Country      @relation(fields: [countryId], references: [id])
-  locationHead   User         @relation("LocationHead", fields: [locationHeadId], references: [id])
+  locationHead   User?         @relation("LocationHead", fields: [locationHeadId], references: [id])
   media          Media[]
 }
 
@@ -104,11 +107,11 @@ model Experience {
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
   isFeatured       Boolean                  @default(false)
-  thumbnailUrl     String?
   imageUrl         String?
   requirements     Json                     @default("[]")
   includes         Json                     @default("[]")
   highlights       Json                     @default("[]")
+  thumbnailUrl     String?
   bookings         Booking[]
   country          Country                  @relation(fields: [countryId], references: [id])
   host             User                     @relation("ExperienceHost", fields: [hostId], references: [id])
@@ -162,7 +165,7 @@ model ExperienceAvailability {
 }
 
 model Event {
-  id              Int      @id(map: "_temp_Event_pkey") @default(autoincrement())
+  id              Int       @id(map: "_temp_Event_pkey") @default(autoincrement())
   title           String
   description     String
   dateTime        DateTime
@@ -171,14 +174,14 @@ model Event {
   price           Float
   type            String
   maxParticipants Int
-  status          Status   @default(ACTIVE)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  status          Status    @default(ACTIVE)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
   agenda          String[]
-  bookings        Booking[] 
   imageUrl        String?
-  host            User     @relation("EventHost", fields: [hostId], references: [id])
-  location        Location @relation(fields: [locationId], references: [id])
+  bookings        Booking[]
+  host            User      @relation("EventHost", fields: [hostId], references: [id])
+  location        Location  @relation(fields: [locationId], references: [id])
 }
 
 model Booking {
@@ -193,9 +196,9 @@ model Booking {
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
   totalPrice     Float?
-  eventId        Int?                
-  event          Event?              @relation(fields: [eventId], references: [id]) 
+  eventId        Int?
   affiliateTrack AffiliateTracking[]
+  event          Event?              @relation(fields: [eventId], references: [id])
   experience     Experience?         @relation(fields: [experienceId], references: [id])
   package        ExperiencePackage?  @relation(fields: [packageId], references: [id])
   user           User                @relation(fields: [userId], references: [id])

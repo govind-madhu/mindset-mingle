@@ -191,3 +191,7 @@ export const withCountryHeadAuth = <P extends object>(WrappedComponent: React.Co
 
 export const withPartnerAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
   withAuth(WrappedComponent, { requiredRoles: ['SUBLOCATION_PARTNER', 'COUNTRY_HEAD', 'ADMIN'] });
+
+// Allow HOSTs limited access (pages that opt-in to this wrapper) alongside admin roles
+export const withHostOrAdminAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
+  withAuth(WrappedComponent, { requiredRoles: ['SUBLOCATION_PARTNER', 'COUNTRY_HEAD', 'ADMIN', 'HOST'] });

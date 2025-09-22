@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import withAuth, { withAdminAuth } from '@/components/withAuth';
+import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
+
 import {
   Users,
   Globe,
@@ -216,4 +217,4 @@ function AdminLayout({
   );
 } 
 
-export default withAdminAuth(AdminLayout);
+export default withHostOrAdminAuth(AdminLayout);

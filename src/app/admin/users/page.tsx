@@ -44,6 +44,14 @@ function UsersPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  // Country/Location assignment for Location Head (SUBLOCATION_PARTNER)
+  const [countries, setCountries] = useState<Array<{ id: string; name: string }>>([]);
+  const [locations, setLocations] = useState<Array<{ id: string; name: string; countryId: string }>>([]);
+  const [selectedCountryId, setSelectedCountryId] = useState<string>('');
+  const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>([]);
+  const [loadingCountries, setLoadingCountries] = useState(false);
+  const [loadingLocations, setLoadingLocations] = useState(false);
+
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const [totalUsers, setTotalUsers] = useState(0);
@@ -132,6 +140,9 @@ function UsersPage() {
     setIsAddModalOpen(true);
     const defaultRole = 'HOST';
     setFormData({ firstName: '', lastName: '', email: '', phone: '', role: defaultRole, password: '', commissionPercentage: 0 });
+    // reset assignment state
+    setSelectedCountryId('');
+    setSelectedLocationIds([]);
   };
 
   const handleEdit = (user: User) => {
@@ -164,6 +175,44 @@ function UsersPage() {
       password: '',
       commissionPercentage: typeof user.commissionPercentage === 'number' ? user.commissionPercentage : 0,
     });
+    // If editing a Location Head or Country Head, prefill stored assignment
+    const storedCountryId = (user as any).locationCountryId || '';
+    const storedLocationIds: string[] = Array.isArray((user as any).locationIds) ? (user as any).locationIds : [];
+    setSelectedCountryId(storedCountryId);
+    setSelectedLocationIds(storedLocationIds);
+
+    // Console log the details for debugging
+    console.log('[Edit User] Selected user details:', {
+      id: user.id,
+      role: userRole,
+      locationCountryId: storedCountryId,
+      locationIds: storedLocationIds,
+    });
+
+    // If role is Location Head or Country Head, preload countries (and locations for Location Head)
+    (async () => {
+      try {
+        if (userRole === 'SUBLOCATION_PARTNER' || userRole === 'COUNTRY_HEAD') {
+          // load countries first
+          const resCountries = await fetch('/api/countries');
+          const dataCountries = await resCountries.json();
+          setCountries(Array.isArray(dataCountries) ? dataCountries : []);
+          if (userRole === 'SUBLOCATION_PARTNER') {
+            if (storedCountryId) {
+              const params = new URLSearchParams();
+              params.append('countryId', storedCountryId);
+              const resLocs = await fetch(`/api/locations?${params.toString()}`);
+              const dataLocs = await resLocs.json();
+              setLocations(Array.isArray(dataLocs) ? dataLocs : []);
+            } else {
+              setLocations([]);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Failed to preload countries/locations for edit:', e);
+      }
+    })();
     setIsEditModalOpen(true);
   };
 
@@ -224,20 +273,48 @@ function UsersPage() {
       return;
     }
     
+    const isLocationHead = formData.role === 'SUBLOCATION_PARTNER';
+    const isCountryHead = formData.role === 'COUNTRY_HEAD';
+    if (isLocationHead) {
+      // simple client validation for assignment
+      if (!selectedCountryId) {
+        showMessage('error', 'Please select a country for the Location Head.');
+        return;
+      }
+      if (selectedLocationIds.length === 0) {
+        showMessage('error', 'Please select at least one location for the Location Head.');
+        return;
+      }
+    }
+    if (isCountryHead) {
+      if (!selectedCountryId) {
+        showMessage('error', 'Please select a country for the Country Head.');
+        return;
+      }
+    }
+
     if (isEditModalOpen && selectedUser) {
       // Call the API to update a user
       try {
+        const payload = {
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          email: formData.email,
+          phone: formData.phone,
+          role: formData.role,
+          commissionPercentage: Number(formData.commissionPercentage),
+          // include assignment for Location Head or Country Head
+          ...(isLocationHead
+            ? { countryId: selectedCountryId, locationIds: selectedLocationIds }
+            : isCountryHead
+            ? { countryId: selectedCountryId }
+            : {}),
+        } as any;
+        console.log('[UsersPage] PUT payload:', payload);
         const res = await fetch(`/api/admin/users/${selectedUser.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            firstName: formData.firstName,
-            lastName: formData.lastName,
-            email: formData.email,
-            phone: formData.phone,
-            role: formData.role,
-            commissionPercentage: Number(formData.commissionPercentage),
-          }),
+          body: JSON.stringify(payload),
         });
         if (!res.ok) {
           const errorData = await res.json();
@@ -255,18 +332,25 @@ function UsersPage() {
     } else {
       // Call the API to create a new user
       try {
+        const payload = {
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          email: formData.email,
+          phone: formData.phone,
+          role: formData.role,
+          password: formData.password,
+          commissionPercentage: Number(formData.commissionPercentage),
+          ...(isLocationHead
+            ? { countryId: selectedCountryId, locationIds: selectedLocationIds }
+            : isCountryHead
+            ? { countryId: selectedCountryId }
+            : {}),
+        } as any;
+        console.log('[UsersPage] POST payload:', payload);
         const res = await fetch('/api/admin/users', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            firstName: formData.firstName,
-            lastName: formData.lastName,
-            email: formData.email,
-            phone: formData.phone,
-            role: formData.role,
-            password: formData.password,
-            commissionPercentage: Number(formData.commissionPercentage),
-          }),
+          body: JSON.stringify(payload),
         });
         if (!res.ok) {
           const errorData = await res.json();
@@ -550,7 +634,56 @@ function UsersPage() {
                   <label className="block text-sm font-medium text-gray-700">Role</label>
                   <select
                     value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                    onChange={async (e) => {
+                      const newRole = e.target.value;
+                      setFormData({ ...formData, role: newRole });
+                      if (newRole === 'SUBLOCATION_PARTNER' || newRole === 'COUNTRY_HEAD') {
+                        // load countries for assignment
+                        try {
+                          setLoadingCountries(true);
+                          const res = await fetch('/api/countries');
+                          const data = await res.json();
+                          setCountries(Array.isArray(data) ? data : []);
+                          // If no country is currently selected, preselect the first available
+                          if ((!selectedCountryId || selectedCountryId === '') && Array.isArray(data) && data.length > 0) {
+                            setSelectedCountryId(data[0].id);
+                            // If switching to Location Head, also load locations for this preselected country
+                            if (newRole === 'SUBLOCATION_PARTNER') {
+                              try {
+                                setLoadingLocations(true);
+                                const params = new URLSearchParams();
+                                params.append('countryId', data[0].id);
+                                const resLocs = await fetch(`/api/locations?${params.toString()}`);
+                                const dataLocs = await resLocs.json();
+                                setLocations(Array.isArray(dataLocs) ? dataLocs : []);
+                                setSelectedLocationIds([]);
+                              } catch {
+                                setLocations([]);
+                                setSelectedLocationIds([]);
+                              } finally {
+                                setLoadingLocations(false);
+                              }
+                            } else {
+                              // For Country Head, ensure locations are cleared
+                              setLocations([]);
+                              setSelectedLocationIds([]);
+                            }
+                          } else if (newRole === 'COUNTRY_HEAD') {
+                            // Clear locations if switching to Country Head
+                            setLocations([]);
+                            setSelectedLocationIds([]);
+                          }
+                        } catch (err) {
+                          setCountries([]);
+                          if (newRole === 'COUNTRY_HEAD') {
+                            setLocations([]);
+                            setSelectedLocationIds([]);
+                          }
+                        } finally {
+                          setLoadingCountries(false);
+                        }
+                      }
+                    }}
                     className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                     required
                   >
@@ -576,6 +709,81 @@ function UsersPage() {
                     )}
                   </select>
                 </div>
+
+                {/* Country selection for Location Head or Country Head */}
+                {(formData.role === 'SUBLOCATION_PARTNER' || formData.role === 'COUNTRY_HEAD') && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Assign Country *</label>
+                    <select
+                      value={selectedCountryId}
+                      onChange={async (e) => {
+                        const cid = e.target.value;
+                        setSelectedCountryId(cid);
+                        // Only load locations when role is Location Head
+                        if (formData.role === 'SUBLOCATION_PARTNER') {
+                          setSelectedLocationIds([]);
+                          if (cid) {
+                            try {
+                              setLoadingLocations(true);
+                              const params = new URLSearchParams();
+                              params.append('countryId', cid);
+                              const res = await fetch(`/api/locations?${params.toString()}`);
+                              const data = await res.json();
+                              setLocations(Array.isArray(data) ? data : []);
+                            } catch (err) {
+                              setLocations([]);
+                            } finally {
+                              setLoadingLocations(false);
+                            }
+                          } else {
+                            setLocations([]);
+                          }
+                        }
+                      }}
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                      required
+                    >
+                      <option value="">Select a country</option>
+                      {countries.map((c) => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {/* Locations multi-select for Location Head */}
+                {formData.role === 'SUBLOCATION_PARTNER' && selectedCountryId && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Assign Locations *</label>
+                    <div className="mt-2 max-h-40 overflow-auto border border-gray-200 rounded-md divide-y">
+                      {locations.length === 0 ? (
+                        <div className="p-3 text-sm text-gray-500">No locations found for selected country.</div>
+                      ) : (
+                        locations.map((loc) => {
+                          const checked = selectedLocationIds.includes(loc.id);
+                          return (
+                            <label key={loc.id} className="flex items-center gap-3 p-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 text-indigo-600 border-gray-300 rounded"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setSelectedLocationIds((prev) => [...prev, loc.id]);
+                                  } else {
+                                    setSelectedLocationIds((prev) => prev.filter((id) => id !== loc.id));
+                                  }
+                                }}
+                              />
+                              <span className="text-sm text-gray-700">{loc.name}</span>
+                            </label>
+                          );
+                        })
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">You can assign multiple locations to a Location Head.</p>
+                  </div>
+                )}
                 {!isEditModalOpen && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Password</label>
@@ -595,7 +803,16 @@ function UsersPage() {
               <div className="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">
                 <button
                   type="submit"
-                  className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:col-start-2 sm:text-sm"
+                  className={`w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 text-base font-medium text-white focus:outline-none focus:ring-2 focus:ring-offset-2 sm:col-start-2 sm:text-sm ${
+                    (formData.role === 'COUNTRY_HEAD' && (!selectedCountryId || loadingCountries)) ||
+                    (formData.role === 'SUBLOCATION_PARTNER' && (!selectedCountryId || selectedLocationIds.length === 0 || loadingCountries || loadingLocations))
+                      ? 'bg-indigo-400 cursor-not-allowed'
+                      : 'bg-indigo-600 hover:bg-indigo-700'
+                  }`}
+                  disabled={
+                    (formData.role === 'COUNTRY_HEAD' && (!selectedCountryId || loadingCountries)) ||
+                    (formData.role === 'SUBLOCATION_PARTNER' && (!selectedCountryId || selectedLocationIds.length === 0 || loadingCountries || loadingLocations))
+                  }
                 >
                   {isEditModalOpen ? 'Update' : 'Create'}
                 </button>

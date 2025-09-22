@@ -17,12 +17,20 @@ const updateUserSchema = z.object({
     .min(0, 'Commission must be at least 0%')
     .max(100, 'Commission cannot exceed 100%')
     .optional(),
+  countryId: z.string().optional(),
+  locationIds: z.array(z.string()).optional(),
 });
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
   try {
     const body = await request.json();
+    console.log('[PUT /api/admin/users/:id] Incoming body:', { ...body, password: body?.password ? '***' : undefined });
     const validatedData = updateUserSchema.parse(body);
+    console.log('[PUT /api/admin/users/:id] Parsed role/country/locations:', {
+      role: validatedData.role,
+      countryId: (validatedData as any).countryId,
+      locationIds: (validatedData as any).locationIds,
+    });
     const updateData: any = { ...validatedData };
 
     // If password is provided, hash it
@@ -52,6 +60,26 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       return NextResponse.json({ error: 'Editing Customer users is not allowed.' }, { status: 400 });
     }
 
+    // If payload is for Location Head, mirror assignment fields on User
+    if (validatedData.role === 'SUBLOCATION_PARTNER' || existingUser.role?.name === 'SUBLOCATION_PARTNER') {
+      if (typeof validatedData.countryId !== 'undefined') {
+        updateData.locationCountryId = validatedData.countryId ?? null;
+      }
+      if (Array.isArray(validatedData.locationIds)) {
+        updateData.locationIds = validatedData.locationIds;
+      }
+    }
+    // If payload is for Country Head, mirror only country assignment on User
+    if (validatedData.role === 'COUNTRY_HEAD' || existingUser.role?.name === 'COUNTRY_HEAD') {
+      if (typeof validatedData.countryId !== 'undefined') {
+        updateData.locationCountryId = validatedData.countryId ?? null;
+      }
+    }
+
+    // Remove transient request-only fields before updating Prisma model
+    delete updateData.countryId;
+
+    console.log('[PUT /api/admin/users/:id] Final updateData before prisma.user.update:', updateData);
     const user = await prisma.user.update({
       where: { id: params.id },
       data: updateData,
@@ -66,6 +94,56 @@ export async function PUT(request: Request, { params }: { params: { id: string }
         createdAt: true,
       },
     });
+
+    // If updating a Location Head, persist country and location assignments
+    if (validatedData.role === 'SUBLOCATION_PARTNER' || existingUser.role?.name === 'SUBLOCATION_PARTNER') {
+      const { countryId, locationIds } = validatedData as any;
+      // Country access (optional): set to the provided countryId if present
+      if (countryId) {
+        try {
+          await prisma.user.update({
+            where: { id: params.id },
+            data: { countries: { set: [{ id: countryId }] } },
+          });
+        } catch (e) {}
+      }
+      if (Array.isArray(locationIds)) {
+        // 1) Assign selected locations to this user
+        if (locationIds.length > 0) {
+          await prisma.location.updateMany({
+            where: { id: { in: locationIds } },
+            data: { locationHeadId: params.id },
+          });
+        }
+
+        // 2) Unassign locations previously assigned to this user but not selected now
+        // Note: Requires Location.locationHeadId to be nullable in schema
+        try {
+          await prisma.location.updateMany({
+            where: {
+              locationHeadId: params.id,
+              id: { notIn: locationIds.length > 0 ? locationIds : ['__none__'] },
+            },
+            data: { locationHeadId: null as unknown as string },
+          });
+        } catch (e) {
+          // If schema does not allow nulls, log and continue without unassigning
+          console.warn('[PUT /api/admin/users/:id] Skipped unassigning locations (locationHeadId non-nullable). Consider making it nullable to fully resync assignments.');
+        }
+      }
+    }
+    // If updating a Country Head, optionally link country access (no locations involved)
+    if (validatedData.role === 'COUNTRY_HEAD' || existingUser.role?.name === 'COUNTRY_HEAD') {
+      const { countryId } = validatedData as any;
+      if (countryId) {
+        try {
+          await prisma.user.update({
+            where: { id: params.id },
+            data: { countries: { set: [{ id: countryId }] } },
+          });
+        } catch (e) {}
+      }
+    }
     return NextResponse.json(user);
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -78,10 +156,40 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   try {
-    const existingUser = await prisma.user.findUnique({ where: { id: params.id } });
+    const existingUser = await prisma.user.findUnique({
+      where: { id: params.id },
+      include: { role: { select: { name: true } } },
+    });
     if (!existingUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
+    // If the user is a SUBLOCATION_PARTNER, try to unassign their locations before deleting
+    if (existingUser.role?.name === 'SUBLOCATION_PARTNER') {
+      try {
+        // Clear mirrored assignment fields on User
+        await prisma.user.update({
+          where: { id: params.id },
+          data: { locationIds: [], locationCountryId: null as unknown as string },
+        });
+      } catch {}
+      try {
+        // Unassign all locations currently pointing to this user
+        await prisma.location.updateMany({
+          where: { locationHeadId: params.id },
+          data: { locationHeadId: null as unknown as string },
+        });
+      } catch (e) {
+        // Most likely locationHeadId is non-nullable; cannot unassign
+        return NextResponse.json(
+          {
+            error:
+              'Cannot delete Location Head while locations are assigned. Please unassign locations first or make locationHeadId nullable.',
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     await prisma.user.delete({ where: { id: params.id } });
     return NextResponse.json({ message: 'User deleted successfully' }, { status: 200 });
   } catch (error) {
