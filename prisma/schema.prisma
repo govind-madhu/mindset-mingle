@@ -167,7 +167,7 @@ model ExperienceAvailability {
 }
 
 model Event {
-  id              Int       @id(map: "_temp_Event_pkey") @default(autoincrement())
+  id              Int      @id(map: "_temp_Event_pkey") @default(autoincrement())
   title           String
   description     String
   dateTime        DateTime
@@ -176,15 +176,19 @@ model Event {
   price           Float
   type            String
   maxParticipants Int
-  status          Status    @default(ACTIVE)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  status          Status   @default(ACTIVE)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
   agenda          String[]
+  bookings        Booking[] 
   imageUrl        String?
-  bookings        Booking[]
-  host            User      @relation("EventHost", fields: [hostId], references: [id])
-  location        Location  @relation(fields: [locationId], references: [id])
+  venue           String?
+  duration        String?
+  ageLimit        Int?
+  host            User     @relation("EventHost", fields: [hostId], references: [id])
+  location        Location @relation(fields: [locationId], references: [id])
 }
+
 
 model Booking {
   id             String              @id @default(cuid())
