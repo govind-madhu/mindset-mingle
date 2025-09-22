@@ -9,25 +9,28 @@ export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
     
-    // Extract form fields
-    const title = formData.get('title') as string;
-    const description = formData.get('description') as string;
-    const dateTime = formData.get('dateTime') as string;
-    const price = formData.get('price') as string;
-    const type = formData.get('type') as string;
-    const maxParticipants = formData.get('maxParticipants') as string;
-    const hostId = formData.get('hostId') as string;
-    const countryId = formData.get('countryId') as string;
-    const locationId = formData.get('locationId') as string;
-    const userId = formData.get('userId') as string;
-    const userRole = formData.get('userRole') as string;
-    const isPaid = formData.get('isPaid') as string;
+  // Extract form fields
+  const title = formData.get('title') as string;
+  const description = formData.get('description') as string;
+  const dateTime = formData.get('dateTime') as string;
+  const price = formData.get('price') as string;
+  const type = formData.get('type') as string;
+  const maxParticipants = formData.get('maxParticipants') as string;
+  const hostId = formData.get('hostId') as string;
+  const countryId = formData.get('countryId') as string;
+  const locationId = formData.get('locationId') as string;
+  const userId = formData.get('userId') as string;
+  const userRole = formData.get('userRole') as string;
+  const isPaid = formData.get('isPaid') as string;
+  const venue = formData.get('venue') as string;
+  const duration = formData.get('duration') as string;
+  const ageLimit = formData.get('ageLimit') as string;
     
-    // Parse JSON fields
-    const agenda = JSON.parse(formData.get('agenda') as string || '[]');
+  // Parse JSON fields
+  const agenda = JSON.parse(formData.get('agenda') as string || '[]');
     
-    // Get event image
-    const imageFile = formData.get('image') as File;
+  // Get event image
+  const imageFile = formData.get('image') as File;
 
     console.log('🔍 Creating event with upload data:', {
       title,
@@ -88,6 +91,9 @@ export async function POST(request: NextRequest) {
       agenda,
       hostId,
       locationId,
+      venue,
+      duration,
+      ageLimit: ageLimit ? parseInt(ageLimit) : null,
       status: 'ACTIVE',
     });
 
@@ -105,6 +111,9 @@ export async function POST(request: NextRequest) {
           agenda,
           hostId,
           locationId,
+          venue,
+          duration,
+          ageLimit: ageLimit ? parseInt(ageLimit) : null,
           status: 'ACTIVE',
         },
       });
@@ -145,6 +154,9 @@ export async function POST(request: NextRequest) {
               agenda,
               hostId,
               locationId,
+              venue,
+              duration,
+              ageLimit: ageLimit ? parseInt(ageLimit) : null,
               status: 'ACTIVE',
             },
           });
@@ -233,24 +245,27 @@ export async function PUT(request: NextRequest) {
   try {
     const formData = await request.formData();
     
-    // Extract form fields
-    const id = formData.get('id') as string;
-    const title = formData.get('title') as string;
-    const description = formData.get('description') as string;
-    const dateTime = formData.get('dateTime') as string;
-    const price = formData.get('price') as string;
-    const type = formData.get('type') as string;
-    const maxParticipants = formData.get('maxParticipants') as string;
-    const hostId = formData.get('hostId') as string;
-    const countryId = formData.get('countryId') as string;
-    const locationId = formData.get('locationId') as string;
-    const isPaid = formData.get('isPaid') as string;
+  // Extract form fields
+  const id = formData.get('id') as string;
+  const title = formData.get('title') as string;
+  const description = formData.get('description') as string;
+  const dateTime = formData.get('dateTime') as string;
+  const price = formData.get('price') as string;
+  const type = formData.get('type') as string;
+  const maxParticipants = formData.get('maxParticipants') as string;
+  const hostId = formData.get('hostId') as string;
+  const countryId = formData.get('countryId') as string;
+  const locationId = formData.get('locationId') as string;
+  const isPaid = formData.get('isPaid') as string;
+  const venue = formData.get('venue') as string;
+  const duration = formData.get('duration') as string;
+  const ageLimit = formData.get('ageLimit') as string;
     
-    // Parse JSON fields
-    const agenda = JSON.parse(formData.get('agenda') as string || '[]');
+  // Parse JSON fields
+  const agenda = JSON.parse(formData.get('agenda') as string || '[]');
     
-    // Get event image
-    const imageFile = formData.get('image') as File;
+  // Get event image
+  const imageFile = formData.get('image') as File;
 
     console.log('🔍 Updating event with upload data:', {
       id,
@@ -283,6 +298,9 @@ export async function PUT(request: NextRequest) {
         agenda,
         hostId,
         locationId,
+        venue,
+        duration,
+        ageLimit: ageLimit ? parseInt(ageLimit) : null,
       },
     });
 

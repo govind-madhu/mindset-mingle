@@ -107,11 +107,11 @@ model Experience {
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
   isFeatured       Boolean                  @default(false)
+  thumbnailUrl     String?
   imageUrl         String?
   requirements     Json                     @default("[]")
   includes         Json                     @default("[]")
   highlights       Json                     @default("[]")
-  thumbnailUrl     String?
   bookings         Booking[]
   country          Country                  @relation(fields: [countryId], references: [id])
   host             User                     @relation("ExperienceHost", fields: [hostId], references: [id])
@@ -133,6 +133,8 @@ model ExperiencePackage {
   createdAt       DateTime   @default(now())
   updatedAt       DateTime   @updatedAt
   inclusions      String[]
+  notIncluded     String[]
+  schedule        String[]   // Add this line
   description     String
   highlights      String[]
   bookings        Booking[]

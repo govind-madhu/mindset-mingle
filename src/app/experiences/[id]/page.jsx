@@ -162,7 +162,42 @@ function formatINR(amount) {
 
 export default function ExperienceDetailPage() {
   const { id } = useParams();
-  const [experience, setExperience] = useState(null);
+  /**
+   * The Experience type matches the API response from /api/experiences/[id].
+   */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  /**
+   * @typedef {Object} Experience
+   * @property {string} id
+   * @property {string} title
+   * @property {string} description
+   * @property {string} shortDescription
+   * @property {number} price
+   * @property {string} duration
+   * @property {number} maxParticipants
+   * @property {string} category
+   * @property {string} language
+   * @property {boolean} isFeatured
+   * @property {string} status
+   * @property {any[]} requirements
+   * @property {any[]} includes
+   * @property {any[]} notIncluded
+   * @property {any[]} highlights
+   * @property {string} imageUrl
+   * @property {string[]} images
+   * @property {string|null} experienceDate
+   * @property {string} locationName
+   * @property {object} host
+   * @property {object} country
+   * @property {object} location
+   * @property {any[]} media
+   * @property {any[]} packages
+   * @property {any[]} availability
+   * @property {string} createdAt
+   * @property {string} updatedAt
+   */
+  // @ts-ignore
+  const [experience, setExperience] = useState(/** @type {Experience|null} */(null));
   const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const galleryRef = useRef(null);
@@ -231,14 +266,13 @@ export default function ExperienceDetailPage() {
   // Set default package on experience load
   useEffect(() => {
     if (experience) {
-      // Use experience packages if available, otherwise use dummy packages
-      const packages = experience.packages
+      const packages = experience.packages || [];
       setSelectedPackage(packages[0]);
     }
   }, [experience]);
 
   // Get packages array (from experience or fallback to dummy)
-  const packages = experience?.packages
+  const packages = experience?.packages || []
 
   // Calculate total price based on selected package
   const totalPrice = selectedPackage && participants ? selectedPackage.pricePerPerson * Number(participants) : 0;
@@ -347,7 +381,7 @@ export default function ExperienceDetailPage() {
               {/* Packages Section */}
               <h3 className="font-semibold text-black text-base mb-2">Packages</h3>
               <div className="mb-6 flex gap-4 overflow-x-auto sm:block sm:space-y-4 sm:overflow-x-visible scrollbar-hide">
-                {packages.map((pkg) => {
+                {(packages || []).map((pkg) => {
                   const isSelected = selectedPackage?.id === pkg.id;
                   return (
                     <div

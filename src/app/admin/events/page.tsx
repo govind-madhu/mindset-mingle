@@ -19,6 +19,9 @@ interface Event {
   status: string;
   agenda: string[];
   imageUrl?: string;
+  venue?: string;
+  duration?: string;
+  ageLimit?: number;
   host: {
     id: string;
     name: string;
@@ -89,6 +92,9 @@ function EventsPage() {
     locationId: '',
     imageUrl: '',
     isPaid: false,
+    venue: '',
+    duration: '',
+    ageLimit: '',
   });
 
   const [newAgendaItem, setNewAgendaItem] = useState('');
@@ -278,6 +284,9 @@ function EventsPage() {
       locationId: defaultLocationId,
       imageUrl: '',
       isPaid: false,
+      venue: '',
+      duration: '',
+      ageLimit: '',
     });
     setNewAgendaItem('');
     setImageFile(null);
@@ -306,6 +315,9 @@ function EventsPage() {
       locationId: event.location.id,
       imageUrl: event.imageUrl || '',
       isPaid: event.price > 0,
+      venue: event.venue || '',
+      duration: event.duration || '',
+      ageLimit: event.ageLimit ? event.ageLimit.toString() : '',
     });
     setNewAgendaItem('');
     setImageFile(null);
@@ -410,6 +422,9 @@ function EventsPage() {
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
         form.append('isPaid', formData.isPaid.toString());
+        form.append('venue', formData.venue);
+        form.append('duration', formData.duration);
+        form.append('ageLimit', formData.ageLimit);
 
         if (imageFile) {
           form.append('image', imageFile);
@@ -451,6 +466,9 @@ function EventsPage() {
           form.append('countryId', formData.countryId);
           form.append('locationId', formData.locationId);
           form.append('isPaid', formData.isPaid.toString());
+          form.append('venue', formData.venue);
+          form.append('duration', formData.duration);
+          form.append('ageLimit', formData.ageLimit);
 
           if (currentUser) {
             form.append('userId', currentUser.id);
@@ -498,6 +516,9 @@ function EventsPage() {
               imageUrl: formData.imageUrl || null,
               userId: currentUser?.id,
               userRole: currentUser?.role,
+              venue: formData.venue,
+              duration: formData.duration,
+              ageLimit: formData.ageLimit,
             }),
           });
 
@@ -776,7 +797,6 @@ function EventsPage() {
                         placeholder="Enter event title"
                       />
                     </div>
-                    
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Description *
@@ -790,7 +810,6 @@ function EventsPage() {
                         placeholder="Enter event description"
                       />
                     </div>
-                    
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Date & Time *
@@ -804,7 +823,32 @@ function EventsPage() {
                         className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                       />
                     </div>
-                    
+                    <div className="flex flex-col gap-4 lg:flex-row">
+                      <div className="flex-1">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Venue
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.venue}
+                          onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                          placeholder="Enter venue (optional)"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Duration
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.duration}
+                          onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                          placeholder="Enter duration (e.g. 2 hours)"
+                        />
+                      </div>
+                    </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Event Pricing
@@ -838,7 +882,6 @@ function EventsPage() {
                         </div>
                       </div>
                     </div>
-                    
                     {formData.isPaid && (
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -950,6 +993,19 @@ function EventsPage() {
                         ))}
                       </select>
                     </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Age Limit
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.ageLimit}
+                        onChange={(e) => setFormData({ ...formData, ageLimit: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                        placeholder="Enter age limit (optional)"
+                      />
+                    </div>
                   </div>
                 </div>
                 
@@ -958,7 +1014,7 @@ function EventsPage() {
                   {/* Agenda Section */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Event Agenda
+                      Event Highlights
                     </label>
                     <div className="space-y-3">
                       {formData.agenda.length > 0 && (
@@ -982,7 +1038,7 @@ function EventsPage() {
                           type="text"
                           value={newAgendaItem}
                           onChange={(e) => setNewAgendaItem(e.target.value)}
-                          placeholder="Add agenda item"
+                          placeholder="Add highlights item"
                           className="flex-1 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                         />
                         <button

@@ -43,7 +43,6 @@ export async function POST(request: NextRequest) {
       title,
       // requirements,
       includes,
-      // notIncluded,
       highlights,
       hasThumbnail: !!thumbnailFile,
       imageCount: imageFiles.length
@@ -215,7 +214,6 @@ export async function PUT(request: NextRequest) {
     // Parse JSON fields
     // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
     const includes = JSON.parse(formData.get('includes') as string || '[]');
-    // const notIncluded = JSON.parse(formData.get('notIncluded') as string || '[]');
     const highlights = JSON.parse(formData.get('highlights') as string || '[]');
     
     // Get thumbnail and experience images
@@ -232,7 +230,6 @@ export async function PUT(request: NextRequest) {
       title,
       // requirements,
       includes,
-      // notIncluded,
       highlights,
       hasThumbnail: !!thumbnailFile,
       imageCount: imageFiles.length
@@ -258,7 +255,6 @@ export async function PUT(request: NextRequest) {
         maxParticipants: parseInt(maxParticipants) || 10,
         // requirements,
         includes,
-        // notIncluded,
         highlights: highlights,
         hostId,
         countryId,
@@ -344,7 +340,6 @@ export async function PUT(request: NextRequest) {
       title: experience.title,
       // requirements: experience.requirements,
       includes: experience.includes,
-      // notIncluded: experience.notIncluded,
       newThumbnail: thumbnailUrl,
       newImagesUploaded: uploadedImages.length
     });

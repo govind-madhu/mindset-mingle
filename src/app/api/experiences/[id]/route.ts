@@ -26,8 +26,7 @@ export async function GET(
         status: true,
         requirements: true,
         includes: true,
-        notIncluded: true,
-        highlights: true, // Add notIncluded field
+        highlights:true,// Add notIncluded field
         experienceDate: true, // Add experienceDate field
         createdAt: true,
         updatedAt: true,
@@ -76,6 +75,7 @@ export async function GET(
             notIncluded: true,
             schedule: true,
             description: true,
+            highlights: true,
           },
         },
         reviews: {
@@ -139,7 +139,6 @@ export async function GET(
       language: experience.language,
       isFeatured: experience.isFeatured,
       status: experience.status,
-      highlights: experience.highlights, // Add highlights field
       imageUrl: experience.media && experience.media[0]?.url,
       images: experience.media?.map(m => m.url) || [], // Add all images array
       experienceDate: experience.experienceDate, // Add experienceDate

@@ -77,8 +77,8 @@ type EventWithBookings = {
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const eventId = params.id;
-    if (!eventId) {
+    const eventId = parseInt(params.id, 10);
+    if (isNaN(eventId)) {
       return NextResponse.json({ error: 'Invalid event ID' }, { status: 400 });
     }
 
@@ -111,22 +111,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
             status: true,
             createdAt: true,
           },
-        },
-        reviews: {
-          select: {
-            id: true,
-            rating: true,
-            comment: true,
-            createdAt: true,
-            user: {
-              select: {
-                firstName: true,
-                lastName: true,
-                profilePicture: true,
-              },
-            },
-          },
-        },
+        },    
       },
     }) as EventWithRelations | null;
 
@@ -163,7 +148,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       },
       location: event.location,
       bookings: event.bookings,
-      reviews: event.reviews.map(review => ({
+      reviews: (event.reviews ?? []).map(review => ({
         id: review.id,
         rating: review.rating,
         comment: review.comment,
@@ -186,8 +171,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const eventId = params.id;
-    if (!eventId) {
+    const eventId = parseInt(params.id, 10);
+    if (isNaN(eventId)) {
       return NextResponse.json({ error: 'Invalid event ID' }, { status: 400 });
     }
 
