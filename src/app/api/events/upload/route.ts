@@ -269,9 +269,24 @@ export async function PUT(request: NextRequest) {
   const duration = formData.get('duration') as string;
   const ageLimit = formData.get('ageLimit') as string;
     
+
+  // Parse includes as string[]
+  let includes: string[] = [];
+  const includesRaw = formData.get('includes');
+  if (includesRaw) {
+    try {
+      if (typeof includesRaw === 'string') {
+        includes = JSON.parse(includesRaw);
+        if (!Array.isArray(includes)) includes = [includesRaw];
+      }
+    } catch {
+      includes = typeof includesRaw === 'string' ? [includesRaw] : [];
+    }
+  }
+
   // Parse JSON fields
   const agenda = JSON.parse(formData.get('agenda') as string || '[]');
-    
+
   // Get event image
   const imageFile = formData.get('image') as File;
 
@@ -306,6 +321,7 @@ export async function PUT(request: NextRequest) {
       venue,
       duration,
       ageLimit: ageLimit ? parseInt(ageLimit) : null,
+      includes,
     };
     if (dateRanges && Array.isArray(dateRanges) && dateRanges.length > 0) {
       eventData.dateRanges = dateRanges;

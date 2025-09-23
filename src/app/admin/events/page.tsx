@@ -343,12 +343,21 @@ function EventsPage() {
       formattedDateTime = date.toISOString().slice(0, 16);
     }
 
+    let dateMode = 'single';
+    let startDate = '';
+    let endDate = '';
+    const eventWithRanges = event as Event & { dateRanges?: { start: string; end: string }[] };
+    if (Array.isArray(eventWithRanges.dateRanges) && eventWithRanges.dateRanges.length > 0) {
+      dateMode = 'multiple';
+      startDate = eventWithRanges.dateRanges[0].start || '';
+      endDate = eventWithRanges.dateRanges[0].end || '';
+    }
     setFormData({
       title: event.title,
       description: event.description,
-      dateTime: formattedDateTime,
-      startDate: '',
-      endDate: '',
+      dateTime: dateMode === 'single' ? formattedDateTime : '',
+      startDate,
+      endDate,
       price: event.price?.toString() ?? '',
       type: event.type,
       maxParticipants: event.maxParticipants?.toString() ?? '',
@@ -362,7 +371,7 @@ function EventsPage() {
       duration: typeof event.duration === 'string' ? event.duration : (event.duration ? String(event.duration) : ''),
       ageLimit: event.ageLimit !== undefined && event.ageLimit !== null ? String(event.ageLimit) : '',
       includes: Array.isArray(event.includes) ? event.includes : [],
-      dateMode: 'single',
+      dateMode,
     });
     setNewAgendaItem('');
     setImageFile(null);
@@ -471,6 +480,10 @@ function EventsPage() {
         form.append('duration', formData.duration);
         form.append('ageLimit', formData.ageLimit);
         form.append('includes', JSON.stringify(formData.includes));
+        // Add dateRanges for multiple selection
+        if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
+          form.append('dateRanges', JSON.stringify([{ start: formData.startDate, end: formData.endDate }]));
+        }
 
         if (imageFile) {
           form.append('image', imageFile);
@@ -516,6 +529,10 @@ function EventsPage() {
           form.append('duration', formData.duration);
           form.append('ageLimit', formData.ageLimit);
           form.append('includes', JSON.stringify(formData.includes));
+          // Add dateRanges for multiple selection
+          if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
+            form.append('dateRanges', JSON.stringify([{ start: formData.startDate, end: formData.endDate }]));
+          }
 
           if (currentUser) {
             form.append('userId', currentUser.id);
@@ -567,6 +584,9 @@ function EventsPage() {
               duration: formData.duration,
               ageLimit: formData.ageLimit,
               includes: formData.includes,
+              ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
+                ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
+                : {}),
             }),
           });
 
@@ -664,9 +684,6 @@ function EventsPage() {
                     Type
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Date & Time
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Price
                   </th>
                   {/* <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -720,9 +737,6 @@ function EventsPage() {
                         <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
                           {event.type}
                         </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {formatEventDateTime(event.dateTime)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         ₹{event.price}
@@ -863,7 +877,7 @@ function EventsPage() {
                         Date Selection
                       </label>
                       <div className="flex gap-4 mb-2">
-                        <label className="flex items-center">
+                        <label className="flex items-center text-sm font-medium text-gray-700">
                           <input
                             type="radio"
                             name="dateMode"
@@ -874,7 +888,7 @@ function EventsPage() {
                           />
                           Single Day
                         </label>
-                        <label className="flex items-center">
+                        <label className="flex items-center text-sm font-medium text-gray-700">
                           <input
                             type="radio"
                             name="dateMode"
@@ -887,50 +901,90 @@ function EventsPage() {
                         </label>
                       </div>
                       {formData.dateMode === 'single' ? (
-                        <input
-                          type="datetime-local"
-                          value={formData.dateTime}
-                          onChange={(e) => setFormData({ ...formData, dateTime: e.target.value, startDate: '', endDate: '' })}
-                          min={new Date().toISOString().slice(0, 16)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                          placeholder="Select single date/time"
-                        />
+                        <div className="grid grid-cols-2 gap-4 items-end">
+                          <div className="col-span-2 relative">
+                            <DatePicker
+                              selected={formData.dateTime ? new Date(formData.dateTime) : null}
+                              onChange={(date: Date | null) => {
+                                setFormData({ ...formData, dateTime: date ? date.toISOString() : '', startDate: '', endDate: '' });
+                              }}
+                              minDate={new Date()}
+                              showTimeSelect
+                              timeFormat="HH:mm"
+                              timeIntervals={15}
+                              dateFormat="yyyy-MM-dd HH:mm"
+                              placeholderText="Select date and time"
+                              customInput={
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    value={formData.dateTime ? new Date(formData.dateTime).toLocaleString() : ''}
+                                    readOnly
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-10"
+                                    placeholder="Select date and time"
+                                  />
+                                  <CalendarIcon className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={18} />
+                                </div>
+                              }
+                            />
+                          </div>
+                        </div>
                       ) : (
-                        <div className="flex gap-2 items-end">
-                          <div className="flex-1 relative">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                              Start Date
-                            </label>
+                        <div className="grid grid-cols-2 gap-4 items-end">
+                          <div className="relative">
                             <DatePicker
                               selected={formData.startDate ? new Date(formData.startDate) : null}
                               onChange={(date: Date | null) => {
-                                setFormData({ ...formData, startDate: date ? date.toISOString().split('T')[0] : '', dateTime: '' });
+                                setFormData({ ...formData, startDate: date ? date.toISOString() : '', dateTime: '' });
                               }}
                               minDate={new Date()}
-                              dateFormat="yyyy-MM-dd"
-                              placeholderText="Start Date"
-                              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                              showTimeSelect
+                              timeFormat="HH:mm"
+                              timeIntervals={15}
+                              dateFormat="yyyy-MM-dd HH:mm"
+                              placeholderText="Start Date & Time"
+                              customInput={
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    value={formData.startDate ? new Date(formData.startDate).toLocaleString() : ''}
+                                    readOnly
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-10"
+                                    placeholder="Start Date & Time"
+                                  />
+                                  <CalendarIcon className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={18} />
+                                </div>
+                              }
                             />
-                            <CalendarIcon className="absolute right-3 top-9 text-gray-400 pointer-events-none" size={18} />
                           </div>
-                          <div className="flex-1 relative">
-                            <label className="block text-sm font-medium text-gray-700 mb-1">
-                              End Date
-                            </label>
+                          <div className="relative">
                             <DatePicker
                               selected={formData.endDate ? new Date(formData.endDate) : null}
                               onChange={(date: Date | null) => {
-                                setFormData({ ...formData, endDate: date ? date.toISOString().split('T')[0] : '', dateTime: '' });
+                                setFormData({ ...formData, endDate: date ? date.toISOString() : '', dateTime: '' });
                               }}
                               minDate={formData.startDate ? new Date(formData.startDate) : new Date()}
-                              dateFormat="yyyy-MM-dd"
-                              placeholderText="End Date"
-                              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                              showTimeSelect
+                              timeFormat="HH:mm"
+                              timeIntervals={15}
+                              dateFormat="yyyy-MM-dd HH:mm"
+                              placeholderText="End Date & Time"
+                              customInput={
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    value={formData.endDate ? new Date(formData.endDate).toLocaleString() : ''}
+                                    readOnly
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-10"
+                                    placeholder="End Date & Time"
+                                  />
+                                  <CalendarIcon className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={18} />
+                                </div>
+                              }
                             />
-                            <CalendarIcon className="absolute right-3 top-9 text-gray-400 pointer-events-none" size={18} />
                           </div>
                           {dateRangeDays !== null && (
-                            <div className="flex items-center text-xs text-gray-600 ml-2">
+                            <div className="col-span-2 flex items-center text-xs text-gray-600 ml-2 mt-2">
                               {dateRangeDays} day{dateRangeDays > 1 ? 's' : ''}
                             </div>
                           )}
@@ -1236,7 +1290,44 @@ function EventsPage() {
           </div>
         </div>
       )}
-    </div>
+    {/* Custom CSS to make react-datepicker calendar and time picker side by side */}
+    <style jsx global>{`
+      .react-datepicker__time-container {
+        position: static !important;
+        display: inline-block !important;
+        width: auto !important;
+        vertical-align: top !important;
+      }
+      .react-datepicker__time {
+        border-left: 1px solid #ccc !important;
+      }
+      .react-datepicker__triangle {
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+      }
+      .react-datepicker__time, .react-datepicker__time-box {
+        width: 80px !important;
+        min-width: 80px !important;
+      }
+      .react-datepicker__month-container {
+        display: inline-block !important;
+        vertical-align: top !important;
+      }
+      .react-datepicker-popper[data-placement^="bottom"] .react-datepicker__triangle {
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+      }
+      .react-datepicker__time-container--with-today-button {
+        display: inline-block !important;
+      }
+      .react-datepicker__time-container, .react-datepicker__month-container {
+        vertical-align: top !important;
+      }
+      .react-datepicker {
+        min-width: 350px !important;
+      }
+    `}</style>
+  </div>
   );
 }
 

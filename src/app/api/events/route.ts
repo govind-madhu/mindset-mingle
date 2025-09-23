@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { date } from 'zod';
 
 const prisma = new PrismaClient();
 
@@ -86,39 +87,43 @@ export async function GET(request: NextRequest) {
     const total = await prisma.event.count({ where });
 
     // Transform the data to match the admin events page interface
-    const transformedEvents = events.map(event => ({
-      id: event.id,
-      title: event.title,
-      description: event.description,
-      dateTime: event.dateTime.toISOString(),
-      locationId: event.locationId,
-      hostId: event.hostId,
-      price: event.price,
-      type: event.type,
-      maxParticipants: event.maxParticipants,
-      status: event.status,
-      venue: event.venue,
-      duration: event.duration,
-      ageLimit: event.ageLimit,
-      agenda: event.agenda || [],
-      includes: event.includes || [],
-      imageUrl: event.imageUrl,
-      host: {
-        id: event.host?.id || '',
-        name: event.host ? `${event.host.firstName} ${event.host.lastName}` : 'Unknown Host'
-      },
-      location: {
-        id: event.location?.id || '',
-        name: event.location?.name || 'Unknown Location'
-      },
-      country: {
-        id: event.location?.country?.id || '',
-        name: event.location?.country?.name || 'Unknown Country'
-      },
-      bookings: event.bookings || [],
-      createdAt: event.createdAt.toISOString(),
-      updatedAt: event.updatedAt.toISOString()
-    }));
+    const transformedEvents = events.map(event => {
+      const hasDateRanges = Array.isArray((event as any)["dateRanges"]) && (event as any)["dateRanges"].length > 0;
+      return {
+        id: event.id,
+        title: event.title,
+        description: event.description,
+        dateTime: hasDateRanges ? null : event.dateTime.toISOString(),
+        dateRanges: typeof (event as any)["dateRanges"] !== "undefined" ? (event as any)["dateRanges"] : null,
+        locationId: event.locationId,
+        hostId: event.hostId,
+        price: event.price,
+        type: event.type,
+        maxParticipants: event.maxParticipants,
+        status: event.status,
+        venue: event.venue,
+        duration: event.duration,
+        ageLimit: event.ageLimit,
+        agenda: event.agenda || [],
+        includes: event.includes || [],
+        imageUrl: event.imageUrl,
+        host: {
+          id: event.host?.id || '',
+          name: event.host ? `${event.host.firstName} ${event.host.lastName}` : 'Unknown Host'
+        },
+        location: {
+          id: event.location?.id || '',
+          name: event.location?.name || 'Unknown Location'
+        },
+        country: {
+          id: event.location?.country?.id || '',
+          name: event.location?.country?.name || 'Unknown Country'
+        },
+        bookings: event.bookings || [],
+        createdAt: event.createdAt.toISOString(),
+        updatedAt: event.updatedAt.toISOString()
+      };
+    });
 
     return NextResponse.json({
       events: transformedEvents,

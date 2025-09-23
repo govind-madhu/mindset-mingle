@@ -40,10 +40,14 @@ export default function EventDetailPage() {
   }, [params.id]);
 console.log("events=>",event);
 
-  // Format date and time
+  // Format date and time, prefer dateRanges[0].start if present
   let eventDate, formattedDate, formattedTime;
   if (event) {
-    eventDate = new Date(event.dateTime);
+    let dateString = event.dateTime;
+    if (event.dateRanges && Array.isArray(event.dateRanges) && event.dateRanges.length > 0 && event.dateRanges[0].start) {
+      dateString = event.dateRanges[0].start;
+    }
+    eventDate = new Date(dateString);
     formattedDate = eventDate.toLocaleDateString("en-US", {
       month: "long",
       day: "numeric",
@@ -56,29 +60,89 @@ console.log("events=>",event);
 
   if (loading) {
     return (
-      <>
-        <Navigation />
-        <div className="min-h-screen bg-gray-50 pt-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div className="animate-pulse">
-              <div className="bg-gray-300 h-96 rounded-2xl mb-8"></div>
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 space-y-4">
-                  <div className="h-8 bg-gray-300 rounded"></div>
-                  <div className="h-4 bg-gray-300 rounded"></div>
-                  <div className="h-4 bg-gray-300 rounded w-3/4"></div>
+      <div className="min-h-screen bg-white/90 pt-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-pulse">
+            {/* Left Content - 2/3 width */}
+            <div className="lg:col-span-2">
+              {/* Hero Section with Image */}
+              <div className="relative mb-8">
+                <div className="bg-gray-300 w-full h-[400px] rounded-2xl mb-4"></div>
+                <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex space-x-2">
+                  <div className="w-2 h-2 bg-white/60 rounded-full"></div>
+                  <div className="w-2 h-2 bg-white rounded-full"></div>
+                  <div className="w-2 h-2 bg-white/60 rounded-full"></div>
                 </div>
-                <div className="bg-white p-6 rounded-lg shadow-sm">
-                  <div className="space-y-4">
-                    <div className="h-6 bg-gray-300 rounded"></div>
-                    <div className="h-10 bg-gray-300 rounded"></div>
+              </div>
+              {/* Event Title */}
+              <div className="h-8 bg-gray-300 rounded mb-6 w-1/2"></div>
+              {/* About Section */}
+              <div className="mb-8">
+                <div className="h-6 bg-gray-300 rounded mb-4 w-32"></div>
+                <div className="h-4 bg-gray-200 rounded mb-2 w-full"></div>
+                <div className="h-4 bg-gray-200 rounded mb-2 w-3/4"></div>
+                <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+              </div>
+              {/* Event Highlights */}
+              <div className="mb-8">
+                <div className="h-6 bg-gray-300 rounded mb-4 w-32"></div>
+                <div className="space-y-2">
+                  <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                  <div className="h-4 bg-gray-200 rounded w-1/3"></div>
+                  <div className="h-4 bg-gray-200 rounded w-1/4"></div>
+                </div>
+              </div>
+              {/* Package Includes */}
+              <div className="mb-8">
+                <div className="h-6 bg-gray-300 rounded mb-4 w-32"></div>
+                <div className="space-y-2">
+                  <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                  <div className="h-4 bg-gray-200 rounded w-1/3"></div>
+                  <div className="h-4 bg-gray-200 rounded w-1/4"></div>
+                </div>
+              </div>
+              {/* Price Banner */}
+              <div className="mb-8 w-full h-20 bg-gray-100 rounded-lg flex items-center px-8">
+                <div className="h-8 w-32 bg-gray-300 rounded mr-4"></div>
+                <div className="h-8 w-8 bg-gray-200 rounded"></div>
+              </div>
+              {/* Event Guide */}
+              <div className="mb-8">
+                <div className="h-6 bg-gray-300 rounded mb-4 w-32"></div>
+                <div className="flex gap-4">
+                  <div className="w-40 h-20 bg-gray-100 rounded-lg"></div>
+                  <div className="w-40 h-20 bg-gray-100 rounded-lg"></div>
+                </div>
+              </div>
+              {/* Venue Section */}
+              <div>
+                <div className="h-6 bg-gray-300 rounded mb-4 w-32"></div>
+                <div className="w-[469px] h-[128px] bg-gray-100 rounded-[10px]"></div>
+              </div>
+            </div>
+            {/* Right Sidebar - Sticky */}
+            <div className="lg:col-span-1">
+              <div className="sticky top-24">
+                <div className="bg-white shadow-md border border-gray-200 w-[353px] h-[419px] p-4 flex flex-col justify-between rounded-[20px]">
+                  <div>
+                    <div className="h-4 bg-gray-200 rounded mb-2 w-1/2"></div>
+                    <div className="h-8 bg-gray-300 rounded w-1/2 mb-4"></div>
                   </div>
+                  <div>
+                    <div className="h-6 bg-gray-300 rounded mb-3 w-3/4"></div>
+                    <div className="space-y-3">
+                      <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                      <div className="h-4 bg-gray-200 rounded w-1/3"></div>
+                    </div>
+                  </div>
+                  <div className="h-10 bg-gray-300 rounded w-full mt-4"></div>
+                  <div className="h-4 bg-gray-200 rounded w-3/4 mx-auto mt-2"></div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </>
+      </div>
     );
   }
 
@@ -231,88 +295,44 @@ console.log("events=>",event);
                 </div>
               )}
 
-              {/* Package Includes - Mock data since it's not in schema */}
-              <div className="mb-8">
-                <h2
-                  className="text-gray-900 mb-4"
-                  style={{
-                    fontFamily:
-                      'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                    fontWeight: 600,
-                    fontSize: "18px",
-                    lineHeight: "100%",
-                    letterSpacing: "0%",
-                  }}
-                >
-                  Package Includes
-                </h2>
-                <ul className="space-y-3">
-                  <li className="flex items-start">
-                    <div className="w-1.5 h-1.5  bg-gray-900 rounded-full mt-2.5 mr-3 flex-shrink-0"></div>
-                    <span
-                      className="text-gray-700"
-                      style={{
-                        fontFamily:
-                          'Open Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                        fontWeight: 600,
-                        fontSize: "14px",
-                        lineHeight: "22px",
-                        letterSpacing: "0%",
-                      }}
-                    >
-                      Professional event experience
-                    </span>
-                  </li>
-                  <li className="flex items-start">
-                    <div className="w-1.5 h-1.5  bg-gray-900 rounded-full mt-2.5 mr-3 flex-shrink-0"></div>
-                    <span
-                      className="text-gray-700"
-                      style={{
-                        fontFamily:
-                          'Open Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                        fontWeight: 600,
-                        fontSize: "14px",
-                        lineHeight: "22px",
-                        letterSpacing: "0%",
-                      }}
-                    >
-                      Welcome refreshments
-                    </span>
-                  </li>
-                  <li className="flex items-start">
-                    <div className="w-2 h-2 bg-gray-900 rounded-full mt-2.5 mr-3 flex-shrink-0"></div>
-                    <span
-                      className="text-gray-700"
-                      style={{
-                        fontFamily:
-                          'Open Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                        fontWeight: 600,
-                        fontSize: "14px",
-                        lineHeight: "22px",
-                        letterSpacing: "0%",
-                      }}
-                    >
-                      Event materials and resources
-                    </span>
-                  </li>
-                  <li className="flex items-start">
-                    <div className="w-2 h-2 bg-gray-900 rounded-full mt-2.5 mr-3 flex-shrink-0"></div>
-                    <span
-                      className="text-gray-700"
-                      style={{
-                        fontFamily:
-                          'Open Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                        fontWeight: 600,
-                        fontSize: "14px",
-                        lineHeight: "22px",
-                        letterSpacing: "0%",
-                      }}
-                    >
-                      Certificate of participation
-                    </span>
-                  </li>
-                </ul>
-              </div>
+              {/* Package Includes - from API */}
+              {event.includes && event.includes.length > 0 && (
+                <div className="mb-8">
+                  <h2
+                    className="text-gray-900 mb-4"
+                    style={{
+                      fontFamily:
+                        'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                      fontWeight: 600,
+                      fontSize: "18px",
+                      lineHeight: "100%",
+                      letterSpacing: "0%",
+                    }}
+                  >
+                    Package Includes
+                  </h2>
+                  <ul className="space-y-3">
+                    {event.includes.map((item, idx) => (
+                      <li key={idx} className="flex items-start">
+                        <div className="w-2 h-2 bg-gray-900 rounded-full mt-2.5 mr-3 flex-shrink-0"></div>
+                        <span
+                          className="text-gray-700"
+                          style={{
+                            fontFamily:
+                              'Open Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                            fontWeight: 600,
+                            fontSize: "14px",
+                            lineHeight: "22px",
+                            letterSpacing: "0%",
+                          }}
+                        >
+                          {item}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {/* Price Banner */}
               <div
@@ -568,8 +588,8 @@ console.log("events=>",event);
             </div>
             <div>
               <div className="font-medium text-gray-900 ">
-                <span className="text-[#13294B] text-bold">{formattedDate}</span> ,
-                <span className="text-[#13294B]"> {formattedTime}</span>
+                <span className="text-[#13294B] text-bold">{formattedDate}</span>
+                {formattedTime && <>,<span className="text-[#13294B]"> {formattedTime}</span></>}
               </div>
               <div className="text-sm text-[#13294B]">
                 {eventDate?.toLocaleDateString("en-US", {

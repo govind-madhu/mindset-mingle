@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { date } from 'zod';
 
 const prisma = new PrismaClient();
 
@@ -166,6 +167,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       })),
       createdAt: event.createdAt,
       updatedAt: event.updatedAt,
+      dateRanges: (event as any).dateRanges || null,
+      includes: (event as any).includes || [],
     };
 
     return NextResponse.json(formattedEvent);
