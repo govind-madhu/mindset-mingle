@@ -92,6 +92,7 @@ export async function GET(request: NextRequest) {
       duration: exp.duration,
       maxParticipants: exp.maxParticipants,
       requirements: exp.requirements,
+      highlights: exp.highlights,
       isFeatured: exp.isFeatured,
       includes: exp.includes,
       notIncluded: exp.notIncluded, // Add notIncluded field
@@ -109,7 +110,8 @@ export async function GET(request: NextRequest) {
         name: exp.location.name,
       },
       image: exp.media?.[0]?.url || '',
-      images: exp.media?.map(m => m.url) || [], // Add all images array
+      // Exclude thumbnail entries (prefixed with /uploads/thumb_) from additional images
+      images: exp.media?.filter(m => !m.url.startsWith('/uploads/thumb_')).map(m => m.url) || [],
       rating: exp.reviews.length > 0 
         ? exp.reviews.reduce((acc, review) => acc + review.rating, 0) / exp.reviews.length 
         : 0,

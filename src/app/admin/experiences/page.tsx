@@ -153,7 +153,7 @@ function ExperiencesPage() {
         params.append('userRole', currentUser.role);
       }
       
-      const res = await fetch(`/api/experiences?${params.toString()}`);
+      const res = await fetch(`/api/experiences?${params.toString()}`, { cache: 'no-store' });
       const data = await res.json();
       
       if (data.experiences && Array.isArray(data.experiences)) {
@@ -258,6 +258,11 @@ const removeHighlight = (index: number) => {
     exp.country.name.toLowerCase().includes(searchQuery.toLowerCase())
   ) : [];
 
+  // Ensure only the current page's items render in the table, regardless of API pagination behavior
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedExperiences = filteredExperiences.slice(startIndex, endIndex);
+
   const handleAdd = () => {
     setIsAddModalOpen(true);
     setSelectedExperience(null);
@@ -306,6 +311,25 @@ const removeHighlight = (index: number) => {
     //   formattedDate = date.toISOString().slice(0, 16);
     // }
     
+    // Robustly parse highlights from the API (array, JSON string, or comma-separated string)
+    const rawHighlights: unknown = (experience as any).highlights;
+    let parsedHighlights: string[] = [];
+    if (Array.isArray(rawHighlights)) {
+      parsedHighlights = rawHighlights as string[];
+    } else if (typeof rawHighlights === 'string') {
+      const str = rawHighlights as string;
+      try {
+        const maybeArr = JSON.parse(str);
+        if (Array.isArray(maybeArr)) {
+          parsedHighlights = maybeArr as string[];
+        } else if (typeof maybeArr === 'string') {
+          parsedHighlights = maybeArr.split(',').map(s => s.trim()).filter(Boolean);
+        }
+      } catch {
+        parsedHighlights = str.split(',').map(s => s.trim()).filter(Boolean);
+      }
+    }
+
     setFormData({
       title: experience.title,
       description: experience.description,
@@ -318,7 +342,7 @@ const removeHighlight = (index: number) => {
       // requirements: Array.isArray(experience.requirements) ? experience.requirements : [],
       includes: Array.isArray(experience.includes) ? experience.includes : [],
       // notIncluded: Array.isArray(experience.notIncluded) ? experience.notIncluded : [],
-      highlights: Array.isArray((experience as any).highlights) ? (experience as any).highlights : [],
+      highlights: parsedHighlights,
       hostId: experience.host.id,
       countryId: experience.country.id,
       locationId: experience.location.id,
@@ -329,7 +353,10 @@ const removeHighlight = (index: number) => {
     setNewInclude('');
     setNewNotInclude('');
     setImageFiles([]);
-    setImagePreviews(experience.images || []);
+    // Do not show Thumbnail inside Additional Experience Images
+    const galleryImages = Array.isArray(experience.images) ? experience.images.filter(Boolean) : [];
+    const filteredGallery = experience.image ? galleryImages.filter(img => img !== experience.image) : galleryImages;
+    setImagePreviews(filteredGallery);
     setThumbnailFile(null);
     setThumbnailPreview(experience.image || '');
     setIsEditModalOpen(true);
@@ -479,6 +506,13 @@ const removeHighlight = (index: number) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitLoading(true);
+    // Include any pending input values not yet added via the "Add" buttons
+    const effectiveIncludes = newInclude.trim()
+      ? [...formData.includes, newInclude.trim()]
+      : formData.includes;
+    const effectiveHighlights = newHighlight.trim()
+      ? [...formData.highlights, newHighlight.trim()]
+      : formData.highlights;
     if (isEditModalOpen && selectedExperience) {
       // Optimistic update for edit
       const updatedExperience = {
@@ -492,19 +526,25 @@ const removeHighlight = (index: number) => {
         // duration: formData.duration,
         maxParticipants: parseInt(formData.maxParticipants),
         // requirements: formData.requirements,
-        includes: formData.includes,
-        highlights: formData.highlights,
+        includes: effectiveIncludes,
+        highlights: effectiveHighlights,
         hostId: formData.hostId,
         countryId: formData.countryId,
         locationId: formData.locationId,
       };
-      
       const originalExperiences = [...experiences];
-      setExperiences(prev => prev.map(exp => exp.id === selectedExperience.id ? updatedExperience : exp));
+      setExperiences(prev => prev.map(exp => exp.id === selectedExperience.id ? updatedExperience as Experience : exp));
       setIsEditModalOpen(false);
       showSuccess('Experience updated successfully');
       
-      if (thumbnailFile || imageFiles.length > 0) {
+      // Determine if any gallery deletions occurred (excluding thumbnail)
+      const originalGallery = Array.isArray(selectedExperience.images)
+        ? selectedExperience.images.filter((u) => u && u !== selectedExperience.image)
+        : [];
+      const existingServerImages = imagePreviews.filter((url) => !url.startsWith('blob:'));
+      const hadDeletions = originalGallery.some((url) => !existingServerImages.includes(url));
+
+      if (thumbnailFile || imageFiles.length > 0 || hadDeletions) {
         const form = new FormData();
         form.append('id', selectedExperience.id);
         form.append('title', formData.title);
@@ -513,11 +553,13 @@ const removeHighlight = (index: number) => {
         form.append('price', formData.price);
         form.append('category', formData.category);
         form.append('maxParticipants', formData.maxParticipants);
-        form.append('includes', JSON.stringify(formData.includes));
-        form.append('highlights', JSON.stringify(formData.highlights));
+        form.append('includes', JSON.stringify(effectiveIncludes));
+        form.append('highlights', JSON.stringify(effectiveHighlights));
         form.append('hostId', formData.hostId);
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
+        // Provide the list of images to retain on the server (only gallery images, not thumbnail)
+        form.append('existingImages', JSON.stringify(existingServerImages));
         if (thumbnailFile) {
           form.append('thumbnail', thumbnailFile);
         }
@@ -534,7 +576,14 @@ const removeHighlight = (index: number) => {
             const errorData = await res.json();
             showError(errorData.error || 'Failed to update experience');
           } else {
-            fetchExperiences(false);
+            await fetchExperiences(false);
+            // Clear local image inputs after successful update
+            setImageFiles([]);
+            setImagePreviews([]);
+            setThumbnailFile(null);
+            setThumbnailPreview('');
+            setNewInclude('');
+            setNewHighlight('');
           }
         } catch (err) {
           setExperiences(originalExperiences);
@@ -552,8 +601,8 @@ const removeHighlight = (index: number) => {
               price: formData.price,
               category: formData.category,
               maxParticipants: parseInt(formData.maxParticipants),
-              includes: formData.includes,
-              highlights: formData.highlights,
+              includes: effectiveIncludes,
+              highlights: effectiveHighlights,
               hostId: formData.hostId,
               countryId: formData.countryId,
               locationId: formData.locationId,
@@ -564,6 +613,11 @@ const removeHighlight = (index: number) => {
             setExperiences(originalExperiences);
             const errorData = await res.json();
             showError(errorData.error || 'Failed to update experience');
+          } else {
+            // Re-sync from server and clear local pending inputs after successful update
+            await fetchExperiences(false);
+            setNewInclude('');
+            setNewHighlight('');
           }
         } catch (err) {
           setExperiences(originalExperiences);
@@ -581,8 +635,8 @@ const removeHighlight = (index: number) => {
         price: parseFloat(formData.price),
         category: formData.category,
         maxParticipants: parseInt(formData.maxParticipants),
-        includes: formData.includes,
-        highlights: formData.highlights,
+        includes: effectiveIncludes,
+        highlights: effectiveHighlights,
         status: 'active',
         isFeatured: false,
         host: { id: formData.hostId, name: 'Loading...' },
@@ -607,8 +661,8 @@ const removeHighlight = (index: number) => {
         form.append('price', formData.price);
         form.append('category', formData.category);
         form.append('maxParticipants', formData.maxParticipants);
-        form.append('includes', JSON.stringify(formData.includes));
-        form.append('highlights', JSON.stringify(formData.highlights));
+        form.append('includes', JSON.stringify(effectiveIncludes));
+        form.append('highlights', JSON.stringify(effectiveHighlights));
         form.append('hostId', formData.hostId);
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
@@ -628,8 +682,15 @@ const removeHighlight = (index: number) => {
             body: form,
           });
           if (res.ok) {
-            const result = await res.json();
-            setExperiences(prev => prev.map(exp => exp.id === tempId ? { ...result.experience } : exp));
+            // Re-sync from server to ensure correct images and relationships
+            await fetchExperiences(false);
+            // Clear local image inputs and pending fields
+            setImageFiles([]);
+            setImagePreviews([]);
+            setThumbnailFile(null);
+            setThumbnailPreview('');
+            setNewInclude('');
+            setNewHighlight('');
           } else {
             setExperiences(prev => prev.filter(exp => exp.id !== tempId));
             setTotalExperiences(prev => prev - 1);
@@ -653,8 +714,8 @@ const removeHighlight = (index: number) => {
               price: formData.price,
               category: formData.category,
               maxParticipants: parseInt(formData.maxParticipants),
-              includes: formData.includes,
-              highlights: formData.highlights,
+              includes: effectiveIncludes,
+              highlights: effectiveHighlights,
               hostId: formData.hostId,
               countryId: formData.countryId,
               locationId: formData.locationId,
@@ -664,8 +725,11 @@ const removeHighlight = (index: number) => {
             }),
           });
           if (res.ok) {
-            const result = await res.json();
-            setExperiences(prev => prev.map(exp => exp.id === tempId ? { ...result.experience } : exp));
+            // Re-sync from server to ensure latest data
+            await fetchExperiences(false);
+            // Clear local pending fields
+            setNewInclude('');
+            setNewHighlight('');
           } else {
             setExperiences(prev => prev.filter(exp => exp.id !== tempId));
             setTotalExperiences(prev => prev - 1);
@@ -764,7 +828,7 @@ const removeHighlight = (index: number) => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredExperiences.map((experience) => (
+                {paginatedExperiences.map((experience) => (
                   <tr key={experience.id}>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">

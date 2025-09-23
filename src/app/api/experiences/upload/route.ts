@@ -215,6 +215,16 @@ export async function PUT(request: NextRequest) {
     // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
     const includes = JSON.parse(formData.get('includes') as string || '[]');
     const highlights = JSON.parse(formData.get('highlights') as string || '[]');
+    const existingImages: string[] = (() => {
+      try {
+        const raw = formData.get('existingImages') as string | null;
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.filter((s: any) => typeof s === 'string') : [];
+      } catch {
+        return [];
+      }
+    })();
     
     // Get thumbnail and experience images
     const thumbnailFile = formData.get('thumbnail') as File;
@@ -239,6 +249,24 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ 
         error: 'ID, title, description, price, hostId, countryId, and locationId are required' 
       }, { status: 400 });
+    }
+
+    // Delete removed additional images (exclude thumbnails). Any IMAGE media whose URL
+    // is not in existingImages and is not a thumbnail should be deleted.
+    try {
+      const existingMedia = await prisma.media.findMany({
+        where: {
+          experienceId: id,
+          type: 'IMAGE',
+        },
+        select: { id: true, url: true },
+      });
+      const toDelete = existingMedia.filter(m => !m.url.startsWith('/uploads/thumb_') && !existingImages.includes(m.url));
+      for (const media of toDelete) {
+        await prisma.media.delete({ where: { id: media.id } });
+      }
+    } catch (err) {
+      console.error('Error deleting removed images:', err);
     }
 
     // Update experience
