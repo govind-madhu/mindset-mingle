@@ -132,33 +132,43 @@ export default function Navigation() {
                     <svg className={`w-4 h-4 ml-1 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M19 9l-7 7-7-7" /></svg>
                   </button>
                   {isUserMenuOpen && (
-                    <div className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-lg z-50 animate-fade-in">
-                      <Link href="/account/profile" className="block px-4 py-3 text-gray-800 hover:bg-gray-100">Profile</Link>
-                      <Link href="/account/bookings" className="block px-4 py-3 text-gray-800 hover:bg-gray-100">My Bookings</Link>
-                      <Link href="/account/saved" className="block px-4 py-3 text-gray-800 hover:bg-gray-100">Saved Experiences</Link>
-                      <button
-                        // onClick={() => router.push('/partner')}
-                        className="w-full text-left px-4 py-3 text-[#327d81] hover:bg-[#e6f7f7] font-medium"
-                        onClick={() => router.push('/partner')}
-                      >
-                        Become a Host
-                      </button>
-                      {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) && (
+                    <div className="absolute right-0 mt-2 w-60 bg-white border border-gray-200 rounded-xl shadow-2xl z-50 animate-fade-in overflow-hidden">
+                      <div className="py-2">
+                        {userMenuItems.map((item) => (
+                          <Link
+                            key={item.name}
+                            href={item.href}
+                            className="flex items-center gap-3 px-5 py-3 text-gray-800 hover:bg-[#f0f7fa] transition-colors text-base font-medium group"
+                          >
+                            <item.icon className="h-5 w-5 text-[#327d81] group-hover:scale-110 transition-transform" />
+                            {item.name}
+                          </Link>
+                        ))}
                         <button
-                          onClick={() => router.push('/admin/dashboard')}
-                          className="w-full text-left px-4 py-3 text-gray-700 hover:bg-gray-100 font-medium"
+                          className="flex items-center gap-3 w-full text-left px-5 py-3 text-[#327d81] hover:bg-[#e6f7f7] font-semibold transition-colors text-base"
+                          onClick={() => router.push('/partner')}
                         >
-                          Admin
+                          <User className="h-5 w-5 text-[#327d81]" />
+                          Become a Host
                         </button>
-                      )}
-                      <button
-                        onClick={handleLogout}
-                        disabled={isLoggingOut}
-                        className="w-full text-left px-4 py-3 text-gray-600 hover:bg-gray-100 flex items-center disabled:opacity-50"
-                      >
-                        <LogOut className="h-5 w-5 mr-2" />
-                        {isLoggingOut ? 'Signing out...' : 'Sign out'}
-                      </button>
+                        {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) && (
+                          <button
+                            onClick={() => router.push('/admin/dashboard')}
+                            className="flex items-center gap-3 w-full text-left px-5 py-3 text-gray-700 hover:bg-gray-100 font-semibold transition-colors text-base"
+                          >
+                            <Calendar className="h-5 w-5 text-[#327d81]" />
+                            Admin
+                          </button>
+                        )}
+                        <button
+                          onClick={handleLogout}
+                          disabled={isLoggingOut}
+                          className="flex items-center gap-3 w-full text-left px-5 py-3 text-gray-600 hover:bg-gray-100 font-medium transition-colors text-base disabled:opacity-50"
+                        >
+                          <LogOut className="h-5 w-5 text-[#327d81]" />
+                          {isLoggingOut ? 'Signing out...' : 'Sign out'}
+                        </button>
+                      </div>
                     </div>
                   )}
                 </div>
