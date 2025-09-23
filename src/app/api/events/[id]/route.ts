@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { date } from 'zod';
 
 const prisma = new PrismaClient();
 
@@ -14,6 +15,9 @@ type EventWithRelations = {
   type: string;
   imageUrl: string | null;
   agenda: string[];
+  venue: string | null;
+  duration: string | null;
+  ageLimit: number | null;
   createdAt: Date;
   updatedAt: Date;
   host: {
@@ -139,6 +143,9 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       type: event.type,
       imageUrl: event.imageUrl,
       agenda: event.agenda,
+      venue: event.venue,
+      duration: event.duration,
+      ageLimit: event.ageLimit,
       host: {
         id: event.host?.id,
         name: `${event.host?.firstName || ''} ${event.host?.lastName || ''}`.trim(),
@@ -160,6 +167,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       })),
       createdAt: event.createdAt,
       updatedAt: event.updatedAt,
+      dateRanges: (event as any).dateRanges || null,
+      includes: (event as any).includes || [],
     };
 
     return NextResponse.json(formattedEvent);

@@ -13,6 +13,16 @@ export async function POST(request: NextRequest) {
   const title = formData.get('title') as string;
   const description = formData.get('description') as string;
   const dateTime = formData.get('dateTime') as string;
+  // Accept dateRanges as JSON string (array of {start, end} or dates)
+  let dateRanges: any = null;
+  const dateRangesRaw = formData.get('dateRanges');
+  if (dateRangesRaw) {
+    try {
+      dateRanges = JSON.parse(dateRangesRaw as string);
+    } catch (e) {
+      dateRanges = null;
+    }
+  }
   const price = formData.get('price') as string;
   const type = formData.get('type') as string;
   const maxParticipants = formData.get('maxParticipants') as string;
@@ -25,6 +35,20 @@ export async function POST(request: NextRequest) {
   const venue = formData.get('venue') as string;
   const duration = formData.get('duration') as string;
   const ageLimit = formData.get('ageLimit') as string;
+  // Parse includes as string[]
+  let includes: string[] = [];
+  const includesRaw = formData.get('includes');
+  if (includesRaw) {
+    try {
+      if (typeof includesRaw === 'string') {
+        includes = JSON.parse(includesRaw);
+        if (!Array.isArray(includes)) includes = [includesRaw];
+      }
+    } catch {
+      includes = typeof includesRaw === 'string' ? [includesRaw] : [];
+    }
+  }
+
     
   // Parse JSON fields
   const agenda = JSON.parse(formData.get('agenda') as string || '[]');
@@ -42,9 +66,9 @@ export async function POST(request: NextRequest) {
       userRole
     });
 
-    if (!title || !description || !dateTime || !hostId || !locationId) {
+    if (!title || !description || (!dateTime && !dateRanges) || !hostId || !locationId) {
       return NextResponse.json({ 
-        error: 'Title, description, dateTime, hostId, and locationId are required' 
+        error: 'Title, description, (dateTime or dateRanges), hostId, and locationId are required' 
       }, { status: 400 });
     }
 
@@ -80,11 +104,10 @@ export async function POST(request: NextRequest) {
     // Determine price based on isPaid flag
     const eventPrice = isPaid === 'true' ? parseFloat(price) || 0 : 0;
 
-    // Create event - explicitly omit id to let database auto-generate
-    console.log('Creating event with data:', {
+    // Prepare event data
+    const eventData: any = {
       title,
       description,
-      dateTime: new Date(dateTime),
       price: eventPrice,
       type: type || 'WORKSHOP',
       maxParticipants: parseInt(maxParticipants) || 10,
@@ -95,35 +118,31 @@ export async function POST(request: NextRequest) {
       duration,
       ageLimit: ageLimit ? parseInt(ageLimit) : null,
       status: 'ACTIVE',
-    });
+      includes,
+    };
+    if (dateRanges && Array.isArray(dateRanges) && dateRanges.length > 0) {
+      eventData.dateRanges = dateRanges;
+      // Optionally set dateTime to first start for legacy
+      if (!dateTime && dateRanges[0]?.start) {
+        eventData.dateTime = new Date(dateRanges[0].start);
+      } else if (!dateTime && typeof dateRanges[0] === 'string') {
+        eventData.dateTime = new Date(dateRanges[0]);
+      } else if (dateTime) {
+        eventData.dateTime = new Date(dateTime);
+      }
+    } else {
+      eventData.dateTime = new Date(dateTime);
+    }
+    console.log('Creating event with data:', eventData);
 
     // Try to create event with error handling for ID issues
     let event;
     try {
-      event = await prisma.event.create({
-        data: {
-          title,
-          description,
-          dateTime: new Date(dateTime),
-          price: eventPrice,
-          type: type || 'WORKSHOP',
-          maxParticipants: parseInt(maxParticipants) || 10,
-          agenda,
-          hostId,
-          locationId,
-          venue,
-          duration,
-          ageLimit: ageLimit ? parseInt(ageLimit) : null,
-          status: 'ACTIVE',
-        },
-      });
+      event = await prisma.event.create({ data: eventData });
     } catch (createError) {
       console.error('Event creation failed:', createError);
-      
       // If it's an ID constraint issue, try to fix the sequence
       if (createError instanceof Error && createError.message.includes('constraint violation on the fields: (`id`)')) {
-        console.log('Attempting to fix sequence issue...');
-        
         // Get the current max ID and try to reset the sequence
         const maxEvent = await prisma.event.findFirst({
           orderBy: { id: 'desc' },
@@ -135,40 +154,17 @@ export async function POST(request: NextRequest) {
         } else if (typeof maxEvent?.id === 'string') {
           nextId = parseInt(maxEvent.id, 10) + 1;
         }
-        console.log('Next ID should be:', nextId);
-        console.log('Next ID should be:', nextId);
-        
-        // Try using raw SQL to reset the sequence
         try {
           await prisma.$executeRaw`SELECT setval(pg_get_serial_sequence('"Event"', 'id'), ${nextId}, false);`;
-          
-          // Now try creating the event again
-          event = await prisma.event.create({
-            data: {
-              title,
-              description,
-              dateTime: new Date(dateTime),
-              price: eventPrice,
-              type: type || 'WORKSHOP',
-              maxParticipants: parseInt(maxParticipants) || 10,
-              agenda,
-              hostId,
-              locationId,
-              venue,
-              duration,
-              ageLimit: ageLimit ? parseInt(ageLimit) : null,
-              status: 'ACTIVE',
-            },
-          });
+          event = await prisma.event.create({ data: eventData });
         } catch (sequenceError) {
           console.error('Sequence fix failed:', sequenceError);
-          throw createError; // Re-throw original error
+          throw createError;
         }
       } else {
-        throw createError; // Re-throw if not an ID issue
+        throw createError;
       }
     }
-
     // Ensure uploads directory exists
     const uploadsDir = path.join(process.cwd(), 'public/uploads');
     try {
@@ -226,6 +222,8 @@ export async function POST(request: NextRequest) {
         description: event.description,
         price: event.price,
         imageUrl,
+        dateTime: event.dateTime,
+  dateRanges: typeof (event as any)["dateRanges"] !== "undefined" ? (event as any)["dateRanges"] : null,
       }
     });
   } catch (error) {
@@ -250,6 +248,16 @@ export async function PUT(request: NextRequest) {
   const title = formData.get('title') as string;
   const description = formData.get('description') as string;
   const dateTime = formData.get('dateTime') as string;
+  // Accept dateRanges as JSON string (array of {start, end} or dates)
+  let dateRanges: any = null;
+  const dateRangesRaw = formData.get('dateRanges');
+  if (dateRangesRaw) {
+    try {
+      dateRanges = JSON.parse(dateRangesRaw as string);
+    } catch (e) {
+      dateRanges = null;
+    }
+  }
   const price = formData.get('price') as string;
   const type = formData.get('type') as string;
   const maxParticipants = formData.get('maxParticipants') as string;
@@ -261,9 +269,24 @@ export async function PUT(request: NextRequest) {
   const duration = formData.get('duration') as string;
   const ageLimit = formData.get('ageLimit') as string;
     
+
+  // Parse includes as string[]
+  let includes: string[] = [];
+  const includesRaw = formData.get('includes');
+  if (includesRaw) {
+    try {
+      if (typeof includesRaw === 'string') {
+        includes = JSON.parse(includesRaw);
+        if (!Array.isArray(includes)) includes = [includesRaw];
+      }
+    } catch {
+      includes = typeof includesRaw === 'string' ? [includesRaw] : [];
+    }
+  }
+
   // Parse JSON fields
   const agenda = JSON.parse(formData.get('agenda') as string || '[]');
-    
+
   // Get event image
   const imageFile = formData.get('image') as File;
 
@@ -276,32 +299,46 @@ export async function PUT(request: NextRequest) {
       isPaid: isPaid === 'true'
     });
 
-    if (!id || !title || !description || !dateTime || !hostId || !countryId || !locationId) {
+    if (!id || !title || !description || (!dateTime && !dateRanges) || !hostId || !countryId || !locationId) {
       return NextResponse.json({ 
-        error: 'ID, title, description, dateTime, hostId, countryId, and locationId are required' 
+        error: 'ID, title, description, (dateTime or dateRanges), hostId, countryId, and locationId are required' 
       }, { status: 400 });
     }
 
     // Determine price based on isPaid flag
     const eventPrice = isPaid === 'true' ? parseFloat(price) || 0 : 0;
 
-    // Update event (using int ID)
+    // Prepare event data
+    const eventData: any = {
+      title,
+      description,
+      price: eventPrice,
+      type: type || 'WORKSHOP',
+      maxParticipants: parseInt(maxParticipants) || 10,
+      agenda,
+      hostId,
+      locationId,
+      venue,
+      duration,
+      ageLimit: ageLimit ? parseInt(ageLimit) : null,
+      includes,
+    };
+    if (dateRanges && Array.isArray(dateRanges) && dateRanges.length > 0) {
+      eventData.dateRanges = dateRanges;
+      // Optionally set dateTime to first start for legacy
+      if (!dateTime && dateRanges[0]?.start) {
+        eventData.dateTime = new Date(dateRanges[0].start);
+      } else if (!dateTime && typeof dateRanges[0] === 'string') {
+        eventData.dateTime = new Date(dateRanges[0]);
+      } else if (dateTime) {
+        eventData.dateTime = new Date(dateTime);
+      }
+    } else {
+      eventData.dateTime = new Date(dateTime);
+    }
     const event = await prisma.event.update({
       where: { id: parseInt(id, 10) },
-      data: {
-        title,
-        description,
-        dateTime: new Date(dateTime),
-        price: eventPrice,
-        type: type || 'WORKSHOP',
-        maxParticipants: parseInt(maxParticipants) || 10,
-        agenda,
-        hostId,
-        locationId,
-        venue,
-        duration,
-        ageLimit: ageLimit ? parseInt(ageLimit) : null,
-      },
+      data: eventData,
     });
 
     // Ensure uploads directory exists
@@ -368,6 +405,8 @@ export async function PUT(request: NextRequest) {
         description: event.description,
         price: event.price,
         newImageUrl: imageUrl,
+        dateTime: event.dateTime,
+  dateRanges: typeof (event as any)["dateRanges"] !== "undefined" ? (event as any)["dateRanges"] : null,
       }
     });
   } catch (error) {
