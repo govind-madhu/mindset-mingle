@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
+import { sendMail } from '@/lib/mailer';
 
 const prisma = new PrismaClient();
 
@@ -175,6 +177,33 @@ export async function POST(request: Request) {
           // ignore linking errors, continue
         }
       }
+    }
+
+    // Issue a password reset token and send email to the new user
+    try {
+      const token = crypto.randomBytes(32).toString('hex');
+      const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24); // 24h
+      await prisma.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          token,
+          expiresAt,
+        },
+      });
+
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+      const resetLink = `${appUrl}/reset-password?token=${token}`;
+      await sendMail({
+        to: user.email,
+        subject: 'Set your password',
+        html: `<p>Hello ${user.firstName},</p>
+               <p>Your account has been created. Please set your password using the link below:</p>
+               <p><a href="${resetLink}">Set Password</a></p>
+               <p>This link will expire in 24 hours.</p>`,
+        text: `Hello ${user.firstName},\n\nYour account has been created. Set your password: ${resetLink}\n\nThis link expires in 24 hours.`,
+      });
+    } catch (e) {
+      console.warn('[POST /api/admin/users] Failed to send reset email:', e);
     }
 
     return NextResponse.json(user, { status: 201 });
