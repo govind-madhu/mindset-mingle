@@ -186,8 +186,10 @@ model Event {
   venue           String?
   duration        String?
   ageLimit        Int?
+  includes        String[]
   host            User     @relation("EventHost", fields: [hostId], references: [id])
   location        Location @relation(fields: [locationId], references: [id])
+  dateRanges      Json?
 }
 
 
