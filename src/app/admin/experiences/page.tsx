@@ -1270,13 +1270,22 @@ const removeHighlight = (index: number) => {
                     </button>
                   </div>
                 ) : (
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleThumbnailChange}
-                    required={!isEditModalOpen}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                  />
+                  <div className="mt-1 flex items-center gap-3">
+                    <input
+                      id="thumbnail-image"
+                      type="file"
+                      accept="image/*"
+                      onChange={handleThumbnailChange}
+                      required={!isEditModalOpen}
+                      className="hidden"
+                    />
+                    <label
+                      htmlFor="thumbnail-image"
+                      className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 cursor-pointer"
+                    >
+                      Choose file
+                    </label>
+                  </div>
                 )}
                 
                 {isEditModalOpen && !thumbnailPreview && (
@@ -1294,13 +1303,23 @@ const removeHighlight = (index: number) => {
               <div className="mt-6">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Additional Experience Images</label>
                 <p className="text-xs text-gray-500 mb-2">These will be displayed in the experience gallery</p>
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  onChange={handleImageChange}
-                  className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                />
+                <div className="mt-1 flex items-center gap-3">
+                  <input
+                    id="additional-images"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleImageChange}
+                    className="hidden"
+                  />
+                  <label
+                    htmlFor="additional-images"
+                    className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 cursor-pointer"
+                  >
+                    {(imagePreviews.length > 0 || imageFiles.length > 0) ? 'Add more' : 'Choose files'}
+                  </label>
+                </div>
+
                 {imagePreviews.length > 0 && (
                   <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4">
                     {imagePreviews.map((preview, index) => (
