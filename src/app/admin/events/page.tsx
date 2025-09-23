@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, X, Search } from 'lucide-react';
+import { Plus, Edit, Trash2, X, Search, Calendar as CalendarIcon } from 'lucide-react';
+import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
 import { withAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
@@ -35,6 +37,7 @@ interface Event {
     name: string;
   };
   bookings: any[];
+  includes?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -57,6 +60,7 @@ interface Host {
 }
 
 function EventsPage() {
+  const [newInclude, setNewInclude] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [events, setEvents] = useState<Event[]>([]);
   const [totalEvents, setTotalEvents] = useState(0);
@@ -78,11 +82,12 @@ function EventsPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
   const [isLoadingPage, setIsLoadingPage] = useState(false);
-  
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     dateTime: '',
+    startDate: '',
+    endDate: '',
     price: '',
     type: 'WORKSHOP',
     maxParticipants: '',
@@ -95,7 +100,37 @@ function EventsPage() {
     venue: '',
     duration: '',
     ageLimit: '',
+    includes: [] as string[],
+    dateMode: 'single' // 'single' or 'multiple'
   });
+  // Duration calculation for multiple days
+  useEffect(() => {
+    if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
+      const start = new Date(formData.startDate);
+      const end = new Date(formData.endDate);
+      const diff = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+      setDateRangeDays(diff > 0 ? diff : null);
+      setFormData(prev => ({ ...prev, duration: diff > 0 ? `${diff} day${diff > 1 ? 's' : ''}` : '' }));
+    } else if (formData.dateMode === 'single' && formData.dateTime) {
+      setDateRangeDays(1);
+      setFormData(prev => ({ ...prev, duration: '1 day' }));
+    } else {
+      setDateRangeDays(null);
+      setFormData(prev => ({ ...prev, duration: '' }));
+    }
+  }, [formData.dateMode, formData.startDate, formData.endDate, formData.dateTime]);
+
+  const [dateRangeDays, setDateRangeDays] = useState<number | null>(null);
+  useEffect(() => {
+    if (formData.startDate && formData.endDate) {
+      const start = new Date(formData.startDate);
+      const end = new Date(formData.endDate);
+      const diff = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+      setDateRangeDays(diff > 0 ? diff : null);
+    } else {
+      setDateRangeDays(null);
+    }
+  }, [formData.startDate, formData.endDate]);
 
   const [newAgendaItem, setNewAgendaItem] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -194,6 +229,8 @@ function EventsPage() {
       }
     }
   };
+  console.log(events,"=>events");
+  
 
   const fetchCountries = async () => {
     try {
@@ -275,6 +312,8 @@ function EventsPage() {
       title: '',
       description: '',
       dateTime: '',
+      startDate: '',
+      endDate: '',
       price: '',
       type: 'WORKSHOP',
       maxParticipants: '',
@@ -287,6 +326,8 @@ function EventsPage() {
       venue: '',
       duration: '',
       ageLimit: '',
+      includes: [],
+      dateMode: 'single',
     });
     setNewAgendaItem('');
     setImageFile(null);
@@ -295,29 +336,33 @@ function EventsPage() {
 
   const handleEdit = (event: Event) => {
     setSelectedEvent(event);
-    
+
     let formattedDateTime = '';
     if (event.dateTime) {
       const date = new Date(event.dateTime);
       formattedDateTime = date.toISOString().slice(0, 16);
     }
-    
+
     setFormData({
       title: event.title,
       description: event.description,
       dateTime: formattedDateTime,
-      price: event.price.toString(),
+      startDate: '',
+      endDate: '',
+      price: event.price?.toString() ?? '',
       type: event.type,
-      maxParticipants: event.maxParticipants.toString(),
+      maxParticipants: event.maxParticipants?.toString() ?? '',
       agenda: Array.isArray(event.agenda) ? event.agenda : [],
-      hostId: event.host.id,
-      countryId: event.country.id,
-      locationId: event.location.id,
+      hostId: event.host?.id ?? '',
+      countryId: event.country?.id ?? '',
+      locationId: event.location?.id ?? '',
       imageUrl: event.imageUrl || '',
       isPaid: event.price > 0,
-      venue: event.venue || '',
-      duration: event.duration || '',
-      ageLimit: event.ageLimit ? event.ageLimit.toString() : '',
+      venue: typeof event.venue === 'string' ? event.venue : (event.venue ? String(event.venue) : ''),
+      duration: typeof event.duration === 'string' ? event.duration : (event.duration ? String(event.duration) : ''),
+      ageLimit: event.ageLimit !== undefined && event.ageLimit !== null ? String(event.ageLimit) : '',
+      includes: Array.isArray(event.includes) ? event.includes : [],
+      dateMode: 'single',
     });
     setNewAgendaItem('');
     setImageFile(null);
@@ -425,6 +470,7 @@ function EventsPage() {
         form.append('venue', formData.venue);
         form.append('duration', formData.duration);
         form.append('ageLimit', formData.ageLimit);
+        form.append('includes', JSON.stringify(formData.includes));
 
         if (imageFile) {
           form.append('image', imageFile);
@@ -466,9 +512,10 @@ function EventsPage() {
           form.append('countryId', formData.countryId);
           form.append('locationId', formData.locationId);
           form.append('isPaid', formData.isPaid.toString());
-          form.append('venue', formData.venue);
+          form.append('venue', formData.venue); 
           form.append('duration', formData.duration);
           form.append('ageLimit', formData.ageLimit);
+          form.append('includes', JSON.stringify(formData.includes));
 
           if (currentUser) {
             form.append('userId', currentUser.id);
@@ -519,6 +566,7 @@ function EventsPage() {
               venue: formData.venue,
               duration: formData.duration,
               ageLimit: formData.ageLimit,
+              includes: formData.includes,
             }),
           });
 
@@ -621,9 +669,9 @@ function EventsPage() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Price
                   </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  {/* <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Participants
-                  </th>
+                  </th> */}
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
                   </th>
@@ -679,9 +727,9 @@ function EventsPage() {
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         ₹{event.price}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {/* <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {event.bookings.length}/{event.maxParticipants}
-                      </td>
+                      </td> */}
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <button
                           onClick={() => handleEdit(event)}
@@ -812,16 +860,82 @@ function EventsPage() {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Date & Time *
+                        Date Selection
                       </label>
-                      <input
-                        type="datetime-local"
-                        value={formData.dateTime}
-                        onChange={(e) => setFormData({ ...formData, dateTime: e.target.value })}
-                        min={new Date().toISOString().slice(0, 16)}
-                        required
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                      />
+                      <div className="flex gap-4 mb-2">
+                        <label className="flex items-center">
+                          <input
+                            type="radio"
+                            name="dateMode"
+                            value="single"
+                            checked={formData.dateMode === 'single'}
+                            onChange={() => setFormData({ ...formData, dateMode: 'single', startDate: '', endDate: '' })}
+                            className="mr-2"
+                          />
+                          Single Day
+                        </label>
+                        <label className="flex items-center">
+                          <input
+                            type="radio"
+                            name="dateMode"
+                            value="multiple"
+                            checked={formData.dateMode === 'multiple'}
+                            onChange={() => setFormData({ ...formData, dateMode: 'multiple', dateTime: '' })}
+                            className="mr-2"
+                          />
+                          Multiple Days
+                        </label>
+                      </div>
+                      {formData.dateMode === 'single' ? (
+                        <input
+                          type="datetime-local"
+                          value={formData.dateTime}
+                          onChange={(e) => setFormData({ ...formData, dateTime: e.target.value, startDate: '', endDate: '' })}
+                          min={new Date().toISOString().slice(0, 16)}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                          placeholder="Select single date/time"
+                        />
+                      ) : (
+                        <div className="flex gap-2 items-end">
+                          <div className="flex-1 relative">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              Start Date
+                            </label>
+                            <DatePicker
+                              selected={formData.startDate ? new Date(formData.startDate) : null}
+                              onChange={(date: Date | null) => {
+                                setFormData({ ...formData, startDate: date ? date.toISOString().split('T')[0] : '', dateTime: '' });
+                              }}
+                              minDate={new Date()}
+                              dateFormat="yyyy-MM-dd"
+                              placeholderText="Start Date"
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                            />
+                            <CalendarIcon className="absolute right-3 top-9 text-gray-400 pointer-events-none" size={18} />
+                          </div>
+                          <div className="flex-1 relative">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">
+                              End Date
+                            </label>
+                            <DatePicker
+                              selected={formData.endDate ? new Date(formData.endDate) : null}
+                              onChange={(date: Date | null) => {
+                                setFormData({ ...formData, endDate: date ? date.toISOString().split('T')[0] : '', dateTime: '' });
+                              }}
+                              minDate={formData.startDate ? new Date(formData.startDate) : new Date()}
+                              dateFormat="yyyy-MM-dd"
+                              placeholderText="End Date"
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                            />
+                            <CalendarIcon className="absolute right-3 top-9 text-gray-400 pointer-events-none" size={18} />
+                          </div>
+                          {dateRangeDays !== null && (
+                            <div className="flex items-center text-xs text-gray-600 ml-2">
+                              {dateRangeDays} day{dateRangeDays > 1 ? 's' : ''}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className="flex flex-col gap-4 lg:flex-row">
                       <div className="flex-1">
@@ -1011,48 +1125,47 @@ function EventsPage() {
                 
                 {/* Full Width Sections */}
                 <div className="space-y-6">
-                  {/* Agenda Section */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Event Highlights
-                    </label>
-                    <div className="space-y-3">
-                      {formData.agenda.length > 0 && (
-                        <div className="bg-gray-50 rounded-md p-3 space-y-2">
-                          {formData.agenda.map((item, index) => (
-                            <div key={index} className="flex items-center justify-between bg-white px-3 py-2 rounded border">
-                              <span className="text-sm text-gray-700 flex-1">{item}</span>
-                              <button
-                                type="button"
-                                onClick={() => removeAgendaItem(index)}
-                                className="text-red-500 hover:text-red-700 ml-3"
-                              >
-                                <X className="h-4 w-4" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={newAgendaItem}
-                          onChange={(e) => setNewAgendaItem(e.target.value)}
-                          placeholder="Add highlights item"
-                          className="flex-1 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                        />
+                {/* Package Includes Section */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Package Includes
+                  </label>
+                  <div className="flex gap-2 mb-2">
+                    <input
+                      type="text"
+                      value={newInclude || ''}
+                      onChange={e => setNewInclude(e.target.value)}
+                      placeholder="Add an inclusion"
+                      className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (newInclude && newInclude.trim()) {
+                          setFormData(prev => ({ ...prev, includes: Array.isArray(prev.includes) ? [...prev.includes, newInclude.trim()] : [newInclude.trim()] }));
+                          setNewInclude('');
+                        }
+                      }}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    {Array.isArray(formData.includes) && formData.includes.map((inc, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <span className="text-sm bg-green-100 px-2 py-1 rounded text-green-800">{inc}</span>
                         <button
                           type="button"
-                          onClick={addAgendaItem}
-                          disabled={!newAgendaItem.trim()}
-                          className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                          onClick={() => setFormData(prev => ({ ...prev, includes: prev.includes.filter((_, i) => i !== index) }))}
+                          className="text-red-600 hover:text-red-800"
                         >
-                          Add
+                          <X className="h-4 w-4" />
                         </button>
                       </div>
-                    </div>
+                    ))}
                   </div>
-                  
+                </div>
                   {/* Image Upload Section */}
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1091,7 +1204,6 @@ function EventsPage() {
                 </div>
               </form>
             </div>
-            
             {/* Modal Footer */}
             <div className="flex items-center justify-end gap-3 p-6 border-t border-gray-200 bg-gray-50">
               <button

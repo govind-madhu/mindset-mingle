@@ -97,7 +97,11 @@ export async function GET(request: NextRequest) {
       type: event.type,
       maxParticipants: event.maxParticipants,
       status: event.status,
+      venue: event.venue,
+      duration: event.duration,
+      ageLimit: event.ageLimit,
       agenda: event.agenda || [],
+      includes: event.includes || [],
       imageUrl: event.imageUrl,
       host: {
         id: event.host?.id || '',
@@ -140,13 +144,12 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    
-    console.log('Creating event without image:', body);
-    
+    console.log('Creating event (API):', body);
     const {
       title,
       description,
       dateTime,
+      dateRanges,
       price,
       type,
       maxParticipants,
@@ -156,13 +159,17 @@ export async function POST(request: NextRequest) {
       locationId,
       imageUrl,
       userId,
-      userRole
+      userRole,
+      venue,
+      duration,
+      ageLimit,
+      includes
     } = body;
 
-    // Validate required fields
-    if (!title || !description || !dateTime || !hostId || !locationId) {
+    // Validate required fields (at least one date field)
+    if (!title || !description || (!dateTime && !dateRanges) || !hostId || !locationId) {
       return NextResponse.json({ 
-        error: 'Title, description, dateTime, hostId, and locationId are required' 
+        error: 'Title, description, (dateTime or dateRanges), hostId, and locationId are required' 
       }, { status: 400 });
     }
 
@@ -195,27 +202,46 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Create event
-    const event = await prisma.event.create({
-      data: {
-        title,
-        description,
-        dateTime: new Date(dateTime),
-        price: price || 0,
-        type: type || 'WORKSHOP',
-        maxParticipants: maxParticipants || 10,
-        agenda: agenda || [],
-        hostId,
-        locationId,
-        imageUrl: imageUrl || null,
-        status: 'ACTIVE',
-      },
-    });
+    // Prepare event data
+    const eventData: any = {
+      title,
+      description,
+      price: price || 0,
+      type: type || 'WORKSHOP',
+      maxParticipants: maxParticipants || 10,
+      agenda: agenda || [],
+      hostId,
+      locationId,
+      imageUrl: imageUrl || null,
+      status: 'ACTIVE',
+      venue: venue || null,
+      duration: duration || null,
+      ageLimit: ageLimit || null,
+      includes: Array.isArray(includes) ? includes : (typeof includes === 'string' && includes ? [includes] : []),
+    };
+    // Add date fields
+    if (dateRanges && Array.isArray(dateRanges) && dateRanges.length > 0) {
+      eventData.dateRanges = dateRanges;
+      // Optionally set dateTime to first start for legacy
+      if (!dateTime && dateRanges[0]?.start) {
+        eventData.dateTime = new Date(dateRanges[0].start);
+      } else if (!dateTime && typeof dateRanges[0] === 'string') {
+        eventData.dateTime = new Date(dateRanges[0]);
+      } else if (dateTime) {
+        eventData.dateTime = new Date(dateTime);
+      }
+    } else if (dateTime) {
+      eventData.dateTime = new Date(dateTime);
+    }
+
+    const event = await prisma.event.create({ data: eventData });
 
     console.log('✅ Event created successfully:', {
       id: event.id,
       title: event.title,
-      price: event.price
+      price: event.price,
+      dateTime: event.dateTime,
+      dateRanges: (event as any).dateRanges || null
     });
 
     return NextResponse.json({ 
@@ -226,6 +252,11 @@ export async function POST(request: NextRequest) {
         description: event.description,
         price: event.price,
         imageUrl: event.imageUrl,
+        venue: event.venue,
+        duration: event.duration,
+        ageLimit: event.ageLimit,
+        dateTime: event.dateTime,
+        dateRanges: typeof (event as any)["dateRanges"] !== "undefined" ? (event as any)["dateRanges"] : null,
       }
     });
 

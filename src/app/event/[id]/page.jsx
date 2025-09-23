@@ -38,6 +38,7 @@ export default function EventDetailPage() {
       fetchEvent();
     }
   }, [params.id]);
+console.log("events=>",event);
 
   // Format date and time
   let eventDate, formattedDate, formattedTime;
@@ -415,7 +416,7 @@ export default function EventDetailPage() {
                         Duration
                       </div>
                       <div className="font-poppins font-normal text-[12px] leading-[100%] tracking-normal text-gray-600">
-                        4 hours
+                      {event.duration || "0 Hours"}
                       </div>
                     </div>
                   </div>
@@ -443,7 +444,7 @@ export default function EventDetailPage() {
                         Ticket
                       </div>
                       <div className="font-poppins font-normal text-[12px] leading-[100%] tracking-normal text-gray-600">
-                        All Ages
+                        {event.ageLimit}+ age
                       </div>
                     </div>
                   </div>
@@ -497,7 +498,7 @@ export default function EventDetailPage() {
                           {event.location?.name || "Nishagandhi Auditorium"}
                         </h3>
                         <p className="font-poppins font-normal text-[12px] leading-[100%] tracking-normal text-[#13294B]">
-                          {event.location?.address || "Thiruvananthapuram"}
+                          {event.venue}
                         </p>
                       </div>
                     </div>
@@ -607,7 +608,7 @@ export default function EventDetailPage() {
                 {event.location?.name || "Nishagandhi Auditorium"}
               </div>
               <div className="text-sm text-[#13294B]">
-                {event.location?.address || "Thiruvananthapuram"}
+                {event.venue}
               </div>
             </div>
           </div>
