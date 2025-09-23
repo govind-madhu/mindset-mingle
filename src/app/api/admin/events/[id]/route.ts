@@ -29,7 +29,7 @@ export async function GET(
     }
 
     const event = await prisma.event.findUnique({
-      where: { id: params.id },
+      where: { id: Number(params.id) },
       include: {
         host: {
           select: {
@@ -65,18 +65,6 @@ export async function GET(
             },
           },
         },
-        media: true,
-        reviews: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-              },
-            },
-          },
-        },
       },
     });
 
@@ -99,7 +87,24 @@ export async function GET(
       }
     }
 
-    return NextResponse.json({ event });
+    // Fetch media and reviews separately and merge into response
+    const [media, reviews] = await Promise.all([
+      prisma.media.findMany({ where: { eventId: event.id } }),
+      prisma.review.findMany({
+        where: { eventId: event.id },
+        include: {
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
+        },
+      }),
+    ]);
+
+    return NextResponse.json({ event: { ...event, media, reviews } });
   } catch (error) {
     console.error('Error fetching event:', error);
     return NextResponse.json(
@@ -138,7 +143,7 @@ export async function PATCH(
 
     // Get existing event
     const existingEvent = await prisma.event.findUnique({
-      where: { id: params.id },
+      where: { id: Number(params.id) },
       include: {
         location: {
           include: {
@@ -240,7 +245,7 @@ export async function PATCH(
 
     // Update event
     const updatedEvent = await prisma.event.update({
-      where: { id: params.id },
+      where: { id: Number(params.id) },
       data: dataToUpdate,
       include: {
         host: {
@@ -309,7 +314,7 @@ export async function DELETE(
 
     // Get existing event
     const existingEvent = await prisma.event.findUnique({
-      where: { id: params.id },
+      where: { id: Number(params.id) },
       include: {
         location: {
           include: {
@@ -349,7 +354,7 @@ export async function DELETE(
 
     // Delete event
     await prisma.event.delete({
-      where: { id: params.id },
+      where: { id: Number(params.id) },
     });
 
     return NextResponse.json({

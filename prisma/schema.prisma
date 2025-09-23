@@ -190,6 +190,8 @@ model Event {
   host            User     @relation("EventHost", fields: [hostId], references: [id])
   location        Location @relation(fields: [locationId], references: [id])
   dateRanges      Json?
+  media           Media[]
+  reviews         Review[]
 }
 
 
@@ -280,6 +282,7 @@ model Media {
   country      Country?    @relation(fields: [countryId], references: [id])
   experience   Experience? @relation(fields: [experienceId], references: [id])
   location     Location?   @relation(fields: [locationId], references: [id])
+  event        Event?      @relation(fields: [eventId], references: [id])
 }
 
 model Review {
@@ -294,6 +297,7 @@ model Review {
   eventId      Int?
   experience   Experience? @relation(fields: [experienceId], references: [id])
   user         User        @relation(fields: [userId], references: [id])
+  event        Event?      @relation(fields: [eventId], references: [id])
 }
 
 model SavedExperience {

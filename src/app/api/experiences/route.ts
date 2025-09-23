@@ -95,8 +95,9 @@ export async function GET(request: NextRequest) {
       highlights: exp.highlights,
       isFeatured: exp.isFeatured,
       includes: exp.includes,
-      notIncluded: exp.notIncluded, // Add notIncluded field
-      experienceDate: exp.experienceDate,
+      // Provide safe defaults since these fields are not defined on Experience model
+      notIncluded: [],
+      experienceDate: null,
       host: {
         id: exp.host.id,
         name: `${exp.host.firstName} ${exp.host.lastName}`,
@@ -142,7 +143,6 @@ export async function POST(request: Request) {
       title: body.title,
       requirements: body.requirements,
       includes: body.includes,
-      notIncluded: body.notIncluded
     });
     
     const {
@@ -156,12 +156,12 @@ export async function POST(request: Request) {
       maxParticipants,
       requirements,
       includes,
-      notIncluded, // Add notIncluded field
+      notIncluded, // accepted but ignored (not in schema)
       hostId,
       countryId,
       locationId,
       imageUrl,
-      experienceDate,
+      experienceDate, // accepted but ignored (not in schema)
       userId, // Add user context for role validation
       userRole, // Add user context for role validation
     } = body;
@@ -217,11 +217,9 @@ export async function POST(request: Request) {
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
-        notIncluded: notIncluded || [], // Add notIncluded field
         hostId,
         countryId,
         locationId,
-        experienceDate: experienceDate ? new Date(experienceDate) : null,
       },
     });
 
@@ -230,7 +228,6 @@ export async function POST(request: Request) {
       title: experience.title,
       requirements: experience.requirements,
       includes: experience.includes,
-      notIncluded: experience.notIncluded
     });
 
     // Create media record if imageUrl is provided
@@ -302,11 +299,9 @@ export async function PUT(request: Request) {
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
-        notIncluded: notIncluded || [], // Add notIncluded field
         hostId,
         countryId,
         locationId,
-        experienceDate: experienceDate ? new Date(experienceDate) : null,
       },
     });
 
