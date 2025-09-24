@@ -65,6 +65,18 @@ export async function GET(
             },
           },
         },
+        media: true,
+        reviews: {
+          include: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -87,24 +99,7 @@ export async function GET(
       }
     }
 
-    // Fetch media and reviews separately and merge into response
-    const [media, reviews] = await Promise.all([
-      prisma.media.findMany({ where: { eventId: event.id } }),
-      prisma.review.findMany({
-        where: { eventId: event.id },
-        include: {
-          user: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-            },
-          },
-        },
-      }),
-    ]);
-
-    return NextResponse.json({ event: { ...event, media, reviews } });
+    return NextResponse.json({ event });
   } catch (error) {
     console.error('Error fetching event:', error);
     return NextResponse.json(
