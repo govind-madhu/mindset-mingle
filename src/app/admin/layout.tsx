@@ -94,37 +94,47 @@ function AdminLayout({
   const filteredNavigation = getFilteredNavigation();
 
   return (
-    <div className="min-h-screen bg-gray-100 flex flex-col lg:flex-row">
-      {/* Sidebar for desktop and mobile */}
+    <div className="min-h-screen bg-gray-100">
+      {/* Mobile sidebar */}
       {isClient && showSidebar && (
-        <>
-          {/* Mobile sidebar overlay */}
-          <div className={`fixed inset-0 z-40 bg-black bg-opacity-30 transition-opacity duration-200 ease-in-out ${sidebarOpen ? 'block' : 'hidden'} lg:hidden`} onClick={() => setSidebarOpen(false)} />
-          {/* Sidebar */}
-          <aside
-            className={`fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-lg transform ${
-              sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-            } lg:translate-x-0 transition-transform duration-200 ease-in-out flex flex-col`}
-            style={{ height: '100vh' }}
+        <div className="lg:hidden">
+          <button
+            type="button"
+            className="fixed top-4 left-4 z-40 p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
+            onClick={() => setSidebarOpen(true)}
           >
-            <div className="flex items-center justify-between h-16 px-4 border-b">
-              <div>
-                <h1 className="text-xl font-semibold text-gray-900">Admin Dashboard</h1>
-                {userRole && (
-                  <p className="text-xs text-gray-500 capitalize">
-                    {userRole.replace('_', ' ').toLowerCase()}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                className="lg:hidden p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
-                onClick={() => setSidebarOpen(false)}
-              >
-                <X className="h-6 w-6" />
-              </button>
+            <Menu className="h-6 w-6" />
+          </button>
+        </div>
+      )}
+
+      {/* Sidebar */}
+      {isClient && showSidebar && (
+        <div
+          className={`fixed inset-y-0 left-0 z-30 w-64 bg-white shadow-lg transform ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          } lg:translate-x-0 transition-transform duration-200 ease-in-out`}
+        >
+          <div className="flex items-center justify-between h-16 px-4 border-b">
+            <div>
+              <h1 className="text-xl font-semibold text-gray-900">Admin Dashboard</h1>
+              {userRole && (
+                <p className="text-xs text-gray-500 capitalize">
+                  {userRole.replace('_', ' ').toLowerCase()}
+                </p>
+              )}
             </div>
-            <nav className="mt-5 px-2 flex-1 flex flex-col overflow-y-auto">
+            <button
+              type="button"
+              className="lg:hidden p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <X className="h-6 w-6" />
+            </button>
+          </div>
+
+          <nav className="mt-5 px-2 flex flex-col h-[calc(100vh-4rem)]">
+            <div className="flex-1">
               {filteredNavigation.map((item) => {
                 const isActive = pathname === item.href;
                 return (
@@ -146,6 +156,7 @@ function AdminLayout({
                   </Link>
                 );
               })}
+
               {/* Access App Button */}
               <a
                 href="/"
@@ -156,33 +167,27 @@ function AdminLayout({
                 <ExternalLink className="mr-4 h-6 w-6 text-blue-500" />
                 Access App
               </a>
-              <div className="border-t border-gray-200 pt-4 pb-4 mt-auto">
-                <button
-                  onClick={handleSignOut}
-                  className="w-full flex items-center px-2 py-2 text-base font-medium rounded-md text-red-600 hover:bg-red-50 hover:text-red-700"
-                >
-                  <LogOut className="mr-4 h-6 w-6 text-red-500" />
-                  Sign Out
-                </button>
-              </div>
-            </nav>
-          </aside>
-          {/* Mobile sidebar toggle button */}
-          <button
-            type="button"
-            className="fixed top-4 left-4 z-50 p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 lg:hidden"
-            onClick={() => setSidebarOpen(true)}
-          >
-            <Menu className="h-6 w-6" />
-          </button>
-        </>
+            </div>
+
+            {/* Bottom section with sign out */}
+            <div className="border-t border-gray-200 pt-4 pb-4">
+              <button
+                onClick={handleSignOut}
+                className="w-full flex items-center px-2 py-2 text-base font-medium rounded-md text-red-600 hover:bg-red-50 hover:text-red-700"
+              >
+                <LogOut className="mr-4 h-6 w-6 text-red-500" />
+                Sign Out
+              </button>
+            </div>
+          </nav>
+        </div>
       )}
 
       {/* Main content */}
-      <div className="flex-1 flex flex-col">
+      <div className={isClient && showSidebar ? "lg:pl-64" : ""}>
         {/* Top header bar */}
         {isClient && showSidebar && (
-          <div className="bg-white shadow-sm border-b border-gray-200 w-full sticky top-0 z-20">
+          <div className="bg-white shadow-sm border-b border-gray-200">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex justify-between items-center h-16">
                 <div className="flex items-center">
@@ -201,8 +206,9 @@ function AdminLayout({
             </div>
           </div>
         )}
-        <main className="py-6 flex-1">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+        
+        <main className="py-6">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {children}
           </div>
         </main>
