@@ -14,7 +14,19 @@ export async function POST(request: NextRequest) {
     const description = formData.get('description') as string;
     const shortDescription = formData.get('shortDescription') as string;
     const price = formData.get('price') as string;
-    const category = formData.get('category') as string;
+    const category = (() => {
+      try {
+        const raw = formData.get('category');
+        if (!raw) return [];
+        if (typeof raw === 'string') {
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [raw];
+        }
+        return [];
+      } catch {
+        return [];
+      }
+    })();
     const language = formData.get('language') as string;
     const duration = formData.get('duration') as string;
     const maxParticipants = formData.get('maxParticipants') as string;
@@ -90,7 +102,7 @@ export async function POST(request: NextRequest) {
         description,
         shortDescription: shortDescription || description.substring(0, 100),
         price: parseFloat(price),
-        category: category || 'General',
+        category: { set: Array.isArray(category) ? category : [category] },
         language: language || 'English',
         duration: duration || '2 hours',
         maxParticipants: parseInt(maxParticipants) || 10,
@@ -202,7 +214,19 @@ export async function PUT(request: NextRequest) {
     const description = formData.get('description') as string;
     const shortDescription = formData.get('shortDescription') as string;
     const price = formData.get('price') as string;
-    const category = formData.get('category') as string;
+    const category = (() => {
+      try {
+        const raw = formData.get('category');
+        if (!raw) return [];
+        if (typeof raw === 'string') {
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [raw];
+        }
+        return [];
+      } catch {
+        return [];
+      }
+    })();
     // const language = formData.get('language') as string;
     // const duration = formData.get('duration') as string;
     const maxParticipants = formData.get('maxParticipants') as string;
@@ -277,7 +301,7 @@ export async function PUT(request: NextRequest) {
         description,
         shortDescription: shortDescription || description.substring(0, 100),
         price: parseFloat(price),
-        category: category || 'General',
+  category: Array.isArray(category) ? category.join(',') : category,
         // language: language || 'English',
         // duration: duration || '2 hours',
         maxParticipants: parseInt(maxParticipants) || 10,

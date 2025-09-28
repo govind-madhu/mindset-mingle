@@ -5,21 +5,45 @@ import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
+// Accept either firstName/lastName (preferred) or legacy name
 const registerSchema = z.object({
-  name: z.string().min(2),
+  firstName: z.string().min(1).optional(),
+  lastName: z.string().min(1).optional(),
+  name: z.string().min(2).optional(),
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(['CUSTOMER', 'HOST', 'ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER']).optional().default('CUSTOMER'),
+  role: z
+    .enum(['CUSTOMER', 'HOST', 'ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'])
+    .optional()
+    .default('CUSTOMER'),
 });
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { name, email, password, role = 'CUSTOMER' } = registerSchema.parse(body);
+    const parsed = registerSchema.parse(body);
+    const { email, password, role = 'CUSTOMER' } = parsed;
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Derive first and last name
+    let firstName = parsed.firstName?.trim() || '';
+    let lastName = parsed.lastName?.trim() || '';
+    if ((!firstName || !lastName) && parsed.name) {
+      const parts = parsed.name.trim().split(/\s+/);
+      firstName = firstName || parts[0] || '';
+      lastName = lastName || (parts.slice(1).join(' ') || '');
+    }
+
+    if (!firstName || !lastName) {
+      return NextResponse.json(
+        { message: 'First name and last name are required' },
+        { status: 400 }
+      );
+    }
 
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
     });
 
     if (existingUser) {
@@ -36,9 +60,9 @@ export async function POST(request: Request) {
     // Create user with hashed password
     const user = await prisma.user.create({
       data: {
-        firstName: name,
-        lastName: name,
-        email,
+        firstName,
+        lastName,
+        email: normalizedEmail,
         passwordHash: hashedPassword,
         role: {
           connect: {
@@ -65,7 +89,7 @@ export async function POST(request: Request) {
       user: {
         id: user.id,
         email: user.email,
-        name: user.firstName,
+        name: `${user.firstName} ${user.lastName}`.trim(),
         role: user.role,
       },
     });

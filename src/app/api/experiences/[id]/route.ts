@@ -202,8 +202,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     } = body;
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
-      return NextResponse.json({ 
-        error: 'Title, description, price, hostId, countryId, and locationId are required' 
+      return NextResponse.json({
+        error: 'Title, description, price, hostId, countryId, and locationId are required'
       }, { status: 400 });
     }
 
@@ -215,7 +215,11 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         description,
         shortDescription: shortDescription || description.substring(0, 100),
         price: parseFloat(price),
-        category: category || 'General',
+        category: typeof category === 'string'
+          ? [category]
+          : Array.isArray(category)
+            ? category
+            : [],
         language: language || 'English',
         duration: duration || '2 hours',
         maxParticipants: maxParticipants || 10,
@@ -251,8 +255,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       }
     }
 
-    return NextResponse.json({ 
-      message: 'Experience updated successfully', 
+    return NextResponse.json({
+      message: 'Experience updated successfully',
       experience: {
         id: experience.id,
         title: experience.title,
