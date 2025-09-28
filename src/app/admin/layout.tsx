@@ -96,7 +96,7 @@ function AdminLayout({
   return (
     <div className="min-h-screen bg-gray-100">
       {/* Mobile sidebar */}
-      {isClient && showSidebar && (
+      {isClient && showSidebar && !sidebarOpen && (
         <div className="lg:hidden">
           <button
             type="button"

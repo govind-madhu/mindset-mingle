@@ -15,9 +15,10 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { email, password } = loginSchema.parse(body);
+    const normalizedEmail = email.trim().toLowerCase();
 
-    const user = await prisma.user.findUnique({
-      where: { email },
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
       include: {
         role: {
           select: {
@@ -44,10 +45,11 @@ export async function POST(request: Request) {
     }
 
     // Create user data
+    const fullName = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || (user.firstName ?? '');
     const userData = {
       id: user.id,
       email: user.email,
-      name: user.firstName,
+      name: fullName,
       role: user.role?.name || 'USER',
     };
 
@@ -55,7 +57,7 @@ export async function POST(request: Request) {
     const token = jwt.sign(
       { 
         userId: user.id,
-        email: user.email,
+        email: normalizedEmail,
         role: user.role?.name 
       },
       process.env.JWT_SECRET!,
@@ -65,6 +67,7 @@ export async function POST(request: Request) {
     const response = NextResponse.json({
       message: 'Login successful',
       user: userData,
+      token,
     });
 
     // Set two cookies:

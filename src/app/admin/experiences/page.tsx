@@ -1264,7 +1264,7 @@ const removeHighlight = (index: number) => {
                     <button
                       type="button"
                       onClick={removeThumbnail}
-                      className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                      className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -1323,16 +1323,17 @@ const removeHighlight = (index: number) => {
                 {imagePreviews.length > 0 && (
                   <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-4">
                     {imagePreviews.map((preview, index) => (
-                      <div key={index} className="relative">
+                      <div key={index} className="relative h-24 w-24">
                         <img 
                           src={preview} 
                           alt={`Preview ${index + 1}`} 
-                          className="h-24 w-24 object-cover rounded border"
+                          className="h-full w-full object-cover rounded border"
                         />
                         <button
                           type="button"
                           onClick={() => removeImage(index)}
-                          className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                          className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                          aria-label="Remove image"
                         >
                           <X className="h-3 w-3" />
                         </button>
