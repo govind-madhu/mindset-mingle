@@ -13,7 +13,7 @@ interface Experience {
   shortDescription: string;
   price: number;
   status: string;
-  category: string;
+  category: string[];
   // duration: string;
   maxParticipants: number;
   // requirements: string[];
@@ -78,12 +78,25 @@ function ExperiencesPage() {
   const { showSuccess, showError } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   const [newHighlight, setNewHighlight] = useState('');
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    title: string;
+    description: string;
+    shortDescription: string;
+    price: string;
+    category: string[];
+    maxParticipants: string;
+    includes: string[];
+    highlights: string[];
+    hostId: string;
+    countryId: string;
+    locationId: string;
+    imageUrl: string;
+  }>({
     title: '',
     description: '',
     shortDescription: '',
     price: '',
-    category: '',
+  category: [],
     maxParticipants: '',
     includes: [] as string[],
     highlights: [] as string[],
@@ -284,7 +297,7 @@ const removeHighlight = (index: number) => {
       description: '',
       shortDescription: '',
       price: '',
-      category: '',
+  category: [],
       maxParticipants: '',
       includes: [],
       highlights: [],
@@ -335,7 +348,7 @@ const removeHighlight = (index: number) => {
       description: experience.description,
       shortDescription: experience.shortDescription,
       price: experience.price.toString(),
-      category: experience.category,
+  category: Array.isArray(experience.category) ? experience.category : [experience.category],
       // language: experience.language,
       // duration: experience.duration,
       maxParticipants: experience.maxParticipants.toString(),
@@ -551,7 +564,7 @@ const removeHighlight = (index: number) => {
         form.append('description', formData.description);
         form.append('shortDescription', formData.shortDescription);
         form.append('price', formData.price);
-        form.append('category', formData.category);
+  form.append('category', JSON.stringify(formData.category));
         form.append('maxParticipants', formData.maxParticipants);
         form.append('includes', JSON.stringify(effectiveIncludes));
         form.append('highlights', JSON.stringify(effectiveHighlights));
@@ -659,7 +672,7 @@ const removeHighlight = (index: number) => {
         form.append('description', formData.description);
         form.append('shortDescription', formData.shortDescription);
         form.append('price', formData.price);
-        form.append('category', formData.category);
+  form.append('category', JSON.stringify(formData.category));
         form.append('maxParticipants', formData.maxParticipants);
         form.append('includes', JSON.stringify(effectiveIncludes));
         form.append('highlights', JSON.stringify(effectiveHighlights));
@@ -984,19 +997,42 @@ const removeHighlight = (index: number) => {
                 <div className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Category</label>
-                    <select
-                      value={formData.category}
-                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                    >
-                      <option value="General">General</option>
-                      <option value="Food & Drink">Food & Drink</option>
-                      <option value="Culture & History">Culture & History</option>
-                      <option value="Adventure">Adventure</option>
-                      <option value="Wellness">Wellness</option>
-                      <option value="Nature">Nature</option>
-                      <option value="Art & Craft">Art & Craft</option>
-                    </select>
+                    <div className="flex gap-2">
+                      <select
+                        value=""
+                        onChange={e => {
+                          const val = e.target.value;
+                          if (val && !formData.category.includes(val)) {
+                            setFormData({ ...formData, category: [...formData.category, val] });
+                          }
+                        }}
+                        className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                      >
+                        <option value="" disabled>Select category</option>
+                        <option value="General">General</option>
+                        <option value="Food & Drink">Food & Drink</option>
+                        <option value="Culture & History">Culture & History</option>
+                        <option value="Adventure">Adventure</option>
+                        <option value="Wellness">Wellness</option>
+                        <option value="Nature">Nature</option>
+                        <option value="Art & Craft">Art & Craft</option>
+                      </select>
+                    </div>
+                    {/* List selected categories with remove button */}
+                    <div className="flex flex-wrap gap-2 mt-2">
+                      {formData.category.map((cat, idx) => (
+                        <span key={cat} className="inline-flex items-center px-2 py-1 rounded bg-blue-100 text-blue-800 text-xs">
+                          {cat}
+                          <button
+                            type="button"
+                            className="ml-1 text-blue-500 hover:text-red-500"
+                            onClick={() => setFormData({ ...formData, category: formData.category.filter((c, i) => i !== idx) })}
+                          >
+                            &times;
+                          </button>
+                        </span>
+                      ))}
+                    </div>
                   </div>
                   
                 <div>

@@ -101,7 +101,7 @@ model Experience {
   hostId           String
   countryId        String
   locationId       String
-  category         String
+  category         String[]
   language         String
   duration         String
   maxParticipants  Int
