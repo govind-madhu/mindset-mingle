@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSign, X, CheckCircle, XCircle } from 'lucide-react';
+import ExperienceDropdown from './ExperienceDropdown';
 import withAuth, { withAdminAuth } from '@/components/withAuth';
 import Pagination from '@/components/Pagination';
 
@@ -43,6 +44,8 @@ function PackagesPage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [packageToDelete, setPackageToDelete] = useState<Package | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
+  // Experience search state for modal
+  const [experienceSearch, setExperienceSearch] = useState("");
   const [formData, setFormData] = useState({
     experienceId: '',
     name: '',
@@ -645,7 +648,6 @@ function PackagesPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center text-sm font-medium text-gray-900">
-                        <DollarSign className="h-4 w-4 mr-1 text-green-500" />
                         ₹{pkg.pricePerPerson.toLocaleString()}
                       </div>
                       <div className="text-sm text-gray-500">per person</div>
@@ -737,20 +739,7 @@ function PackagesPage() {
             <form onSubmit={handleSubmit} className="px-6 py-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Experience</label>
-                  <select
-                    value={formData.experienceId}
-                    onChange={(e) => setFormData({ ...formData, experienceId: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                    required
-                  >
-                    <option value="">Select an experience</option>
-                    {experiences.map((exp) => (
-                      <option key={exp.id} value={exp.id}>
-                        {exp.title} - {exp.country.name}, {exp.location.name}
-                      </option>
-                    ))}
-                  </select>
+                  <ExperienceDropdown experiences={experiences} formData={formData} setFormData={setFormData} />
                 </div>
 
                 <div>
