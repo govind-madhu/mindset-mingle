@@ -301,7 +301,7 @@ export async function PUT(request: NextRequest) {
         description,
         shortDescription: shortDescription || description.substring(0, 100),
         price: parseFloat(price),
-  category: Array.isArray(category) ? category.join(',') : category,
+        category: { set: Array.isArray(category) ? category : [category] },
         // language: language || 'English',
         // duration: duration || '2 hours',
         maxParticipants: parseInt(maxParticipants) || 10,
