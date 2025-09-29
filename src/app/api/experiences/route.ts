@@ -95,6 +95,8 @@ export async function GET(request: NextRequest) {
       highlights: exp.highlights,
       isFeatured: exp.isFeatured,
       includes: exp.includes,
+      createdById: (exp as any).createdById ?? null,
+      updatedById: (exp as any).updatedById ?? null,
       // Provide safe defaults since these fields are not defined on Experience model
       notIncluded: [],
       experienceDate: null,
@@ -120,14 +122,6 @@ export async function GET(request: NextRequest) {
       createdAt: exp.createdAt,
       updatedAt: exp.updatedAt,
     }));
-
-    console.log('📋 Returning experiences:', formatted.map(exp => ({
-      id: exp.id,
-      title: exp.title,
-      requirements: exp.requirements,
-      includes: exp.includes,
-      notIncluded: exp.notIncluded
-    })));
 
     return NextResponse.json(formatted);
   } catch (error) {
@@ -175,7 +169,6 @@ export async function POST(request: Request) {
     // Role-based validation
     if (userRole && userId) {
       if (userRole === 'COUNTRY_HEAD') {
-        // COUNTRY_HEAD can only create experiences in their country
         const country = await prisma.country.findFirst({
           where: { countryHeadId: userId }
         });
@@ -185,7 +178,6 @@ export async function POST(request: Request) {
           }, { status: 403 });
         }
       } else if (userRole === 'SUBLOCATION_PARTNER') {
-        // SUBLOCATION_PARTNER can only create experiences in their location
         const location = await prisma.location.findFirst({
           where: { locationHeadId: userId }
         });
@@ -195,7 +187,6 @@ export async function POST(request: Request) {
           }, { status: 403 });
         }
       } else if (userRole === 'HOST') {
-        // HOST can only create experiences for themselves
         if (hostId !== userId) {
           return NextResponse.json({ 
             error: 'You can only create experiences for yourself' 
@@ -220,14 +211,8 @@ export async function POST(request: Request) {
         hostId,
         countryId,
         locationId,
+        createdById: userId || null,
       },
-    });
-
-    console.log('✅ Experience created:', {
-      id: experience.id,
-      title: experience.title,
-      requirements: experience.requirements,
-      includes: experience.includes,
     });
 
     // Create media record if imageUrl is provided
@@ -277,6 +262,7 @@ export async function PUT(request: Request) {
       locationId,
       imageUrl,
       experienceDate,
+      userId,
     } = body;
 
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
@@ -302,6 +288,8 @@ export async function PUT(request: Request) {
         hostId,
         countryId,
         locationId,
+        createdById: userId || null,
+        updatedById: userId || null,
       },
     });
 

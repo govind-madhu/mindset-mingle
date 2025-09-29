@@ -29,10 +29,16 @@ model User {
   countryHeadOf        Country[]            @relation("CountryHeadAccess")
   events               Event[]              @relation("EventHost")
   experiences          Experience[]         @relation("ExperienceHost")
+  // Back-relations for auditing who created/updated experiences
+  createdExperiences   Experience[]         @relation("ExperienceCreatedBy")
+  updatedExperiences   Experience[]         @relation("ExperienceUpdatedBy")
   locations            Location[]           @relation("LocationHead")
   partner              Partner?             @relation("UserPartner")
   reviews              Review[]
   savedExperiences     SavedExperience[]
+  // Back-relations for auditing who created/updated events
+  createdEvents        Event[]              @relation("EventCreatedBy")
+  updatedEvents        Event[]              @relation("EventUpdatedBy")
   role                 Role                 @relation(fields: [roleId], references: [id])
   countries            Country[]            @relation("CountryUserAccess")
   // Location Partner assignment fields
@@ -101,6 +107,8 @@ model Experience {
   hostId           String
   countryId        String
   locationId       String
+  createdById      String?
+  updatedById      String?
   category         String[]
   language         String
   duration         String
@@ -117,6 +125,8 @@ model Experience {
   country          Country                  @relation(fields: [countryId], references: [id])
   host             User                     @relation("ExperienceHost", fields: [hostId], references: [id])
   location         Location                 @relation(fields: [locationId], references: [id])
+  createdBy        User?                    @relation("ExperienceCreatedBy", fields: [createdById], references: [id])
+  updatedBy        User?                    @relation("ExperienceUpdatedBy", fields: [updatedById], references: [id])
   availability     ExperienceAvailability[]
   packages         ExperiencePackage[]
   media            Media[]
@@ -180,6 +190,8 @@ model Event {
   status          Status   @default(ACTIVE)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+  createdById     String?
+  updatedById     String?
   agenda          String[]
   bookings        Booking[] 
   imageUrl        String?
@@ -189,6 +201,8 @@ model Event {
   includes        String[]
   host            User     @relation("EventHost", fields: [hostId], references: [id])
   location        Location @relation(fields: [locationId], references: [id])
+  createdBy       User?    @relation("EventCreatedBy", fields: [createdById], references: [id])
+  updatedBy       User?    @relation("EventUpdatedBy", fields: [updatedById], references: [id])
   dateRanges      Json?
   media           Media[]
   reviews         Review[]

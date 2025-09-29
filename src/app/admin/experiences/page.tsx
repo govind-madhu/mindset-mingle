@@ -168,6 +168,17 @@ function ExperiencesPage() {
       
       const res = await fetch(`/api/experiences?${params.toString()}`, { cache: 'no-store' });
       const data = await res.json();
+
+      // Minimal log of the fetched experiences (non-breaking)
+      const payload = Array.isArray((data as any)?.experiences)
+      ? (data as any).experiences
+      : (Array.isArray(data) ? (data as any) : []);
+      console.log('[admin/experiences] fetched:', payload);
+
+      // Optional: compact table for quick glance
+      try {
+      console.table(payload.map((e: any) => ({ id: e.id, title: e.title })));
+      } catch {}
       
       if (data.experiences && Array.isArray(data.experiences)) {
         setExperiences(data.experiences);

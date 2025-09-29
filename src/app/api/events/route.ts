@@ -121,7 +121,9 @@ export async function GET(request: NextRequest) {
         },
         bookings: event.bookings || [],
         createdAt: event.createdAt.toISOString(),
-        updatedAt: event.updatedAt.toISOString()
+        updatedAt: event.updatedAt.toISOString(),
+        createdById: (event as any).createdById ?? null,
+        updatedById: (event as any).updatedById ?? null,
       };
     });
 

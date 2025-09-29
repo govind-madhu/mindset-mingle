@@ -196,6 +196,12 @@ function EventsPage() {
       
       const res = await fetch(`/api/events?${params.toString()}`);
       const data = await res.json();
+
+      // Minimal log of the fetched events (non-breaking)
+      const payload = Array.isArray((data as any)?.events)
+      ? (data as any).events
+      : (Array.isArray(data) ? (data as any) : []);
+      console.log('[admin/events] fetched:', payload);
       
       if (data.events && Array.isArray(data.events)) {
         setEvents(data.events);
