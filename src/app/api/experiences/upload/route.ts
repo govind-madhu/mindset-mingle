@@ -7,7 +7,15 @@ const prisma = new PrismaClient();
 
 // Ensure Node.js runtime (not Edge) and detect serverless platform
 export const runtime = 'nodejs';
-const isServerless = !!process.env.NETLIFY || process.env.VERCEL === '1';
+// Treat common serverless providers as serverless (Netlify, Vercel, AWS, GCP, etc.)
+const isServerless = Boolean(
+  process.env.NETLIFY ||
+  process.env.VERCEL ||
+  process.env.AWS_REGION ||
+  process.env.K_SERVICE ||          // Cloud Run
+  process.env.FUNCTION_TARGET ||    // GCF
+  process.env.NEXT_RUNTIME          // Next.js runtime hint
+);
  
 export async function POST(request: NextRequest) {
   try {
