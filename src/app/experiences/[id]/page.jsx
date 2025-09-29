@@ -450,10 +450,10 @@ export default function ExperienceDetailPage() {
                 <div className="bg-[#e6f7f7] p-4 rounded-xl">
                   <h4 className="font-semibold mb-2 text-black text-sm">What's Included</h4>
                   <ul className="text-xs text-gray-700 space-y-1">
-                    {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => (
+                    {(selectedPackage?.inclusions || []).map((item, idx) => (
                       <li key={idx}>• {item}</li>
                     ))}
-                    {(!selectedPackage?.inclusions?.length && !experience.inclusions?.length) && (
+                    {!selectedPackage?.inclusions?.length && (
                       <li className="text-gray-400 italic">No inclusions specified</li>
                     )}
                   </ul>
