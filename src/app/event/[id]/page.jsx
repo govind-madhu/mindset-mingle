@@ -10,6 +10,7 @@ export default function EventDetailPage() {
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showBooking, setShowBooking] = useState(false);
 
   // Fetch event data from API
   useEffect(() => {
@@ -66,6 +67,13 @@ console.log("events=>",event);
     const normalized = /^https?:\/\//i.test(rawLink) ? rawLink : `https://${rawLink}`;
     window.open(normalized, "_blank", "noopener,noreferrer");
   };
+
+  useEffect(() => {
+    document.body.style.overflow = showBooking ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [showBooking]);
 
   if (loading) {
     return (
@@ -130,7 +138,7 @@ console.log("events=>",event);
               </div>
             </div>
             {/* Right Sidebar - Sticky */}
-            <div className="lg:col-span-1">
+            <div className="hidden lg:block lg:col-span-1">
               <div className="sticky top-24">
                 <div className="bg-white shadow-md border border-gray-200 w-[353px] h-[419px] p-4 flex flex-col justify-between rounded-[20px]">
                   <div>
@@ -552,7 +560,7 @@ console.log("events=>",event);
             </div>
 
             {/* Right Sidebar - Sticky */}
-         <div className="lg:col-span-1">
+         <div className="hidden lg:block lg:col-span-1">
   <div className="sticky top-24">
     <div className="bg-white shadow-md border border-gray-200 w-[353px] h-[419px] p-4 flex flex-col justify-between rounded-[20px]">
       {/* Price Section */}
@@ -668,6 +676,135 @@ console.log("events=>",event);
           </div>
         </div>
       </div>
+
+      {/* Mobile Sticky Bar */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white shadow-[0_-2px_12px_rgba(0,0,0,0.08)] px-4 py-3 flex items-center justify-between lg:hidden z-50">
+        <div>
+          <p className="text-xs text-gray-500">Price Starting From</p>
+          <p className="text-lg font-bold text-[#327D81]">
+            ₹{event.price}
+            <span className="text-sm font-medium text-gray-700">/Person</span>
+          </p>
+        </div>
+        <button
+          onClick={() => setShowBooking(true)}
+          className="bg-[#13294B] text-white px-6 py-2 rounded-full font-semibold"
+        >
+          Get Ticket
+        </button>
+      </div>
+
+      {/* Mobile Booking Modal */}
+      {showBooking && (
+        <div className="fixed inset-0 bg-white z-50 flex flex-col lg:hidden">
+          <div className="flex justify-end p-4">
+            <button
+              onClick={() => setShowBooking(false)}
+              className="text-gray-500 hover:text-gray-700"
+              aria-label="Close"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="px-4 pb-0 flex-1 overflow-auto">
+            <div className="w-full flex flex-col">
+              {/* Price Section */}
+              <div className="mb-6">
+                <div className="text-sm text-gray-600 mb-1">Price Starting From</div>
+                <div className="flex items-end gap-2">
+                  <span className="text-lg text-gray-400 line-through">₹999</span>
+                  <span className="text-2xl font-bold text-[#327d81]">₹{event.price}</span>
+                  <span className="text-gray-600 text-sm">/Person</span>
+                </div>
+              </div>
+              <hr className="border-gray-200 mb-6" />
+
+              {/* Event Details */}
+              <div>
+                <h3 className="font-semibold text-gray-900 text-lg mb-3">{event.title}</h3>
+                <div className="space-y-4">
+                  {/* Date */}
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 p-2 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
+                      <svg className="w-5 h-5 text-[#13294B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <div className="font-medium text-gray-900">
+                        <span className="text-[#13294B] text-bold">{formattedDate}</span>
+                        {formattedTime && <>, <span className="text-[#13294B]">{formattedTime}</span></>}
+                      </div>
+                      <div className="text-sm text-[#13294B]">
+                        {eventDate?.toLocaleDateString("en-US", { weekday: "long" })}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Location */}
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 p-2 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
+                      <svg className="w-5 h-5 text-[#13294B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                    </div>
+                    <div>
+                      <div className="font-medium text-[#13294B]">{event.location?.name || "Nishagandhi Auditorium"}</div>
+                      <div className="text-sm text-[#13294B]">{event.venue}</div>
+                    </div>
+                  </div>
+                  {/* Event Guide (mobile) */}
+                  <div className="mt-6">
+                    <h2 className="text-gray-900 mb-3 font-semibold text-base">Event Guide</h2>
+                    <div className="flex gap-4">
+                      <div
+                        className="border rounded-lg pt-2 pb-2 pl-2 pr-2 flex items-center gap-2"
+                        style={{ borderColor: "#AFAFAF" }}
+                      >
+                        <div className="w-10 h-10 p-2 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
+                          <svg className="w-4 h-4" fill="none" stroke="#13294B" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                          </svg>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <div className="font-poppins font-semibold text-[16px] leading-[100%] tracking-normal text-gray-900">Duration</div>
+                          <div className="font-poppins text-[12px] leading-[100%] tracking-normal text-gray-600">{event.duration || "0 Hours"}</div>
+                        </div>
+                      </div>
+                      <div
+                        className="border rounded-lg pt-2 pb-2 pl-2 pr-2 flex items-center gap-3"
+                        style={{ borderColor: "#AFAFAF" }}
+                      >
+                        <div className="w-10 h-10 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
+                          <svg className="w-4 h-4" fill="none" stroke="#13294B" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+                          </svg>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <div className="font-poppins font-semibold text-[16px] leading-[100%] tracking-normal text-gray-900">Ticket</div>
+                          <div className="font-poppins text-[12px] leading-[100%] tracking-normal text-gray-600">{event.ageLimit}+ age</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* CTA */}
+              <button
+                className="mt-6 w-full bg-[#13294B] text-white py-3 rounded-full font-semibold"
+                disabled={event.maxParticipants === 0}
+              >
+                {event.maxParticipants === 0 ? "Sold Out" : "Get Tickets"}
+              </button>
+              <div className="text-xs text-gray-500 text-center mt-2 pb-[env(safe-area-inset-bottom)]">
+                Free cancellation up to 24 hours before the tour
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       <Footer />
     </>
   );
