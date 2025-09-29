@@ -349,6 +349,10 @@ export default function ExperienceDetailPage() {
                 `}</style>
               </div>
 
+              <div className="text-sm text-gray-600 mb-2">
+                Hosted by <span className="font-semibold text-gray-900">{experience.host?.name}</span>
+              </div>
+
               {/* Location, Title, Rating, Duration */}
               <div className="flex items-center gap-2 text-sm text-black font-bold mb-1">
                 {/* Location + text inline */}

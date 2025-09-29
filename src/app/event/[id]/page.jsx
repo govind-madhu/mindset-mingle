@@ -228,6 +228,9 @@ console.log("events=>",event);
                   </div>
                 </div>
               </div>
+              <div className="mt-2 text-sm text-gray-600">
+                Hosted by <span className="font-medium text-gray-900">{event.host?.name}</span>
+              </div>
               {/* Event Title */}
               <h1
                 className="text-gray-900 mb-6"
