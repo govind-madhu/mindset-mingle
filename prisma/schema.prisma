@@ -201,6 +201,7 @@ model Event {
   includes        String[]
   host            User     @relation("EventHost", fields: [hostId], references: [id])
   location        Location @relation(fields: [locationId], references: [id])
+  locationLink    String[]
   createdBy       User?    @relation("EventCreatedBy", fields: [createdById], references: [id])
   updatedBy       User?    @relation("EventUpdatedBy", fields: [updatedById], references: [id])
   dateRanges      Json?

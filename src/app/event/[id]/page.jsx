@@ -17,7 +17,7 @@ export default function EventDetailPage() {
       try {
         setLoading(true);
         const response = await fetch(`/api/events/${params.id}`);
-
+console.log("response=>",response);
         if (!response.ok) {
           if (response.status === 404) {
             throw new Error("Event not found");
@@ -57,6 +57,15 @@ console.log("events=>",event);
       minute: "2-digit",
     });
   }
+
+  const handleDirections = () => {
+    const rawLink = Array.isArray(event?.locationLink)
+      ? (event?.locationLink?.[0] || "")
+      : (event?.locationLink || "");
+    if (!rawLink) return;
+    const normalized = /^https?:\/\//i.test(rawLink) ? rawLink : `https://${rawLink}`;
+    window.open(normalized, "_blank", "noopener,noreferrer");
+  };
 
   if (loading) {
     return (
@@ -532,6 +541,7 @@ console.log("events=>",event);
                           padding: "8px 20px",
                           backgroundColor: "#13294B",
                         }}
+                        onClick={handleDirections}
                       >
                         Get Direction
                       </button>

@@ -9,6 +9,7 @@ import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
 
 interface Event {
+  locationLink: string | string[];
   id: number;
   title: string;
   description: string;
@@ -100,6 +101,7 @@ function EventsPage() {
     venue: '',
     duration: '',
     ageLimit: '',
+    locationLink: '',
     includes: [] as string[],
     dateMode: 'single' // 'single' or 'multiple'
   });
@@ -333,6 +335,7 @@ function EventsPage() {
       duration: '',
       ageLimit: '',
       includes: [],
+      locationLink: '',
       dateMode: 'single',
     });
     setNewAgendaItem('');
@@ -374,6 +377,7 @@ function EventsPage() {
       imageUrl: event.imageUrl || '',
       isPaid: event.price > 0,
       venue: typeof event.venue === 'string' ? event.venue : (event.venue ? String(event.venue) : ''),
+      locationLink: String(Array.isArray(event.locationLink) ? (event.locationLink[0] ?? '') : (event.locationLink ?? '')),
       duration: typeof event.duration === 'string' ? event.duration : (event.duration ? String(event.duration) : ''),
       ageLimit: event.ageLimit !== undefined && event.ageLimit !== null ? String(event.ageLimit) : '',
       includes: Array.isArray(event.includes) ? event.includes : [],
@@ -485,6 +489,7 @@ function EventsPage() {
         form.append('venue', formData.venue);
         form.append('duration', formData.duration);
         form.append('ageLimit', formData.ageLimit);
+        form.append('locationLink', formData.locationLink);
         form.append('includes', JSON.stringify(formData.includes));
         // Add dateRanges for multiple selection
         if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
@@ -533,6 +538,7 @@ function EventsPage() {
           form.append('isPaid', formData.isPaid.toString());
           form.append('venue', formData.venue); 
           form.append('duration', formData.duration);
+          form.append('locationLink', formData.locationLink);
           form.append('ageLimit', formData.ageLimit);
           form.append('includes', JSON.stringify(formData.includes));
           // Add dateRanges for multiple selection
@@ -589,6 +595,7 @@ function EventsPage() {
               venue: formData.venue,
               duration: formData.duration,
               ageLimit: formData.ageLimit,
+              locationLink: formData.locationLink,
               includes: formData.includes,
               ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
                 ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
@@ -703,13 +710,13 @@ function EventsPage() {
               <tbody className="bg-white divide-y divide-gray-200">
                 {isLoadingPage ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
                       Loading...
                     </td>
                   </tr>
                 ) : filteredEvents.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
                       No events found
                     </td>
                   </tr>
@@ -1020,6 +1027,18 @@ function EventsPage() {
                           onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
                           className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
                           placeholder="Enter duration (e.g. 2 hours)"
+                        />
+                      </div>
+                                           <div className="flex-1">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Venu Link
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.locationLink}
+                          onChange={(e) => setFormData({ ...formData, locationLink: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                          placeholder="Enter venue link"
                         />
                       </div>
                     </div>

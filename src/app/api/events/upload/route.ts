@@ -35,6 +35,7 @@ export async function POST(request: NextRequest) {
   const venue = formData.get('venue') as string;
   const duration = formData.get('duration') as string;
   const ageLimit = formData.get('ageLimit') as string;
+  const locationLink = formData.get('locationLink') as string;
   // Parse includes as string[]
   let includes: string[] = [];
   const includesRaw = formData.get('includes');
@@ -116,6 +117,7 @@ export async function POST(request: NextRequest) {
       locationId,
       venue,
       duration,
+    locationLink: locationLink ? [locationLink] : [],
       ageLimit: ageLimit ? parseInt(ageLimit) : null,
       status: 'ACTIVE',
       includes,
@@ -268,6 +270,7 @@ export async function PUT(request: NextRequest) {
   const venue = formData.get('venue') as string;
   const duration = formData.get('duration') as string;
   const ageLimit = formData.get('ageLimit') as string;
+  const locationLink = formData.get('locationLink') as string;
     
 
   // Parse includes as string[]
@@ -322,6 +325,17 @@ export async function PUT(request: NextRequest) {
       duration,
       ageLimit: ageLimit ? parseInt(ageLimit) : null,
       includes,
+      locationLink: (() => {
+        if (!locationLink) return [];
+        try {
+          const parsed = JSON.parse(locationLink);
+          if (Array.isArray(parsed)) return parsed.filter(Boolean);
+          if (typeof parsed === 'string' && parsed.trim()) return [parsed.trim()];
+          return [];
+        } catch {
+          return typeof locationLink === 'string' && locationLink.trim() ? [locationLink.trim()] : [];
+        }
+      })(),
     };
     if (dateRanges && Array.isArray(dateRanges) && dateRanges.length > 0) {
       eventData.dateRanges = dateRanges;

@@ -16,6 +16,7 @@ type EventWithRelations = {
   imageUrl: string | null;
   agenda: string[];
   venue: string | null;
+  locationLink: string | null;
   duration: string | null;
   ageLimit: number | null;
   createdAt: Date;
@@ -144,6 +145,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       imageUrl: event.imageUrl,
       agenda: event.agenda,
       venue: event.venue,
+      locationLink: event.locationLink,
       duration: event.duration,
       ageLimit: event.ageLimit,
       host: {
