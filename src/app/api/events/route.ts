@@ -1,8 +1,63 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { date } from 'zod';
+import { createHash } from 'crypto';
 
 const prisma = new PrismaClient();
+
+// Upload a File to Cloudinary and return the secure_url.
+// Supports either unsigned uploads (preferred) using CLOUDINARY_UNSIGNED_PRESET or CLOUDINARY_UPLOAD_PRESET,
+// or signed uploads using CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.
+async function uploadToCloudinary(file: File): Promise<string> {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD;
+  const unsignedPreset = process.env.CLOUDINARY_UNSIGNED_PRESET || process.env.CLOUDINARY_UPLOAD_PRESET;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  const folder = process.env.CLOUDINARY_FOLDER || 'mindset-mingle';
+
+  if (!cloudName) {
+    throw new Error('Missing CLOUDINARY_CLOUD_NAME (or NEXT_PUBLIC_CLOUDINARY_CLOUD)');
+  }
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
+
+  // Prefer unsigned uploads if preset is provided
+  if (unsignedPreset) {
+    const form = new FormData();
+    form.append('upload_preset', unsignedPreset);
+    form.append('folder', folder);
+    form.append('file', file);
+    const res = await fetch(endpoint, { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error?.message || 'Cloudinary upload failed');
+    }
+    return data.secure_url as string;
+  }
+
+  // Fallback to signed upload using API key/secret
+  if (!apiKey || !apiSecret) {
+    throw new Error('Missing Cloudinary credentials. Set CLOUDINARY_UNSIGNED_PRESET or CLOUDINARY_API_KEY/SECRET.');
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const paramsToSign = `folder=${folder}&timestamp=${timestamp}`;
+  const signature = createHash('sha1').update(paramsToSign + apiSecret).digest('hex');
+
+  const form = new FormData();
+  form.append('file', file);
+  form.append('folder', folder);
+  form.append('timestamp', timestamp);
+  form.append('api_key', apiKey);
+  form.append('signature', signature);
+
+  const res = await fetch(endpoint, { method: 'POST', body: form });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error?.message || 'Cloudinary upload failed');
+  }
+  return data.secure_url as string;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -150,34 +205,93 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    console.log('Creating event (API):', body);
-    const {
-      title,
-      description,
-      dateTime,
-      dateRanges,
-      price,
-      type,
-      maxParticipants,
-      agenda,
-      hostId,
-      countryId,
-      locationId,
-      imageUrl,
-      userId,
-      userRole,
-      venue,
-      duration,
-      ageLimit,
-      includes
-    } = body;
+    const contentType = request.headers.get('content-type') || '';
 
-    // Validate required fields (at least one date field)
-    if (!title || !description || (!dateTime && !dateRanges) || !hostId || !locationId) {
-      return NextResponse.json({ 
-        error: 'Title, description, (dateTime or dateRanges), hostId, and locationId are required' 
-      }, { status: 400 });
+    // Normalized inputs
+    let title: string;
+    let description: string;
+    let dateTime: string | null = null;
+    let dateRanges: any[] | null = null;
+    let price: number | null = null;
+    let type: string | null = null;
+    let maxParticipants: number | null = null;
+    let agenda: any[] | null = null;
+    let hostId: string;
+    let countryId: string | null = null;
+    let locationId: string;
+    let imageUrl: string | null = null;
+    let userId: string | null = null;
+    let userRole: string | null = null;
+    let venue: string | null = null;
+    let duration: string | null = null;
+    let ageLimit: number | null = null;
+    let includes: any[] | null = null;
+
+    if (contentType.includes('multipart/form-data')) {
+      const formData = await request.formData();
+      title = String(formData.get('title') || '');
+      description = String(formData.get('description') || '');
+      dateTime = (formData.get('dateTime') as string) || null;
+      try {
+        const dr = formData.get('dateRanges') as string | null;
+        dateRanges = dr ? JSON.parse(dr) : null;
+      } catch { dateRanges = null; }
+      price = formData.get('price') ? Number(formData.get('price')) : null;
+      type = (formData.get('type') as string) || null;
+      maxParticipants = formData.get('maxParticipants') ? Number(formData.get('maxParticipants')) : null;
+      try {
+        const ag = formData.get('agenda') as string | null;
+        agenda = ag ? JSON.parse(ag) : null;
+      } catch { agenda = null; }
+      hostId = String(formData.get('hostId') || '');
+      countryId = (formData.get('countryId') as string) || null;
+      locationId = String(formData.get('locationId') || '');
+      userId = (formData.get('userId') as string) || null;
+      userRole = (formData.get('userRole') as string) || null;
+      venue = (formData.get('venue') as string) || null;
+      duration = (formData.get('duration') as string) || null;
+      ageLimit = formData.get('ageLimit') ? Number(formData.get('ageLimit')) : null;
+      try {
+        const inc = formData.get('includes') as string | null;
+        includes = inc ? JSON.parse(inc) : null;
+      } catch { includes = null; }
+
+      // Image handling: prefer file upload, fallback to provided URL
+      const imageFile = formData.get('image');
+      if (imageFile && imageFile instanceof File && imageFile.size > 0) {
+        try {
+          imageUrl = await uploadToCloudinary(imageFile);
+        } catch (e) {
+          console.error('Cloudinary image upload failed (events):', e);
+        }
+      }
+      if (!imageUrl) {
+        const provided = (formData.get('imageUrl') as string) || '';
+        imageUrl = provided || null;
+      }
+    } else {
+      const body = await request.json();
+      console.log('Creating event (API):', body);
+      ({
+        title,
+        description,
+        dateTime,
+        dateRanges,
+        price,
+        type,
+        maxParticipants,
+        agenda,
+        hostId,
+        countryId,
+        locationId,
+        imageUrl,
+        userId,
+        userRole,
+        venue,
+        duration,
+        ageLimit,
+        includes
+      } = body);
     }
 
     // Role-based validation
