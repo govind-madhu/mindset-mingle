@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
+import { createHash } from 'crypto';
 
 const prisma = new PrismaClient();
 
@@ -16,6 +17,65 @@ const isServerless = Boolean(
   process.env.FUNCTION_TARGET ||    // GCF
   process.env.NEXT_RUNTIME          // Next.js runtime hint
 );
+
+// Upload a File to Cloudinary and return the secure_url.
+// Supports either unsigned uploads (preferred) using CLOUDINARY_UNSIGNED_PRESET,
+// or signed uploads using CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.
+async function uploadToCloudinary(file: File): Promise<string> {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD;
+  const unsignedPreset = process.env.CLOUDINARY_UNSIGNED_PRESET || process.env.CLOUDINARY_UPLOAD_PRESET;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  const folder = process.env.CLOUDINARY_FOLDER || 'mindset-mingle';
+
+  if (!cloudName) {
+    throw new Error('Missing CLOUDINARY_CLOUD_NAME environment variable');
+  }
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
+
+  // Prefer unsigned uploads if preset is provided
+  if (unsignedPreset) {
+    const form = new FormData();
+    form.append('upload_preset', unsignedPreset);
+    form.append('folder', folder);
+    form.append('file', file);
+
+    const res = await fetch(endpoint, { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) {
+      const message = data?.error?.message || 'Cloudinary upload failed';
+      throw new Error(message);
+    }
+    return data.secure_url as string;
+  }
+
+  // Fallback to signed upload using API key/secret
+  if (!apiKey || !apiSecret) {
+    throw new Error('Missing Cloudinary credentials. Set CLOUDINARY_UNSIGNED_PRESET or CLOUDINARY_API_KEY/SECRET.');
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  // Params used for signature must be sorted and concatenated without separators other than &
+  // Only include params that are being signed.
+  const paramsToSign = `folder=${folder}&timestamp=${timestamp}`;
+  const signature = createHash('sha1').update(paramsToSign + apiSecret).digest('hex');
+
+  const form = new FormData();
+  form.append('file', file);
+  form.append('folder', folder);
+  form.append('timestamp', timestamp);
+  form.append('api_key', apiKey);
+  form.append('signature', signature);
+
+  const res = await fetch(endpoint, { method: 'POST', body: form });
+  const data = await res.json();
+  if (!res.ok) {
+    const message = data?.error?.message || 'Cloudinary upload failed';
+    throw new Error(message);
+  }
+  return data.secure_url as string;
+}
  
 export async function POST(request: NextRequest) {
   try {
@@ -139,7 +199,7 @@ export async function POST(request: NextRequest) {
     const uploadedImages: string[] = [];
     let thumbnailUrl = '';
 
-    // Handle thumbnail upload (local) or accept external URL (serverless)
+    // Handle thumbnail upload (local) or upload/accept external URL (serverless)
     if (!isServerless && thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
       const bytes = await thumbnailFile.arrayBuffer();
       const buffer = Buffer.from(bytes);
@@ -149,10 +209,25 @@ export async function POST(request: NextRequest) {
       thumbnailUrl = `/uploads/${filename}`;
       await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: experience.id } });
     } else if (isServerless) {
-      const providedThumb = (formData.get('thumbnailUrl') as string) || '';
-      if (/^https?:\/\//.test(providedThumb)) {
-        thumbnailUrl = providedThumb;
-        await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: experience.id } });
+      let uploaded = false;
+      // Prefer uploading the received File to Cloudinary when present
+      if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
+        try {
+          const secureUrl = await uploadToCloudinary(thumbnailFile as File);
+          thumbnailUrl = secureUrl;
+          await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: experience.id } });
+          uploaded = true;
+        } catch (e) {
+          console.error('Cloudinary thumbnail upload failed:', e);
+        }
+      }
+      // Fallback: accept provided external URL
+      if (!uploaded) {
+        const providedThumb = (formData.get('thumbnailUrl') as string) || '';
+        if (/^https?:\/\//.test(providedThumb)) {
+          thumbnailUrl = providedThumb;
+          await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: experience.id } });
+        }
       }
     }
 
@@ -171,6 +246,21 @@ export async function POST(request: NextRequest) {
         }
       }
     } else {
+      // Serverless: try uploading received Files to Cloudinary first
+      if (imageFiles.length > 0) {
+        for (const imageFile of imageFiles) {
+          if (imageFile && imageFile instanceof File && imageFile.size > 0) {
+            try {
+              const secureUrl = await uploadToCloudinary(imageFile);
+              uploadedImages.push(secureUrl);
+              await prisma.media.create({ data: { url: secureUrl, type: 'IMAGE', experienceId: experience.id } });
+            } catch (e) {
+              console.error('Cloudinary image upload failed:', e);
+            }
+          }
+        }
+      }
+      // Fallback: accept provided external URLs
       try {
         const raw = formData.get('imageUrls') as string | null;
         const urls = raw ? JSON.parse(raw) : [];
