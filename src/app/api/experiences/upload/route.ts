@@ -5,10 +5,21 @@ import path from 'path';
 
 const prisma = new PrismaClient();
 
+// Ensure Node.js runtime (not Edge) and detect serverless platform
+export const runtime = 'nodejs';
+// Treat common serverless providers as serverless (Netlify, Vercel, AWS, GCP, etc.)
+const isServerless = Boolean(
+  process.env.NETLIFY ||
+  process.env.VERCEL ||
+  process.env.AWS_REGION ||
+  process.env.K_SERVICE ||          // Cloud Run
+  process.env.FUNCTION_TARGET ||    // GCF
+  process.env.NEXT_RUNTIME          // Next.js runtime hint
+);
+ 
 export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
-    
     // Extract form fields
     const title = formData.get('title') as string;
     const description = formData.get('description') as string;
@@ -115,66 +126,62 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    // Ensure uploads directory exists
+    // Ensure uploads directory exists (local only)
     const uploadsDir = path.join(process.cwd(), 'public/uploads');
-    try {
-      await mkdir(uploadsDir, { recursive: true });
-    } catch (error) {
-      // Directory might already exist
+    if (!isServerless) {
+      try {
+        await mkdir(uploadsDir, { recursive: true });
+      } catch (error) {
+        // Directory might already exist
+      }
     }
 
-    const uploadedImages = [];
+    const uploadedImages: string[] = [];
     let thumbnailUrl = '';
 
-    // Handle thumbnail upload
-    if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
+    // Handle thumbnail upload (local) or accept external URL (serverless)
+    if (!isServerless && thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
       const bytes = await thumbnailFile.arrayBuffer();
       const buffer = Buffer.from(bytes);
-      
-      // Generate unique filename
       const filename = `thumb_${Date.now()}-${Math.random().toString(36).substring(2)}-${thumbnailFile.name}`;
       const filepath = path.join(uploadsDir, filename);
-      
-      // Save file
       await writeFile(filepath, buffer);
-      
       thumbnailUrl = `/uploads/${filename}`;
-      
-      // Create media record for thumbnail
-      await prisma.media.create({
-        data: {
-          url: thumbnailUrl,
-          type: 'IMAGE',
-          experienceId: experience.id,
-        },
-      });
+      await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: experience.id } });
+    } else if (isServerless) {
+      const providedThumb = (formData.get('thumbnailUrl') as string) || '';
+      if (/^https?:\/\//.test(providedThumb)) {
+        thumbnailUrl = providedThumb;
+        await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: experience.id } });
+      }
     }
 
-    // Handle additional images upload
-    for (const imageFile of imageFiles) {
-      if (imageFile && imageFile instanceof File && imageFile.size > 0) {
-        const bytes = await imageFile.arrayBuffer();
-        const buffer = Buffer.from(bytes);
-        
-        // Generate unique filename
-        const filename = `img_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
-        const filepath = path.join(uploadsDir, filename);
-        
-        // Save file
-        await writeFile(filepath, buffer);
-        
-        const imageUrl = `/uploads/${filename}`;
-        uploadedImages.push(imageUrl);
-        
-        // Create media record
-        await prisma.media.create({
-          data: {
-            url: imageUrl,
-            type: 'IMAGE',
-            experienceId: experience.id,
-          },
-        });
+    // Handle additional images
+    if (!isServerless) {
+      for (const imageFile of imageFiles) {
+        if (imageFile && imageFile instanceof File && imageFile.size > 0) {
+          const bytes = await imageFile.arrayBuffer();
+          const buffer = Buffer.from(bytes);
+          const filename = `img_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
+          const filepath = path.join(uploadsDir, filename);
+          await writeFile(filepath, buffer);
+          const imageUrl = `/uploads/${filename}`;
+          uploadedImages.push(imageUrl);
+          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', experienceId: experience.id } });
+        }
       }
+    } else {
+      try {
+        const raw = formData.get('imageUrls') as string | null;
+        const urls = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(urls)) {
+          const validUrls = urls.filter((u: any) => typeof u === 'string' && /^https?:\/\//.test(u));
+          for (const url of validUrls) {
+            uploadedImages.push(url);
+            await prisma.media.create({ data: { url, type: 'IMAGE', experienceId: experience.id } });
+          }
+        }
+      } catch {}
     }
 
     console.log('✅ Experience created with images:', {
@@ -315,76 +322,64 @@ export async function PUT(request: NextRequest) {
       },
     });
 
-    // Ensure uploads directory exists
+    // Ensure uploads directory exists (local only)
     const uploadsDir = path.join(process.cwd(), 'public/uploads');
-    try {
-      await mkdir(uploadsDir, { recursive: true });
-    } catch (error) {
-      // Directory might already exist
+    if (!isServerless) {
+      try {
+        await mkdir(uploadsDir, { recursive: true });
+      } catch (error) {
+        // Directory might already exist
+      }
     }
 
     const uploadedImages = [];
     let thumbnailUrl = '';
 
-    // Handle new thumbnail upload if provided
-    if (thumbnailFile && thumbnailFile.size > 0) {
+    // Handle new thumbnail (local save) or accept external URL (serverless)
+    if (!isServerless && thumbnailFile && thumbnailFile.size > 0) {
       const bytes = await thumbnailFile.arrayBuffer();
       const buffer = Buffer.from(bytes);
-      
-      // Generate unique filename
       const filename = `thumb_${Date.now()}-${Math.random().toString(36).substring(2)}-${thumbnailFile.name}`;
       const filepath = path.join(uploadsDir, filename);
-      
-      // Save file
       await writeFile(filepath, buffer);
-      
       thumbnailUrl = `/uploads/${filename}`;
-      
-      // Delete old thumbnail media records and create new one
-      await prisma.media.deleteMany({
-        where: { 
-          experienceId: id,
-          url: { startsWith: '/uploads/thumb_' }
-        }
-      });
-      
-      // Create new media record for thumbnail
-      await prisma.media.create({
-        data: {
-          url: thumbnailUrl,
-          type: 'IMAGE',
-          experienceId: id,
-        },
-      });
+      await prisma.media.deleteMany({ where: { experienceId: id, url: { startsWith: '/uploads/thumb_' } } });
+      await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: id } });
+    } else if (isServerless) {
+      const providedThumb = (formData.get('thumbnailUrl') as string) || '';
+      if (/^https?:\/\//.test(providedThumb)) {
+        thumbnailUrl = providedThumb;
+        await prisma.media.deleteMany({ where: { experienceId: id, url: { startsWith: '/uploads/thumb_' } } });
+        await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: id } });
+      }
     }
 
-    // Handle new additional images upload if provided
-    if (imageFiles.length > 0) {
+    // Handle new additional images
+    if (!isServerless && imageFiles.length > 0) {
       for (const imageFile of imageFiles) {
         if (imageFile && imageFile.size > 0) {
           const bytes = await imageFile.arrayBuffer();
           const buffer = Buffer.from(bytes);
-          
-          // Generate unique filename
           const filename = `img_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
           const filepath = path.join(uploadsDir, filename);
-          
-          // Save file
           await writeFile(filepath, buffer);
-          
           const imageUrl = `/uploads/${filename}`;
           uploadedImages.push(imageUrl);
-          
-          // Create media record
-          await prisma.media.create({
-            data: {
-              url: imageUrl,
-              type: 'IMAGE',
-              experienceId: id,
-            },
-          });
+          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', experienceId: id } });
         }
       }
+    } else if (isServerless) {
+      try {
+        const raw = formData.get('imageUrls') as string | null;
+        const urls = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(urls)) {
+          const validUrls = urls.filter((u: any) => typeof u === 'string' && /^https?:\/\//.test(u));
+          for (const url of validUrls) {
+            uploadedImages.push(url);
+            await prisma.media.create({ data: { url, type: 'IMAGE', experienceId: id } });
+          }
+        }
+      } catch {}
     }
 
     console.log('✅ Experience updated with images:', {
