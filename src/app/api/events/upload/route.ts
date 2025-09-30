@@ -2,8 +2,72 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
+import { createHash } from 'crypto';
 
 const prisma = new PrismaClient();
+
+// Ensure Node.js runtime (not Edge) and detect serverless platform
+export const runtime = 'nodejs';
+const isServerless = Boolean(
+  process.env.NETLIFY ||
+  process.env.VERCEL ||
+  process.env.AWS_REGION ||
+  process.env.K_SERVICE ||
+  process.env.FUNCTION_TARGET ||
+  process.env.NEXT_RUNTIME
+);
+
+// Upload a File to Cloudinary and return the secure_url.
+// Supports unsigned uploads via CLOUDINARY_UNSIGNED_PRESET or CLOUDINARY_UPLOAD_PRESET,
+// with signed fallback using CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.
+async function uploadToCloudinary(file: File): Promise<string> {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD;
+  const unsignedPreset = process.env.CLOUDINARY_UNSIGNED_PRESET || process.env.CLOUDINARY_UPLOAD_PRESET;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  const folder = process.env.CLOUDINARY_FOLDER || 'mindset-mingle';
+
+  if (!cloudName) {
+    throw new Error('Missing CLOUDINARY_CLOUD_NAME (or NEXT_PUBLIC_CLOUDINARY_CLOUD)');
+  }
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
+
+  if (unsignedPreset) {
+    const form = new FormData();
+    form.append('upload_preset', unsignedPreset);
+    form.append('folder', folder);
+    form.append('file', file);
+    const res = await fetch(endpoint, { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error?.message || 'Cloudinary upload failed');
+    }
+    return data.secure_url as string;
+  }
+
+  if (!apiKey || !apiSecret) {
+    throw new Error('Missing Cloudinary credentials. Set CLOUDINARY_UNSIGNED_PRESET or CLOUDINARY_API_KEY/SECRET.');
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const paramsToSign = `folder=${folder}&timestamp=${timestamp}`;
+  const signature = createHash('sha1').update(paramsToSign + apiSecret).digest('hex');
+
+  const form = new FormData();
+  form.append('file', file);
+  form.append('folder', folder);
+  form.append('timestamp', timestamp);
+  form.append('api_key', apiKey);
+  form.append('signature', signature);
+
+  const res = await fetch(endpoint, { method: 'POST', body: form });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error?.message || 'Cloudinary upload failed');
+  }
+  return data.secure_url as string;
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -165,44 +229,44 @@ export async function POST(request: NextRequest) {
         throw createError;
       }
     }
-    // Ensure uploads directory exists
-    const uploadsDir = path.join(process.cwd(), 'public/uploads');
-    try {
-      await mkdir(uploadsDir, { recursive: true });
-    } catch (error) {
-      // Directory might already exist
-    }
-
     let imageUrl = '';
 
-    // Handle image upload
-    if (imageFile && imageFile.size > 0) {
-      const bytes = await imageFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      
-      // Generate unique filename
-      const filename = `event_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
-      const filepath = path.join(uploadsDir, filename);
-      
-      // Save file
-      await writeFile(filepath, buffer);
-      
-      imageUrl = `/uploads/${filename}`;
-      
-      // Update event with image URL
-      await prisma.event.update({
-        where: { id: event.id },
-        data: { imageUrl }
-      });
-
-      // Create media record for event image
-      await prisma.media.create({
-        data: {
-          url: imageUrl,
-          type: 'IMAGE',
-          eventId: event.id, // event.id is Int
-        },
-      });
+    if (!isServerless) {
+      // Local/dev: save to disk
+      const uploadsDir = path.join(process.cwd(), 'public/uploads');
+      try { await mkdir(uploadsDir, { recursive: true }); } catch {}
+      if (imageFile && imageFile.size > 0) {
+        const bytes = await imageFile.arrayBuffer();
+        const buffer = Buffer.from(bytes);
+        const filename = `event_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
+        const filepath = path.join(uploadsDir, filename);
+        await writeFile(filepath, buffer);
+        imageUrl = `/uploads/${filename}`;
+        await prisma.event.update({ where: { id: event.id }, data: { imageUrl } });
+        await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } });
+      }
+    } else {
+      // Serverless: upload to Cloudinary or accept provided URL
+      let uploaded = false;
+      if (imageFile && imageFile.size > 0) {
+        try {
+          const secureUrl = await uploadToCloudinary(imageFile as File);
+          imageUrl = secureUrl;
+          await prisma.event.update({ where: { id: event.id }, data: { imageUrl } });
+          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } });
+          uploaded = true;
+        } catch (e) {
+          console.error('Cloudinary image upload failed (event create):', e);
+        }
+      }
+      if (!uploaded) {
+        const provided = (formData.get('imageUrl') as string) || '';
+        if (/^https?:\/\//.test(provided)) {
+          imageUrl = provided;
+          await prisma.event.update({ where: { id: event.id }, data: { imageUrl } });
+          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } });
+        }
+      }
     }
 
     console.log('✅ Event created with image:', {
@@ -341,51 +405,47 @@ export async function PUT(request: NextRequest) {
       data: eventData,
     });
 
-    // Ensure uploads directory exists
-    const uploadsDir = path.join(process.cwd(), 'public/uploads');
-    try {
-      await mkdir(uploadsDir, { recursive: true });
-    } catch (error) {
-      // Directory might already exist
-    }
-
     let imageUrl = '';
 
-    // Handle new image upload if provided
-    if (imageFile && imageFile.size > 0) {
-      const bytes = await imageFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      
-      // Generate unique filename
-      const filename = `event_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
-      const filepath = path.join(uploadsDir, filename);
-      
-      // Save file
-      await writeFile(filepath, buffer);
-      
-      imageUrl = `/uploads/${filename}`;
-      
-      // Update event with new image URL
-      await prisma.event.update({
-        where: { id: parseInt(id, 10) },
-        data: { imageUrl }
-      });
-
-      // Delete old event media records and create new one
-      await prisma.media.deleteMany({
-        where: { 
-          eventId: parseInt(id, 10), // eventId is Int? in Media
-          type: 'IMAGE'
+    if (!isServerless) {
+      // Local/dev: save to disk
+      const uploadsDir = path.join(process.cwd(), 'public/uploads');
+      try { await mkdir(uploadsDir, { recursive: true }); } catch {}
+      if (imageFile && imageFile.size > 0) {
+        const bytes = await imageFile.arrayBuffer();
+        const buffer = Buffer.from(bytes);
+        const filename = `event_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
+        const filepath = path.join(uploadsDir, filename);
+        await writeFile(filepath, buffer);
+        imageUrl = `/uploads/${filename}`;
+        await prisma.event.update({ where: { id: parseInt(id, 10) }, data: { imageUrl } });
+        await prisma.media.deleteMany({ where: { eventId: parseInt(id, 10), type: 'IMAGE' } });
+        await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: parseInt(id, 10) } });
+      }
+    } else {
+      // Serverless: upload to Cloudinary or accept provided URL
+      let uploaded = false;
+      if (imageFile && imageFile.size > 0) {
+        try {
+          const secureUrl = await uploadToCloudinary(imageFile as File);
+          imageUrl = secureUrl;
+          await prisma.event.update({ where: { id: parseInt(id, 10) }, data: { imageUrl } });
+          await prisma.media.deleteMany({ where: { eventId: parseInt(id, 10), type: 'IMAGE' } });
+          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: parseInt(id, 10) } });
+          uploaded = true;
+        } catch (e) {
+          console.error('Cloudinary image upload failed (event update):', e);
         }
-      });
-      // Create new media record for event image
-      await prisma.media.create({
-        data: {
-          url: imageUrl,
-          type: 'IMAGE',
-          eventId: parseInt(id, 10), // eventId is Int? in Media
-        },
-      });
+      }
+      if (!uploaded) {
+        const provided = (formData.get('imageUrl') as string) || '';
+        if (/^https?:\/\//.test(provided)) {
+          imageUrl = provided;
+          await prisma.event.update({ where: { id: parseInt(id, 10) }, data: { imageUrl } });
+          await prisma.media.deleteMany({ where: { eventId: parseInt(id, 10), type: 'IMAGE' } });
+          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: parseInt(id, 10) } });
+        }
+      }
     }
 
     console.log('✅ Event updated with image:', {
