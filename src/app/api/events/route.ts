@@ -227,6 +227,7 @@ export async function POST(request: NextRequest) {
     let duration: string | null = null;
     let ageLimit: number | null = null;
     let includes: any[] | null = null;
+    let locationLink: string | null = null;
 
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
@@ -256,6 +257,7 @@ export async function POST(request: NextRequest) {
         const inc = formData.get('includes') as string | null;
         includes = inc ? JSON.parse(inc) : null;
       } catch { includes = null; }
+      locationLink = (formData.get('locationLink') as string) || null;
 
       // Image handling: prefer file upload, fallback to provided URL
       const imageFile = formData.get('image');
@@ -279,7 +281,7 @@ export async function POST(request: NextRequest) {
         dateTime,
         dateRanges,
         price,
-      locationLink,
+        locationLink,
         type,
         maxParticipants,
         agenda,
