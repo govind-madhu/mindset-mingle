@@ -4,13 +4,46 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { sendMail } from '@/lib/mailer';
+import jwt from 'jsonwebtoken';
 
 const prisma = new PrismaClient();
 
 // GET /api/admin/users
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    // Decode requester from auth-token cookie to apply role-based filtering
+    let requesterId: string | undefined = undefined;
+    let requesterRole: string | undefined = undefined;
+    try {
+      const cookieHeader = request.headers.get('cookie') || '';
+      const token = cookieHeader
+        .split(';')
+        .map((c) => c.trim())
+        .find((c) => c.startsWith('auth-token='))
+        ?.split('=')[1];
+      if (token) {
+        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
+        requesterId = decoded?.userId;
+      }
+    } catch {}
+
+    if (requesterId) {
+      try {
+        const me = await prisma.user.findUnique({
+          where: { id: requesterId },
+          include: { role: { select: { name: true } } },
+        });
+        requesterRole = me?.role?.name;
+      } catch {}
+    }
+
+    const restrictByCreatorUpdater =
+      requesterRole === 'COUNTRY_HEAD' || requesterRole === 'SUBLOCATION_PARTNER';
+
     const users = await prisma.user.findMany({
+      where: restrictByCreatorUpdater && requesterId
+        ? { OR: [{ createdById: requesterId }, { updatedById: requesterId }] }
+        : undefined,
       include: {
         role: {
           select: {
@@ -68,6 +101,21 @@ export async function POST(request: Request) {
     console.log('[POST /api/admin/users] Incoming body:', { ...body, password: body?.password ? '***' : undefined });
     const validatedData = createUserSchema.parse(body);
 
+    // Decode creator from auth-token cookie
+    let createdById: string | undefined = undefined;
+    try {
+      const cookieHeader = request.headers.get('cookie') || '';
+      const token = cookieHeader
+        .split(';')
+        .map((c) => c.trim())
+        .find((c) => c.startsWith('auth-token='))
+        ?.split('=')[1];
+      if (token) {
+        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
+        createdById = decoded?.userId;
+      }
+    } catch {}
+
     const existingUser = await prisma.user.findUnique({ where: { email: validatedData.email } });
     if (existingUser) {
       return NextResponse.json({ error: 'User with this email already exists' }, { status: 400 });
@@ -86,6 +134,7 @@ export async function POST(request: Request) {
         commissionPercentage: validatedData.commissionPercentage ?? 0,
         profilePicture: validatedData.profilePicture,
         role: { connect: { name: validatedData.role } },
+        ...(createdById ? { createdBy: { connect: { id: createdById } } } : {}),
         ...(validatedData.role === 'SUBLOCATION_PARTNER'
           ? { locationCountryId: validatedData.countryId ?? null, locationIds: Array.isArray(validatedData.locationIds) ? validatedData.locationIds : [] }
           : validatedData.role === 'COUNTRY_HEAD'

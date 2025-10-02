@@ -44,14 +44,30 @@ export async function POST(request: Request) {
       );
     }
 
-    // Create user data
+    // Create user data (augment with assignment info for certain roles)
     const fullName = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || (user.firstName ?? '');
-    const userData = {
+    const baseUserData: any = {
       id: user.id,
       email: user.email,
       name: fullName,
       role: user.role?.name || 'USER',
     };
+    // If the user is a COUNTRY_HEAD, include locationCountryId in cookie
+    if (baseUserData.role === 'COUNTRY_HEAD') {
+      if (typeof (user as any).locationCountryId !== 'undefined') {
+        baseUserData.locationCountryId = (user as any).locationCountryId;
+      }
+    }
+    // If the user is a SUBLOCATION_PARTNER, include both locationCountryId and locationIds in cookie
+    if (baseUserData.role === 'SUBLOCATION_PARTNER') {
+      if (typeof (user as any).locationCountryId !== 'undefined') {
+        baseUserData.locationCountryId = (user as any).locationCountryId;
+      }
+      if (Array.isArray((user as any).locationIds)) {
+        baseUserData.locationIds = (user as any).locationIds;
+      }
+    }
+    const userData = baseUserData;
 
     // Generate JWT token
     const token = jwt.sign(

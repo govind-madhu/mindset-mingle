@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, X, Search, Calendar as CalendarIcon } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
-import { withAdminAuth } from '@/components/withAuth';
+import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
 
@@ -1356,4 +1356,4 @@ function EventsPage() {
   );
 }
 
-export default withAdminAuth(EventsPage);
+export default withHostOrAdminAuth(EventsPage);

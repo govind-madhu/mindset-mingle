@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 
 const prisma = new PrismaClient();
 
@@ -33,6 +34,20 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       locationIds: (validatedData as any).locationIds,
     });
     const updateData: any = { ...validatedData };
+
+    // Decode updater from auth-token cookie
+    try {
+      const cookieHeader = request.headers.get('cookie') || '';
+      const token = cookieHeader
+        .split(';')
+        .map((c) => c.trim())
+        .find((c) => c.startsWith('auth-token='))
+        ?.split('=')[1];
+      if (token) {
+        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
+        if (decoded?.userId) updateData.updatedById = decoded.userId;
+      }
+    } catch {}
 
     // If password is provided, hash it
     if (validatedData.password) {
@@ -158,6 +173,36 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   try {
+    // Authorization: only ADMIN can delete users
+    let requesterId: string | undefined = undefined;
+    let requesterRole: string | undefined = undefined;
+    try {
+      const cookieHeader = request.headers.get('cookie') || '';
+      const token = cookieHeader
+        .split(';')
+        .map((c) => c.trim())
+        .find((c) => c.startsWith('auth-token='))
+        ?.split('=')[1];
+      if (token) {
+        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
+        requesterId = decoded?.userId;
+      }
+    } catch {}
+
+    if (requesterId) {
+      try {
+        const me = await prisma.user.findUnique({
+          where: { id: requesterId },
+          include: { role: { select: { name: true } } },
+        });
+        requesterRole = me?.role?.name;
+      } catch {}
+    }
+
+    if (requesterRole !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden: only administrators can delete users' }, { status: 403 });
+    }
+
     const existingUser = await prisma.user.findUnique({
       where: { id: params.id },
       include: { role: { select: { name: true } } },

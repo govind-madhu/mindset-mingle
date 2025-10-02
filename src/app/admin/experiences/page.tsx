@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, X, Calendar } from 'lucide-react';
-import withAuth, { withAdminAuth } from '@/components/withAuth';
+import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
 
@@ -135,6 +135,14 @@ function ExperiencesPage() {
       } catch {
         setCurrentUser(null);
       }
+    }
+  }, []);
+
+  useEffect(() => {
+    const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
+    if (raw) {
+      const val = raw.split('=')[1];
+      try { console.log('User cookie:', JSON.parse(decodeURIComponent(val))); } catch {}
     }
   }, []);
 
@@ -1426,4 +1434,4 @@ const removeHighlight = (index: number) => {
   );
 }
 
-export default withAdminAuth(ExperiencesPage);
+export default withHostOrAdminAuth(ExperiencesPage);

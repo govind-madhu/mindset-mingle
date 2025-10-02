@@ -1,7 +1,7 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Search, Mail, Phone, RefreshCw } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, Mail, Phone, RefreshCw, Eye, X } from 'lucide-react';
 import withAuth, { withAdminAuth } from '@/components/withAuth';
 import Pagination from '@/components/Pagination';
 
@@ -30,8 +30,10 @@ function UsersPage() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
+  const [formSubmitError, setFormSubmitError] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [currentUserRole, setCurrentUserRole] = useState<string | null>(null);
+  const [currentUserCountryId, setCurrentUserCountryId] = useState<string>('');
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -41,6 +43,17 @@ function UsersPage() {
     password: '',
     commissionPercentage: 0,
   });
+  const [formErrors, setFormErrors] = useState<{
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+    password?: string;
+    role?: string;
+    commissionPercentage?: string;
+    selectedCountryId?: string;
+    selectedLocationIds?: string;
+  }>({});
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -52,6 +65,13 @@ function UsersPage() {
   const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>([]);
   const [loadingCountries, setLoadingCountries] = useState(false);
   const [loadingLocations, setLoadingLocations] = useState(false);
+  const [viewCountryName, setViewCountryName] = useState<string>('');
+const [viewLocationNames, setViewLocationNames] = useState<string[]>([]);
+const [viewLoading, setViewLoading] = useState<boolean>(false);
+
+  // Lock country selection when a COUNTRY_HEAD is creating/editing a Location Head
+  const isLocationHead = formData.role === 'SUBLOCATION_PARTNER';
+  const lockCountryForCH = currentUserRole === 'COUNTRY_HEAD' && isLocationHead;
 
   const [profileFile, setProfileFile] = useState<File | null>(null);
   const [profilePreview, setProfilePreview] = useState<string>('');
@@ -60,6 +80,8 @@ function UsersPage() {
   const [totalUsers, setTotalUsers] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const itemsPerPage = 10;
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [viewUser, setViewUser] = useState<User | null>(null);
 
   // Function to show a message
   const showMessage = (type: 'success' | 'error', text: string) => {
@@ -70,6 +92,70 @@ function UsersPage() {
       setMessage(null);
     }, 4000);
   };
+
+  const handleView = (user: User) => {
+    setViewUser(user);
+    setIsViewModalOpen(true);
+  
+    const roleName = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
+    const countryId = (user as any).locationCountryId as string | undefined;
+    const locIds = (Array.isArray((user as any).locationIds) ? (user as any).locationIds : []) as string[];
+    const isLocationHead = formData.role === 'SUBLOCATION_PARTNER';
+    const lockCountryForCH = currentUserRole === 'COUNTRY_HEAD' && isLocationHead;
+    console.debug('[ViewUser] role:', roleName, 'countryId:', countryId, 'locIds:', locIds);
+  
+    setViewCountryName('');
+    setViewLocationNames([]);
+    setViewLoading(true);
+  
+    (async () => {
+      try {
+        // Only fetch names if we need to show them
+        if (roleName === 'COUNTRY_HEAD' || roleName === 'SUBLOCATION_PARTNER' || lockCountryForCH) {
+          // Countries
+const resCountries = await fetch('/api/countries');
+const countriesJson = await resCountries.json();
+const countries = Array.isArray(countriesJson) ? countriesJson : [];
+
+if (countryId) {
+  const c = countries.find((x: any) => x.id === countryId);
+  setViewCountryName(c?.name || '');
+}
+
+// Locations for the selected country
+if (roleName === 'SUBLOCATION_PARTNER' && countryId && locIds.length > 0) {
+  const params = new URLSearchParams();
+  params.append('countryId', countryId);
+  const resLocs = await fetch(`/api/locations?${params.toString()}`);
+  const locsJson = await resLocs.json();
+  const allLocs = Array.isArray(locsJson) ? locsJson : [];
+  const names = allLocs
+    .filter((l: any) => locIds.includes(l.id))
+    .map((l: any) => l.name);
+  setViewLocationNames(names);
+}
+        }
+      } catch (e) {
+        // Swallow errors; we’ll just render without names if something fails
+        setViewCountryName('');
+        setViewLocationNames([]);
+      } finally {
+        setViewLoading(false);
+      }
+    })();
+  };
+
+  useEffect(() => {
+    try {
+      const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
+      if (!raw) return;
+      const val = raw.split('=')[1];
+      const userObj = JSON.parse(decodeURIComponent(val));
+      if (userObj?.role === 'COUNTRY_HEAD' && typeof userObj.locationCountryId === 'string') {
+        setCurrentUserCountryId(userObj.locationCountryId);
+      }
+    } catch {}
+  }, []);
 
   // Get current user role from localStorage
   useEffect(() => {
@@ -265,8 +351,90 @@ function UsersPage() {
     setDeleteLoading(false);
   };
 
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Allows digits, spaces, + - ( ) and must contain at least 7 digits
+const phoneDigits = (s: string) => (s.match(/\d/g) || []).length;
+
+const validateField = (name: string, value: any, context?: { isEdit?: boolean; role?: string }) => {
+  switch (name) {
+    case 'firstName':
+      return value?.trim() ? '' : 'First name is required';
+    case 'lastName':
+      return value?.trim() ? '' : 'Last name is required';
+    case 'email':
+      if (!value?.trim()) return 'Email is required';
+      return emailRegex.test(value) ? '' : 'Enter a valid email address';
+    case 'phone':
+      if (!value) return '';
+      return phoneDigits(value) >= 7 ? '' : 'Enter a valid phone number';
+    case 'password':
+      if (context?.isEdit) return ''; // optional in Edit
+      if (!value?.trim()) return 'Password is required';
+      if (value.length < 8) return 'At least 8 characters';
+      if (!/[A-Z]/.test(value)) return 'Include at least 1 uppercase letter';
+      if (!/[a-z]/.test(value)) return 'Include at least 1 lowercase letter';
+      if (!/[0-9]/.test(value)) return 'Include at least 1 number';
+      if (!/[!@#$%^&*(),.?\":{}|<>_\-+=;'\[\]\\/~`]/.test(value)) return 'Include at least 1 special character';
+      return '';
+    case 'role':
+      return value ? '' : 'Role is required';
+    case 'commissionPercentage': {
+      const n = Number(value);
+      if (Number.isNaN(n)) return 'Enter a number';
+      if (n < 0 || n > 100) return 'Must be between 0 and 100';
+      return '';
+    }
+    case 'selectedCountryId': {
+      const role = context?.role;
+      if (role === 'SUBLOCATION_PARTNER' || role === 'COUNTRY_HEAD') {
+        return value ? '' : 'Country is required';
+      }
+      return '';
+    }
+    case 'selectedLocationIds': {
+      const role = context?.role;
+      if (role === 'SUBLOCATION_PARTNER') {
+        return Array.isArray(value) && value.length > 0 ? '' : 'Select at least one location';
+      }
+      return '';
+    }
+    default:
+      return '';
+  }
+};
+
+const validateForm = (isEdit: boolean) => {
+  const role = formData.role;
+  const errors: typeof formErrors = {
+    firstName: validateField('firstName', formData.firstName),
+    lastName: validateField('lastName', formData.lastName),
+    email: validateField('email', formData.email),
+    phone: validateField('phone', formData.phone),
+    password: validateField('password', formData.password, { isEdit }),
+    role: validateField('role', formData.role),
+    commissionPercentage: validateField('commissionPercentage', formData.commissionPercentage),
+    selectedCountryId: validateField('selectedCountryId', selectedCountryId, { role }),
+    selectedLocationIds: validateField('selectedLocationIds', selectedLocationIds, { role }),
+  };
+
+  // Remove empty error strings
+  Object.keys(errors).forEach((k) => {
+    const key = k as keyof typeof errors;
+    if (!errors[key]) delete errors[key];
+  });
+
+  setFormErrors(errors);
+  return Object.keys(errors).length === 0;
+};
+
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const isValid = validateForm(!!isEditModalOpen);
+if (!isValid) {
+  // Only inline field errors; no global red banner
+  return;
+}
     
     // Prevent COUNTRY_HEAD from creating or updating ADMIN or COUNTRY_HEAD users
     if (currentUserRole === 'COUNTRY_HEAD' && (formData.role === 'ADMIN' || formData.role === 'COUNTRY_HEAD')) {
@@ -349,7 +517,7 @@ function UsersPage() {
         });
         if (!res.ok) {
           const errorData = await res.json();
-          showMessage('error', errorData.error || 'Failed to update user');
+setFormSubmitError(errorData.error || 'Failed to update user');
         } else {
           // Refresh the users list to show updated data
           fetchUsers(currentPage, false);
@@ -386,15 +554,16 @@ function UsersPage() {
         });
         if (!res.ok) {
           const errorData = await res.json();
-          showMessage('error', errorData.error || 'Failed to create user');
+setFormSubmitError(errorData.error || 'Failed to create user');
         } else {
           // Refresh the users list to show new user
           fetchUsers(currentPage, false);
-          setIsAddModalOpen(false);
-          setProfileFile(null);
-          setProfilePreview('');
-          setFormData({ firstName: '', lastName: '', email: '', phone: '', role: 'CUSTOMER', password: '', commissionPercentage: 0 });
-          showMessage('success', 'User created successfully');
+setIsAddModalOpen(false);
+setProfileFile(null);
+setProfilePreview('');
+setFormSubmitError(null);
+setFormData({ firstName: '', lastName: '', email: '', phone: '', role: 'CUSTOMER', password: '', commissionPercentage: 0 });
+showMessage('success', 'User created successfully');
         }
       } catch (err) {
         showMessage('error', 'Failed to create user');
@@ -444,7 +613,7 @@ function UsersPage() {
               message.type === 'success' ? 'text-green-600 hover:text-green-800' : 'text-red-600 hover:text-red-800'
             }`}
           >
-            Ã—
+            <X className="h-5 w-5" />
           </button>
         </div>
       )}
@@ -494,7 +663,7 @@ function UsersPage() {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Commission (%)</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Commission</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Joined</th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
@@ -512,12 +681,21 @@ function UsersPage() {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           <div className="flex-shrink-0 h-10 w-10">
-                            <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
-                              <span className="text-gray-500 font-medium">
-                                {user.firstName?.charAt(0)}
-                              </span>
+                              {user.profilePicture ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={user.profilePicture}
+                                  alt={`${user.firstName} ${user.lastName || ''}`.trim()}
+                                  className="h-10 w-10 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
+                                  <span className="text-gray-500 font-medium">
+                                    {user.firstName?.charAt(0)}
+                                  </span>
+                                </div>
+                              )}
                             </div>
-                          </div>
                           <div className="ml-4">
                             <div className="text-sm font-medium text-gray-900">{`${user.firstName} ${user.lastName || ''}`.trim()}</div>
                           </div>
@@ -542,7 +720,7 @@ function UsersPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="text-xs text-gray-500">
-                          {user.commissionPercentage !== undefined ? user.commissionPercentage + '%' : '-'}
+                          {user.commissionPercentage !== undefined ? `${Math.round(user.commissionPercentage)}%` : '-'}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -559,6 +737,13 @@ function UsersPage() {
                           return (
                             <>
                               <button
+                                onClick={() => handleView(user)}
+                                className="mr-4 text-gray-600 hover:text-gray-900"
+                                title="View user"
+                              >
+                                <Eye className="h-5 w-5" />
+                              </button>
+                              <button
                                 onClick={() => handleEdit(user)}
                                 disabled={!canModify}
                                 className={`mr-4 ${canModify ? 'text-indigo-600 hover:text-indigo-900' : 'text-gray-400 cursor-not-allowed'}`}
@@ -566,14 +751,15 @@ function UsersPage() {
                               >
                                 <Edit className="h-5 w-5" />
                               </button>
-                              <button
-                                onClick={() => handleDeleteClick(user)}
-                                disabled={!canDelete}
-                                className={canDelete ? 'text-red-600 hover:text-red-900' : 'text-gray-400 cursor-not-allowed'}
-                                title={canDelete ? 'Delete user' : 'Only administrators can delete users'}
-                              >
-                                <Trash2 className="h-5 w-5" />
-                              </button>
+                              {canDelete && (
+                                <button
+                                  onClick={() => handleDeleteClick(user)}
+                                  className={'text-red-600 hover:text-red-900'}
+                                  title={'Delete user'}
+                                >
+                                  <Trash2 className="h-5 w-5" />
+                                </button>
+                              )}
                             </>
                           );
                         })()}
@@ -600,12 +786,129 @@ function UsersPage() {
         </div>
       )}
 
+      {/* View User Modal */}
+{isViewModalOpen && viewUser && (
+  <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4 z-50">
+    <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+      <h2 className="text-lg font-medium mb-4">User Details</h2>
+
+      <div className="flex items-center gap-4 mb-4">
+        <div className="h-16 w-16 rounded-full bg-gray-200 overflow-hidden flex items-center justify-center">
+          {viewUser.profilePicture ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={viewUser.profilePicture}
+              alt={`${viewUser.firstName} ${viewUser.lastName || ''}`.trim()}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span className="text-gray-500 font-semibold text-xl">
+              {viewUser.firstName?.charAt(0)}
+            </span>
+          )}
+        </div>
+        <div>
+          <div className="text-base font-semibold text-gray-900">
+            {`${viewUser.firstName} ${viewUser.lastName || ''}`.trim()}
+          </div>
+          <div className="text-sm text-gray-500">
+            Joined {new Date(viewUser.createdAt).toLocaleDateString()}
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div className="text-sm">
+          <span className="font-medium text-gray-700">Email:</span>{' '}
+          <span className="text-gray-800">{viewUser.email}</span>
+        </div>
+        {viewUser.phone && (
+          <div className="text-sm">
+            <span className="font-medium text-gray-700">Phone:</span>{' '}
+            <span className="text-gray-800">{viewUser.phone}</span>
+          </div>
+        )}
+        <div className="text-sm">
+          <span className="font-medium text-gray-700">Role:</span>{' '}
+          <span className="text-gray-800">
+            {typeof viewUser.role === 'string' ? viewUser.role : viewUser.role?.name}
+          </span>
+        </div>
+        <div className="text-sm">
+          <span className="font-medium text-gray-700">Commission:</span>{' '}
+          <span className="text-gray-800">
+            {typeof viewUser.commissionPercentage === 'number' ? `${Math.round(viewUser.commissionPercentage)}%` : 0}
+          </span>
+        </div>
+
+        {/* Assignment details by role */}
+{(() => {
+  const roleName = typeof viewUser.role === 'string' ? viewUser.role : viewUser.role?.name || 'CUSTOMER';
+
+  if (roleName === 'SUBLOCATION_PARTNER') {
+    const hasLocs = Array.isArray(viewLocationNames) && viewLocationNames.length > 0;
+    const locText = hasLocs ? viewLocationNames.join(', ')
+      : (viewLoading ? 'Loading…' : 'None');
+
+    return (
+      <div className="text-sm">
+        <span className="font-medium text-gray-700">Assigned Locations:</span>{' '}
+        <span className={hasLocs ? 'text-gray-800' : 'text-gray-500'}>{locText}</span>
+        {viewCountryName && (
+          <>
+            {' '}
+            <span className="text-gray-500">under {viewCountryName}</span>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  if (roleName === 'COUNTRY_HEAD') {
+    return (
+      <div className="text-sm">
+        <span className="font-medium text-gray-700">Assigned Country:</span>{' '}
+        <span className={viewCountryName ? 'text-gray-800' : 'text-gray-500'}>
+          {viewCountryName || (viewLoading ? 'Loading…' : 'Unassigned')}
+        </span>
+      </div>
+    );
+  }
+
+  return null;
+})()}
+      </div>
+
+      <div className="mt-6 flex justify-end">
+        <button
+          type="button"
+          onClick={() => {
+            setIsViewModalOpen(false);
+            setViewUser(null);
+            setViewCountryName('');
+            setViewLocationNames([]);
+            setViewLoading(false);
+          }}
+          className="inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none"
+        >
+          Close
+        </button>
+      </div>
+    </div>
+  </div>
+)}
+
       {(isAddModalOpen || isEditModalOpen) && (
         <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4">
           <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <h2 className="text-lg font-medium mb-4">
               {isEditModalOpen ? 'Edit User' : 'Add User'}
             </h2>
+            {formSubmitError && (
+  <div className="mb-3 text-sm px-3 py-2 rounded border border-red-200 bg-red-50 text-red-800">
+    {formSubmitError}
+  </div>
+)}
             <form onSubmit={handleSubmit}>
               <div className="space-y-4">
                 {/* Profile Picture */}
@@ -657,12 +960,16 @@ function UsersPage() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700">First Name</label>
                   <input
-                    type="text"
-                    value={formData.firstName}
-                    onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                    required
-                  />
+  type="text"
+  value={formData.firstName}
+  onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+  onBlur={() =>
+    setFormErrors((prev) => ({ ...prev, firstName: validateField('firstName', formData.firstName) }))
+  }
+  className={`mt-1 block w-full border ${formErrors.firstName ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
+  required
+/>
+{formErrors.firstName && <p className="mt-1 text-xs text-red-600">{formErrors.firstName}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700">Last Name</label>
@@ -670,9 +977,13 @@ function UsersPage() {
                     type="text"
                     value={formData.lastName}
                     onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onBlur={() =>
+                      setFormErrors((prev) => ({ ...prev, lastName: validateField('lastName', formData.lastName) }))
+                    }
+                    className={`mt-1 block w-full border ${formErrors.lastName ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
                     required
                   />
+                  {formErrors.lastName && <p className="mt-1 text-xs text-red-600">{formErrors.lastName}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700">Email</label>
@@ -680,9 +991,13 @@ function UsersPage() {
                     type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onBlur={() =>
+                      setFormErrors((prev) => ({ ...prev, email: validateField('email', formData.email) }))
+                    }
+                    className={`mt-1 block w-full border ${formErrors.email ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
                     required
                   />
+                  {formErrors.email && <p className="mt-1 text-xs text-red-600">{formErrors.email}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700">Phone</label>
@@ -690,8 +1005,12 @@ function UsersPage() {
                     type="tel"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onBlur={() =>
+                      setFormErrors((prev) => ({ ...prev, phone: validateField('phone', formData.phone) }))
+                    }
+                    className={`mt-1 block w-full border ${formErrors.phone ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
                   />
+                  {formErrors.phone && <p className="mt-1 text-xs text-red-600">{formErrors.phone}</p>}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700">Commission (%)</label>
@@ -724,34 +1043,52 @@ function UsersPage() {
                           const res = await fetch('/api/countries');
                           const data = await res.json();
                           setCountries(Array.isArray(data) ? data : []);
-                          // If no country is currently selected, preselect the first available
-                          if ((!selectedCountryId || selectedCountryId === '') && Array.isArray(data) && data.length > 0) {
-                            setSelectedCountryId(data[0].id);
-                            // If switching to Location Head, also load locations for this preselected country
-                            if (newRole === 'SUBLOCATION_PARTNER') {
-                              try {
-                                setLoadingLocations(true);
-                                const params = new URLSearchParams();
-                                params.append('countryId', data[0].id);
-                                const resLocs = await fetch(`/api/locations?${params.toString()}`);
-                                const dataLocs = await resLocs.json();
-                                setLocations(Array.isArray(dataLocs) ? dataLocs : []);
-                                setSelectedLocationIds([]);
-                              } catch {
+                          // If current user is COUNTRY_HEAD and creating Location Head, force their country
+                          if (currentUserRole === 'COUNTRY_HEAD' && newRole === 'SUBLOCATION_PARTNER' && currentUserCountryId) {
+                            setSelectedCountryId(currentUserCountryId);
+                            // Load locations for forced country
+                            try {
+                              setLoadingLocations(true);
+                              const params = new URLSearchParams();
+                              params.append('countryId', currentUserCountryId);
+                              const resLocs = await fetch(`/api/locations?${params.toString()}`);
+                              const dataLocs = await resLocs.json();
+                              setLocations(Array.isArray(dataLocs) ? dataLocs : []);
+                              setSelectedLocationIds([]);
+                            } catch {
+                              setLocations([]);
+                              setSelectedLocationIds([]);
+                            } finally {
+                              setLoadingLocations(false);
+                            }
+                          } else {
+                            // Default behavior: preselect first available if none selected
+                            if ((!selectedCountryId || selectedCountryId === '') && Array.isArray(data) && data.length > 0) {
+                              setSelectedCountryId(data[0].id);
+                              if (newRole === 'SUBLOCATION_PARTNER') {
+                                try {
+                                  setLoadingLocations(true);
+                                  const params = new URLSearchParams();
+                                  params.append('countryId', data[0].id);
+                                  const resLocs = await fetch(`/api/locations?${params.toString()}`);
+                                  const dataLocs = await resLocs.json();
+                                  setLocations(Array.isArray(dataLocs) ? dataLocs : []);
+                                  setSelectedLocationIds([]);
+                                } catch {
+                                  setLocations([]);
+                                  setSelectedLocationIds([]);
+                                } finally {
+                                  setLoadingLocations(false);
+                                }
+                              } else {
                                 setLocations([]);
                                 setSelectedLocationIds([]);
-                              } finally {
-                                setLoadingLocations(false);
                               }
-                            } else {
-                              // For Country Head, ensure locations are cleared
+                            } else if (newRole === 'COUNTRY_HEAD') {
+                              // Clear locations if switching to Country Head
                               setLocations([]);
                               setSelectedLocationIds([]);
                             }
-                          } else if (newRole === 'COUNTRY_HEAD') {
-                            // Clear locations if switching to Country Head
-                            setLocations([]);
-                            setSelectedLocationIds([]);
                           }
                         } catch (err) {
                           setCountries([]);
@@ -764,7 +1101,10 @@ function UsersPage() {
                         }
                       }
                     }}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onBlur={() =>
+                      setFormErrors((prev) => ({ ...prev, role: validateField('role', formData.role) }))
+                    }
+                    className={`mt-1 block w-full border ${formErrors.role ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
                     required
                   >
                     {currentUserRole === 'COUNTRY_HEAD' ? (
@@ -797,6 +1137,10 @@ function UsersPage() {
                     <select
                       value={selectedCountryId}
                       onChange={async (e) => {
+                        if (lockCountryForCH) {
+                          // Ignore changes when locked for COUNTRY_HEAD creating Location Head
+                          return;
+                        }
                         const cid = e.target.value;
                         setSelectedCountryId(cid);
                         // Only load locations when role is Location Head
@@ -820,14 +1164,28 @@ function UsersPage() {
                           }
                         }
                       }}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                      disabled={lockCountryForCH}
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm disabled:bg-gray-100 disabled:text-gray-500"
                       required
                     >
-                      <option value="">Select a country</option>
-                      {countries.map((c) => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
+                      {lockCountryForCH ? (
+                        <>
+                          {countries
+                            .filter((c) => c.id === currentUserCountryId)
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>{c.name}</option>
+                            ))}
+                        </>
+                      ) : (
+                        <>
+                          <option value="">Select a country</option>
+                          {countries.map((c) => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                          ))}
+                        </>
+                      )}
                     </select>
+                    {formErrors.selectedCountryId && <p className="mt-1 text-xs text-red-600">{formErrors.selectedCountryId}</p>}
                   </div>
                 )}
 

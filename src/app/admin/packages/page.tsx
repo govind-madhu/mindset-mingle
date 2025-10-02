@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSign, X, CheckCircle, XCircle } from 'lucide-react';
 import ExperienceDropdown from './ExperienceDropdown';
-import withAuth, { withAdminAuth } from '@/components/withAuth';
+import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import Pagination from '@/components/Pagination';
 
 interface Experience {
@@ -949,4 +949,4 @@ function PackagesPage() {
   );
 }
 
-export default withAdminAuth(PackagesPage);
+export default withHostOrAdminAuth(PackagesPage);

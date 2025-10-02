@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import withAuth, { withAdminAuth } from '@/components/withAuth';
+import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import {
   Search,
   Calendar,
@@ -347,4 +347,4 @@ function BookingsPage() {
   );
 }
 
-export default withAdminAuth(BookingsPage);
+export default withHostOrAdminAuth(BookingsPage);
