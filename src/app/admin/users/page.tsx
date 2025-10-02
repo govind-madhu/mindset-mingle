@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, Mail, Phone, RefreshCw } from 'lucide-react';
@@ -14,6 +14,7 @@ interface User {
   role: { name: string } | string;
   commissionPercentage?: number;
   createdAt: string;
+  profilePicture?: string;
 }
 
 interface Message {
@@ -52,6 +53,8 @@ function UsersPage() {
   const [loadingCountries, setLoadingCountries] = useState(false);
   const [loadingLocations, setLoadingLocations] = useState(false);
 
+  const [profileFile, setProfileFile] = useState<File | null>(null);
+  const [profilePreview, setProfilePreview] = useState<string>('');
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const [totalUsers, setTotalUsers] = useState(0);
@@ -143,6 +146,8 @@ function UsersPage() {
     // reset assignment state
     setSelectedCountryId('');
     setSelectedLocationIds([]);
+    setProfileFile(null);
+    setProfilePreview('');
   };
 
   const handleEdit = (user: User) => {
@@ -166,6 +171,8 @@ function UsersPage() {
     }
     
     setSelectedUser(user);
+    setProfileFile(null);
+    setProfilePreview((user as any).profilePicture || '');
     setFormData({
       firstName: user.firstName,
       lastName: user.lastName || '',
@@ -292,6 +299,25 @@ function UsersPage() {
         return;
       }
     }
+    // Optional: upload profile picture if a new file is selected
+    let uploadedProfileUrl: string | undefined = undefined;
+    try {
+      if (profileFile && profileFile.size > 0) {
+        const fd = new FormData();
+        fd.append('image', profileFile);
+        const upRes = await fetch('/api/admin/users/upload', { method: 'POST', body: fd });
+        const upData = await upRes.json();
+        if (upRes.ok && upData?.url) {
+          uploadedProfileUrl = upData.url as string;
+        } else {
+          showMessage('error', upData?.error || 'Failed to upload image');
+          return;
+        }
+      }
+    } catch {
+      showMessage('error', 'Failed to upload image');
+      return;
+    }
 
     if (isEditModalOpen && selectedUser) {
       // Call the API to update a user
@@ -303,12 +329,17 @@ function UsersPage() {
           phone: formData.phone,
           role: formData.role,
           commissionPercentage: Number(formData.commissionPercentage),
-          // include assignment for Location Head or Country Head
           ...(isLocationHead
             ? { countryId: selectedCountryId, locationIds: selectedLocationIds }
             : isCountryHead
             ? { countryId: selectedCountryId }
             : {}),
+          // Only include password if the user actually entered one
+          ...(formData.password && formData.password.trim().length > 0
+            ? { password: formData.password }
+            : {}),
+          // Include new image if uploaded
+          ...(uploadedProfileUrl ? { profilePicture: uploadedProfileUrl } : {}),
         } as any;
         console.log('[UsersPage] PUT payload:', payload);
         const res = await fetch(`/api/admin/users/${selectedUser.id}`, {
@@ -345,6 +376,7 @@ function UsersPage() {
             : isCountryHead
             ? { countryId: selectedCountryId }
             : {}),
+          ...(uploadedProfileUrl ? { profilePicture: uploadedProfileUrl } : {}),
         } as any;
         console.log('[UsersPage] POST payload:', payload);
         const res = await fetch('/api/admin/users', {
@@ -359,6 +391,8 @@ function UsersPage() {
           // Refresh the users list to show new user
           fetchUsers(currentPage, false);
           setIsAddModalOpen(false);
+          setProfileFile(null);
+          setProfilePreview('');
           setFormData({ firstName: '', lastName: '', email: '', phone: '', role: 'CUSTOMER', password: '', commissionPercentage: 0 });
           showMessage('success', 'User created successfully');
         }
@@ -410,7 +444,7 @@ function UsersPage() {
               message.type === 'success' ? 'text-green-600 hover:text-green-800' : 'text-red-600 hover:text-red-800'
             }`}
           >
-            ×
+            Ã—
           </button>
         </div>
       )}
@@ -574,6 +608,52 @@ function UsersPage() {
             </h2>
             <form onSubmit={handleSubmit}>
               <div className="space-y-4">
+                {/* Profile Picture */}
+<div>
+  <label className="block text-sm font-medium text-gray-700">Profile Picture</label>
+  <div className="mt-2 flex items-center gap-4">
+    <div className="h-16 w-16 rounded-full bg-gray-200 flex items-center justify-center overflow-hidden">
+      {profilePreview ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={profilePreview} alt="Preview" className="h-full w-full object-cover" />
+      ) : (
+        <span className="text-xs text-gray-500">No image</span>
+      )}
+    </div>
+    <div className="flex items-center gap-3">
+      <label className="cursor-pointer inline-flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+        <input
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0] || null;
+            setProfileFile(file);
+            if (file) {
+              const url = URL.createObjectURL(file);
+              setProfilePreview(url);
+            } else {
+              setProfilePreview('');
+            }
+          }}
+        />
+        Upload
+      </label>
+      {profilePreview && (
+        <button
+          type="button"
+          onClick={() => {
+            setProfileFile(null);
+            setProfilePreview('');
+          }}
+          className="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+        >
+          Remove
+        </button>
+      )}
+    </div>
+  </div>
+</div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700">First Name</label>
                   <input

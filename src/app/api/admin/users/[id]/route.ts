@@ -19,6 +19,7 @@ const updateUserSchema = z.object({
     .optional(),
   countryId: z.string().optional(),
   locationIds: z.array(z.string()).optional(),
+  profilePicture: z.string().url().optional(),
 });
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
@@ -90,6 +91,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
         email: true,
         phone: true,
         commissionPercentage: true,
+        profilePicture: true,
         role: true,
         createdAt: true,
       },

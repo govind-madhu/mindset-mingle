@@ -422,10 +422,9 @@ export async function PUT(request: NextRequest) {
       }
     }
 
-    const uploadedImages = [];
     let thumbnailUrl = '';
+    const uploadedImages: string[] = [];
 
-    // Handle new thumbnail (local save) or accept external URL (serverless)
     if (!isServerless && thumbnailFile && thumbnailFile.size > 0) {
       const bytes = await thumbnailFile.arrayBuffer();
       const buffer = Buffer.from(bytes);
@@ -436,11 +435,25 @@ export async function PUT(request: NextRequest) {
       await prisma.media.deleteMany({ where: { experienceId: id, url: { startsWith: '/uploads/thumb_' } } });
       await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: id } });
     } else if (isServerless) {
-      const providedThumb = (formData.get('thumbnailUrl') as string) || '';
-      if (/^https?:\/\//.test(providedThumb)) {
-        thumbnailUrl = providedThumb;
-        await prisma.media.deleteMany({ where: { experienceId: id, url: { startsWith: '/uploads/thumb_' } } });
-        await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: id } });
+      let uploadedThumb = false;
+      if (thumbnailFile && thumbnailFile.size > 0) {
+        try {
+          const secureUrl = await uploadToCloudinary(thumbnailFile as File);
+          thumbnailUrl = secureUrl;
+          await prisma.media.deleteMany({ where: { experienceId: id, url: { startsWith: '/uploads/thumb_' } } });
+          await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: id } });
+          uploadedThumb = true;
+        } catch (e) {
+          console.error('Cloudinary thumbnail upload failed (experience update):', e);
+        }
+      }
+      if (!uploadedThumb) {
+        const providedThumb = (formData.get('thumbnailUrl') as string) || '';
+        if (/^https?:\/\//.test(providedThumb)) {
+          thumbnailUrl = providedThumb;
+          await prisma.media.deleteMany({ where: { experienceId: id, url: { startsWith: '/uploads/thumb_' } } });
+          await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: id } });
+        }
       }
     }
 
@@ -459,6 +472,21 @@ export async function PUT(request: NextRequest) {
         }
       }
     } else if (isServerless) {
+      // First, try uploading any provided Files to Cloudinary
+      if (imageFiles.length > 0) {
+        for (const imageFile of imageFiles) {
+          if (imageFile && imageFile.size > 0) {
+            try {
+              const secureUrl = await uploadToCloudinary(imageFile as File);
+              uploadedImages.push(secureUrl);
+              await prisma.media.create({ data: { url: secureUrl, type: 'IMAGE', experienceId: id } });
+            } catch (e) {
+              console.error('Cloudinary image upload failed (experience update):', e);
+            }
+          }
+        }
+      }
+      // Fallback: accept provided external URLs for additional images
       try {
         const raw = formData.get('imageUrls') as string | null;
         const urls = raw ? JSON.parse(raw) : [];
