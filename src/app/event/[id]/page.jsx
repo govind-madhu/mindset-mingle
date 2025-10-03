@@ -11,6 +11,7 @@ export default function EventDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showBooking, setShowBooking] = useState(false);
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   // Fetch event data from API
   useEffect(() => {
@@ -77,7 +78,9 @@ console.log("events=>",event);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-white/90 pt-20">
+      <>
+         <Navigation/>
+         <div className="min-h-screen bg-white/90 pt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-pulse">
             {/* Left Content - 2/3 width */}
@@ -160,6 +163,8 @@ console.log("events=>",event);
           </div>
         </div>
       </div>
+      </>
+   
     );
   }
 
@@ -189,6 +194,43 @@ console.log("events=>",event);
 
   if (!event) return null;
 
+  // Get all images (thumbnail + gallery)
+  const getAllImages = () => {
+    const images = [];
+    
+    // Add thumbnail first (preferred)
+    if (event.thumbnailUrl) {
+      images.push(event.thumbnailUrl);
+    } else if (event.imageUrl) {
+      images.push(event.imageUrl);
+    }
+    
+    // Add gallery images (excluding thumbnail to avoid duplicates)
+    if (event.gallery && Array.isArray(event.gallery)) {
+      const galleryUrls = event.gallery
+        .map(g => g.url)
+        .filter(url => url && !images.includes(url)); // Avoid duplicates
+      images.push(...galleryUrls);
+    }
+    
+    return images;
+  };
+
+  const allImages = getAllImages();
+  const currentImage = allImages[currentImageIndex] || "https://via.placeholder.com/1200x400";
+
+  const nextImage = () => {
+    setCurrentImageIndex((prev) => (prev + 1) % allImages.length);
+  };
+
+  const prevImage = () => {
+    setCurrentImageIndex((prev) => (prev - 1 + allImages.length) % allImages.length);
+  };
+
+  const goToImage = (index) => {
+    setCurrentImageIndex(index);
+  };
+
   return (
     <>
       <Navigation />
@@ -198,36 +240,102 @@ console.log("events=>",event);
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Left Content - 2/3 width */}
             <div className="lg:col-span-2">
-              {/* Hero Section with Image */}
+              {/* Hero Section with Image Gallery */}
               <div className="relative mb-8">
-                <div
-                  className="relative overflow-hidden"
-                  style={{
-                    width: "967px",
-                    height: "400px",
-                    borderRadius: "20px",
-                    opacity: 1,
-                    maxWidth: "100%",
-                  }}
-                >
-                  <img
-                    src={
-                      event.imageUrl || "https://via.placeholder.com/1200x400"
-                    }
-                    alt={event.title}
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.target.src = "https://via.placeholder.com/1200x400";
-                    }}
-                  />
-                  {/* Image dots indicator */}
-                  <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex space-x-2">
-                    <div className="w-2 h-2 bg-white/60 rounded-full"></div>
-                    <div className="w-2 h-2 bg-white rounded-full"></div>
-                    <div className="w-2 h-2 bg-white/60 rounded-full"></div>
-                  </div>
-                </div>
-              </div>
+  <div
+    className="relative overflow-hidden group"
+    style={{
+      width: "967px",
+      height: "400px",
+      borderRadius: "10px",
+      opacity: 1,
+      maxWidth: "100%",
+    }}
+  >
+    <img
+      src={currentImage}
+      alt={event.title}
+      className="w-full h-full object-fill transition-opacity duration-300 bg-white"
+      onError={(e) => {
+        e.target.src = "https://via.placeholder.com/1200x400";
+      }}
+    />
+
+    {/* Navigation Arrows - only show if multiple images */}
+    {allImages.length > 1 && (
+      <>
+        <button
+          onClick={prevImage}
+          className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+          aria-label="Previous image"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+          </svg>
+        </button>
+        <button
+          onClick={nextImage}
+          className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-200"
+          aria-label="Next image"
+        >
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </button>
+      </>
+    )}
+
+    {/* Image dots indicator - only show if multiple images */}
+    {allImages.length > 1 && (
+      <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex space-x-2">
+        {allImages.map((_, index) => (
+          <button
+            key={index}
+            onClick={() => goToImage(index)}
+            className={`w-2 h-2 rounded-full transition-colors duration-200 ${
+              index === currentImageIndex ? "bg-white" : "bg-white/60 hover:bg-white/80"
+            }`}
+            aria-label={`Go to image ${index + 1}`}
+          />
+        ))}
+      </div>
+    )}
+
+    {/* Image counter */}
+    {allImages.length > 1 && (
+      <div className="absolute top-4 right-4 bg-black/50 text-white px-3 py-1 rounded-full text-sm">
+        {currentImageIndex + 1} / {allImages.length}
+      </div>
+    )}
+  </div>
+
+  {/* Thumbnail Gallery - (still commented, you can enable later if needed) */}
+  {/* {allImages.length > 1 && (
+    <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
+      {allImages.map((image, index) => (
+        <button
+          key={index}
+          onClick={() => goToImage(index)}
+          className={`flex-shrink-0 w-20 h-16 rounded-lg overflow-hidden border-2 transition-all duration-200 ${
+            index === currentImageIndex 
+              ? "border-teal-500 ring-2 ring-teal-200" 
+              : "border-gray-200 hover:border-gray-300"
+          }`}
+        >
+          <img
+            src={image}
+            alt={`Thumbnail ${index + 1}`}
+            className="w-full h-full object-cover"
+            onError={(e) => {
+              e.target.src = "https://via.placeholder.com/80x64";
+            }}
+          />
+        </button>
+      ))}
+    </div>
+  )} */}
+</div>
+
               <div className="mt-2 text-sm text-gray-600">
                 Hosted by <span className="font-medium text-gray-900">{event.host?.name}</span>
               </div>

@@ -21,7 +21,10 @@ interface Event {
   maxParticipants: number;
   status: string;
   agenda: string[];
-  imageUrl?: string;
+  imageUrl?: string; // legacy
+  thumbnailUrl?: string;
+  images?: string[];
+  gallery?: { id: string; url: string }[];
   venue?: string;
   duration?: string;
   ageLimit?: number;
@@ -137,6 +140,10 @@ function EventsPage() {
   const [newAgendaItem, setNewAgendaItem] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
+  const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
+  const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
+  const [initialGalleryPreviews, setInitialGalleryPreviews] = useState<string[]>([]);
+  const [removedImageIds, setRemovedImageIds] = useState<string[]>([]);
 
   const formatEventDateTime = (dateString: string) => {
     const date = new Date(dateString);
@@ -375,6 +382,8 @@ function EventsPage() {
       countryId: event.country?.id ?? '',
       locationId: event.location?.id ?? '',
       imageUrl: event.imageUrl || '',
+      // prefer thumbnailUrl for UI
+      // but keep legacy imageUrl fallback for existing records
       isPaid: event.price > 0,
       venue: typeof event.venue === 'string' ? event.venue : (event.venue ? String(event.venue) : ''),
       locationLink: String(Array.isArray(event.locationLink) ? (event.locationLink[0] ?? '') : (event.locationLink ?? '')),
@@ -385,7 +394,15 @@ function EventsPage() {
     });
     setNewAgendaItem('');
     setImageFile(null);
-    setImagePreview(event.imageUrl || '');
+    setImagePreview(event.thumbnailUrl || event.imageUrl || '');
+    // Seed gallery previews with existing images from API (exclude thumbnail)
+    setGalleryFiles([]);
+    const existing = Array.isArray(event.images)
+      ? event.images.filter((u) => u && u !== (event.thumbnailUrl || ''))
+      : [];
+    setGalleryPreviews(existing);
+    setInitialGalleryPreviews(existing);
+    setRemovedImageIds([]);
     setIsEditModalOpen(true);
   };
 
@@ -466,6 +483,29 @@ function EventsPage() {
     }
   };
 
+  const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const files = Array.from(e.target.files);
+      setGalleryFiles(prev => [...prev, ...files]);
+      const newPreviews = files.map(file => URL.createObjectURL(file));
+      setGalleryPreviews(prev => [...prev, ...newPreviews]);
+    }
+  };
+
+  const removeGalleryImage = (index: number) => {
+    setGalleryFiles(prev => prev.filter((_, i) => i !== index));
+    const url = galleryPreviews[index];
+    setGalleryPreviews(prev => prev.filter((_, i) => i !== index));
+    // If this URL corresponds to an existing DB media item, queue its id for deletion
+    const existing = (selectedEvent?.gallery || []).find(g => g.url === url);
+    if (existing && existing.id) {
+      setRemovedImageIds(prev => Array.from(new Set([...prev, existing.id])));
+    }
+    if (url && url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitLoading(true);
@@ -497,9 +537,27 @@ function EventsPage() {
         }
 
         if (imageFile) {
+          form.append('thumbnail', imageFile);
           form.append('image', imageFile);
         }
-
+        // Keep existing images (non-blob URLs) so API doesn't delete them
+        const existingImages = galleryPreviews.filter((u) => typeof u === 'string' && !u.startsWith('blob:'));
+        form.append('existingImages', JSON.stringify(existingImages));
+        // Explicitly send removed image IDs and remaining URLs
+        const removed = initialGalleryPreviews.filter(u => !galleryPreviews.includes(u));
+        form.append('removeImages', JSON.stringify(removed));
+        form.append('removeImageIds', JSON.stringify(removedImageIds));
+        
+        console.log('Gallery update data:', {
+          existingImages,
+          removed,
+          removedImageIds,
+          galleryFiles: galleryFiles.length,
+          galleryPreviews: galleryPreviews.length
+        });
+        if (galleryFiles.length > 0) {
+          galleryFiles.forEach(file => form.append('gallery', file));
+        }
         const res = await fetch('/api/events/upload', {
           method: 'PUT',
           body: form,
@@ -551,7 +609,11 @@ function EventsPage() {
             form.append('userRole', currentUser.role);
           }
 
+          form.append('thumbnail', imageFile);
           form.append('image', imageFile);
+          if (galleryFiles.length > 0) {
+            galleryFiles.forEach(file => form.append('gallery', file));
+          }
 
           const res = await fetch('/api/events/upload', {
             method: 'POST',
@@ -571,6 +633,8 @@ function EventsPage() {
             setIsAddModalOpen(false);
             setImageFile(null);
             setImagePreview('');
+            setGalleryFiles([]);
+            setGalleryPreviews([]);
           } else {
             showError('Failed to create event', result.error || 'An error occurred while creating the event.');
           }
@@ -614,6 +678,8 @@ function EventsPage() {
             fetchEvents(currentPage, false);
             showSuccess('Event created successfully!', 'The new event has been created and is now live.');
             setIsAddModalOpen(false);
+            setGalleryFiles([]);
+            setGalleryPreviews([]);
           } else {
             showError('Failed to create event', result.error || 'An error occurred while creating the event.');
           }
@@ -728,7 +794,7 @@ function EventsPage() {
                           <div className="h-10 w-10 flex-shrink-0">
                             <img
                               className="h-10 w-10 rounded-full object-cover"
-                              src={event.imageUrl || '/placeholder-image.jpg'}
+                              src={(event as any).thumbnailUrl || event.imageUrl || '/placeholder-image.jpg'}
                               alt={event.title}
                             />
                           </div>
@@ -1245,11 +1311,9 @@ function EventsPage() {
                     ))}
                   </div>
                 </div>
-                  {/* Image Upload Section */}
+                  {/* Thumbnail Image Upload Section */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Event Image
-                    </label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Thumbnail Image</label>
                     <div className="space-y-4">
                       {imagePreview && (
                         <div className="relative inline-block">
@@ -1277,6 +1341,43 @@ function EventsPage() {
                         <p className="text-xs text-gray-500 mt-1">
                           PNG, JPG, GIF up to 10MB
                         </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Gallery Images Upload Section */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Gallery Images</label>
+                    <div className="space-y-4">
+                      {galleryPreviews.length > 0 && (
+                        <div className="flex flex-wrap gap-3">
+                          {galleryPreviews.map((src, idx) => (
+                            <div key={idx} className="relative inline-block">
+                              <img
+                                src={src}
+                                alt={`Gallery ${idx + 1}`}
+                                className="h-24 w-36 object-cover rounded-md border border-gray-300"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removeGalleryImage(idx)}
+                                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 shadow-sm"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handleGalleryChange}
+                          className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 file:cursor-pointer cursor-pointer"
+                        />
+                        <p className="text-xs text-gray-500 mt-1">You can add multiple images. PNG, JPG, GIF up to 10MB each</p>
                       </div>
                     </div>
                   </div>

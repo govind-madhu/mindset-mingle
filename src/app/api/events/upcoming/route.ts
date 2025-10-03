@@ -147,6 +147,7 @@ export async function GET(request: NextRequest) {
       price: event.price,
       locationName: event.location?.name || '',
       imageUrl: event.imageUrl,
+      thumbnailUrl: event.thumbnailUrl,
       dateTime: event.dateTime.toISOString(),
       type: event.type,
       maxParticipants: event.maxParticipants,

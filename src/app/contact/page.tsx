@@ -255,7 +255,7 @@ export default function ContactPage() {
                         </div>
                         <div>
                           <h3 className="font-semibold text-[#13294b] mb-1">Follow Us on Instagram</h3>
-                          <a href="https://instagram.com/mindsetmingle" target="_blank" rel="noopener noreferrer" className="text-[#327d81] hover:text-[#2a6a6d] font-medium">
+                          <a href="https://www.instagram.com/mindset_mingle/" target="_blank" rel="noopener noreferrer" className="text-[#327d81] hover:text-[#2a6a6d] font-medium">
                             @mindsetmingle
                           </a>
                           <p className="text-gray-500 text-sm">Check out our latest experiences and behind-the-scenes</p>
@@ -283,7 +283,7 @@ export default function ContactPage() {
                     <p className="text-gray-100 mb-4">Follow us on social media for the latest updates, travel tips, and exclusive offers!</p>
                     <div className="flex space-x-4">
                       <a 
-                        href="https://instagram.com/mindsetmingle" 
+                        href="https://www.instagram.com/mindset_mingle/" 
                         target="_blank" 
                         rel="noopener noreferrer"
                         className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg transition-colors duration-300 flex items-center"

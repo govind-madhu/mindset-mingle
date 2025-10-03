@@ -14,6 +14,7 @@ type EventWithRelations = {
   status: string;
   type: string;
   imageUrl: string | null;
+  thumbnailUrl: string | null;
   agenda: string[];
   venue: string | null;
   locationLink: string | null;
@@ -116,7 +117,14 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
             status: true,
             createdAt: true,
           },
-        },    
+        },
+        media: {
+          select: {
+            id: true,
+            url: true,
+            type: true,
+          },
+        },
       },
     }) as EventWithRelations | null;
 
@@ -143,6 +151,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       status: event.status,
       type: event.type,
       imageUrl: event.imageUrl,
+      thumbnailUrl: (event as any).thumbnailUrl,
       agenda: event.agenda,
       venue: event.venue,
       locationLink: event.locationLink,
@@ -171,6 +180,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       updatedAt: event.updatedAt,
       dateRanges: (event as any).dateRanges || null,
       includes: (event as any).includes || [],
+      gallery: Array.isArray((event as any).media) ? (event as any).media.map((m: any) => ({ id: m.id, url: m.url })) : [],
     };
 
     return NextResponse.json(formattedEvent);

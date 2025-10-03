@@ -259,7 +259,7 @@ export default function EventsCarousel({ searchQuery }) {
               <div className="min-w-[220px] max-w-[220px] bg-white rounded-t-2xl hover:shadow-lg transition duration-300 flex-shrink-0">
                 <div className="relative rounded-2xl overflow-hidden">
                   <img
-                    src={event.imageUrl || "https://via.placeholder.com/300x200"}
+                    src={event.imageUrl || event.thumbnailUrl || "https://via.placeholder.com/300x200"}
                     alt={event.title}
                     className="w-full h-[12rem] object-cover"
                   />

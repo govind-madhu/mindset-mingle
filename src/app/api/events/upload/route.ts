@@ -118,14 +118,18 @@ export async function POST(request: NextRequest) {
   // Parse JSON fields
   const agenda = JSON.parse(formData.get('agenda') as string || '[]');
     
-  // Get event image
-  const imageFile = formData.get('image') as File;
+  // Get images: thumbnail (preferred) or legacy 'image', and optional gallery/images files
+  const thumbnailFile = (formData.get('thumbnail') as File) || (formData.get('image') as File);
+  const galleryFiles = [
+    ...((formData.getAll('gallery') as File[]) || []),
+    ...((formData.getAll('images') as File[]) || []),
+  ].filter((f) => f && typeof (f as any).arrayBuffer === 'function' && (f as File).size > 0);
 
     console.log('🔍 Creating event with upload data:', {
       title,
       type,
       agenda,
-      hasImage: !!imageFile,
+      hasImage: !!thumbnailFile,
       isPaid: isPaid === 'true',
       userId,
       userRole
@@ -237,36 +241,85 @@ export async function POST(request: NextRequest) {
       // Local/dev: save to disk
       const uploadsDir = path.join(process.cwd(), 'public/uploads');
       try { await mkdir(uploadsDir, { recursive: true }); } catch {}
-      if (imageFile && imageFile.size > 0) {
-        const bytes = await imageFile.arrayBuffer();
+      if (thumbnailFile && (thumbnailFile as File).size > 0) {
+        const bytes = await (thumbnailFile as File).arrayBuffer();
         const buffer = Buffer.from(bytes);
-        const filename = `event_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
+        const filename = `event_${Date.now()}-${Math.random().toString(36).substring(2)}-${(thumbnailFile as File).name}`;
         const filepath = path.join(uploadsDir, filename);
         await writeFile(filepath, buffer);
         imageUrl = `/uploads/${filename}`;
-        await prisma.event.update({ where: { id: event.id }, data: { imageUrl } });
-        await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } });
+        await prisma.event.update({ where: { id: event.id }, data: ({ thumbnailUrl: imageUrl } as any) });
+        try { await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } }); } catch {}
       }
+      // Save gallery images to disk
+      if (galleryFiles && galleryFiles.length > 0) {
+        for (const file of galleryFiles) {
+          try {
+            const bytes = await file.arrayBuffer();
+            const buffer = Buffer.from(bytes);
+            const filename = `event_gallery_${Date.now()}-${Math.random().toString(36).substring(2)}-${(file as File).name}`;
+            const filepath = path.join(uploadsDir, filename);
+            await writeFile(filepath, buffer);
+            const url = `/uploads/${filename}`;
+            await prisma.media.create({ data: { url, type: 'IMAGE', eventId: event.id } });
+          } catch (e) {
+            console.error('Failed to save gallery image locally:', e);
+          }
+        }
+      }
+      // Fallback: accept provided external URLs for additional images
+      try {
+        const raw = formData.get('imageUrls') as string | null;
+        const urls = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(urls)) {
+          const validUrls = urls.filter((u: any) => typeof u === 'string' && /^https?:\/\//.test(u));
+          for (const url of validUrls) {
+            await prisma.media.create({ data: { url, type: 'IMAGE', eventId: event.id } });
+          }
+        }
+      } catch {}
     } else {
       // Serverless: upload to Cloudinary or accept provided URL
       let uploaded = false;
-      if (imageFile && imageFile.size > 0) {
+      if (thumbnailFile && (thumbnailFile as File).size > 0) {
         try {
-          const secureUrl = await uploadToCloudinary(imageFile as File);
+          const secureUrl = await uploadToCloudinary(thumbnailFile as File);
           imageUrl = secureUrl;
-          await prisma.event.update({ where: { id: event.id }, data: { imageUrl } });
-          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } });
+          await prisma.event.update({ where: { id: event.id }, data: ({ thumbnailUrl: imageUrl } as any) });
+          try { await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } }); } catch {}
           uploaded = true;
         } catch (e) {
           console.error('Cloudinary image upload failed (event create):', e);
         }
       }
+      // Upload gallery images to Cloudinary
+      if (galleryFiles && galleryFiles.length > 0) {
+        for (const file of galleryFiles) {
+          try {
+            const secureUrl = await uploadToCloudinary(file as File);
+            await prisma.media.create({ data: { url: secureUrl, type: 'IMAGE', eventId: event.id } });
+          } catch (e) {
+            console.error('Cloudinary gallery upload failed (event create):', e);
+          }
+        }
+      }
+      // Fallback: accept provided external URLs for additional images
+      try {
+        const raw = formData.get('imageUrls') as string | null;
+        const urls = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(urls)) {
+          const validUrls = urls.filter((u: any) => typeof u === 'string' && /^https?:\/\//.test(u));
+          for (const url of validUrls) {
+            await prisma.media.create({ data: { url, type: 'IMAGE', eventId: event.id } });
+          }
+        }
+      } catch {}
       if (!uploaded) {
         const provided = (formData.get('imageUrl') as string) || '';
         if (/^https?:\/\//.test(provided)) {
           imageUrl = provided;
-          await prisma.event.update({ where: { id: event.id }, data: { imageUrl } });
-          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } });
+          await prisma.event.update({ where: { id: event.id }, data: ({ thumbnailUrl: imageUrl } as any) });
+          try { await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } }); } catch {}
         }
       }
     }
@@ -287,7 +340,7 @@ export async function POST(request: NextRequest) {
         title: event.title,
         description: event.description,
         price: event.price,
-        imageUrl,
+        thumbnailUrl: imageUrl,
         dateTime: event.dateTime,
   dateRanges: typeof (event as any)["dateRanges"] !== "undefined" ? (event as any)["dateRanges"] : null,
       }
@@ -354,16 +407,59 @@ export async function PUT(request: NextRequest) {
   // Parse JSON fields
   const agenda = JSON.parse(formData.get('agenda') as string || '[]');
 
-  // Get event image
-  const imageFile = formData.get('image') as File;
+  // Get images: thumbnail (preferred) or legacy 'image', and optional gallery/images files
+  const thumbnailFile = (formData.get('thumbnail') as File) || (formData.get('image') as File);
+  const galleryFiles = [
+    ...((formData.getAll('gallery') as File[]) || []),
+    ...((formData.getAll('images') as File[]) || []),
+  ].filter((f) => f && typeof (f as any).arrayBuffer === 'function' && (f as File).size > 0);
+  // Images to keep (URLs) when updating
+  const existingImages: string[] = (() => {
+    try {
+      const raw = formData.get('existingImages') as string | null;
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((s: any) => typeof s === 'string') : [];
+    } catch {
+      return [];
+    }
+  })();
+
+  // Parse removed image IDs
+  const removedImageIds: string[] = (() => {
+    try {
+      const raw = formData.get('removeImageIds') as string | null;
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((s: any) => typeof s === 'string') : [];
+    } catch {
+      return [];
+    }
+  })();
+
+  // Parse removed image URLs
+  const removedImageUrls: string[] = (() => {
+    try {
+      const raw = formData.get('removeImages') as string | null;
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((s: any) => typeof s === 'string') : [];
+    } catch {
+      return [];
+    }
+  })();
 
     console.log('🔍 Updating event with upload data:', {
       id,
       title,
       type,
       agenda,
-      hasImage: !!imageFile,
-      isPaid: isPaid === 'true'
+      hasImage: !!thumbnailFile,
+      isPaid: isPaid === 'true',
+      existingImages: existingImages.length,
+      removedImageIds: removedImageIds.length,
+      removedImageUrls: removedImageUrls.length,
+      galleryFiles: galleryFiles.length
     });
 
     if (!id || !title || !description || (!dateTime && !dateRanges) || !hostId || !countryId || !locationId) {
@@ -425,39 +521,161 @@ export async function PUT(request: NextRequest) {
       // Local/dev: save to disk
       const uploadsDir = path.join(process.cwd(), 'public/uploads');
       try { await mkdir(uploadsDir, { recursive: true }); } catch {}
-      if (imageFile && imageFile.size > 0) {
-        const bytes = await imageFile.arrayBuffer();
+      if (thumbnailFile && (thumbnailFile as File).size > 0) {
+        const bytes = await (thumbnailFile as File).arrayBuffer();
         const buffer = Buffer.from(bytes);
-        const filename = `event_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
+        const filename = `event_${Date.now()}-${Math.random().toString(36).substring(2)}-${(thumbnailFile as File).name}`;
         const filepath = path.join(uploadsDir, filename);
         await writeFile(filepath, buffer);
         imageUrl = `/uploads/${filename}`;
-        await prisma.event.update({ where: { id: parseInt(id, 10) }, data: { imageUrl } });
-        await prisma.media.deleteMany({ where: { eventId: parseInt(id, 10), type: 'IMAGE' } });
-        await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: parseInt(id, 10) } });
+        await prisma.event.update({ where: { id: parseInt(id, 10) }, data: ({ thumbnailUrl: imageUrl } as any) });
+        try { await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: parseInt(id, 10) } }); } catch {}
       }
+      // Delete removed additional images by IDs and URLs
+      try {
+        const current = await prisma.event.findUnique({ where: { id: parseInt(id, 10) } as any, select: { thumbnailUrl: true } as any }) as any;
+        
+        // Delete by specific IDs first
+        if (removedImageIds.length > 0) {
+          await prisma.media.deleteMany({
+            where: {
+              id: { in: removedImageIds },
+              eventId: parseInt(id, 10),
+              type: 'IMAGE',
+            },
+          });
+        }
+        
+        // Delete by URLs (excluding thumbnail)
+        if (removedImageUrls.length > 0) {
+          await prisma.media.deleteMany({
+            where: {
+              eventId: parseInt(id, 10),
+              type: 'IMAGE',
+              url: { in: removedImageUrls },
+              // Don't delete the thumbnail
+              ...(current?.thumbnailUrl ? { url: { not: current.thumbnailUrl } } : {}),
+            },
+          });
+        }
+        
+        // Also delete any images not in the existing images list (excluding thumbnail)
+        const allUrlsToKeep = [
+          ...existingImages,
+          ...(current?.thumbnailUrl ? [current.thumbnailUrl] : [])
+        ];
+        
+        await prisma.media.deleteMany({
+          where: {
+            eventId: parseInt(id, 10),
+            type: 'IMAGE',
+            url: { notIn: allUrlsToKeep },
+          },
+        });
+      } catch (err) {
+        console.error('Error deleting removed images (event update):', err);
+      }
+      // Save gallery images to disk
+      if (galleryFiles && galleryFiles.length > 0) {
+        for (const file of galleryFiles) {
+          try {
+            const bytes = await file.arrayBuffer();
+            const buffer = Buffer.from(bytes);
+            const filename = `event_gallery_${Date.now()}-${Math.random().toString(36).substring(2)}-${(file as File).name}`;
+            const filepath = path.join(uploadsDir, filename);
+            await writeFile(filepath, buffer);
+            const url = `/uploads/${filename}`;
+            await prisma.media.create({ data: { url, type: 'IMAGE', eventId: parseInt(id, 10) } });
+          } catch (e) {
+            console.error('Failed to save gallery image locally (update):', e);
+          }
+        }
+      }
+      // Fallback: accept provided external URLs for additional images
+      try {
+        const raw = formData.get('imageUrls') as string | null;
+        const urls = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(urls)) {
+          const validUrls = urls.filter((u: any) => typeof u === 'string' && /^https?:\/\//.test(u));
+          for (const url of validUrls) {
+            await prisma.media.create({ data: { url, type: 'IMAGE', eventId: parseInt(id, 10) } });
+          }
+        }
+      } catch {}
     } else {
       // Serverless: upload to Cloudinary or accept provided URL
       let uploaded = false;
-      if (imageFile && imageFile.size > 0) {
+      if (thumbnailFile && (thumbnailFile as File).size > 0) {
         try {
-          const secureUrl = await uploadToCloudinary(imageFile as File);
+          const secureUrl = await uploadToCloudinary(thumbnailFile as File);
           imageUrl = secureUrl;
-          await prisma.event.update({ where: { id: parseInt(id, 10) }, data: { imageUrl } });
-          await prisma.media.deleteMany({ where: { eventId: parseInt(id, 10), type: 'IMAGE' } });
-          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: parseInt(id, 10) } });
+          await prisma.event.update({ where: { id: parseInt(id, 10) }, data: ({ thumbnailUrl: imageUrl } as any) });
           uploaded = true;
         } catch (e) {
           console.error('Cloudinary image upload failed (event update):', e);
+        }
+      }
+      // Delete removed additional images by IDs and URLs (Cloudinary)
+      try {
+        const current = await prisma.event.findUnique({ where: { id: parseInt(id, 10) } as any, select: { thumbnailUrl: true } as any }) as any;
+        
+        // Delete by specific IDs first
+        if (removedImageIds.length > 0) {
+          await prisma.media.deleteMany({
+            where: {
+              id: { in: removedImageIds },
+              eventId: parseInt(id, 10),
+              type: 'IMAGE',
+            },
+          });
+        }
+        
+        // Delete by URLs (excluding thumbnail)
+        if (removedImageUrls.length > 0) {
+          await prisma.media.deleteMany({
+            where: {
+              eventId: parseInt(id, 10),
+              type: 'IMAGE',
+              url: { in: removedImageUrls },
+              // Don't delete the thumbnail
+              ...(current?.thumbnailUrl ? { url: { not: current.thumbnailUrl } } : {}),
+            },
+          });
+        }
+        
+        // Also delete any images not in the existing images list (excluding thumbnail)
+        const allUrlsToKeep = [
+          ...existingImages,
+          ...(current?.thumbnailUrl ? [current.thumbnailUrl] : [])
+        ];
+        
+        await prisma.media.deleteMany({
+          where: {
+            eventId: parseInt(id, 10),
+            type: 'IMAGE',
+            url: { notIn: allUrlsToKeep },
+          },
+        });
+      } catch (err) {
+        console.error('Error deleting removed images (event update - Cloudinary):', err);
+      }
+
+      // Upload gallery images to Cloudinary
+      if (galleryFiles && galleryFiles.length > 0) {
+        for (const file of galleryFiles) {
+          try {
+            const secureUrl = await uploadToCloudinary(file as File);
+            await prisma.media.create({ data: { url: secureUrl, type: 'IMAGE', eventId: parseInt(id, 10) } });
+          } catch (e) {
+            console.error('Cloudinary gallery upload failed (event update):', e);
+          }
         }
       }
       if (!uploaded) {
         const provided = (formData.get('imageUrl') as string) || '';
         if (/^https?:\/\//.test(provided)) {
           imageUrl = provided;
-          await prisma.event.update({ where: { id: parseInt(id, 10) }, data: { imageUrl } });
-          await prisma.media.deleteMany({ where: { eventId: parseInt(id, 10), type: 'IMAGE' } });
-          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: parseInt(id, 10) } });
+          await prisma.event.update({ where: { id: parseInt(id, 10) }, data: ({ thumbnailUrl: imageUrl } as any) });
         }
       }
     }
@@ -478,7 +696,7 @@ export async function PUT(request: NextRequest) {
         title: event.title,
         description: event.description,
         price: event.price,
-        newImageUrl: imageUrl,
+        newThumbnailUrl: imageUrl,
         dateTime: event.dateTime,
   dateRanges: typeof (event as any)["dateRanges"] !== "undefined" ? (event as any)["dateRanges"] : null,
       }

@@ -129,6 +129,9 @@ export async function GET(request: NextRequest) {
             id: true,
             status: true
           }
+        },
+        media: {
+          select: { id: true, url: true, type: true, eventId: true }
         }
       },
       orderBy: {
@@ -162,7 +165,12 @@ export async function GET(request: NextRequest) {
         agenda: event.agenda || [],
         includes: event.includes || [],
         locationLink: event.locationLink || [],
+        thumbnailUrl: (event as any).thumbnailUrl,
         imageUrl: event.imageUrl,
+        images: Array.isArray((event as any).media) ? (event as any).media.map((m: any) => m.url) : [],
+        gallery: Array.isArray((event as any).media)
+          ? (event as any).media.map((m: any) => ({ id: m.id, url: m.url }))
+          : [],
         host: {
           id: event.host?.id || '',
           name: event.host ? `${event.host.firstName} ${event.host.lastName}` : 'Unknown Host'
@@ -221,6 +229,7 @@ export async function POST(request: NextRequest) {
     let countryId: string | null = null;
     let locationId: string;
     let imageUrl: string | null = null;
+    let thumbnailUrl: string | null = null;
     let userId: string | null = null;
     let userRole: string | null = null;
     let venue: string | null = null;
@@ -259,19 +268,34 @@ export async function POST(request: NextRequest) {
       } catch { includes = null; }
       locationLink = (formData.get('locationLink') as string) || null;
 
-      // Image handling: prefer file upload, fallback to provided URL
-      const imageFile = formData.get('image');
-      if (imageFile && imageFile instanceof File && imageFile.size > 0) {
+      // Thumbnail handling: prefer 'thumbnail', fallback to 'image', then provided URL
+      const thumbnailFile = (formData.get('thumbnail') as File) || (formData.get('image') as File);
+      if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
         try {
-          imageUrl = await uploadToCloudinary(imageFile);
+          thumbnailUrl = await uploadToCloudinary(thumbnailFile);
         } catch (e) {
-          console.error('Cloudinary image upload failed (events):', e);
+          console.error('Cloudinary thumbnail upload failed (events multipart):', e);
+        }
+      }
+      if (!thumbnailUrl) {
+        const providedThumb = (formData.get('thumbnailUrl') as string) || '';
+        thumbnailUrl = providedThumb || null;
+      }
+      // Legacy imageUrl support (kept for backward compatibility)
+      const legacyImageFile = formData.get('image');
+      if (legacyImageFile && legacyImageFile instanceof File && legacyImageFile.size > 0) {
+        try {
+          imageUrl = await uploadToCloudinary(legacyImageFile);
+        } catch (e) {
+          console.error('Cloudinary image upload failed (events legacy image):', e);
         }
       }
       if (!imageUrl) {
         const provided = (formData.get('imageUrl') as string) || '';
         imageUrl = provided || null;
       }
+      // Collect gallery files (may be empty)
+      const galleryFiles = (formData.getAll('gallery') as File[]).filter((f) => f && f instanceof File && f.size > 0);
     } else {
       const body = await request.json();
       console.log('Creating event (API):', body);
@@ -289,6 +313,7 @@ export async function POST(request: NextRequest) {
         countryId,
         locationId,
         imageUrl,
+        thumbnailUrl,
         userId,
         userRole,
         venue,
@@ -338,6 +363,7 @@ export async function POST(request: NextRequest) {
       hostId,
       locationId,
       imageUrl: imageUrl || null,
+      thumbnailUrl: thumbnailUrl || null,
       status: 'ACTIVE',
       venue: venue || null,
       locationLink: locationLink || null,
@@ -362,6 +388,26 @@ export async function POST(request: NextRequest) {
 
     const event = await prisma.event.create({ data: eventData });
 
+    // If multipart with gallery files present, upload and create Media entries
+    if (contentType.includes('multipart/form-data')) {
+      try {
+        const formData = await request.formData();
+        const galleryFiles = (formData.getAll('gallery') as File[]).filter((f) => f && f instanceof File && f.size > 0);
+        if (galleryFiles.length > 0) {
+          for (const file of galleryFiles) {
+            try {
+              const secureUrl = await uploadToCloudinary(file);
+              await prisma.media.create({ data: { url: secureUrl, type: 'IMAGE', eventId: event.id } });
+            } catch (e) {
+              console.error('Cloudinary gallery upload failed (events multipart):', e);
+            }
+          }
+        }
+      } catch (e) {
+        console.error('Failed handling gallery files (events multipart):', e);
+      }
+    }
+
     console.log('✅ Event created successfully:', {
       id: event.id,
       title: event.title,
@@ -378,6 +424,7 @@ export async function POST(request: NextRequest) {
         description: event.description,
         price: event.price,
         imageUrl: event.imageUrl,
+        thumbnailUrl: (event as any).thumbnailUrl,
         venue: event.venue,
         duration: event.duration,
         locationLink: event.locationLink,

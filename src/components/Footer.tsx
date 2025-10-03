@@ -21,7 +21,7 @@ export default function Footer() {
           
           {/* Social Icons */}
           <div className="flex space-x-4">
-            <a href="#" className="text-gray-500 hover:text-[#0077b6] transition-colors">
+            <a href="https://www.instagram.com/mindset_mingle/" target="_blank" className="text-gray-500 hover:text-[#0077b6] transition-colors">
               <Instagram size={18} />
             </a>
             <a href="#" className="text-gray-500 hover:text-[#0077b6] transition-colors">
