@@ -203,6 +203,7 @@ model Event {
   agenda          String[]
   bookings        Booking[] 
   imageUrl        String?
+  thumbnailUrl    String?
   venue           String?
   duration        String?
   ageLimit        Int?
