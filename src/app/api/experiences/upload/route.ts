@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
       imageFiles = [];
     }
 
-    console.log('🔍 Creating experience with upload data:', {
+    console.log('ðŸ” Creating experience with upload data:', {
       title,
       // requirements,
       includes,
@@ -274,7 +274,7 @@ export async function POST(request: NextRequest) {
       } catch {}
     }
 
-    console.log('✅ Experience created with images:', {
+    console.log('âœ… Experience created with images:', {
       id: experience.id,
       title: experience.title,
       // requirements: experience.requirements,
@@ -336,17 +336,10 @@ export async function PUT(request: NextRequest) {
     // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
     const includes = JSON.parse(formData.get('includes') as string || '[]');
     const highlights = JSON.parse(formData.get('highlights') as string || '[]');
-    const existingImages: string[] = (() => {
-      try {
-        const raw = formData.get('existingImages') as string | null;
-        if (!raw) return [];
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed.filter((s: any) => typeof s === 'string') : [];
-      } catch {
-        return [];
-      }
-    })();
-    
+
+    // Will hold the current thumbnail (oldest media)
+    let currentThumbnailId: string | null = null;
+
     // Get thumbnail and experience images
     const thumbnailFile = formData.get('thumbnail') as File;
     let imageFiles: File[] = [];
@@ -356,7 +349,18 @@ export async function PUT(request: NextRequest) {
       imageFiles = [];
     }
 
-    console.log('🔍 Updating experience with upload data:', {
+    // List of existing gallery image URLs sent by client that should be preserved
+    const existingImages: string[] = (() => {
+      try {
+        const raw = formData.get('existingImages') as string | null;
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch {
+        return [];
+      }
+    })();
+
+    console.log('Updating experience with upload data:', {
       id,
       title,
       // requirements,
@@ -365,31 +369,29 @@ export async function PUT(request: NextRequest) {
       hasThumbnail: !!thumbnailFile,
       imageCount: imageFiles.length
     });
-
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
       return NextResponse.json({ 
         error: 'ID, title, description, price, hostId, countryId, and locationId are required' 
       }, { status: 400 });
     }
 
-    // Delete removed additional images (exclude thumbnails). Any IMAGE media whose URL
-    // is not in existingImages and is not a thumbnail should be deleted.
+        // Delete removed gallery images only. Preserve the current thumbnail (oldest media).
     try {
       const existingMedia = await prisma.media.findMany({
-        where: {
-          experienceId: id,
-          type: 'IMAGE',
-        },
-        select: { id: true, url: true },
+        where: { experienceId: id, type: 'IMAGE' },
+        select: { id: true, url: true, createdAt: true },
+        orderBy: { createdAt: 'asc' },
       });
-      const toDelete = existingMedia.filter(m => !m.url.startsWith('/uploads/thumb_') && !existingImages.includes(m.url));
+      if (existingMedia.length > 0) {
+        currentThumbnailId = existingMedia[0].id;
+      }
+      const toDelete = existingMedia.filter((m) => m.id !== currentThumbnailId && !existingImages.includes(m.url));
       for (const media of toDelete) {
         await prisma.media.delete({ where: { id: media.id } });
       }
     } catch (err) {
       console.error('Error deleting removed images:', err);
     }
-
     // Update experience
     const experience = await prisma.experience.update({
       where: { id }, // id is a string (cuid)
@@ -500,7 +502,7 @@ export async function PUT(request: NextRequest) {
       } catch {}
     }
 
-    console.log('✅ Experience updated with images:', {
+    console.log('âœ… Experience updated with images:', {
       id: experience.id,
       title: experience.title,
       // requirements: experience.requirements,
