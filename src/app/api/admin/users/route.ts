@@ -40,23 +40,37 @@ export async function GET(request: Request) {
     const restrictByCreatorUpdater =
       requesterRole === 'COUNTRY_HEAD' || requesterRole === 'SUBLOCATION_PARTNER';
 
-    const users = await prisma.user.findMany({
-      where: restrictByCreatorUpdater && requesterId
-        ? { OR: [{ createdById: requesterId }, { updatedById: requesterId }] }
-        : undefined,
-      include: {
-        role: {
-          select: {
-            name: true,
+    // Pagination params
+    const url = new URL(request.url);
+    const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
+    const limit = Math.max(1, Math.min(100, parseInt(url.searchParams.get('limit') || '10', 10)));
+    const skip = (page - 1) * limit;
+
+    const where = restrictByCreatorUpdater && requesterId
+      ? { OR: [{ createdById: requesterId }, { updatedById: requesterId }] }
+      : undefined;
+
+    const [total, users] = await Promise.all([
+      prisma.user.count({ where }),
+      prisma.user.findMany({
+        where,
+        include: {
+          role: {
+            select: {
+              name: true,
+            },
           },
         },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+        orderBy: {
+          createdAt: 'desc',
+        },
+        skip,
+        take: limit,
+      }),
+    ]);
 
-    return NextResponse.json(users);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    return NextResponse.json({ users, pagination: { page, limit, total, totalPages } });
   } catch (error) {
     console.error('Error fetching users:', error);
     return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 });
