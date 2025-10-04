@@ -993,6 +993,8 @@ function EventsPage() {
                               timeIntervals={15}
                               dateFormat="yyyy-MM-dd HH:mm"
                               placeholderText="Select date and time"
+                              popperPlacement="bottom-start"
+                              portalId="event-modal-datepicker"
                               customInput={
                                 <div className="relative">
                                   <input
@@ -1010,32 +1012,33 @@ function EventsPage() {
                         </div>
                       ) : (
                         <div className="grid grid-cols-2 gap-4 items-end">
-                          <div className="relative">
-                            <DatePicker
-                              selected={formData.startDate ? new Date(formData.startDate) : null}
-                              onChange={(date: Date | null) => {
-                                setFormData({ ...formData, startDate: date ? date.toISOString() : '', dateTime: '' });
-                              }}
-                              minDate={new Date()}
-                              showTimeSelect
-                              timeFormat="HH:mm"
-                              timeIntervals={15}
-                              dateFormat="yyyy-MM-dd HH:mm"
-                              placeholderText="Start Date & Time"
-                              customInput={
-                                <div className="relative">
-                                  <input
-                                    type="text"
-                                    value={formData.startDate ? new Date(formData.startDate).toLocaleString() : ''}
-                                    readOnly
-                                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-10"
-                                    placeholder="Start Date & Time"
-                                  />
-                                  <CalendarIcon className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={18} />
-                                </div>
-                              }
-                            />
-                          </div>
+                   <div className="relative">
+  <DatePicker
+    selected={formData.startDate ? new Date(formData.startDate) : null}
+    onChange={(date: Date | null) => {
+      setFormData({ ...formData, startDate: date ? date.toISOString() : '', dateTime: '' });
+    }}
+    minDate={new Date()}
+    showTimeSelect
+    timeFormat="HH:mm"
+    timeIntervals={15}
+    dateFormat="yyyy-MM-dd HH:mm"
+    placeholderText="Start Date & Time"
+    popperClassName="custom-datepicker-popper"
+    customInput={
+      <div className="relative">
+        <input
+          type="text"
+          value={formData.startDate ? new Date(formData.startDate).toLocaleString() : ''}
+          readOnly
+          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-10"
+          placeholder="Start Date & Time"
+        />
+        <CalendarIcon className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={18} />
+      </div>
+    }
+  />
+</div>
                           <div className="relative">
                             <DatePicker
                               selected={formData.endDate ? new Date(formData.endDate) : null}

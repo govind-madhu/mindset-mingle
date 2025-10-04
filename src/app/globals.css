@@ -172,6 +172,16 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   -ms-overflow-style: none;  /* IE and Edge */
   scrollbar-width: none;     /* Firefox */
 }
+.react-datepicker-popper {
+  z-index: 9999 !important;
+}
+.custom-datepicker-popper {
+  position: absolute !important;
+  left: 50px !important;
+  top: 0px !important;
+  transform: translate(-60.8px, 47.2px) !important;
+  z-index: 9999 !important;
+}
 
 @keyframes slideUp {
   from {
