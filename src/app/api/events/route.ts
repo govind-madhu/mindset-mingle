@@ -157,15 +157,17 @@ export async function GET(request: NextRequest) {
         hostId: event.hostId,
         price: event.price,
         type: event.type,
-        maxParticipants: event.maxParticipants,
         status: event.status,
         venue: event.venue,
         duration: event.duration,
+        maxParticipants: event.maxParticipants,
         ageLimit: event.ageLimit,
         agenda: event.agenda || [],
         includes: event.includes || [],
         locationLink: event.locationLink || [],
-        thumbnailUrl: (event as any).thumbnailUrl,
+        thumbnailUrl: Array.isArray((event as any).media) && (event as any).media.length > 0
+          ? (event as any).media[0].url
+          : (event as any).thumbnailUrl || null,
         imageUrl: event.imageUrl,
         images: Array.isArray((event as any).media) ? (event as any).media.map((m: any) => m.url) : [],
         gallery: Array.isArray((event as any).media)

@@ -27,6 +27,14 @@ async function uploadToCloudinary(file: File): Promise<string> {
   const apiSecret = process.env.CLOUDINARY_API_SECRET;
   const folder = process.env.CLOUDINARY_FOLDER || 'mindset-mingle';
 
+  console.log('Cloudinary config:', {
+    cloudName: cloudName ? 'SET' : 'MISSING',
+    unsignedPreset: unsignedPreset ? 'SET' : 'MISSING',
+    apiKey: apiKey ? 'SET' : 'MISSING',
+    apiSecret: apiSecret ? 'SET' : 'MISSING',
+    folder: folder
+  });
+
   if (!cloudName) {
     throw new Error('Missing CLOUDINARY_CLOUD_NAME (or NEXT_PUBLIC_CLOUDINARY_CLOUD)');
   }
@@ -41,9 +49,25 @@ async function uploadToCloudinary(file: File): Promise<string> {
     const res = await fetch(endpoint, { method: 'POST', body: form });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data?.error?.message || 'Cloudinary upload failed');
+      console.error('Cloudinary unsigned upload failed:', {
+        status: res.status,
+        statusText: res.statusText,
+        error: data,
+        preset: unsignedPreset,
+        cloudName: cloudName,
+        folder: folder
+      });
+      
+      // If upload preset not found, try to fall back to signed upload if credentials are available
+      if (data?.error?.message?.includes('Upload preset not found') && apiKey && apiSecret) {
+        console.log('Falling back to signed upload due to missing preset...');
+        // Fall through to signed upload below
+      } else {
+        throw new Error(data?.error?.message || `Cloudinary upload failed: ${res.status} ${res.statusText}`);
+      }
+    } else {
+      return data.secure_url as string;
     }
-    return data.secure_url as string;
   }
 
   if (!apiKey || !apiSecret) {
@@ -64,7 +88,14 @@ async function uploadToCloudinary(file: File): Promise<string> {
   const res = await fetch(endpoint, { method: 'POST', body: form });
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data?.error?.message || 'Cloudinary upload failed');
+    console.error('Cloudinary signed upload failed:', {
+      status: res.status,
+      statusText: res.statusText,
+      error: data,
+      cloudName: cloudName,
+      folder: folder
+    });
+    throw new Error(data?.error?.message || `Cloudinary upload failed: ${res.status} ${res.statusText}`);
   }
   return data.secure_url as string;
 }
@@ -244,11 +275,11 @@ export async function POST(request: NextRequest) {
       if (thumbnailFile && (thumbnailFile as File).size > 0) {
         const bytes = await (thumbnailFile as File).arrayBuffer();
         const buffer = Buffer.from(bytes);
-        const filename = `event_${Date.now()}-${Math.random().toString(36).substring(2)}-${(thumbnailFile as File).name}`;
+        const filename = `thumb_${Date.now()}-${Math.random().toString(36).substring(2)}-${(thumbnailFile as File).name}`;
         const filepath = path.join(uploadsDir, filename);
         await writeFile(filepath, buffer);
         imageUrl = `/uploads/${filename}`;
-        await prisma.event.update({ where: { id: event.id }, data: ({ thumbnailUrl: imageUrl } as any) });
+        // Only create Media record, don't update Event.thumbnailUrl
         try { await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } }); } catch {}
       }
       // Save gallery images to disk
@@ -285,7 +316,7 @@ export async function POST(request: NextRequest) {
         try {
           const secureUrl = await uploadToCloudinary(thumbnailFile as File);
           imageUrl = secureUrl;
-          await prisma.event.update({ where: { id: event.id }, data: ({ thumbnailUrl: imageUrl } as any) });
+          // Only create Media record, don't update Event.thumbnailUrl
           try { await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } }); } catch {}
           uploaded = true;
         } catch (e) {
@@ -318,7 +349,7 @@ export async function POST(request: NextRequest) {
         const provided = (formData.get('imageUrl') as string) || '';
         if (/^https?:\/\//.test(provided)) {
           imageUrl = provided;
-          await prisma.event.update({ where: { id: event.id }, data: ({ thumbnailUrl: imageUrl } as any) });
+          // Only create Media record for external URLs, don't update Event.thumbnailUrl
           try { await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } }); } catch {}
         }
       }
@@ -332,6 +363,18 @@ export async function POST(request: NextRequest) {
       price: event.price,
       isPaid: isPaid === 'true'
     });
+
+    // Persist the primary image URL into Event.thumbnailUrl as the canonical thumbnail
+    try {
+      if (imageUrl) {
+        event = await prisma.event.update({
+          where: { id: event.id },
+          data: { thumbnailUrl: imageUrl },
+        });
+      }
+    } catch (e) {
+      console.error('Failed to set thumbnailUrl on create:', e);
+    }
 
     return NextResponse.json({ 
       message: 'Event created successfully', 
@@ -524,11 +567,11 @@ export async function PUT(request: NextRequest) {
       if (thumbnailFile && (thumbnailFile as File).size > 0) {
         const bytes = await (thumbnailFile as File).arrayBuffer();
         const buffer = Buffer.from(bytes);
-        const filename = `event_${Date.now()}-${Math.random().toString(36).substring(2)}-${(thumbnailFile as File).name}`;
+        const filename = `thumb_${Date.now()}-${Math.random().toString(36).substring(2)}-${(thumbnailFile as File).name}`;
         const filepath = path.join(uploadsDir, filename);
         await writeFile(filepath, buffer);
         imageUrl = `/uploads/${filename}`;
-        await prisma.event.update({ where: { id: parseInt(id, 10) }, data: ({ thumbnailUrl: imageUrl } as any) });
+        // Only create Media record, don't update Event.thumbnailUrl
         try { await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: parseInt(id, 10) } }); } catch {}
       }
       // Delete removed additional images by IDs and URLs
@@ -609,7 +652,7 @@ export async function PUT(request: NextRequest) {
         try {
           const secureUrl = await uploadToCloudinary(thumbnailFile as File);
           imageUrl = secureUrl;
-          await prisma.event.update({ where: { id: parseInt(id, 10) }, data: ({ thumbnailUrl: imageUrl } as any) });
+          // Only create Media record, don't update Event.thumbnailUrl
           uploaded = true;
         } catch (e) {
           console.error('Cloudinary image upload failed (event update):', e);
@@ -675,7 +718,7 @@ export async function PUT(request: NextRequest) {
         const provided = (formData.get('imageUrl') as string) || '';
         if (/^https?:\/\//.test(provided)) {
           imageUrl = provided;
-          await prisma.event.update({ where: { id: parseInt(id, 10) }, data: ({ thumbnailUrl: imageUrl } as any) });
+          // Only create Media record for external URLs, don't update Event.thumbnailUrl
         }
       }
     }
@@ -688,6 +731,18 @@ export async function PUT(request: NextRequest) {
       price: event.price,
       isPaid: isPaid === 'true'
     });
+
+    // Persist the updated image URL into Event.thumbnailUrl when provided
+    try {
+      if (imageUrl) {
+        await prisma.event.update({
+          where: { id: event.id },
+          data: { thumbnailUrl: imageUrl },
+        });
+      }
+    } catch (e) {
+      console.error('Failed to set thumbnailUrl on update:', e);
+    }
 
     return NextResponse.json({ 
       message: 'Event updated successfully', 

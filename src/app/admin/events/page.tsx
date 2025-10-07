@@ -308,6 +308,12 @@ function EventsPage() {
   ) : [];
 
   const handleAdd = () => {
+    setImageFile(null);
+    setImagePreview('');
+    setGalleryFiles([]);
+    setGalleryPreviews([]);
+    setInitialGalleryPreviews([]);
+    setRemovedImageIds([]);
     setIsAddModalOpen(true);
     setSelectedEvent(null);
     
@@ -538,10 +544,16 @@ function EventsPage() {
 
         if (imageFile) {
           form.append('thumbnail', imageFile);
-          form.append('image', imageFile);
+        } else if (imagePreview && !imagePreview.startsWith('blob:')) {
+          // Send existing thumbnail URL so server can preserve it
+          form.append('imageUrl', imagePreview);
         }
         // Keep existing images (non-blob URLs) so API doesn't delete them
+        // Include both gallery images and the existing thumbnail
         const existingImages = galleryPreviews.filter((u) => typeof u === 'string' && !u.startsWith('blob:'));
+        if (imagePreview && !imagePreview.startsWith('blob:') && !existingImages.includes(imagePreview)) {
+          existingImages.push(imagePreview);
+        }
         form.append('existingImages', JSON.stringify(existingImages));
         // Explicitly send removed image IDs and remaining URLs
         const removed = initialGalleryPreviews.filter(u => !galleryPreviews.includes(u));
@@ -610,11 +622,10 @@ function EventsPage() {
           }
 
           form.append('thumbnail', imageFile);
-          form.append('image', imageFile);
           if (galleryFiles.length > 0) {
             galleryFiles.forEach(file => form.append('gallery', file));
           }
-
+          debugger
           const res = await fetch('/api/events/upload', {
             method: 'POST',
             body: form,
@@ -626,7 +637,6 @@ function EventsPage() {
           } catch {
             result = { error: 'No response body' };
           }
-
           if (res.ok) {
             fetchEvents(currentPage, false);
             showSuccess('Event created successfully!', 'The new event has been created and is now live.');
@@ -635,6 +645,8 @@ function EventsPage() {
             setImagePreview('');
             setGalleryFiles([]);
             setGalleryPreviews([]);
+            setInitialGalleryPreviews([]);
+            setRemovedImageIds([]);
           } else {
             showError('Failed to create event', result.error || 'An error occurred while creating the event.');
           }
