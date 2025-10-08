@@ -199,6 +199,23 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
       } catch {}
     }
 
+    // Fallback: if no requesterRole resolved yet, try 'user' cookie JSON
+    if (!requesterRole) {
+      try {
+        const cookieHeader = request.headers.get('cookie') || '';
+        const userCookie = cookieHeader
+          .split(';')
+          .map((c) => c.trim())
+          .find((c) => c.startsWith('user='))
+          ?.split('=')[1];
+        if (userCookie) {
+          const decodedUser = JSON.parse(decodeURIComponent(userCookie));
+          const roleVal = decodedUser?.role;
+          requesterRole = typeof roleVal === 'string' ? roleVal : roleVal?.name;
+        }
+      } catch {}
+    }
+
     if (requesterRole !== 'ADMIN') {
       return NextResponse.json({ error: 'Forbidden: only administrators can delete users' }, { status: 403 });
     }
@@ -237,6 +254,10 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
       }
     }
 
+    // Clean up dependent records that have FK to user before deleting
+    try {
+      await prisma.passwordResetToken.deleteMany({ where: { userId: params.id } });
+    } catch {}
     await prisma.user.delete({ where: { id: params.id } });
     return NextResponse.json({ message: 'User deleted successfully' }, { status: 200 });
   } catch (error) {
