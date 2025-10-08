@@ -77,6 +77,9 @@ function ExperiencesPage() {
   const [submitLoading, setSubmitLoading] = useState(false);
   const { showSuccess, showError } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
+  const [lockedCountryId, setLockedCountryId] = useState<string>('');
+  const [partnerLocationIds, setPartnerLocationIds] = useState<string[]>([]);
+  const singlePartnerLocationId = partnerLocationIds.length === 1 ? partnerLocationIds[0] : '';
   const [newHighlight, setNewHighlight] = useState('');
   const [formData, setFormData] = useState<{
     title: string;
@@ -113,6 +116,7 @@ function ExperiencesPage() {
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string>('');
+  const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | null>(null);
 
   // const formatExperienceDate = (dateString: string | null) => {
   //   if (!dateString) return 'N/A';
@@ -139,26 +143,63 @@ function ExperiencesPage() {
   }, []);
 
   useEffect(() => {
-    const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
-    if (raw) {
+    try {
+      const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
+      if (!raw) return;
       const val = raw.split('=')[1];
-      try { console.log('User cookie:', JSON.parse(decodeURIComponent(val))); } catch {}
-    }
+      const userObj = JSON.parse(decodeURIComponent(val));
+  
+      // DEBUG
+      try { console.log('[experiences] user cookie:', userObj); } catch {}
+  
+      // Save cookie user for fetches
+      setCookieUser({ id: userObj?.id, role: userObj?.role });
+  
+      // Lock country for COUNTRY_HEAD and SUBLOCATION_PARTNER
+      if ((userObj?.role === 'COUNTRY_HEAD' || userObj?.role === 'SUBLOCATION_PARTNER') && userObj?.locationCountryId) {
+        setLockedCountryId(String(userObj.locationCountryId));
+      }
+  
+      // Capture assigned locations for SUBLOCATION_PARTNER
+      if (userObj?.role === 'SUBLOCATION_PARTNER' && Array.isArray(userObj.locationIds)) {
+        setPartnerLocationIds(userObj.locationIds.map(String));
+      }
+    } catch {}
   }, []);
+
+  useEffect(() => {
+    if (lockedCountryId) {
+      fetchLocations(lockedCountryId, cookieUser);
+    }
+  }, [lockedCountryId, cookieUser]);
+
+  // already present
+useEffect(() => {
+  if (lockedCountryId) {
+    setFormData(prev => ({ ...prev, countryId: lockedCountryId, locationId: '' }));
+  }
+}, [lockedCountryId]);
+
+// new: if exactly one location, auto-select and lock
+useEffect(() => {
+  if (singlePartnerLocationId) {
+    setFormData(prev => ({ ...prev, locationId: singlePartnerLocationId }));
+  }
+}, [singlePartnerLocationId]);
 
   useEffect(() => {
     if (currentUser) {
       fetchExperiences();
-      fetchCountries();
+      fetchCountries(currentUser);  // Pass currentUser here
       fetchHosts();
     }
   }, [currentUser, currentPage]);
 
   useEffect(() => {
     if (formData.countryId) {
-      fetchLocations(formData.countryId);
+      fetchLocations(formData.countryId, cookieUser); // optional: pass cookieUser here too
     }
-  }, [formData.countryId]);
+  }, [formData.countryId, cookieUser]);
 
   const fetchExperiences = async (showLoading = true) => {
     if (showLoading) {
@@ -231,38 +272,41 @@ const removeHighlight = (index: number) => {
   }));
 };
 
-  const fetchCountries = async () => {
-    try {
-      const params = new URLSearchParams();
-      if (currentUser?.role === 'COUNTRY_HEAD') {
-        params.append('userId', currentUser.id);
-        params.append('userRole', currentUser.role);
-      }
-      
-      const res = await fetch(`/api/countries?${params.toString()}`);
-      const data = await res.json();
-      setCountries(Array.isArray(data) ? data : []);
-    } catch (error) {
-      console.error('Error fetching countries:', error);
+const fetchCountries = async (user: { id?: string; role?: string } | null) => {
+  try {
+    const params = new URLSearchParams();
+    if (user?.role === 'COUNTRY_HEAD') {
+      params.append('userId', user.id || '');
+      params.append('userRole', user.role);
     }
-  };
+    
+    const res = await fetch(`/api/countries?${params.toString()}`);
+    const data = await res.json();
+    setCountries(Array.isArray(data) ? data : []);
+  } catch (error) {
+    console.error('Error fetching countries:', error);
+  }
+};
 
-  const fetchLocations = async (countryId: string) => {
-    try {
-      const params = new URLSearchParams();
-      params.append('countryId', countryId);
-      if (currentUser?.role === 'SUBLOCATION_PARTNER') {
-        params.append('userId', currentUser.id);
-        params.append('userRole', currentUser.role);
-      }
-      
-      const res = await fetch(`/api/locations?${params.toString()}`);
-      const data = await res.json();
-      setLocations(data);
-    } catch (error) {
-      console.error('Error fetching locations:', error);
-    }
-  };
+const fetchLocations = async (countryId: string, user?: { id?: string; role?: string } | null) => {
+  try {
+    const ctx = user ?? currentUser;
+    const params = new URLSearchParams();
+    params.append('countryId', countryId);
+
+    // Only append user filters if both role and id are present
+    // if (ctx?.role === 'SUBLOCATION_PARTNER' && ctx?.id) {
+    //   params.append('userId', ctx.id);
+    //   params.append('userRole', ctx.role);
+    // }
+
+    const res = await fetch(`/api/locations?${params.toString()}`);
+    const data = await res.json();
+    setLocations(Array.isArray(data) ? data : []);
+  } catch (error) {
+    console.error('Error fetching locations:', error);
+  }
+};
 
   const fetchHosts = async () => {
     try {
@@ -284,16 +328,24 @@ const removeHighlight = (index: number) => {
     }
   };
 
-  const filteredExperiences = Array.isArray(experiences) ? experiences.filter(exp =>
-    exp.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    exp.location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    exp.country.name.toLowerCase().includes(searchQuery.toLowerCase())
-  ) : [];
+  const filteredExperiences = Array.isArray(experiences)
+  ? experiences
+      // If COUNTRY_HEAD is locked to a country, only list experiences in that country
+      .filter(exp => !lockedCountryId || exp.country?.id === lockedCountryId)
+      // Then apply search filter
+      .filter(exp =>
+        exp.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        exp.location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        exp.country.name.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+  : [];
 
   // Ensure only the current page's items render in the table, regardless of API pagination behavior
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const paginatedExperiences = filteredExperiences.slice(startIndex, endIndex);
+  const filteredTotal = filteredExperiences.length;
+  const totalPages = Math.ceil(filteredTotal / itemsPerPage);
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
@@ -303,11 +355,13 @@ const removeHighlight = (index: number) => {
     let defaultLocationId = '';
     let defaultHostId = '';
     
-    if (currentUser?.role === 'COUNTRY_HEAD') {
-      defaultCountryId = '';
-    } else if (currentUser?.role === 'SUBLOCATION_PARTNER') {
-      defaultLocationId = '';
-    } else if (currentUser?.role === 'HOST') {
+    if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') {
+      defaultCountryId = lockedCountryId || '';
+    }
+    if (currentUser?.role === 'SUBLOCATION_PARTNER' && singlePartnerLocationId) {
+      defaultLocationId = singlePartnerLocationId;
+    }
+    if (currentUser?.role === 'HOST') {
       defaultHostId = currentUser.id;
     }
     
@@ -376,8 +430,8 @@ const removeHighlight = (index: number) => {
       // notIncluded: Array.isArray(experience.notIncluded) ? experience.notIncluded : [],
       highlights: parsedHighlights,
       hostId: experience.host.id,
-      countryId: experience.country.id,
-      locationId: experience.location.id,
+      countryId: lockedCountryId || experience.country.id,
+      locationId: singlePartnerLocationId || experience.location.id,
       imageUrl: experience.image,
       // experienceDate: formattedDate,
     });
@@ -919,17 +973,17 @@ const removeHighlight = (index: number) => {
       </div>
 
       {/* Pagination */}
-      {!loading && totalExperiences > 0 && (
-        <div className="mt-6">
-        <Pagination
-          currentPage={currentPage}
-          totalPages={Math.ceil(totalExperiences / itemsPerPage)}
-          totalItems={totalExperiences}
-          itemsPerPage={itemsPerPage}
-          onPageChange={setCurrentPage}
-        />
-      </div>
-      )}
+      {!loading && filteredTotal > 0 && (
+  <div className="mt-6">
+    <Pagination
+      currentPage={currentPage}
+      totalPages={totalPages}
+      totalItems={filteredTotal}
+      itemsPerPage={itemsPerPage}
+      onPageChange={setCurrentPage}
+    />
+  </div>
+)}
 
       {/* Delete Confirmation Modal */}
       {isDeleteModalOpen && (
@@ -1129,42 +1183,48 @@ const removeHighlight = (index: number) => {
                   </div>
                 )}
                 
-                {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD') && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700">Country *</label>
-                    <select
-                      value={formData.countryId}
-                      onChange={(e) => setFormData({ ...formData, countryId: e.target.value, locationId: '' })}
-                      required
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                    >
-                      <option value="">Select a country</option>
-                      {countries.map((country) => (
-                        <option key={country.id} value={country.id}>
-                          {country.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
+                {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') && (
+  <div>
+    <label className="block text-sm font-medium text-gray-700">Country *</label>
+    <select
+      value={lockedCountryId || formData.countryId}
+      onChange={(e) => setFormData({ ...formData, countryId: e.target.value, locationId: '' })}
+      disabled={currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER'}
+      required
+      className={`mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm ${(currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
+    >
+      <option value="">Select a country</option>
+      {(lockedCountryId ? countries.filter(c => c.id === lockedCountryId) : countries).map((country) => (
+        <option key={country.id} value={country.id}>
+          {country.name}
+        </option>
+      ))}
+    </select>
+  </div>
+)}
                 
                 {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700">Location *</label>
                     <select
-                      value={formData.locationId}
-                      onChange={(e) => setFormData({ ...formData, locationId: e.target.value })}
-                      required
-                      disabled={!formData.countryId && currentUser?.role !== 'SUBLOCATION_PARTNER'}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                    >
-                      <option value="">Select a location</option>
-                      {locations.map((location) => (
-                        <option key={location.id} value={location.id}>
-                          {location.name}
-                        </option>
-                      ))}
-                    </select>
+  value={formData.locationId}
+  onChange={(e) => setFormData({ ...formData, locationId: e.target.value })}
+  required
+  disabled={
+    (!formData.countryId && currentUser?.role !== 'SUBLOCATION_PARTNER') ||
+    (currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId)
+  }
+  className={`mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm ${(currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId) ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
+>
+  <option value="">Select a location</option>
+  {(partnerLocationIds.length > 0
+  ? locations.filter(l => partnerLocationIds.includes(l.id))
+  : locations).map((location) => (
+      <option key={location.id} value={location.id}>
+        {location.name}
+      </option>
+  ))}
+</select>
                   </div>
                 )}
               </div>

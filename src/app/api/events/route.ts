@@ -64,6 +64,11 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
     const userRole = searchParams.get('userRole');
+    // Optional: a comma-separated list of location IDs for SUBLOCATION_PARTNER scoping
+    const locationIdsParam = searchParams.get('locationIds');
+    const locationIds = locationIdsParam
+      ? locationIdsParam.split(',').map((s) => s.trim()).filter(Boolean)
+      : [];
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '50');
     const type = searchParams.get('type') || '';
@@ -86,12 +91,17 @@ export async function GET(request: NextRequest) {
           };
         }
       } else if (userRole === 'SUBLOCATION_PARTNER') {
-        // Sublocation partner can see events in their assigned location
-        const location = await prisma.location.findFirst({
-          where: { locationHeadId: userId }
-        });
-        if (location) {
-          where.locationId = location.id;
+        // Sublocation partner can see events in their assigned locations
+        if (locationIds.length > 0) {
+          where.locationId = { in: locationIds };
+        } else {
+          // Fallback to single location via locationHeadId
+          const location = await prisma.location.findFirst({
+            where: { locationHeadId: userId }
+          });
+          if (location) {
+            where.locationId = location.id;
+          }
         }
       } else if (userRole === 'HOST') {
         // Host can only see their own events

@@ -134,7 +134,6 @@ export async function GET(request: NextRequest) {
           total: 0,
           page,
           limit,
-          message: 'No events found in database'
         });
       }
     }
@@ -147,12 +146,11 @@ export async function GET(request: NextRequest) {
       price: event.price,
       locationName: event.location?.name || '',
       imageUrl: event.imageUrl,
-      thumbnailUrl: event.thumbnailUrl,
+      thumbnailUrl: (event as any).thumbnailUrl,
       dateTime: event.dateTime.toISOString(),
       type: event.type,
       maxParticipants: event.maxParticipants,
       currentParticipants: 0, // You might want to calculate this from bookings
-      status: event.status,
       host: event.host ? {
         firstName: event.host.firstName,
         lastName: event.host.lastName

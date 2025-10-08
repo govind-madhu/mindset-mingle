@@ -46,6 +46,8 @@ function SubLocationsPage() {
   const [loading, setLoading] = useState(true);
   const [submitLoading, setSubmitLoading] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
+  // Current user (from cookie) to lock country for COUNTRY_HEAD
+  const [currentUser, setCurrentUser] = useState<{ role?: string; locationCountryId?: string } | null>(null);
 
   // Function to show a message
   const showMessage = (type: 'success' | 'error', text: string) => {
@@ -84,14 +86,34 @@ function SubLocationsPage() {
     fetchLocations();
   }, []);
 
-  const filteredLocations = locations.filter((location) =>
-    location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    location.countryName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Load user info from cookie for role-based locking
+useEffect(() => {
+  try {
+    const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
+    if (!raw) return;
+    const val = raw.split('=')[1];
+    const userObj = JSON.parse(decodeURIComponent(val));
+    setCurrentUser({ role: userObj?.role, locationCountryId: userObj?.locationCountryId });
+  } catch {}
+}, []);
+
+const lockedCountryId =
+  currentUser?.role === 'COUNTRY_HEAD' && currentUser.locationCountryId
+    ? String(currentUser.locationCountryId)
+    : '';
+
+    const filteredLocations = locations
+    // If locked to a country (COUNTRY_HEAD), only include locations in that country
+    .filter((loc) => !lockedCountryId || loc.countryId === lockedCountryId)
+    // Apply search filter
+    .filter((location) =>
+      location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      location.countryName.toLowerCase().includes(searchQuery.toLowerCase())
+    );
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
-    setFormData({ name: '', countryId: countries[0]?.id || '', image: '', description: '' });
+    setFormData({ name: '', countryId: lockedCountryId || countries[0]?.id || '', image: '', description: '' });
     setImageFile(null);
     setImagePreview('');
   };
@@ -100,7 +122,7 @@ function SubLocationsPage() {
     setSelectedLocation(location);
     setFormData({
       name: location.name,
-      countryId: location.countryId,
+      countryId: lockedCountryId || location.countryId,
       image: location.image,
       description: location.description
     });
@@ -457,20 +479,23 @@ function SubLocationsPage() {
                     Country
                   </label>
                   <select
-                    value={formData.countryId}
-                    onChange={(e) =>
-                      setFormData({ ...formData, countryId: e.target.value })
-                    }
-                    required
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                  >
-                    <option value="">Select a country</option>
-                    {countries.map((country) => (
-                      <option key={country.id} value={country.id}>
-                        {country.name}
-                      </option>
-                    ))}
-                  </select>
+  value={formData.countryId}
+  onChange={(e) =>
+    setFormData({ ...formData, countryId: e.target.value })
+  }
+  required
+  disabled={!!lockedCountryId}
+  className={`mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm ${
+    lockedCountryId ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+  }`}
+>
+  <option value="">Select a country</option>
+  {(lockedCountryId ? countries.filter(c => c.id === lockedCountryId) : countries).map((country) => (
+    <option key={country.id} value={country.id}>
+      {country.name}
+    </option>
+  ))}
+</select>
                 </div>
                   {/* <div>
                     <label className="block text-sm font-medium text-gray-700">

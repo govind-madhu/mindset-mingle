@@ -81,6 +81,10 @@ function EventsPage() {
   const [submitLoading, setSubmitLoading] = useState(false);
   const { showSuccess, showError } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
+  const [lockedCountryId, setLockedCountryId] = useState<string>(''); // add this
+  const [partnerLocationIds, setPartnerLocationIds] = useState<string[]>([]);
+const singlePartnerLocationId = partnerLocationIds.length === 1 ? partnerLocationIds[0] : '';
+const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | null>(null);
   
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -136,6 +140,48 @@ function EventsPage() {
       setDateRangeDays(null);
     }
   }, [formData.startDate, formData.endDate]);
+
+  useEffect(() => {
+    try {
+      const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
+      if (!raw) return;
+      const val = raw.split('=')[1];
+      const userObj = JSON.parse(decodeURIComponent(val));
+  
+      // Save cookie user for server calls
+      setCookieUser({ id: userObj?.id, role: userObj?.role });
+  
+      // Lock country for COUNTRY_HEAD and SUBLOCATION_PARTNER
+      if ((userObj?.role === 'COUNTRY_HEAD' || userObj?.role === 'SUBLOCATION_PARTNER') && userObj?.locationCountryId) {
+        setLockedCountryId(String(userObj.locationCountryId));
+      }
+  
+      // Capture assigned locations for SUBLOCATION_PARTNER
+      if (userObj?.role === 'SUBLOCATION_PARTNER' && Array.isArray(userObj.locationIds)) {
+        setPartnerLocationIds(userObj.locationIds.map(String));
+      }
+    } catch {}
+  }, []);
+
+  // Force-select locked country when available
+useEffect(() => {
+  if (lockedCountryId) {
+    setFormData(prev => ({ ...prev, countryId: lockedCountryId, locationId: '' }));
+  }
+}, [lockedCountryId]);
+
+// If exactly one assigned location, auto-select and lock it
+useEffect(() => {
+  if (singlePartnerLocationId) {
+    setFormData(prev => ({ ...prev, locationId: singlePartnerLocationId }));
+  }
+}, [singlePartnerLocationId]);
+
+useEffect(() => {
+  if (lockedCountryId) {
+    fetchLocations(lockedCountryId);
+  }
+}, [lockedCountryId]);
 
   const [newAgendaItem, setNewAgendaItem] = useState('');
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -202,11 +248,12 @@ function EventsPage() {
       }
       params.append('page', page.toString());
       params.append('limit', itemsPerPage.toString());
-      
+      // For sublocation partners, pass assigned locationIds from cookie to server for filtering
+      if (currentUser?.role === 'SUBLOCATION_PARTNER' && partnerLocationIds.length > 0) {
+        params.append('locationIds', partnerLocationIds.join(','));
+      }
       const res = await fetch(`/api/events?${params.toString()}`);
       const data = await res.json();
-
-      // Minimal log of the fetched events (non-breaking)
       const payload = Array.isArray((data as any)?.events)
       ? (data as any).events
       : (Array.isArray(data) ? (data as any) : []);
@@ -251,7 +298,7 @@ function EventsPage() {
     try {
       const params = new URLSearchParams();
       if (currentUser?.role === 'COUNTRY_HEAD') {
-        params.append('userId', currentUser.id);
+        // params.append('userId', currentUser.id);
         params.append('userRole', currentUser.role);
       }
       
@@ -268,8 +315,8 @@ function EventsPage() {
       const params = new URLSearchParams();
       params.append('countryId', countryId);
       if (currentUser?.role === 'SUBLOCATION_PARTNER') {
-        params.append('userId', currentUser.id);
-        params.append('userRole', currentUser.role);
+        // params.append('userId', currentUser.id);
+        // params.append('userRole', currentUser.role);
       }
       
       const res = await fetch(`/api/locations?${params.toString()}`);
@@ -301,11 +348,17 @@ function EventsPage() {
 
   // For server-side pagination, we'll handle search on the server side later
   // For now, we'll use client-side filtering on the current page
-  const filteredEvents = Array.isArray(events) ? events.filter(event =>
-    event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    event.location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    event.country.name.toLowerCase().includes(searchQuery.toLowerCase())
-  ) : [];
+  const filteredEvents = Array.isArray(events)
+  ? events
+      // If locked to a country (COUNTRY_HEAD), only include events in that country
+      .filter(ev => !lockedCountryId || ev.country?.id === lockedCountryId)
+      // Then apply search filter
+      .filter(event =>
+        event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        event.location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        event.country.name.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+  : [];
 
   const handleAdd = () => {
     setImageFile(null);
@@ -321,10 +374,11 @@ function EventsPage() {
     let defaultLocationId = '';
     let defaultHostId = '';
     
-    if (currentUser?.role === 'COUNTRY_HEAD') {
-      defaultCountryId = '';
-    } else if (currentUser?.role === 'SUBLOCATION_PARTNER') {
-      defaultLocationId = '';
+    if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') {
+      defaultCountryId = lockedCountryId || '';
+    }
+    if (currentUser?.role === 'SUBLOCATION_PARTNER' && singlePartnerLocationId) {
+      defaultLocationId = singlePartnerLocationId;
     } else if (currentUser?.role === 'HOST') {
       defaultHostId = currentUser.id;
     }
@@ -385,8 +439,8 @@ function EventsPage() {
       maxParticipants: event.maxParticipants?.toString() ?? '',
       agenda: Array.isArray(event.agenda) ? event.agenda : [],
       hostId: event.host?.id ?? '',
-      countryId: event.country?.id ?? '',
-      locationId: event.location?.id ?? '',
+      countryId: lockedCountryId || event.country?.id || '',
+locationId: singlePartnerLocationId || event.location?.id || '',
       imageUrl: event.imageUrl || '',
       // prefer thumbnailUrl for UI
       // but keep legacy imageUrl fallback for existing records
@@ -514,6 +568,9 @@ function EventsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (lockedCountryId && formData.countryId !== lockedCountryId) {
+      setFormData(prev => ({ ...prev, countryId: lockedCountryId }));
+    }
     setSubmitLoading(true);
 
     try {
@@ -616,10 +673,15 @@ function EventsPage() {
             form.append('dateRanges', JSON.stringify([{ start: formData.startDate, end: formData.endDate }]));
           }
 
-          if (currentUser) {
-            form.append('userId', currentUser.id);
-            form.append('userRole', currentUser.role);
-          }
+          const uid = cookieUser?.id || currentUser?.id;
+const urole = cookieUser?.role || currentUser?.role;
+if (uid && urole) {
+  form.append('userId', uid);
+  form.append('userRole', urole);
+} else {
+  // Optional: log for debugging
+  try { console.warn('[events] Missing userId/userRole for create'); } catch {}
+}
 
           form.append('thumbnail', imageFile);
           if (galleryFiles.length > 0) {
@@ -651,32 +713,35 @@ function EventsPage() {
             showError('Failed to create event', result.error || 'An error occurred while creating the event.');
           }
         } else {
+          const uid = cookieUser?.id || currentUser?.id;
+const urole = cookieUser?.role || currentUser?.role;
           const res = await fetch('/api/events', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              title: formData.title,
-              description: formData.description,
-              dateTime: formData.dateTime,
-              price: formData.isPaid ? parseFloat(formData.price) : 0,
-              type: formData.type,
-              maxParticipants: parseInt(formData.maxParticipants),
-              agenda: formData.agenda,
-              hostId: formData.hostId,
-              countryId: formData.countryId,
-              locationId: formData.locationId,
-              imageUrl: formData.imageUrl || null,
-              userId: currentUser?.id,
-              userRole: currentUser?.role,
-              venue: formData.venue,
-              duration: formData.duration,
-              ageLimit: formData.ageLimit,
-              locationLink: formData.locationLink,
-              includes: formData.includes,
-              ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
-                ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
-                : {}),
-            }),
+
+body: JSON.stringify({
+  title: formData.title,
+  description: formData.description,
+  dateTime: formData.dateTime,
+  price: formData.isPaid ? parseFloat(formData.price) : 0,
+  type: formData.type,
+  maxParticipants: parseInt(formData.maxParticipants),
+  agenda: formData.agenda,
+  hostId: formData.hostId,
+  countryId: formData.countryId,
+  locationId: formData.locationId,
+  imageUrl: formData.imageUrl || null,
+  userId: uid,
+  userRole: urole,
+  venue: formData.venue,
+  duration: formData.duration,
+  ageLimit: formData.ageLimit,
+  locationLink: formData.locationLink,
+  includes: formData.includes,
+  ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
+    ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
+    : {}),
+})
           });
 
           let result: { error?: string; message?: string } = {};
@@ -1209,43 +1274,47 @@ function EventsPage() {
                     </div>
                     
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Country {currentUser?.role !== 'SUBLOCATION_PARTNER' && currentUser?.role !== 'HOST' && '*'}
-                      </label>
-                      <select
-                        value={formData.countryId}
-                        onChange={(e) => setFormData({ ...formData, countryId: e.target.value, locationId: '' })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                        disabled={currentUser?.role === 'SUBLOCATION_PARTNER' || currentUser?.role === 'HOST'}
-                        required={currentUser?.role !== 'SUBLOCATION_PARTNER' && currentUser?.role !== 'HOST'}
-                      >
-                        <option value="">Select Country</option>
-                        {countries.map((country) => (
-                          <option key={country.id} value={country.id}>
-                            {country.name}
-                          </option>
-                        ))}
-                      </select>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+  Country *
+</label>
+<select
+  value={lockedCountryId || formData.countryId}
+  onChange={(e) => setFormData({ ...formData, countryId: e.target.value, locationId: '' })}
+  disabled={currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER'}
+  className={`w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm ${(currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
+>
+  <option value="">Select a country</option>
+  {(lockedCountryId ? countries.filter(c => c.id === lockedCountryId) : countries).map((country) => (
+    <option key={country.id} value={country.id}>
+      {country.name}
+    </option>
+  ))}
+</select>
                     </div>
                     
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Location {currentUser?.role !== 'HOST' && '*'}
-                      </label>
-                      <select
-                        value={formData.locationId}
-                        onChange={(e) => setFormData({ ...formData, locationId: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                        disabled={currentUser?.role === 'HOST'}
-                        required={currentUser?.role !== 'HOST'}
-                      >
-                        <option value="">Select Location</option>
-                        {locations.map((location) => (
-                          <option key={location.id} value={location.id}>
-                            {location.name}
-                          </option>
-                        ))}
-                      </select>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+  Location *
+</label>
+<select
+  value={formData.locationId}
+  onChange={(e) => setFormData({ ...formData, locationId: e.target.value })}
+  className={`w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm ${(currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId) ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
+  disabled={
+    (!formData.countryId && currentUser?.role !== 'SUBLOCATION_PARTNER') ||
+    (currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId)
+  }
+>
+  <option value="">Select a location</option>
+  {(partnerLocationIds.length > 0
+    ? locations.filter(l => partnerLocationIds.includes(l.id))
+    : locations
+  ).map((location) => (
+    <option key={location.id} value={location.id}>
+      {location.name}
+    </option>
+  ))}
+</select>
                     </div>
                     
                     <div>
