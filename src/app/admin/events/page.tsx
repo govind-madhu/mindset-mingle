@@ -555,12 +555,24 @@ locationId: singlePartnerLocationId || event.location?.id || '',
   const removeGalleryImage = (index: number) => {
     setGalleryFiles(prev => prev.filter((_, i) => i !== index));
     const url = galleryPreviews[index];
+    
+    // First remove from gallery previews
     setGalleryPreviews(prev => prev.filter((_, i) => i !== index));
-    // If this URL corresponds to an existing DB media item, queue its id for deletion
-    const existing = (selectedEvent?.gallery || []).find(g => g.url === url);
-    if (existing && existing.id) {
-      setRemovedImageIds(prev => Array.from(new Set([...prev, existing.id])));
+    
+    // If it's an existing image (not a new upload), track it for removal
+    if (!url.startsWith('blob:')) {
+      // Find if this URL corresponds to a gallery item with an ID
+      const existing = (selectedEvent?.gallery || []).find(g => g.url === url);
+      if (existing?.id) {
+        // Track the ID for removal
+        setRemovedImageIds(prev => Array.from(new Set([...prev, existing.id])));
+      } else {
+        // If no ID found but it's an existing URL, track the URL itself
+        setRemovedImageIds(prev => Array.from(new Set([...prev, url])));
+      }
     }
+    
+    // Clean up blob URL if needed
     if (url && url.startsWith('blob:')) {
       URL.revokeObjectURL(url);
     }
@@ -605,21 +617,34 @@ locationId: singlePartnerLocationId || event.location?.id || '',
           // Send existing thumbnail URL so server can preserve it
           form.append('imageUrl', imagePreview);
         }
-        // Keep existing images (non-blob URLs) so API doesn't delete them
-        // Include both gallery images and the existing thumbnail
-        const existingImages = galleryPreviews.filter((u) => typeof u === 'string' && !u.startsWith('blob:'));
+        // Prepare the list of images to keep
+        // 1. Get all current gallery previews that aren't new uploads (not blob URLs)
+        const existingImages = galleryPreviews.filter(url => 
+          typeof url === 'string' && !url.startsWith('blob:')
+        );
+        
+        // 2. Include the current thumbnail if it's an existing image (not a new upload)
         if (imagePreview && !imagePreview.startsWith('blob:') && !existingImages.includes(imagePreview)) {
           existingImages.push(imagePreview);
         }
+        
+        // Send the list of images to keep
         form.append('existingImages', JSON.stringify(existingImages));
-        // Explicitly send removed image IDs and remaining URLs
-        const removed = initialGalleryPreviews.filter(u => !galleryPreviews.includes(u));
-        form.append('removeImages', JSON.stringify(removed));
+        
+        // Send the list of removed image IDs (tracked during removal)
         form.append('removeImageIds', JSON.stringify(removedImageIds));
+        
+        // For extra safety, also send the list of URLs that should be removed
+        // This helps handle cases where we have URLs but no IDs
+        const removedUrls = initialGalleryPreviews.filter(url => 
+          !existingImages.includes(url) && 
+          !removedImageIds.includes(url)
+        );
+        form.append('removeImages', JSON.stringify(removedUrls));
         
         console.log('Gallery update data:', {
           existingImages,
-          removed,
+          removedUrls,
           removedImageIds,
           galleryFiles: galleryFiles.length,
           galleryPreviews: galleryPreviews.length

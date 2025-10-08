@@ -574,49 +574,84 @@ export async function PUT(request: NextRequest) {
         // Only create Media record, don't update Event.thumbnailUrl
         try { await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: parseInt(id, 10) } }); } catch {}
       }
-      // Delete removed additional images by IDs and URLs
+      // Manage event images (deletions and preservations)
       try {
-        const current = await prisma.event.findUnique({ where: { id: parseInt(id, 10) } as any, select: { thumbnailUrl: true } as any }) as any;
+        // 1. Get current event data including thumbnail
+        const current = await prisma.event.findUnique({ 
+          where: { id: parseInt(id, 10) },
+          include: {
+            media: {
+              where: { type: 'IMAGE' },
+              select: { id: true, url: true }
+            }
+          }
+        });
+
+        // 2. Create a set of URLs we want to keep
+        const urlsToKeep = new Set(
+          existingImages
+            .filter((url): url is string => typeof url === 'string' && url.length > 0)
+        );
         
-        // Delete by specific IDs first
-        if (removedImageIds.length > 0) {
-          await prisma.media.deleteMany({
-            where: {
-              id: { in: removedImageIds },
-              eventId: parseInt(id, 10),
-              type: 'IMAGE',
-            },
-          });
+        // Add current thumbnail if it exists
+        if (current?.thumbnailUrl) {
+          urlsToKeep.add(current.thumbnailUrl);
         }
-        
-        // Delete by URLs (excluding thumbnail)
-        if (removedImageUrls.length > 0) {
-          await prisma.media.deleteMany({
-            where: {
-              eventId: parseInt(id, 10),
-              type: 'IMAGE',
-              url: { in: removedImageUrls },
-              // Don't delete the thumbnail
-              ...(current?.thumbnailUrl ? { url: { not: current.thumbnailUrl } } : {}),
-            },
-          });
-        }
-        
-        // Also delete any images not in the existing images list (excluding thumbnail)
-        const allUrlsToKeep = [
-          ...existingImages,
-          ...(current?.thumbnailUrl ? [current.thumbnailUrl] : [])
-        ];
-        
-        await prisma.media.deleteMany({
+
+        // 3. Process IDs to remove (ensure they're all strings/numbers)
+        const idsToRemove = new Set(
+          removedImageIds.filter((id): id is string => 
+            typeof id === 'string' && id.length > 0
+          )
+        );
+
+        // 4. Find media entries to delete
+        const mediaToDelete = await prisma.media.findMany({
           where: {
             eventId: parseInt(id, 10),
             type: 'IMAGE',
-            url: { notIn: allUrlsToKeep },
+            AND: [
+              // Don't delete the current thumbnail
+              ...(current?.thumbnailUrl 
+                ? [{ url: { not: current.thumbnailUrl } }]
+                : []
+              ),
+              {
+                OR: [
+                  // Delete by ID if in removedImageIds
+                  ...(idsToRemove.size > 0 
+                    ? [{ id: { in: Array.from(idsToRemove) } }]
+                    : []
+                  ),
+                  // Delete if URL not in urlsToKeep
+                  ...(urlsToKeep.size > 0
+                    ? [{ url: { notIn: Array.from(urlsToKeep) } }]
+                    : []
+                  )
+                ]
+              }
+            ]
           },
+          select: { id: true }
         });
+
+        // 5. Delete the identified media entries
+        if (mediaToDelete.length > 0) {
+          await prisma.media.deleteMany({
+            where: {
+              id: { in: mediaToDelete.map(m => m.id) }
+            }
+          });
+        }
+
+        console.log('Image management complete:', {
+          keptUrls: urlsToKeep.size,
+          deletedIds: mediaToDelete.length,
+          thumbnailPreserved: current?.thumbnailUrl
+        });
+
       } catch (err) {
-        console.error('Error deleting removed images (event update):', err);
+        console.error('Error managing event images:', err);
       }
       // Save gallery images to disk
       if (galleryFiles && galleryFiles.length > 0) {
@@ -658,46 +693,80 @@ export async function PUT(request: NextRequest) {
           console.error('Cloudinary image upload failed (event update):', e);
         }
       }
-      // Delete removed additional images by IDs and URLs (Cloudinary)
+      // Manage event images in Cloudinary mode
       try {
-        const current = await prisma.event.findUnique({ where: { id: parseInt(id, 10) } as any, select: { thumbnailUrl: true } as any }) as any;
+        // 1. Get current event data including thumbnail
+        const current = await prisma.event.findUnique({ 
+          where: { id: parseInt(id, 10) },
+          include: {
+            media: {
+              where: { type: 'IMAGE' },
+              select: { id: true, url: true }
+            }
+          }
+        });
+
+        // 2. Create a set of URLs we want to keep
+        const urlsToKeep = new Set(
+          existingImages
+            .filter((url): url is string => typeof url === 'string' && url.length > 0)
+        );
         
-        // Delete by specific IDs first
-        if (removedImageIds.length > 0) {
-          await prisma.media.deleteMany({
-            where: {
-              id: { in: removedImageIds },
-              eventId: parseInt(id, 10),
-              type: 'IMAGE',
-            },
-          });
+        // Add current thumbnail if it exists
+        if (current?.thumbnailUrl) {
+          urlsToKeep.add(current.thumbnailUrl);
         }
-        
-        // Delete by URLs (excluding thumbnail)
-        if (removedImageUrls.length > 0) {
-          await prisma.media.deleteMany({
-            where: {
-              eventId: parseInt(id, 10),
-              type: 'IMAGE',
-              url: { in: removedImageUrls },
-              // Don't delete the thumbnail
-              ...(current?.thumbnailUrl ? { url: { not: current.thumbnailUrl } } : {}),
-            },
-          });
-        }
-        
-        // Also delete any images not in the existing images list (excluding thumbnail)
-        const allUrlsToKeep = [
-          ...existingImages,
-          ...(current?.thumbnailUrl ? [current.thumbnailUrl] : [])
-        ];
-        
-        await prisma.media.deleteMany({
+
+        // 3. Process IDs to remove (ensure they're all strings/numbers)
+        const idsToRemove = new Set(
+          removedImageIds.filter((id): id is string => 
+            typeof id === 'string' && id.length > 0
+          )
+        );
+
+        // 4. Find media entries to delete
+        const mediaToDelete = await prisma.media.findMany({
           where: {
             eventId: parseInt(id, 10),
             type: 'IMAGE',
-            url: { notIn: allUrlsToKeep },
+            AND: [
+              // Don't delete the current thumbnail
+              ...(current?.thumbnailUrl 
+                ? [{ url: { not: current.thumbnailUrl } }]
+                : []
+              ),
+              {
+                OR: [
+                  // Delete by ID if in removedImageIds
+                  ...(idsToRemove.size > 0 
+                    ? [{ id: { in: Array.from(idsToRemove) } }]
+                    : []
+                  ),
+                  // Delete if URL not in urlsToKeep
+                  ...(urlsToKeep.size > 0
+                    ? [{ url: { notIn: Array.from(urlsToKeep) } }]
+                    : []
+                  )
+                ]
+              }
+            ]
           },
+          select: { id: true }
+        });
+
+        // 5. Delete the identified media entries
+        if (mediaToDelete.length > 0) {
+          await prisma.media.deleteMany({
+            where: {
+              id: { in: mediaToDelete.map(m => m.id) }
+            }
+          });
+        }
+
+        console.log('Image management complete (Cloudinary):', {
+          keptUrls: urlsToKeep.size,
+          deletedIds: mediaToDelete.length,
+          thumbnailPreserved: current?.thumbnailUrl
         });
       } catch (err) {
         console.error('Error deleting removed images (event update - Cloudinary):', err);
