@@ -712,7 +712,6 @@ if (uid && urole) {
           if (galleryFiles.length > 0) {
             galleryFiles.forEach(file => form.append('gallery', file));
           }
-          debugger
           const res = await fetch('/api/events/upload', {
             method: 'POST',
             body: form,
