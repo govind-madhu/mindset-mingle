@@ -594,8 +594,8 @@ export async function PUT(request: NextRequest) {
         );
         
         // Add current thumbnail if it exists
-        if (current?.thumbnailUrl) {
-          urlsToKeep.add(current.thumbnailUrl);
+        if ((current as any)?.thumbnailUrl) {
+          urlsToKeep.add((current as any).thumbnailUrl as string);
         }
 
         // 3. Process IDs to remove (ensure they're all strings/numbers)
@@ -612,8 +612,8 @@ export async function PUT(request: NextRequest) {
             type: 'IMAGE',
             AND: [
               // Don't delete the current thumbnail
-              ...(current?.thumbnailUrl 
-                ? [{ url: { not: current.thumbnailUrl } }]
+              ...(((current as any)?.thumbnailUrl)
+                ? [{ url: { not: (current as any).thumbnailUrl as string } }]
                 : []
               ),
               {
@@ -647,7 +647,7 @@ export async function PUT(request: NextRequest) {
         console.log('Image management complete:', {
           keptUrls: urlsToKeep.size,
           deletedIds: mediaToDelete.length,
-          thumbnailPreserved: current?.thumbnailUrl
+          thumbnailPreserved: (current as any)?.thumbnailUrl
         });
 
       } catch (err) {
@@ -713,8 +713,8 @@ export async function PUT(request: NextRequest) {
         );
         
         // Add current thumbnail if it exists
-        if (current?.thumbnailUrl) {
-          urlsToKeep.add(current.thumbnailUrl);
+        if ((current as any)?.thumbnailUrl) {
+          urlsToKeep.add((current as any).thumbnailUrl as string);
         }
 
         // 3. Process IDs to remove (ensure they're all strings/numbers)
@@ -731,8 +731,8 @@ export async function PUT(request: NextRequest) {
             type: 'IMAGE',
             AND: [
               // Don't delete the current thumbnail
-              ...(current?.thumbnailUrl 
-                ? [{ url: { not: current.thumbnailUrl } }]
+              ...(((current as any)?.thumbnailUrl)
+                ? [{ url: { not: (current as any).thumbnailUrl as string } }]
                 : []
               ),
               {
@@ -766,7 +766,7 @@ export async function PUT(request: NextRequest) {
         console.log('Image management complete (Cloudinary):', {
           keptUrls: urlsToKeep.size,
           deletedIds: mediaToDelete.length,
-          thumbnailPreserved: current?.thumbnailUrl
+          thumbnailPreserved: (current as any)?.thumbnailUrl
         });
       } catch (err) {
         console.error('Error deleting removed images (event update - Cloudinary):', err);

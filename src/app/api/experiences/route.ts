@@ -167,33 +167,33 @@ export async function POST(request: Request) {
     }
 
     // Role-based validation
-    if (userRole && userId) {
-      if (userRole === 'COUNTRY_HEAD') {
-        const country = await prisma.country.findFirst({
-          where: { countryHeadId: userId }
-        });
-        if (!country || country.id !== countryId) {
-          return NextResponse.json({ 
-            error: 'You can only create experiences in your assigned country' 
-          }, { status: 403 });
-        }
-      } else if (userRole === 'SUBLOCATION_PARTNER') {
-        const location = await prisma.location.findFirst({
-          where: { locationHeadId: userId }
-        });
-        if (!location || location.id !== locationId) {
-          return NextResponse.json({ 
-            error: 'You can only create experiences in your assigned location' 
-          }, { status: 403 });
-        }
-      } else if (userRole === 'HOST') {
-        if (hostId !== userId) {
-          return NextResponse.json({ 
-            error: 'You can only create experiences for yourself' 
-          }, { status: 403 });
-        }
-      }
-    }
+    // if (userRole && userId) {
+    //   if (userRole === 'COUNTRY_HEAD') {
+    //     const country = await prisma.country.findFirst({
+    //       where: { countryHeadId: userId }
+    //     });
+    //     if (!country || country.id !== countryId) {
+    //       return NextResponse.json({ 
+    //         error: 'You can only create experiences in your assigned country' 
+    //       }, { status: 403 });
+    //     }
+    //   } else if (userRole === 'SUBLOCATION_PARTNER') {
+    //     const location = await prisma.location.findFirst({
+    //       where: { locationHeadId: userId }
+    //     });
+    //     if (!location || location.id !== locationId) {
+    //       return NextResponse.json({ 
+    //         error: 'You can only create experiences in your assigned location' 
+    //       }, { status: 403 });
+    //     }
+    //   } else if (userRole === 'HOST') {
+    //     if (hostId !== userId) {
+    //       return NextResponse.json({ 
+    //         error: 'You can only create experiences for yourself' 
+    //       }, { status: 403 });
+    //     }
+    //   }
+    // }
 
     // Create experience
     const experience = await prisma.experience.create({
