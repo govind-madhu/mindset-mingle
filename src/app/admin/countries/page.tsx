@@ -33,6 +33,7 @@ function CountriesPage() {
   const [imagePreview, setImagePreview] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<Message | null>(null);
+  const [errors, setErrors] = useState<{ name?: string; code?: string }>({});
 
   // Function to show a message
   const showMessage = (type: 'success' | 'error', text: string) => {
@@ -71,6 +72,7 @@ function CountriesPage() {
     setFormData({ name: '', code: '' });
     setImageFile(null);
     setImagePreview('');
+    setErrors({});
   };
 
   const handleEdit = (country: Country) => {
@@ -81,6 +83,7 @@ function CountriesPage() {
     });
     setImageFile(null);
     setImagePreview(country.imageUrl || '');
+    setErrors({});
     setIsEditModalOpen(true);
   };
 
@@ -112,8 +115,32 @@ function CountriesPage() {
     }
   };
 
+  const validateForm = () => {
+    const newErrors: { name?: string; code?: string } = {};
+
+    if (!formData.name.trim()) {
+      newErrors.name = 'Country name is required';
+    } else if (formData.name.trim().length < 2) {
+      newErrors.name = 'Country name must be at least 2 characters';
+    }
+
+    if (!formData.code.trim()) {
+      newErrors.code = 'Country code is required';
+    } else if (formData.code.trim().length < 2 || formData.code.trim().length > 3) {
+      newErrors.code = 'Country code must be 2-3 characters (e.g., IN, USA)';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+
+    // Validate form
+    if (!validateForm()) {
+      return;
+    }
     if ((isEditModalOpen && selectedCountry) || isAddModalOpen) {
       if (imageFile) {
         // Use file upload endpoint for creation or update with image
@@ -187,7 +214,13 @@ function CountriesPage() {
   };
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
+    
+    // Clear error for this field when user starts typing
+    if (errors[name as keyof typeof errors]) {
+      setErrors({ ...errors, [name]: undefined });
+    }
   };
 
   return (
@@ -330,15 +363,20 @@ function CountriesPage() {
             <form onSubmit={handleSubmit}>
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Name</label>
+                  <label className="block text-sm font-medium text-gray-700">Name <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     name="name"
                     value={formData.name}
                     onChange={handleInputChange}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                    required
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.name ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
+                    placeholder="e.g., India, United States"
                   />
+                  {errors.name && (
+                    <p className="mt-1 text-sm text-red-600">{errors.name}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700">Image (Optional)</label>
@@ -358,15 +396,21 @@ function CountriesPage() {
                   )}
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Country Code</label>
+                  <label className="block text-sm font-medium text-gray-700">Country Code <span className="text-red-500">*</span></label>
                   <input
                     type="text"
                     name="code"
                     value={formData.code}
                     onChange={handleInputChange}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                    required
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.code ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
+                    placeholder="e.g., IN, US, UK"
+                    maxLength={3}
                   />
+                  {errors.code && (
+                    <p className="mt-1 text-sm text-red-600">{errors.code}</p>
+                  )}
                 </div>
               </div>
               <div className="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3 sm:grid-flow-row-dense">

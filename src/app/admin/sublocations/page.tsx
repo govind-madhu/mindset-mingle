@@ -48,6 +48,7 @@ function SubLocationsPage() {
   const [message, setMessage] = useState<Message | null>(null);
   // Current user (from cookie) to lock country for COUNTRY_HEAD
   const [currentUser, setCurrentUser] = useState<{ role?: string; locationCountryId?: string } | null>(null);
+  const [errors, setErrors] = useState<{ name?: string; countryId?: string; description?: string }>({});
 
   // Function to show a message
   const showMessage = (type: 'success' | 'error', text: string) => {
@@ -116,6 +117,7 @@ const lockedCountryId =
     setFormData({ name: '', countryId: lockedCountryId || countries[0]?.id || '', image: '', description: '' });
     setImageFile(null);
     setImagePreview('');
+    setErrors({});
   };
 
   const handleEdit = (location: Location & { countryName: string }) => {
@@ -128,6 +130,7 @@ const lockedCountryId =
     });
     setImageFile(null);
     setImagePreview(location.image || '');
+    setErrors({});
     setIsEditModalOpen(true);
   };
 
@@ -167,8 +170,37 @@ const lockedCountryId =
     }
   };
 
+  const validateForm = () => {
+    const newErrors: { name?: string; countryId?: string; description?: string } = {};
+
+    if (!formData.name.trim()) {
+      newErrors.name = 'Location name is required';
+    } else if (formData.name.trim().length < 2) {
+      newErrors.name = 'Location name must be at least 2 characters';
+    }
+
+    if (!formData.countryId) {
+      newErrors.countryId = 'Country is required';
+    }
+
+    if (!formData.description.trim()) {
+      newErrors.description = 'Description is required';
+    } else if (formData.description.trim().length < 10) {
+      newErrors.description = 'Description must be at least 10 characters';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate form
+    if (!validateForm()) {
+      return;
+    }
+
     setSubmitLoading(true);
     setMessage(null);
     
@@ -448,45 +480,47 @@ const lockedCountryId =
               {isEditModalOpen ? 'Edit Location' : 'Add Location'}
             </h2>
             
-            {/* {message && (
-              <div className={`mb-4 p-3 rounded-md ${
-                message.type === 'success' 
-                  ? 'bg-green-50 text-green-800 border border-green-200' 
-                  : 'bg-red-50 text-red-800 border border-red-200'
-              }`}>
-                {message.text}
-              </div>
-            )} */}
-            
             <form onSubmit={handleSubmit}>
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700">
-                    Name
+                    Name <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
-                    required
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    onChange={(e) => {
+                      setFormData({ ...formData, name: e.target.value });
+                      if (errors.name) {
+                        setErrors({ ...errors, name: undefined });
+                      }
+                    }}
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.name ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
+                    placeholder="e.g., Ubud, Seminyak"
                   />
+                  {errors.name && (
+                    <p className="mt-1 text-sm text-red-600">{errors.name}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700">
-                    Country
+                    Country <span className="text-red-500">*</span>
                   </label>
                   <select
   value={formData.countryId}
-  onChange={(e) =>
-    setFormData({ ...formData, countryId: e.target.value })
-  }
-  required
+  onChange={(e) => {
+    setFormData({ ...formData, countryId: e.target.value });
+    if (errors.countryId) {
+      setErrors({ ...errors, countryId: undefined });
+    }
+  }}
   disabled={!!lockedCountryId}
-  className={`mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm ${
+  className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
     lockedCountryId ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+  } ${
+    errors.countryId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
   }`}
 >
   <option value="">Select a country</option>
@@ -496,39 +530,31 @@ const lockedCountryId =
     </option>
   ))}
 </select>
+                  {errors.countryId && (
+                    <p className="mt-1 text-sm text-red-600">{errors.countryId}</p>
+                  )}
                 </div>
-                  {/* <div>
-                    <label className="block text-sm font-medium text-gray-700">
-                      Image (Optional)
-                    </label>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={handleImageChange}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                    />
-                    {imagePreview && (
-                      <div className="mt-2">
-                        <img src={imagePreview} alt="Preview" className="h-16 w-16 object-cover rounded" />
-                      </div>
-                    )}
-                    {imageFile && (
-                      <div className="mt-2 text-xs text-gray-500">Selected: {imageFile.name}</div>
-                    )}
-                  </div> */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700">
-                    Description
+                    Description <span className="text-red-500">*</span>
                   </label>
                   <textarea
                     value={formData.description}
-                    onChange={(e) =>
-                      setFormData({ ...formData, description: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setFormData({ ...formData, description: e.target.value });
+                      if (errors.description) {
+                        setErrors({ ...errors, description: undefined });
+                      }
+                    }}
                     rows={3}
-                    required
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.description ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
+                    placeholder="Describe the location..."
                   />
+                  {errors.description && (
+                    <p className="mt-1 text-sm text-red-600">{errors.description}</p>
+                  )}
                 </div>
               </div>
               <div className="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3">

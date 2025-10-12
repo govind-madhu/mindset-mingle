@@ -172,7 +172,7 @@ const withAuth = <P extends object>(
     }
 
     // Authenticated and authorized - render the protected component
-    return <WrappedComponent {...props} />;
+    return <WrappedComponent {...props} currentUser={authState.user} />;
   };
 };
 

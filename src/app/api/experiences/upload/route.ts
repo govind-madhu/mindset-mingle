@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+﻿import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { writeFile, mkdir } from 'fs/promises';
 import path from 'path';
@@ -157,13 +157,14 @@ export async function POST(request: NextRequest) {
             error: 'You can only create experiences in your assigned location' 
           }, { status: 403 });
         }
-      } else if (userRole === 'HOST') {
-        if (hostId !== userId) {
-          return NextResponse.json({ 
-            error: 'You can only create experiences for yourself' 
-          }, { status: 403 });
-        }
-      }
+      } 
+      // else if (userRole === 'HOST') {
+      //   if (hostId !== userId) {
+      //     return NextResponse.json({ 
+      //       error: 'You can only create experiences for yourself' 
+      //     }, { status: 403 });
+      //   }
+      // }
     }
 
     // Create experience

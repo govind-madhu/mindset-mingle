@@ -61,6 +61,18 @@ function PackagesPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [errors, setErrors] = useState<{
+    experienceId?: string;
+    name?: string;
+    duration?: string;
+    pricePerPerson?: string;
+    maxParticipants?: string;
+    description?: string;
+    inclusions?: string;
+    notIncluded?: string;
+    schedule?: string;
+    highlights?: string;
+  }>({});
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -168,6 +180,7 @@ function PackagesPage() {
       schedule: [''],
       highlights: [''],
     });
+    setErrors({});
   };
 
   const handleEdit = (pkg: Package) => {
@@ -184,6 +197,7 @@ function PackagesPage() {
       schedule: pkg.schedule?.length > 0 ? pkg.schedule : [''],
       highlights: pkg.highlights.length > 0 ? pkg.highlights : [''],
     });
+    setErrors({});
     setIsEditModalOpen(true);
   };
 
@@ -235,34 +249,30 @@ function PackagesPage() {
     e.preventDefault();
 
     // Frontend validation
+    const newErrors: typeof errors = {};
+
     if (!formData.experienceId) {
-      alert('Please select an experience');
-      return;
+      newErrors.experienceId = 'Please select an experience';
     }
 
     if (!formData.name.trim()) {
-      alert('Please enter a package name');
-      return;
+      newErrors.name = 'Please enter a package name';
     }
 
     if (!formData.duration.trim()) {
-      alert('Please enter duration');
-      return;
+      newErrors.duration = 'Please enter duration';
     }
 
     if (!formData.pricePerPerson || parseFloat(formData.pricePerPerson) <= 0) {
-      alert('Please enter a valid price');
-      return;
+      newErrors.pricePerPerson = 'Please enter a valid price';
     }
 
     if (!formData.maxParticipants || parseInt(formData.maxParticipants) <= 0) {
-      alert('Please enter a valid number of max participants');
-      return;
+      newErrors.maxParticipants = 'Please enter a valid number of max participants';
     }
 
     if (!formData.description.trim() || formData.description.trim().length < 3) {
-      alert('Please enter a description (at least 3 characters)');
-      return;
+      newErrors.description = 'Please enter a description (at least 3 characters)';
     }
 
     // Filter out empty inclusions, notIncluded, schedule, and highlights
@@ -272,24 +282,27 @@ function PackagesPage() {
     const filteredHighlights = formData.highlights.filter(item => item.trim() !== '');
 
     if (filteredInclusions.length === 0) {
-      alert('Please add at least one inclusion');
-      return;
+      newErrors.inclusions = 'Please add at least one inclusion';
     }
 
     if (filteredNotIncluded.length === 0) {
-      alert('Please add at least one not included item');
-      return;
+      newErrors.notIncluded = 'Please add at least one not included item';
     }
 
     if (filteredSchedule.length === 0) {
-      alert('Please add at least one schedule item');
-      return;
+      newErrors.schedule = 'Please add at least one schedule item';
     }
 
     if (filteredHighlights.length === 0) {
-      alert('Please add at least one highlight');
+      newErrors.highlights = 'Please add at least one highlight';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
       return;
     }
+
+    setErrors({});
 
     const submitData = {
       ...formData,
@@ -739,80 +752,133 @@ function PackagesPage() {
             <form onSubmit={handleSubmit} className="px-6 py-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <ExperienceDropdown experiences={experiences} formData={formData} setFormData={setFormData} />
+                  <ExperienceDropdown experiences={experiences} formData={formData} setFormData={setFormData} errors={errors} setErrors={setErrors} />
+                  {errors.experienceId && (
+                    <p className="mt-1 text-sm text-red-600">{errors.experienceId}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Package Name</label>
+                  <label className="block text-sm font-medium text-gray-700">Package Name *</label>
                   <input
                     type="text"
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onChange={(e) => {
+                      setFormData({ ...formData, name: e.target.value });
+                      if (errors.name) {
+                        setErrors({ ...errors, name: undefined });
+                      }
+                    }}
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.name ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
                     placeholder="e.g., Standard Package, Premium Package"
-                    required
                   />
+                  {errors.name && (
+                    <p className="mt-1 text-sm text-red-600">{errors.name}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Duration</label>
+                  <label className="block text-sm font-medium text-gray-700">Duration *</label>
                   <input
                     type="text"
                     value={formData.duration}
-                    onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onChange={(e) => {
+                      setFormData({ ...formData, duration: e.target.value });
+                      if (errors.duration) {
+                        setErrors({ ...errors, duration: undefined });
+                      }
+                    }}
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.duration ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
                     placeholder="e.g., 2 hours, 1 day"
-                    required
                   />
+                  {errors.duration && (
+                    <p className="mt-1 text-sm text-red-600">{errors.duration}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Price per Person (₹)</label>
+                  <label className="block text-sm font-medium text-gray-700">Price per Person (₹) *</label>
                   <input
                     type="number"
                     value={formData.pricePerPerson}
-                    onChange={(e) => setFormData({ ...formData, pricePerPerson: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onChange={(e) => {
+                      setFormData({ ...formData, pricePerPerson: e.target.value });
+                      if (errors.pricePerPerson) {
+                        setErrors({ ...errors, pricePerPerson: undefined });
+                      }
+                    }}
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.pricePerPerson ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
                     placeholder="500"
                     min="0"
                     step="0.01"
-                    required
                   />
+                  {errors.pricePerPerson && (
+                    <p className="mt-1 text-sm text-red-600">{errors.pricePerPerson}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Max Participants</label>
+                  <label className="block text-sm font-medium text-gray-700">Max Participants *</label>
                   <input
                     type="number"
                     value={formData.maxParticipants}
-                    onChange={(e) => setFormData({ ...formData, maxParticipants: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onChange={(e) => {
+                      setFormData({ ...formData, maxParticipants: e.target.value });
+                      if (errors.maxParticipants) {
+                        setErrors({ ...errors, maxParticipants: undefined });
+                      }
+                    }}
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.maxParticipants ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
                     placeholder="10"
                     min="1"
-                    required
                   />
+                  {errors.maxParticipants && (
+                    <p className="mt-1 text-sm text-red-600">{errors.maxParticipants}</p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700">Description</label>
+                  <label className="block text-sm font-medium text-gray-700">Description *</label>
                   <textarea
                     value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, description: e.target.value });
+                      if (errors.description) {
+                        setErrors({ ...errors, description: undefined });
+                      }
+                    }}
                     rows={3}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.description ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
                     placeholder="Detailed description of the package..."
-                    required
                   />
+                  {errors.description && (
+                    <p className="mt-1 text-sm text-red-600">{errors.description}</p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Inclusions</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Inclusions *</label>
                   {formData.inclusions.map((inclusion, index) => (
                     <div key={index} className="flex items-center mb-2">
                       <input
                         type="text"
                         value={inclusion}
-                        onChange={(e) => updateInclusion(index, e.target.value)}
+                        onChange={(e) => {
+                          updateInclusion(index, e.target.value);
+                          if (errors.inclusions) {
+                            setErrors({ ...errors, inclusions: undefined });
+                          }
+                        }}
                         className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                         placeholder="e.g., Professional guide, Equipment"
                       />
@@ -832,16 +898,24 @@ function PackagesPage() {
                   >
                     + Add Inclusion
                   </button>
+                  {errors.inclusions && (
+                    <p className="mt-1 text-sm text-red-600">{errors.inclusions}</p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Not Included</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Not Included *</label>
                   {formData.notIncluded.map((notIncluded, index) => (
                     <div key={index} className="flex items-center mb-2">
                       <input
                         type="text"
                         value={notIncluded}
-                        onChange={(e) => updateNotIncluded(index, e.target.value)}
+                        onChange={(e) => {
+                          updateNotIncluded(index, e.target.value);
+                          if (errors.notIncluded) {
+                            setErrors({ ...errors, notIncluded: undefined });
+                          }
+                        }}
                         className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                         placeholder="e.g., Personal expenses, Transportation"
                       />
@@ -861,16 +935,24 @@ function PackagesPage() {
                   >
                     + Add Not Included Item
                   </button>
+                  {errors.notIncluded && (
+                    <p className="mt-1 text-sm text-red-600">{errors.notIncluded}</p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Itinerary</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Itinerary *</label>
                   {formData.schedule.map((scheduleItem, index) => (
                     <div key={index} className="flex items-center mb-2">
                       <input
                         type="text"
                         value={scheduleItem}
-                        onChange={(e) => updateSchedule(index, e.target.value)}
+                        onChange={(e) => {
+                          updateSchedule(index, e.target.value);
+                          if (errors.schedule) {
+                            setErrors({ ...errors, schedule: undefined });
+                          }
+                        }}
                         className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                         placeholder="e.g., 9:00 AM - Departure, 12:00 PM - Lunch break"
                       />
@@ -890,16 +972,24 @@ function PackagesPage() {
                   >
                     + Add Itinerary
                   </button>
+                  {errors.schedule && (
+                    <p className="mt-1 text-sm text-red-600">{errors.schedule}</p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Highlights</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Highlights *</label>
                   {formData.highlights.map((highlight, index) => (
                     <div key={index} className="flex items-center mb-2">
                       <input
                         type="text"
                         value={highlight}
-                        onChange={(e) => updateHighlight(index, e.target.value)}
+                        onChange={(e) => {
+                          updateHighlight(index, e.target.value);
+                          if (errors.highlights) {
+                            setErrors({ ...errors, highlights: undefined });
+                          }
+                        }}
                         className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                         placeholder="e.g., Breathtaking views, Adventure experience"
                       />
@@ -919,6 +1009,9 @@ function PackagesPage() {
                   >
                     + Add Highlight
                   </button>
+                  {errors.highlights && (
+                    <p className="mt-1 text-sm text-red-600">{errors.highlights}</p>
+                  )}
                 </div>
               </div>
 

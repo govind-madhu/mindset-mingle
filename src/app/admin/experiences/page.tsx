@@ -117,25 +117,109 @@ function ExperiencesPage() {
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string>('');
   const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | null>(null);
+  const [errors, setErrors] = useState<{
+    title?: string;
+    description?: string;
+    price?: string;
+    hostId?: string;
+    countryId?: string;
+    locationId?: string;
+    thumbnail?: string;
+  }>({});
 
-  // const formatExperienceDate = (dateString: string | null) => {
-  //   if (!dateString) return 'N/A';
-  //   const date = new Date(dateString);
-  //   return date.toLocaleDateString('en-US', {
-  //     year: 'numeric',
-  //     month: 'short',
-  //     day: 'numeric',
-  //     hour: '2-digit',
-  //     minute: '2-digit'
-  //   });
-  // };
+  // Client-direct Cloudinary signed upload helpers (best-effort; preserve file-based behavior)
+  const getCloudinarySignature = async () => {
+    try {
+      const res = await fetch('/api/cloudinary/sign');
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data as {
+        cloudName: string;
+        apiKey: string;
+        folder: string;
+        timestamp: string;
+        signature: string;
+        endpoint: string;
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const uploadFileToCloudinary = async (file: File) => {
+    const sig = await getCloudinarySignature();
+    if (!sig) return null;
+    const form = new FormData();
+    form.append('file', file);
+    form.append('folder', sig.folder);
+    form.append('timestamp', sig.timestamp);
+    form.append('api_key', sig.apiKey);
+    form.append('signature', sig.signature);
+    try {
+      const res = await fetch(sig.endpoint, { method: 'POST', body: form });
+      const data = await res.json();
+      if (!res.ok) return null;
+      return typeof data?.secure_url === 'string' ? (data.secure_url as string) : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const validateForm = () => {
+    const newErrors: {
+      title?: string;
+      description?: string;
+      price?: string;
+      hostId?: string;
+      countryId?: string;
+      locationId?: string;
+      thumbnail?: string;
+    } = {};
+
+    if (!formData.title.trim()) {
+      newErrors.title = 'Title is required';
+    } else if (formData.title.trim().length < 3) {
+      newErrors.title = 'Title must be at least 3 characters';
+    }
+
+    if (!formData.description.trim()) {
+      newErrors.description = 'Description is required';
+    } else if (formData.description.trim().length < 10) {
+      newErrors.description = 'Description must be at least 10 characters';
+    }
+
+    if (!formData.price || parseFloat(formData.price) <= 0) {
+      newErrors.price = 'Valid price is required';
+    }
+
+    if (!formData.hostId) {
+      newErrors.hostId = 'Host is required';
+    }
+
+    if (!formData.countryId) {
+      newErrors.countryId = 'Country is required';
+    }
+
+    if (!formData.locationId) {
+      newErrors.locationId = 'Location is required';
+    }
+
+    if (!isEditModalOpen && !thumbnailFile && !thumbnailPreview) {
+      newErrors.thumbnail = 'Thumbnail image is required';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   useEffect(() => {
     const authData = localStorage.getItem('auth');
     if (authData) {
       try {
         const userData = JSON.parse(authData);
-        setCurrentUser({ id: userData.id, role: userData.role });
+        const id = userData?.user?.id || userData?.id || '';
+        const role = userData?.role || userData?.user?.role || '';
+        setCurrentUser(id && role ? { id, role } : null);
       } catch {
         setCurrentUser(null);
       }
@@ -173,19 +257,17 @@ function ExperiencesPage() {
     }
   }, [lockedCountryId, cookieUser]);
 
-  // already present
-useEffect(() => {
-  if (lockedCountryId) {
-    setFormData(prev => ({ ...prev, countryId: lockedCountryId, locationId: '' }));
-  }
-}, [lockedCountryId]);
+  useEffect(() => {
+    if (lockedCountryId) {
+      setFormData(prev => ({ ...prev, countryId: lockedCountryId, locationId: '' }));
+    }
+  }, [lockedCountryId]);
 
-// new: if exactly one location, auto-select and lock
-useEffect(() => {
-  if (singlePartnerLocationId) {
-    setFormData(prev => ({ ...prev, locationId: singlePartnerLocationId }));
-  }
-}, [singlePartnerLocationId]);
+  useEffect(() => {
+    if (singlePartnerLocationId) {
+      setFormData(prev => ({ ...prev, locationId: singlePartnerLocationId }));
+    }
+  }, [singlePartnerLocationId]);
 
   useEffect(() => {
     if (currentUser) {
@@ -216,6 +298,8 @@ useEffect(() => {
       }
       
       const res = await fetch(`/api/experiences?${params.toString()}`, { cache: 'no-store' });
+      console.log('[fetchExperiences] params:', Object.fromEntries(params.entries()));
+      console.log('[fetchExperiences] url:', `/api/experiences?${params.toString()}`);
       const data = await res.json();
 
       // Minimal log of the fetched experiences (non-breaking)
@@ -256,6 +340,7 @@ useEffect(() => {
       }
     }
   };
+
   const addHighlight = () => {
   if (newHighlight.trim()) {
     setFormData(prev => ({
@@ -265,6 +350,7 @@ useEffect(() => {
     setNewHighlight('');
   }
 };
+
 const removeHighlight = (index: number) => {
   setFormData(prev => ({
     ...prev,
@@ -311,13 +397,13 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
   const fetchHosts = async () => {
     try {
       const params = new URLSearchParams();
-      if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') {
-        params.append('userId', currentUser.id);
-        params.append('userRole', currentUser.role);
-      } else if (currentUser?.role === 'HOST') {
-        params.append('userId', currentUser.id);
-        params.append('userRole', currentUser.role);
-      }
+      // if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') {
+      //   params.append('userId', currentUser.id);
+      //   params.append('userRole', currentUser.role);
+      // } else if (currentUser?.role === 'HOST') {
+      //   params.append('userId', currentUser.id);
+      //   params.append('userRole', currentUser.role);
+      // }
       
       const res = await fetch(`/api/users?${params.toString()}`);
       const data = await res.json();
@@ -362,7 +448,7 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
       defaultLocationId = singlePartnerLocationId;
     }
     if (currentUser?.role === 'HOST') {
-      defaultHostId = currentUser.id;
+      defaultHostId = cookieUser?.id || currentUser.id;
     }
     
     setFormData({
@@ -386,6 +472,7 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
     setImagePreviews([]);
     setThumbnailFile(null);
     setThumbnailPreview('');
+    setErrors({});
   };
 
   const handleEdit = (experience: Experience) => {
@@ -429,7 +516,9 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
       includes: Array.isArray(experience.includes) ? experience.includes : [],
       // notIncluded: Array.isArray(experience.notIncluded) ? experience.notIncluded : [],
       highlights: parsedHighlights,
-      hostId: experience.host.id,
+      hostId: (currentUser?.role === 'HOST')
+        ? (cookieUser?.id || currentUser?.id || '')
+        : experience.host.id,
       countryId: lockedCountryId || experience.country.id,
       locationId: singlePartnerLocationId || experience.location.id,
       imageUrl: experience.image,
@@ -445,6 +534,7 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
     setImagePreviews(filteredGallery);
     setThumbnailFile(null);
     setThumbnailPreview(experience.image || '');
+    setErrors({});
     setIsEditModalOpen(true);
   };
 
@@ -492,27 +582,6 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
     setExperienceToDelete(null);
   };
 
-
-  // const addRequirement = () => {
-  //   if (newRequirement.trim()) {
-  //     setFormData(prev => {
-  //       const newData = {
-  //         ...prev,
-  //         requirements: [...prev.requirements, newRequirement.trim()]
-  //       };
-  //       return newData;
-  //     });
-  //     setNewRequirement('');
-  //   }
-  // };
-
-  // const removeRequirement = (index: number) => {
-  //   setFormData(prev => ({
-  //     ...prev,
-  //     requirements: prev.requirements.filter((_, i) => i !== index)
-  //   }));
-  // };
-
   const addInclude = () => {
     if (newInclude.trim()) {
       setFormData(prev => ({
@@ -529,26 +598,6 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
       includes: prev.includes.filter((_, i) => i !== index)
     }));
   };
-
-  // const addNotInclude = () => {
-  //   if (newNotInclude.trim()) {
-  //     setFormData(prev => {
-  //       const newData = {
-  //         ...prev,
-  //         // notIncluded: [...prev.notIncluded, newNotInclude.trim()]
-  //       };
-  //       return newData;
-  //     });
-  //     setNewNotInclude('');
-  //   }
-  // };
-
-  // const removeNotInclude = (index: number) => {
-  //   setFormData(prev => ({
-  //     ...prev,
-  //     notIncluded: prev.notIncluded.filter((_, i) => i !== index)
-  //   }));
-  // };
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -578,6 +627,10 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
       
       const previewUrl = URL.createObjectURL(file);
       setThumbnailPreview(previewUrl);
+      
+      if (errors.thumbnail) {
+        setErrors({ ...errors, thumbnail: undefined });
+      }
     }
   };
 
@@ -591,6 +644,12 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!validateForm()) {
+      showError('Fill the required fields before submitting');
+      return;
+    }
+
     setSubmitLoading(true);
     // Include any pending input values not yet added via the "Add" buttons
     const effectiveIncludes = newInclude.trim()
@@ -645,13 +704,34 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
         // Provide the list of images to retain on the server (only gallery images, not thumbnail)
-        form.append('existingImages', JSON.stringify(existingServerImages));
-        if (thumbnailFile) {
-          form.append('thumbnail', thumbnailFile);
-        }
-        imageFiles.forEach((file) => {
-          form.append('images', file);
-        });
+        // Provide the list of images to retain on the server (only gallery images, not thumbnail)
+form.append('existingImages', JSON.stringify(existingServerImages));
+
+// Pre-upload to Cloudinary (best-effort). Keep files attached to preserve current behavior.
+let uploadedThumbUrl: string | null = null;
+let uploadedGalleryUrls: string[] = [];
+try {
+  if (thumbnailFile) {
+    uploadedThumbUrl = await uploadFileToCloudinary(thumbnailFile);
+  }
+  if (imageFiles.length > 0) {
+    const results = await Promise.all(imageFiles.map((f) => uploadFileToCloudinary(f)));
+    uploadedGalleryUrls = results.filter((u): u is string => typeof u === 'string');
+  }
+} catch {}
+if (uploadedThumbUrl) {
+  form.append('thumbnailUrl', uploadedThumbUrl);
+}
+if (uploadedGalleryUrls.length > 0) {
+  form.append('imageUrls', JSON.stringify(uploadedGalleryUrls));
+}
+
+if (thumbnailFile) {
+  form.append('thumbnail', thumbnailFile);
+}
+imageFiles.forEach((file) => {
+  form.append('images', file);
+});
         try {
           const res = await fetch('/api/experiences/upload', {
             method: 'PUT',
@@ -753,15 +833,35 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
         if (currentUser) {
-          form.append('userId', currentUser.id);
-          form.append('userRole', currentUser.role);
-        }
-        if (thumbnailFile) {
-          form.append('thumbnail', thumbnailFile);
-        }
-        imageFiles.forEach((file) => {
-          form.append('images', file);
-        });
+  form.append('userId', currentUser.id);
+  form.append('userRole', currentUser.role);
+}
+
+// Pre-upload to Cloudinary (best-effort). Keep files attached to preserve current behavior.
+let uploadedThumbUrl2: string | null = null;
+let uploadedGalleryUrls2: string[] = [];
+try {
+  if (thumbnailFile) {
+    uploadedThumbUrl2 = await uploadFileToCloudinary(thumbnailFile);
+  }
+  if (imageFiles.length > 0) {
+    const results = await Promise.all(imageFiles.map((f) => uploadFileToCloudinary(f)));
+    uploadedGalleryUrls2 = results.filter((u): u is string => typeof u === 'string');
+  }
+} catch {}
+if (uploadedThumbUrl2) {
+  form.append('thumbnailUrl', uploadedThumbUrl2);
+}
+if (uploadedGalleryUrls2.length > 0) {
+  form.append('imageUrls', JSON.stringify(uploadedGalleryUrls2));
+}
+
+if (thumbnailFile) {
+  form.append('thumbnail', thumbnailFile);
+}
+imageFiles.forEach((file) => {
+  form.append('images', file);
+});
         try {
           const res = await fetch('/api/experiences/upload', {
             method: 'POST',
@@ -886,7 +986,6 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
           onChange={(e) => setSearchQuery(e.target.value)}
         />
       </div>
-
 
       <div className="bg-white shadow overflow-hidden sm:rounded-md">
         {loading ? (
@@ -1031,29 +1130,49 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
               {isEditModalOpen ? 'Edit Experience' : 'Add Experience'}
             </h2>
             
-            <form onSubmit={handleSubmit}>
+            <form onSubmit={handleSubmit} noValidate>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700">Title *</label>
+                    <label className="block text-sm font-medium text-gray-700">Title <span className="text-red-500">*</span></label>
                     <input
                       type="text"
                       value={formData.title}
-                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                      required
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                      onChange={(e) => {
+                        setFormData({ ...formData, title: e.target.value });
+                        if (errors.title) {
+                          setErrors({ ...errors, title: undefined });
+                        }
+                      }}
+                      className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                        errors.title ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                      }`}
+                      placeholder="e.g., Balinese Cooking Class"
                     />
+                    {errors.title && (
+                      <p className="mt-1 text-sm text-red-600">{errors.title}</p>
+                    )}
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700">Description *</label>
+                    <label className="block text-sm font-medium text-gray-700">Description <span className="text-red-500">*</span></label>
                     <textarea
                       value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, description: e.target.value });
+                        if (errors.description) {
+                          setErrors({ ...errors, description: undefined });
+                        }
+                      }}
                       rows={4}
-                      required
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                      className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                        errors.description ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                      }`}
+                      placeholder="Provide a detailed description of the experience..."
                     />
+                    {errors.description && (
+                      <p className="mt-1 text-sm text-red-600">{errors.description}</p>
+                    )}
                   </div>
                   
                   <div>
@@ -1063,6 +1182,7 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
                       onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
                       rows={2}
                       className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                      placeholder="Provide a brief summary of the experience..."
                     />
                   </div>
                 </div>
@@ -1109,15 +1229,26 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
                   </div>
                   
                 <div>
-                    <label className="block text-sm font-medium text-gray-700">Price *</label>
+                    <label className="block text-sm font-medium text-gray-700">Price <span className="text-red-500">*</span></label>
                     <input
                       type="number"
                       step="0.01"
                       value={formData.price}
-                      onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                      required
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                      onChange={(e) => {
+                        setFormData({ ...formData, price: e.target.value });
+                        if (errors.price) {
+                          setErrors({ ...errors, price: undefined });
+                        }
+                      }}
+                      className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                        errors.price ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                      }`}
+                      placeholder="0.00"
+                      min="0"
                     />
+                    {errors.price && (
+                      <p className="mt-1 text-sm text-red-600">{errors.price}</p>
+                    )}
                   </div>
                   
                   {/* <div>
@@ -1164,14 +1295,22 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
               </div>
 
               <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-6">
-                {currentUser?.role !== 'HOST' && (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700">Host *</label>
+                    <label className="block text-sm font-medium text-gray-700">Host <span className="text-red-500">*</span></label>
                     <select
                       value={formData.hostId}
-                      onChange={(e) => setFormData({ ...formData, hostId: e.target.value })}
-                      required
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                      onChange={(e) => {
+                        setFormData({ ...formData, hostId: e.target.value });
+                        if (errors.hostId) {
+                          setErrors({ ...errors, hostId: undefined });
+                        }
+                      }}
+                      disabled={currentUser?.role === 'HOST'}
+                      className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                        currentUser?.role === 'HOST' ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+                      } ${
+                        errors.hostId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                      }`}
                     >
                       <option value="">Select a host</option>
                       {hosts.map((host) => (
@@ -1180,18 +1319,28 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
                         </option>
                       ))}
                     </select>
+                    {errors.hostId && (
+                      <p className="mt-1 text-sm text-red-600">{errors.hostId}</p>
+                    )}
                   </div>
-                )}
                 
-                {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') && (
+                {(currentUser?.role === 'ADMIN' || currentUser?.role === 'HOST' || currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') && (
   <div>
-    <label className="block text-sm font-medium text-gray-700">Country *</label>
+    <label className="block text-sm font-medium text-gray-700">Country <span className="text-red-500">*</span></label>
     <select
       value={lockedCountryId || formData.countryId}
-      onChange={(e) => setFormData({ ...formData, countryId: e.target.value, locationId: '' })}
+      onChange={(e) => {
+        setFormData({ ...formData, countryId: e.target.value, locationId: '' });
+        if (errors.countryId) {
+          setErrors({ ...errors, countryId: undefined });
+        }
+      }}
       disabled={currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER'}
-      required
-      className={`mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm ${(currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
+      className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+        (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+      } ${
+        errors.countryId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+      }`}
     >
       <option value="">Select a country</option>
       {(lockedCountryId ? countries.filter(c => c.id === lockedCountryId) : countries).map((country) => (
@@ -1200,21 +1349,32 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
         </option>
       ))}
     </select>
+    {errors.countryId && (
+      <p className="mt-1 text-sm text-red-600">{errors.countryId}</p>
+    )}
   </div>
 )}
                 
-                {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') && (
+                {(currentUser?.role === 'ADMIN' || currentUser?.role === 'HOST' || currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') && (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700">Location *</label>
+                    <label className="block text-sm font-medium text-gray-700">Location <span className="text-red-500">*</span></label>
                     <select
   value={formData.locationId}
-  onChange={(e) => setFormData({ ...formData, locationId: e.target.value })}
-  required
+  onChange={(e) => {
+    setFormData({ ...formData, locationId: e.target.value });
+    if (errors.locationId) {
+      setErrors({ ...errors, locationId: undefined });
+    }
+  }}
   disabled={
     (!formData.countryId && currentUser?.role !== 'SUBLOCATION_PARTNER') ||
     (currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId)
   }
-  className={`mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm ${(currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId) ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
+  className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+    (currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId) ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+  } ${
+    errors.locationId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+  }`}
 >
   <option value="">Select a location</option>
   {(partnerLocationIds.length > 0
@@ -1225,6 +1385,9 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
       </option>
   ))}
 </select>
+    {errors.locationId && (
+      <p className="mt-1 text-sm text-red-600">{errors.locationId}</p>
+    )}
                   </div>
                 )}
               </div>
@@ -1391,7 +1554,6 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
                       type="file"
                       accept="image/*"
                       onChange={handleThumbnailChange}
-                      required={!isEditModalOpen}
                       className="hidden"
                     />
                     <label
@@ -1412,6 +1574,9 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
                       className="h-20 w-20 object-cover rounded border mt-1"
                     />
                   </div>
+                )}
+                {errors.thumbnail && (
+                  <p className="mt-1 text-sm text-red-600">{errors.thumbnail}</p>
                 )}
               </div>
 

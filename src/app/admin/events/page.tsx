@@ -85,6 +85,16 @@ function EventsPage() {
   const [partnerLocationIds, setPartnerLocationIds] = useState<string[]>([]);
 const singlePartnerLocationId = partnerLocationIds.length === 1 ? partnerLocationIds[0] : '';
 const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | null>(null);
+  const [errors, setErrors] = useState<{
+    title?: string;
+    description?: string;
+    dateTime?: string;
+    maxParticipants?: string;
+    price?: string;
+    hostId?: string;
+    countryId?: string;
+    locationId?: string;
+  }>({});
   
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -207,7 +217,9 @@ useEffect(() => {
     if (authData) {
       try {
         const userData = JSON.parse(authData);
-        setCurrentUser({ id: userData.id, role: userData.role });
+        const id = userData?.user?.id || userData?.id || '';
+        const role = userData?.role || userData?.user?.role || '';
+        setCurrentUser(id && role ? { id, role } : null);
       } catch {
         setCurrentUser(null);
       }
@@ -380,7 +392,7 @@ useEffect(() => {
     if (currentUser?.role === 'SUBLOCATION_PARTNER' && singlePartnerLocationId) {
       defaultLocationId = singlePartnerLocationId;
     } else if (currentUser?.role === 'HOST') {
-      defaultHostId = currentUser.id;
+      defaultHostId = cookieUser?.id || currentUser.id;
     }
     
     setFormData({
@@ -408,6 +420,7 @@ useEffect(() => {
     setNewAgendaItem('');
     setImageFile(null);
     setImagePreview('');
+    setErrors({});
   };
 
   const handleEdit = (event: Event) => {
@@ -438,7 +451,9 @@ useEffect(() => {
       type: event.type,
       maxParticipants: event.maxParticipants?.toString() ?? '',
       agenda: Array.isArray(event.agenda) ? event.agenda : [],
-      hostId: event.host?.id ?? '',
+      hostId: (currentUser?.role === 'HOST')
+        ? (cookieUser?.id || currentUser?.id || '')
+        : (event.host?.id ?? ''),
       countryId: lockedCountryId || event.country?.id || '',
 locationId: singlePartnerLocationId || event.location?.id || '',
       imageUrl: event.imageUrl || '',
@@ -463,6 +478,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
     setGalleryPreviews(existing);
     setInitialGalleryPreviews(existing);
     setRemovedImageIds([]);
+    setErrors({});
     setIsEditModalOpen(true);
   };
 
@@ -578,8 +594,72 @@ locationId: singlePartnerLocationId || event.location?.id || '',
     }
   };
 
+  const validateForm = () => {
+    const newErrors: {
+      title?: string;
+      description?: string;
+      dateTime?: string;
+      maxParticipants?: string;
+      price?: string;
+      hostId?: string;
+      countryId?: string;
+      locationId?: string;
+    } = {};
+
+    if (!formData.title.trim()) {
+      newErrors.title = 'Title is required';
+    } else if (formData.title.trim().length < 3) {
+      newErrors.title = 'Title must be at least 3 characters';
+    }
+
+    if (!formData.description.trim()) {
+      newErrors.description = 'Description is required';
+    } else if (formData.description.trim().length < 10) {
+      newErrors.description = 'Description must be at least 10 characters';
+    }
+
+    if (formData.dateMode === 'single') {
+      if (!formData.dateTime) {
+        newErrors.dateTime = 'Event date and time is required';
+      }
+    } else {
+      if (!formData.startDate || !formData.endDate) {
+        newErrors.dateTime = 'Start and end dates are required';
+      }
+    }
+
+    if (!formData.maxParticipants || parseInt(formData.maxParticipants) <= 0) {
+      newErrors.maxParticipants = 'Valid max participants is required';
+    }
+
+    if (formData.isPaid && (!formData.price || parseFloat(formData.price) <= 0)) {
+      newErrors.price = 'Valid price is required for paid events';
+    }
+
+    if (!formData.hostId) {
+      newErrors.hostId = 'Host is required';
+    }
+
+    if (!formData.countryId) {
+      newErrors.countryId = 'Country is required';
+    }
+
+    if (!formData.locationId) {
+      newErrors.locationId = 'Location is required';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!validateForm()) {
+      showError('Fill the required fields before submitting');
+      return;
+    }
+
     if (lockedCountryId && formData.countryId !== lockedCountryId) {
       setFormData(prev => ({ ...prev, countryId: lockedCountryId }));
     }
@@ -1021,7 +1101,7 @@ body: JSON.stringify({
             
             {/* Modal Body */}
             <div className="flex-1 overflow-y-auto p-6">
-              <form id="event-form" onSubmit={handleSubmit} className="space-y-6">
+              <form id="event-form" onSubmit={handleSubmit} noValidate className="space-y-6">
                 {/* Form Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Left Column */}
@@ -1033,11 +1113,20 @@ body: JSON.stringify({
                       <input
                         type="text"
                         value={formData.title}
-                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                        required
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                        onChange={(e) => {
+                          setFormData({ ...formData, title: e.target.value });
+                          if (errors.title) {
+                            setErrors({ ...errors, title: undefined });
+                          }
+                        }}
+                        className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+                          errors.title ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                        }`}
                         placeholder="Enter event title"
                       />
+                      {errors.title && (
+                        <p className="mt-1 text-sm text-red-600">{errors.title}</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1045,12 +1134,21 @@ body: JSON.stringify({
                       </label>
                       <textarea
                         value={formData.description}
-                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, description: e.target.value });
+                          if (errors.description) {
+                            setErrors({ ...errors, description: undefined });
+                          }
+                        }}
                         rows={4}
-                        required
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                        className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+                          errors.description ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                        }`}
                         placeholder="Enter event description"
                       />
+                      {errors.description && (
+                        <p className="mt-1 text-sm text-red-600">{errors.description}</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1087,6 +1185,9 @@ body: JSON.stringify({
                               selected={formData.dateTime ? new Date(formData.dateTime) : null}
                               onChange={(date: Date | null) => {
                                 setFormData({ ...formData, dateTime: date ? date.toISOString() : '', startDate: '', endDate: '' });
+                                if (errors.dateTime) {
+                                  setErrors({ ...errors, dateTime: undefined });
+                                }
                               }}
                               minDate={new Date()}
                               showTimeSelect
@@ -1118,6 +1219,9 @@ body: JSON.stringify({
     selected={formData.startDate ? new Date(formData.startDate) : null}
     onChange={(date: Date | null) => {
       setFormData({ ...formData, startDate: date ? date.toISOString() : '', dateTime: '' });
+      if (errors.dateTime) {
+        setErrors({ ...errors, dateTime: undefined });
+      }
     }}
     minDate={new Date()}
     showTimeSelect
@@ -1145,6 +1249,9 @@ body: JSON.stringify({
                               selected={formData.endDate ? new Date(formData.endDate) : null}
                               onChange={(date: Date | null) => {
                                 setFormData({ ...formData, endDate: date ? date.toISOString() : '', dateTime: '' });
+                                if (errors.dateTime) {
+                                  setErrors({ ...errors, dateTime: undefined });
+                                }
                               }}
                               minDate={formData.startDate ? new Date(formData.startDate) : new Date()}
                               showTimeSelect
@@ -1172,6 +1279,9 @@ body: JSON.stringify({
                             </div>
                           )}
                         </div>
+                      )}
+                      {errors.dateTime && (
+                        <p className="mt-1 text-sm text-red-600">{errors.dateTime}</p>
                       )}
                     </div>
                     <div className="flex flex-col gap-4 lg:flex-row">
@@ -1254,33 +1364,26 @@ body: JSON.stringify({
                           type="number"
                           step="0.01"
                           value={formData.price}
-                          onChange={(e) => setFormData({ ...formData, price: e.target.value })}
-                          required={formData.isPaid}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                          onChange={(e) => {
+                            setFormData({ ...formData, price: e.target.value });
+                            if (errors.price) {
+                              setErrors({ ...errors, price: undefined });
+                            }
+                          }}
+                          className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+                            errors.price ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                          }`}
                           placeholder="Enter event price"
                         />
+                        {errors.price && (
+                          <p className="mt-1 text-sm text-red-600">{errors.price}</p>
+                        )}
                       </div>
                     )}
                   </div>
 
                   {/* Right Column */}
                   <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Event Type
-                      </label>
-                      <select
-                        value={formData.type}
-                        onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                      >
-                        <option value="WORKSHOP">Workshop</option>
-                        <option value="CONFERENCE">Conference</option>
-                        <option value="SEMINAR">Seminar</option>
-                        <option value="MEETUP">Meetup</option>
-                        <option value="OTHER">Other</option>
-                      </select>
-                    </div>
                     
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -1290,11 +1393,20 @@ body: JSON.stringify({
                         type="number"
                         min="1"
                         value={formData.maxParticipants}
-                        onChange={(e) => setFormData({ ...formData, maxParticipants: e.target.value })}
-                        required
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                        onChange={(e) => {
+                          setFormData({ ...formData, maxParticipants: e.target.value });
+                          if (errors.maxParticipants) {
+                            setErrors({ ...errors, maxParticipants: undefined });
+                          }
+                        }}
+                        className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+                          errors.maxParticipants ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                        }`}
                         placeholder="Enter maximum participants"
                       />
+                      {errors.maxParticipants && (
+                        <p className="mt-1 text-sm text-red-600">{errors.maxParticipants}</p>
+                      )}
                     </div>
                     
                     <div>
@@ -1303,9 +1415,18 @@ body: JSON.stringify({
 </label>
 <select
   value={lockedCountryId || formData.countryId}
-  onChange={(e) => setFormData({ ...formData, countryId: e.target.value, locationId: '' })}
+  onChange={(e) => {
+    setFormData({ ...formData, countryId: e.target.value, locationId: '' });
+    if (errors.countryId) {
+      setErrors({ ...errors, countryId: undefined });
+    }
+  }}
   disabled={currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER'}
-  className={`w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm ${(currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
+  className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+    (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+  } ${
+    errors.countryId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+  }`}
 >
   <option value="">Select a country</option>
   {(lockedCountryId ? countries.filter(c => c.id === lockedCountryId) : countries).map((country) => (
@@ -1314,6 +1435,9 @@ body: JSON.stringify({
     </option>
   ))}
 </select>
+{errors.countryId && (
+  <p className="mt-1 text-sm text-red-600">{errors.countryId}</p>
+)}
                     </div>
                     
                     <div>
@@ -1322,8 +1446,17 @@ body: JSON.stringify({
 </label>
 <select
   value={formData.locationId}
-  onChange={(e) => setFormData({ ...formData, locationId: e.target.value })}
-  className={`w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm ${(currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId) ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
+  onChange={(e) => {
+    setFormData({ ...formData, locationId: e.target.value });
+    if (errors.locationId) {
+      setErrors({ ...errors, locationId: undefined });
+    }
+  }}
+  className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+    (currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId) ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+  } ${
+    errors.locationId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+  }`}
   disabled={
     (!formData.countryId && currentUser?.role !== 'SUBLOCATION_PARTNER') ||
     (currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId)
@@ -1339,6 +1472,9 @@ body: JSON.stringify({
     </option>
   ))}
 </select>
+{errors.locationId && (
+  <p className="mt-1 text-sm text-red-600">{errors.locationId}</p>
+)}
                     </div>
                     
                     <div>
@@ -1346,19 +1482,30 @@ body: JSON.stringify({
                         Host *
                       </label>
                       <select
-                        value={formData.hostId}
-                        onChange={(e) => setFormData({ ...formData, hostId: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                        disabled={currentUser?.role === 'HOST'}
-                        required
-                      >
-                        <option value="">Select Host</option>
-                        {hosts.map((host) => (
-                          <option key={host.id} value={host.id}>
-                            {host.firstName} {host.lastName}
-                          </option>
-                        ))}
-                      </select>
+                      value={formData.hostId}
+                      onChange={(e) => {
+                        setFormData({ ...formData, hostId: e.target.value });
+                        if (errors.hostId) {
+                          setErrors({ ...errors, hostId: undefined });
+                        }
+                      }}
+                      disabled={currentUser?.role === 'HOST'}
+                      className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                        currentUser?.role === 'HOST' ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+                      } ${
+                        errors.hostId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                      }`}
+                    >
+                      <option value="">Select a host</option>
+                      {hosts.map((host) => (
+                        <option key={host.id} value={host.id}>
+                          {host.firstName} {host.lastName}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.hostId && (
+                      <p className="mt-1 text-sm text-red-600">{errors.hostId}</p>
+                    )}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">

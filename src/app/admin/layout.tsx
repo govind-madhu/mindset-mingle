@@ -186,7 +186,7 @@ function AdminLayout({
       )}
 
       {/* Main content */}
-      <div className={isClient && showSidebar ? "lg:pl-64" : ""}>
+      <div className={isClient && showSidebar ? "lg:pl-64 pt-16 lg:pt-0" : "pt-16 lg:pt-0"}>
         {/* Top header bar */}
         {isClient && showSidebar && (
           <div className="bg-white shadow-sm border-b border-gray-200">

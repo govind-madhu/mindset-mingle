@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-export default function ExperienceDropdown({ experiences, formData, setFormData }) {
+export default function ExperienceDropdown({ experiences, formData, setFormData, errors, setErrors }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
 
@@ -13,7 +13,7 @@ export default function ExperienceDropdown({ experiences, formData, setFormData 
 
   return (
     <div className="relative w-full">
-      <label className="block text-sm font-medium text-gray-700">Experience</label>
+      <label className="block text-sm font-medium text-gray-700">Experience *</label>
 
       {/* Search Input */}
       <input
@@ -44,6 +44,9 @@ export default function ExperienceDropdown({ experiences, formData, setFormData 
                   setFormData({ ...formData, experienceId: exp.id });
                   setQuery("");
                   setOpen(false);
+                  if (errors && setErrors && errors.experienceId) {
+                    setErrors({ ...errors, experienceId: undefined });
+                  }
                 }}
                 className="px-3 py-2 cursor-pointer hover:bg-indigo-100"
               >
