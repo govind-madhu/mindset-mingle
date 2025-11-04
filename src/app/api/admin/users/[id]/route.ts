@@ -3,6 +3,8 @@ import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 

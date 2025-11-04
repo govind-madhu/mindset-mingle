@@ -11,6 +11,7 @@ import img4 from "../../../../public/images/Rectangle 1 (1).png";
 import img5 from "../../../../public/images/Rectangle 1 (2).png";
 import { FaCalendarAlt, FaUserFriends, FaChevronDown, FaRegClock, FaTimes } from "react-icons/fa";
 import Footer from "@/components/Footer";
+import BookingBtn from "@/components/BookingBtn";
 
 // Skeleton Loading Component
 const ExperienceDetailSkeleton = () => {
@@ -208,8 +209,8 @@ export default function ExperienceDetailPage() {
   const [showBooking, setShowBooking] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");// start with empty
   const [participantsError, setParticipantsError] = useState("");
-  const [showPaymentDropdown, setShowPaymentDropdown] = useState(false);
-  const [paymentOption, setPaymentOption] = useState("");
+  // payment selection is handled inside BookingBtn; advance percent is dynamic (15%)
+  const ADVANCE_PAYMENT_PERCENT = 0.15;
   const today = new Date().toISOString().split("T")[0];
   useEffect(() => {
     // lock body scroll when drawer open
@@ -660,36 +661,23 @@ export default function ExperienceDetailPage() {
                   <span>{formatINR(totalPrice)}</span>
                 </div>
 
-                {/* Book Now Button */}
-                <div className="relative">
-                  <button
-                    className="w-full bg-[#13294B] text-white py-3 rounded-full font-semibold hover:bg-[#327d81] transition mb-2"
-                    disabled={!selectedPackage}
-                    onClick={() => setShowPaymentDropdown((v) => !v)}
-                    type="button"
-                  >
-                    Book Now
-                  </button>
-                  {showPaymentDropdown && (
-                    <div className="absolute left-0 right-0 mb-2 bottom-full z-40 bg-white border border-[#b2e0ea] rounded-xl shadow-lg p-4 flex flex-col gap-2 animate-fade-in">
-                      <span className="font-semibold text-gray-700 mb-2">Select Payment Option</span>
-                      <button
-                        className={`w-full px-4 py-2 rounded-lg border text-left transition font-medium ${paymentOption === "advance" ? "bg-[#EDFBFB] border-[#327D81] text-[#327D81]" : "border-gray-200 hover:bg-gray-50"}`}
-                        onClick={() => setPaymentOption("advance")}
-                      >
-                        Advance Payment
-                      </button>
-                      <button
-                        className={`w-full px-4 py-2 rounded-lg border text-left transition font-medium ${paymentOption === "full" ? "bg-[#EDFBFB] border-[#327D81] text-[#327D81]" : "border-gray-200 hover:bg-gray-50"}`}
-                        onClick={() => setPaymentOption("full")}
-                      >
-                        Full Payment
-                      </button>
-                    </div>
-                  )}
-                </div>
-                <div className="text-xs text-gray-400 text-center mt-auto">
-                  Free cancellation up to 24 hours before the tour
+                {/* Book Now Button (desktop) - use BookingBtn which handles payment selection */}
+                <div className="mt-auto">
+                  <BookingBtn
+                    isDisabled={!selectedPackage || participantsError || !participants}
+                    amount={totalPrice}
+                    advancePercent={ADVANCE_PAYMENT_PERCENT}
+                    bookingData={{
+                      experienceId: experience?.id,
+                      packageId: selectedPackage?.id,
+                      participants,
+                      date: selectedDate,
+                    }}
+                  />
+
+                  <div className="text-xs text-gray-400 text-center mt-3">
+                    Free cancellation up to 24 hours before the tour
+                  </div>
                 </div>
               </div>
             </div>
@@ -910,12 +898,17 @@ export default function ExperienceDetailPage() {
 
                 {/* Book Now Button */}
                 <div className="mt-auto">
-                  <button
-                    className="w-full bg-[#13294B] text-white py-4 rounded-lg font-semibold hover:bg-[#1a3a5c] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    disabled={!selectedPackage}
-                  >
-                    Book Now
-                  </button>
+                  <BookingBtn
+                    isDisabled={!selectedPackage || participantsError || !participants}
+                    amount={totalPrice}
+                    advancePercent={ADVANCE_PAYMENT_PERCENT}
+                    bookingData={{
+                      experienceId: experience?.id,
+                      packageId: selectedPackage?.id,
+                      participants,
+                      date: selectedDate,
+                    }}
+                  />
                   <div className="text-xs text-gray-500 text-center mt-3">
                     Free cancellation up to 24 hours before the tour
                   </div>

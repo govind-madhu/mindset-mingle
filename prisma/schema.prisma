@@ -226,6 +226,7 @@ model Booking {
   packageId      String?
   date           DateTime
   time           String
+  razorpayOrderId String?
   participants   Int
   status         BookingStatus       @default(PENDING)
   createdAt      DateTime            @default(now())
@@ -247,6 +248,8 @@ model Payment {
   amount        Float
   paymentMethod String
   status        String
+  razorpayOrderId   String?   
+  razorpayPaymentId String?
   refunded      Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

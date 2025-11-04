@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+export const dynamic = "force-dynamic";
+
 
 // Initialize Prisma client
 const prisma = new PrismaClient();

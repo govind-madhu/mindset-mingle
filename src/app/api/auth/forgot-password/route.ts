@@ -3,6 +3,8 @@ import { PrismaClient } from '@prisma/client';
 import crypto from 'crypto';
 import { sendMail } from '@/lib/mailer';
 import { z } from 'zod';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 

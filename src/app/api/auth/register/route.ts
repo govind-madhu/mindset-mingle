@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { PrismaClient, UserRole } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 

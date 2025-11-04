@@ -46,6 +46,13 @@ export default function Navigation() {
     return () => clearInterval(interval);
   }, []);
 
+  // If there's no user, prefetch the login page to speed up navigation
+  useEffect(() => {
+    if (!user) {
+      router.prefetch('/auth/login');
+    }
+  }, [user, router]);
+
   const handleLogout = async () => {
     setIsLoggingOut(true);
     
@@ -186,6 +193,7 @@ export default function Navigation() {
                 <Link
                   href="/auth/login"
                   className="text-gray-600 hover:text-[#327d81] transition-colors px-4 py-2"
+                  onMouseEnter={() => router.prefetch('/auth/login')}
                 >
                   Login
                 </Link>
@@ -273,6 +281,7 @@ export default function Navigation() {
                 <Link
                   href="/auth/login"
                   onClick={() => setIsOpen(false)}
+                  onMouseEnter={() => router.prefetch('/auth/login')}
                   className="block w-full text-center px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-100"
                 >
                   Login

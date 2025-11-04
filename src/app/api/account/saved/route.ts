@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { cookies } from 'next/headers';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 
