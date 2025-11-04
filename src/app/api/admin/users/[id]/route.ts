@@ -3,6 +3,8 @@ import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 
@@ -250,6 +252,30 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
               'Cannot delete Location Head while locations are assigned. Please unassign locations first or make locationHeadId nullable.',
           },
           { status: 400 }
+        );
+      }
+    }
+
+    // If the user is a HOST, check for and handle related records
+    if (existingUser.role?.name === 'HOST') {
+      try {
+        // Count related experiences and events
+        const experienceCount = await prisma.experience.count({ where: { hostId: params.id } });
+        const eventCount = await prisma.event.count({ where: { hostId: params.id } });
+
+        if (experienceCount > 0 || eventCount > 0) {
+          return NextResponse.json(
+            {
+              error: `Cannot delete HOST user. This host has ${experienceCount} experience(s) and ${eventCount} event(s). Please reassign or delete them first.`,
+            },
+            { status: 400 }
+          );
+        }
+      } catch (e) {
+        console.error('Error checking HOST dependencies:', e);
+        return NextResponse.json(
+          { error: 'Failed to check HOST dependencies before deletion' },
+          { status: 500 }
         );
       }
     }

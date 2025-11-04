@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createHash } from 'crypto';
+export const dynamic = "force-dynamic";
+
 
 // Ensure Node.js runtime
 export const runtime = 'nodejs';

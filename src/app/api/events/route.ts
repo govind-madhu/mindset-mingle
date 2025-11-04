@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { date } from 'zod';
 import { createHash } from 'crypto';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 

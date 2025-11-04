@@ -5,6 +5,8 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { sendMail } from '@/lib/mailer';
 import jwt from 'jsonwebtoken';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 
@@ -187,17 +189,134 @@ export async function POST(request: Request) {
     try {
       const token = crypto.randomBytes(32).toString('hex');
       const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24);
+      console.log('[POST /api/admin/users] Creating password reset token:', { token, userId: user.id, expiresAt });
       await prisma.passwordResetToken.create({ data: { userId: user.id, token, expiresAt } });
+      console.log('[POST /api/admin/users] Password reset token created successfully');
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
       const resetLink = `${appUrl}/reset-password?token=${token}`;
+      console.log('[POST /api/admin/users] Reset link:', resetLink);
+      
+      // Send user addition completed email
       await sendMail({
         to: user.email,
-        subject: 'Set your password',
-        html: `<p>Hello ${user.firstName},</p><p>Your account has been created. Please set your password using the link below:</p><p><a href="${resetLink}">Set Password</a></p><p>This link will expire in 24 hours.</p>`,
-        text: `Hello ${user.firstName},\n\nYour account has been created. Set your password: ${resetLink}\n\nThis link expires in 24 hours.`,
+        subject: 'Welcome to Mindset Mingle!',
+        html: `
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>User Addition Completed</title>
+          </head>
+          <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+            <table role="presentation" style="width: 100%; border-collapse: collapse;">
+              <tr>
+                <td align="center" style="padding: 40px 0;">
+                  <table role="presentation" style="width: 600px; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                    <!-- Header -->
+                    <tr>
+                      <td style="padding: 40px 40px 20px 40px; text-align: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px 8px 0 0;">
+                        <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: bold;">Welcome to Mindset Mingle!</h1>
+                      </td>
+                    </tr>
+                    
+                    <!-- Body -->
+                    <tr>
+                      <td style="padding: 40px;">
+                        <h2 style="margin: 0 0 20px 0; color: #333333; font-size: 20px;">User Addition Completed</h2>
+                        
+                        <p style="margin: 0 0 20px 0; font-size: 16px; line-height: 24px; color: #333333;">
+                          Hello <strong>${user.firstName} ${user.lastName}</strong>,
+                        </p>
+                        
+                        <p style="margin: 0 0 20px 0; font-size: 16px; line-height: 24px; color: #333333;">
+                          Your account has been successfully created in the Mindset Mingle platform!
+                        </p>
+                        
+                        <div style="background-color: #f8f9fa; border-left: 4px solid #667eea; padding: 15px; margin: 20px 0;">
+                          <p style="margin: 0 0 10px 0; font-size: 14px; color: #666666;"><strong>Account Details:</strong></p>
+                          <p style="margin: 5px 0; font-size: 14px; color: #333333;">📧 Email: ${user.email}</p>
+                          <p style="margin: 5px 0; font-size: 14px; color: #333333;">👤 Role: ${validatedData.role}</p>
+                          ${user.phone ? `<p style="margin: 5px 0; font-size: 14px; color: #333333;">📱 Phone: ${user.phone}</p>` : ''}
+                        </div>
+                        
+                        <p style="margin: 20px 0; font-size: 16px; line-height: 24px; color: #333333;">
+                          To get started, please set your password by clicking the button below:
+                        </p>
+                        
+                        <!-- Button -->
+                        <table role="presentation" style="margin: 30px auto;">
+                          <tr>
+                            <td style="border-radius: 6px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                              <a href="${resetLink}" 
+                                 style="display: inline-block; padding: 16px 40px; font-size: 16px; color: #ffffff; text-decoration: none; font-weight: bold; border-radius: 6px;">
+                                Set Your Password
+                              </a>
+                            </td>
+                          </tr>
+                        </table>
+                        
+                        <p style="margin: 30px 0 20px 0; font-size: 14px; line-height: 20px; color: #666666;">
+                          If the button doesn't work, copy and paste this link into your browser:
+                        </p>
+                        
+                        <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 20px; color: #667eea; word-break: break-all;">
+                          ${resetLink}
+                        </p>
+                        
+                        <p style="margin: 20px 0 0 0; font-size: 14px; line-height: 20px; color: #999999;">
+                          <strong>Note:</strong> This link will expire in 24 hours for security reasons.
+                        </p>
+                        
+                        <hr style="border: none; border-top: 1px solid #eeeeee; margin: 30px 0;">
+                        
+                        <p style="margin: 0; font-size: 14px; line-height: 20px; color: #999999;">
+                          If you didn't request this account, please ignore this email or contact our support team.
+                        </p>
+                      </td>
+                    </tr>
+                    
+                    <!-- Footer -->
+                    <tr>
+                      <td style="padding: 30px 40px; background-color: #f8f8f8; border-radius: 0 0 8px 8px; text-align: center;">
+                        <p style="margin: 0 0 10px 0; font-size: 14px; color: #999999;">
+                          &copy; ${new Date().getFullYear()} Mindset Mingle. All rights reserved.
+                        </p>
+                        <p style="margin: 0; font-size: 12px; color: #999999;">
+                          Discover Amazing Local Tours & Activities
+                        </p>
+                      </td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+            </table>
+          </body>
+          </html>
+        `,
+        text: `User Addition Completed
+
+Hello ${user.firstName} ${user.lastName},
+
+Your account has been successfully created in the Mindset Mingle platform!
+
+Account Details:
+- Email: ${user.email}
+- Role: ${validatedData.role}
+${user.phone ? `- Phone: ${user.phone}` : ''}
+
+To get started, please set your password by visiting the link below:
+${resetLink}
+
+Note: This link will expire in 24 hours for security reasons.
+
+If you didn't request this account, please ignore this email or contact our support team.
+
+&copy; ${new Date().getFullYear()} Mindset Mingle. All rights reserved.
+Discover Amazing Local Tours & Activities`,
       });
     } catch (e) {
-      console.warn('[POST /api/admin/users] Failed to send reset email:', e);
+      console.warn('[POST /api/admin/users] Failed to send user addition email:', e);
     }
 
     return NextResponse.json(user, { status: 201 });

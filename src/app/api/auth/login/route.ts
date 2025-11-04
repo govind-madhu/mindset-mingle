@@ -3,18 +3,22 @@ import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
+  next: z.string().optional(),
 });
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { email, password } = loginSchema.parse(body);
+  const body = await request.json();
+  // allow optional 'next' param so the client can be redirected after login
+  const { email, password, next } = loginSchema.parse(body);
     const normalizedEmail = email.trim().toLowerCase();
 
     const user = await prisma.user.findFirst({
@@ -84,6 +88,7 @@ export async function POST(request: Request) {
       message: 'Login successful',
       user: userData,
       token,
+      next: typeof next === 'string' ? next : undefined,
     });
 
     // Set two cookies:
