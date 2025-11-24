@@ -4,6 +4,8 @@ import React, { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
+import BookingBtn from "@/components/BookingBtn";
+import { useToast } from "@/components/ToastContainer";
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -12,6 +14,8 @@ export default function EventDetailPage() {
   const [error, setError] = useState(null);
   const [showBooking, setShowBooking] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [participants, setParticipants] = useState(1);
+  const toast = useToast();
 
   // Fetch event data from API
   useEffect(() => {
@@ -75,6 +79,25 @@ console.log("events=>",event);
       document.body.style.overflow = "";
     };
   }, [showBooking]);
+
+  const getUserFromCookie = () => {
+    try {
+      const match = document.cookie.match(/(?:^|; )user=([^;]+)/);
+      if (!match) return null;
+      return JSON.parse(decodeURIComponent(match[1]));
+    } catch (e) {
+      return null;
+    }
+  };
+
+  // Calculate advance percent from host commission or default to 15%
+  const advancePercent = event?.host?.commissionPercentage ? (event.host.commissionPercentage / 100) : 0.15;
+  // Calculate total price based on participants
+  const totalPrice = event ? event.price * participants : 0;
+  // Get available spots
+  const availableSpots = event?.availableSpots || event?.maxParticipants || 0;
+  // Get user for bookingData
+  const user = typeof window !== 'undefined' ? getUserFromCookie() : null;
 
   if (loading) {
     return (
@@ -764,20 +787,70 @@ console.log("events=>",event);
         </div>
       </div>
 
+      {/* Participants Selector */}
+      <div className="mb-4">
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          Number of Tickets
+        </label>
+        <select
+          value={participants}
+          onChange={(e) => setParticipants(Number(e.target.value))}
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D686D] focus:border-transparent"
+          disabled={availableSpots === 0}
+        >
+          {availableSpots === 0 ? (
+            <option value={0}>Sold Out</option>
+          ) : (
+            Array.from({ length: Math.min(availableSpots, 10) }, (_, i) => i + 1).map((num) => (
+              <option key={num} value={num}>
+                {num} {num === 1 ? 'Ticket' : 'Tickets'}
+              </option>
+            ))
+          )}
+        </select>
+        {availableSpots > 0 && availableSpots <= 5 && (
+          <p className="text-xs text-orange-600 mt-1">
+            Only {availableSpots} {availableSpots === 1 ? 'spot' : 'spots'} left!
+          </p>
+        )}
+      </div>
+
+      {/* Price Summary */}
+      <div className="space-y-2 mb-4">
+        <div className="flex justify-between text-sm">
+          <span>₹{event.price} × {participants} {participants === 1 ? 'ticket' : 'tickets'}</span>
+          <span>₹{totalPrice.toLocaleString('en-IN')}</span>
+        </div>
+        <div className="h-px bg-gray-200"></div>
+        <div className="flex justify-between font-semibold text-lg">
+          <span>Total</span>
+          <span>₹{totalPrice.toLocaleString('en-IN')}</span>
+        </div>
+      </div>
+
       {/* Get Tickets Button */}
-      <button
-        disabled={event.maxParticipants === 0}
-        className={`w-full py-3 rounded-lg text-white font-semibold transition-colors ${
-          event.maxParticipants === 0
-            ? "bg-gray-300 cursor-not-allowed"
-            : "bg-[#0D686D] hover:bg-teal-700"
-        }`}
-      >
-        {event.maxParticipants === 0 ? "Sold Out" : "Get Tickets"}
-      </button>
+      <BookingBtn
+        amount={totalPrice}
+        currency="INR"
+        isDisabled={availableSpots === 0 || !user}
+        advancePercent={advancePercent}
+        paymentMethod={event?.paymentMethod || 'BOTH'}
+        bookingData={{
+          userId: user?.id,
+          eventId: event.id,
+          participants,
+          date: event.dateTime,
+          time: formattedTime || '',
+          totalAmount: totalPrice,
+          experienceName: event.title,
+          customerName: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : '',
+          customerEmail: user?.email || '',
+          customerPhone: user?.phone || '',
+        }}
+      />
 
       {/* Cancellation */}
-      <p className="text-sm text-gray-400 text-center">
+      <p className="text-sm text-gray-400 text-center mt-3">
         Free cancellation up to 24 hours before the tour
       </p>
     </div>
@@ -902,14 +975,68 @@ console.log("events=>",event);
                 </div>
               </div>
 
+              {/* Participants Selector (mobile) */}
+              <div className="mt-6 mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Number of Tickets
+                </label>
+                <select
+                  value={participants}
+                  onChange={(e) => setParticipants(Number(e.target.value))}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D686D] focus:border-transparent"
+                  disabled={availableSpots === 0}
+                >
+                  {availableSpots === 0 ? (
+                    <option value={0}>Sold Out</option>
+                  ) : (
+                    Array.from({ length: Math.min(availableSpots, 10) }, (_, i) => i + 1).map((num) => (
+                      <option key={num} value={num}>
+                        {num} {num === 1 ? 'Ticket' : 'Tickets'}
+                      </option>
+                    ))
+                  )}
+                </select>
+                {availableSpots > 0 && availableSpots <= 5 && (
+                  <p className="text-xs text-orange-600 mt-1">
+                    Only {availableSpots} {availableSpots === 1 ? 'spot' : 'spots'} left!
+                  </p>
+                )}
+              </div>
+
+              {/* Price Summary (mobile) */}
+              <div className="space-y-2 mb-4">
+                <div className="flex justify-between text-sm">
+                  <span>₹{event.price} × {participants} {participants === 1 ? 'ticket' : 'tickets'}</span>
+                  <span>₹{totalPrice.toLocaleString('en-IN')}</span>
+                </div>
+                <div className="h-px bg-gray-200"></div>
+                <div className="flex justify-between font-semibold text-lg">
+                  <span>Total</span>
+                  <span>₹{totalPrice.toLocaleString('en-IN')}</span>
+                </div>
+              </div>
+
               {/* CTA */}
-              <button
-                className="mt-6 w-full bg-[#13294B] text-white py-3 rounded-full font-semibold"
-                disabled={event.maxParticipants === 0}
-              >
-                {event.maxParticipants === 0 ? "Sold Out" : "Get Tickets"}
-              </button>
-              <div className="text-xs text-gray-500 text-center mt-2 pb-[env(safe-area-inset-bottom)]">
+              <BookingBtn
+                amount={totalPrice}
+                currency="INR"
+                isDisabled={availableSpots === 0 || !user}
+                advancePercent={advancePercent}
+                paymentMethod={event?.paymentMethod || 'BOTH'}
+                bookingData={{
+                  userId: user?.id,
+                  eventId: event.id,
+                  participants,
+                  date: event.dateTime,
+                  time: formattedTime || '',
+                  totalAmount: totalPrice,
+                  experienceName: event.title,
+                  customerName: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : '',
+                  customerEmail: user?.email || '',
+                  customerPhone: user?.phone || '',
+                }}
+              />
+              <div className="text-xs text-gray-500 text-center mt-3 pb-[env(safe-area-inset-bottom)]">
                 Free cancellation up to 24 hours before the tour
               </div>
             </div>

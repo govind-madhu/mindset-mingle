@@ -433,6 +433,7 @@ export async function PUT(request: NextRequest) {
   const duration = formData.get('duration') as string;
   const ageLimit = formData.get('ageLimit') as string;
   const locationLink = formData.get('locationLink') as string;
+  const paymentMethod = (formData.get('paymentMethod') as string) || 'BOTH';
     
 
   // Parse includes as string[]
@@ -530,6 +531,7 @@ export async function PUT(request: NextRequest) {
       duration,
       ageLimit: ageLimit ? parseInt(ageLimit) : null,
       includes,
+      paymentMethod: paymentMethod || 'BOTH',
       locationLink: (() => {
         if (!locationLink) return [];
         try {

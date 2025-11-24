@@ -251,6 +251,7 @@ export async function POST(request: NextRequest) {
     let ageLimit: number | null = null;
     let includes: any[] | null = null;
     let locationLink: string | null = null;
+    let paymentMethod: string = 'BOTH';
 
     if (contentType.includes('multipart/form-data')) {
       const formData = await request.formData();
@@ -276,6 +277,7 @@ export async function POST(request: NextRequest) {
       venue = (formData.get('venue') as string) || null;
       duration = (formData.get('duration') as string) || null;
       ageLimit = formData.get('ageLimit') ? Number(formData.get('ageLimit')) : null;
+      paymentMethod = (formData.get('paymentMethod') as string) || 'BOTH';
       try {
         const inc = formData.get('includes') as string | null;
         includes = inc ? JSON.parse(inc) : null;
@@ -335,6 +337,7 @@ export async function POST(request: NextRequest) {
         ageLimit,
         includes
       } = body);
+      paymentMethod = body.paymentMethod || 'BOTH';
     }
 
     // Role-based validation
@@ -384,6 +387,7 @@ export async function POST(request: NextRequest) {
       duration: duration || null,
       ageLimit: ageLimit || null,
       includes: Array.isArray(includes) ? includes : (typeof includes === 'string' && includes ? [includes] : []),
+      paymentMethod: paymentMethod || 'BOTH',
     };
     // Add date fields
     if (dateRanges && Array.isArray(dateRanges) && dateRanges.length > 0) {
