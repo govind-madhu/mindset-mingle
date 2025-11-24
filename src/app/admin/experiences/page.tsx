@@ -94,6 +94,7 @@ function ExperiencesPage() {
     countryId: string;
     locationId: string;
     imageUrl: string;
+    paymentMethod: string;
   }>({
     title: '',
     description: '',
@@ -107,6 +108,7 @@ function ExperiencesPage() {
     countryId: '',
     locationId: '',
     imageUrl: '',
+    paymentMethod: 'BOTH',
   });
 
   const [newRequirement, setNewRequirement] = useState('');
@@ -464,6 +466,7 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
       countryId: defaultCountryId,
       locationId: defaultLocationId,
       imageUrl: '',
+      paymentMethod: 'BOTH',
     });
     setNewRequirement('');
     setNewInclude('');
@@ -522,6 +525,7 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
       countryId: lockedCountryId || experience.country.id,
       locationId: singlePartnerLocationId || experience.location.id,
       imageUrl: experience.image,
+      paymentMethod: (experience as any).paymentMethod || 'BOTH',
       // experienceDate: formattedDate,
     });
     setNewRequirement('');
@@ -773,6 +777,7 @@ imageFiles.forEach((file) => {
               countryId: formData.countryId,
               locationId: formData.locationId,
               imageUrl: formData.imageUrl || null,
+              paymentMethod: formData.paymentMethod,
             }),
           });
           if (!res.ok) {
@@ -906,6 +911,7 @@ imageFiles.forEach((file) => {
               countryId: formData.countryId,
               locationId: formData.locationId,
               imageUrl: formData.imageUrl || null,
+              paymentMethod: formData.paymentMethod,
               userId: currentUser?.id,
               userRole: currentUser?.role,
             }),
@@ -1270,6 +1276,22 @@ imageFiles.forEach((file) => {
                       className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                     />
                   </div>
+                  
+                  {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD') && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700">Payment Options</label>
+                      <select
+                        value={formData.paymentMethod}
+                        onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
+                        className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                      >
+                        <option value="BOTH">Both (Full & Advance)</option>
+                        <option value="FULL">Full Payment Only</option>
+                        <option value="ADVANCE">Advance Payment Only</option>
+                      </select>
+                      <p className="mt-1 text-xs text-gray-500">Controls which payment options are available to customers</p>
+                    </div>
+                  )}
                   
                   {/* <div>
                     <label className="block text-sm font-medium text-gray-700">Experience Date *</label>

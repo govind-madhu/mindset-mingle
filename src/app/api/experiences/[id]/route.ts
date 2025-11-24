@@ -29,6 +29,7 @@ export async function GET(
         requirements: true,
         includes: true,
         highlights: true,
+        paymentMethod: true,
         // notIncluded: true,
         // experienceDate: true, // Add experienceDate field
         createdAt: true,
@@ -40,6 +41,7 @@ export async function GET(
             lastName: true,
             profilePicture: true,
             bio: true,
+            commissionPercentage: true,
           },
         },
         location: {
@@ -146,6 +148,7 @@ export async function GET(
       status: exp.status,
       highlights: exp.highlights,
       notIncluded: exp.notIncluded,
+      paymentMethod: exp.paymentMethod,
       imageUrl: exp.media && exp.media[0]?.url,
       images: exp.media?.map((m: any) => m.url) || [],
       experienceDate: exp.experienceDate,
@@ -155,6 +158,7 @@ export async function GET(
         name: `${exp.host.firstName || ''} ${exp.host.lastName || ''}`.trim(),
         profilePicture: exp.host.profilePicture,
         bio: exp.host.bio,
+        commissionPercentage: exp.host.commissionPercentage,
       } : null,
       country: exp.country,
       location: exp.location,
@@ -227,6 +231,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
+        paymentMethod: body.paymentMethod || 'BOTH',
         // notIncluded: notIncluded || [], // Add notIncluded field
         hostId,
         countryId,

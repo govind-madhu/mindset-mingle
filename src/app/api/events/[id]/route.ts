@@ -31,6 +31,7 @@ type EventWithRelations = {
     email: string;
     bio: string | null;
     profilePicture: string | null;
+    commissionPercentage: number;
   } | null;
   location: {
     id: string;
@@ -101,6 +102,7 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
             email: true,
             bio: true,
             profilePicture: true,
+            commissionPercentage: true,
           },
         },
         location: {
@@ -159,12 +161,14 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       locationLink: event.locationLink,
       duration: event.duration,
       ageLimit: event.ageLimit,
+      paymentMethod: (event as any).paymentMethod || 'BOTH',
       host: {
         id: event.host?.id,
         name: `${event.host?.firstName || ''} ${event.host?.lastName || ''}`.trim(),
         email: event.host?.email,
         bio: event.host?.bio,
         profilePicture: event.host?.profilePicture,
+        commissionPercentage: event.host?.commissionPercentage,
       },
       location: event.location,
       bookings: event.bookings,

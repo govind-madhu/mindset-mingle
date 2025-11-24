@@ -209,8 +209,10 @@ export default function ExperienceDetailPage() {
   const [showBooking, setShowBooking] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");// start with empty
   const [participantsError, setParticipantsError] = useState("");
-  // payment selection is handled inside BookingBtn; advance percent is dynamic (15%)
-  const ADVANCE_PAYMENT_PERCENT = 0.15;
+  // payment selection is handled inside BookingBtn; advance percent comes from host commission data
+  const advancePercent = experience?.host?.commissionPercentage ? (experience.host.commissionPercentage / 100) : 0.15;
+  // payment method from experience settings (FULL, ADVANCE, or BOTH)
+  const paymentMethod = experience?.paymentMethod || 'BOTH';
   const today = new Date().toISOString().split("T")[0];
   useEffect(() => {
     // lock body scroll when drawer open
@@ -275,8 +277,9 @@ export default function ExperienceDetailPage() {
   // Get packages array (from experience or fallback to dummy)
   const packages = experience?.packages || []
 
-  // Calculate total price based on selected package
-  const totalPrice = selectedPackage && participants ? selectedPackage.pricePerPerson * Number(participants) : 0;
+  // Calculate total price based on selected package or experience price
+  const pricePerPerson = selectedPackage ? selectedPackage.pricePerPerson : (experience?.price || 0);
+  const totalPrice = participants ? pricePerPerson * Number(participants) : 0;
 
   // Always render Navigation
   return (
@@ -664,9 +667,10 @@ export default function ExperienceDetailPage() {
                 {/* Book Now Button (desktop) - use BookingBtn which handles payment selection */}
                 <div className="mt-auto">
                   <BookingBtn
-                    isDisabled={!selectedPackage || participantsError || !participants}
+                    isDisabled={participantsError || !participants}
                     amount={totalPrice}
-                    advancePercent={ADVANCE_PAYMENT_PERCENT}
+                    advancePercent={advancePercent}
+                    paymentMethod={paymentMethod}
                     bookingData={{
                       experienceId: experience?.id,
                       packageId: selectedPackage?.id,
@@ -899,9 +903,10 @@ export default function ExperienceDetailPage() {
                 {/* Book Now Button */}
                 <div className="mt-auto">
                   <BookingBtn
-                    isDisabled={!selectedPackage || participantsError || !participants}
+                    isDisabled={participantsError || !participants}
                     amount={totalPrice}
-                    advancePercent={ADVANCE_PAYMENT_PERCENT}
+                    advancePercent={advancePercent}
+                    paymentMethod={paymentMethod}
                     bookingData={{
                       experienceId: experience?.id,
                       packageId: selectedPackage?.id,

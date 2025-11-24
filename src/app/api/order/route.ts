@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
                     data: {
                         userId: String(bookingData.userId),
                         experienceId: bookingData.experienceId || null,
+                        eventId: bookingData.eventId ? Number(bookingData.eventId) : null,
                         packageId: bookingData.packageId || null,
                         date: bookingData.date ? new Date(bookingData.date) : new Date(),
                         time: bookingData.time || '',

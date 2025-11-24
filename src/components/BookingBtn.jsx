@@ -13,6 +13,7 @@ export default function BookingBtn({
   advancePercent = 0.15,
   onPaymentStart = null,
   bookingData = {},
+  paymentMethod = 'BOTH', // FULL, ADVANCE, or BOTH
 }) {
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -189,7 +190,11 @@ export default function BookingBtn({
     })();
   };
 
-  const payNowAmount = computePayNowAmount(localPaymentOption || controlledPaymentOption || "full");
+  const payNowAmount = computePayNowAmount(
+    paymentMethod === 'FULL' ? 'full' : 
+    paymentMethod === 'ADVANCE' ? 'advance' : 
+    (localPaymentOption || controlledPaymentOption || "full")
+  );
 
   return (
     <div className="relative">
@@ -228,10 +233,17 @@ export default function BookingBtn({
         onClick={() => {
           // If a payment option is already selected (controlled or local), start payment
             if (!ensureLoggedIn()) return;
-            if (controlledPaymentOption || localPaymentOption) {
+            
+            // If payment method is FULL or ADVANCE only, start directly with that option
+            if (paymentMethod === 'FULL') {
+              startPayment('full');
+            } else if (paymentMethod === 'ADVANCE') {
+              startPayment('advance');
+            } else if (controlledPaymentOption || localPaymentOption) {
+              // If BOTH is allowed and option already selected, start payment
               startPayment();
             } else {
-              // open inline chooser
+              // open inline chooser for BOTH option
               setIsOpen((v) => !v);
             }
         }}
@@ -239,8 +251,8 @@ export default function BookingBtn({
         {loading ? "Processing…" : payNowAmount > 0 ? `Pay ${formatINR(payNowAmount)}` : "Book Now"}
       </button>
 
-      {/* Inline chooser popup */}
-      {isOpen && !controlledPaymentOption && (
+      {/* Inline chooser popup - only show if BOTH is allowed */}
+      {isOpen && !controlledPaymentOption && paymentMethod === 'BOTH' && (
         <div className="absolute left-0 right-0 bottom-full mb-2 z-40 bg-white border 
           border-[#b2e0ea] rounded-xl shadow-lg p-3 flex flex-col gap-2">
           <div className="text-sm font-semibold text-gray-700">Select Payment Option</div>

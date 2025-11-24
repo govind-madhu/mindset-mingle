@@ -97,6 +97,7 @@ export async function GET(request: NextRequest) {
       highlights: exp.highlights,
       isFeatured: exp.isFeatured,
       includes: exp.includes,
+      paymentMethod: exp.paymentMethod,
       createdById: (exp as any).createdById ?? null,
       updatedById: (exp as any).updatedById ?? null,
       // Provide safe defaults since these fields are not defined on Experience model
@@ -210,6 +211,7 @@ export async function POST(request: Request) {
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
+        paymentMethod: body.paymentMethod || 'BOTH',
         hostId,
         countryId,
         locationId,
@@ -287,6 +289,7 @@ export async function PUT(request: Request) {
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
+        paymentMethod: body.paymentMethod || 'BOTH',
         hostId,
         countryId,
         locationId,
