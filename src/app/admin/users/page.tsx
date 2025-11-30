@@ -15,6 +15,7 @@ interface User {
   commissionPercentage?: number;
   createdAt: string;
   profilePicture?: string;
+  status?: string;
 }
 
 interface Message {
@@ -42,6 +43,7 @@ function UsersPage() {
     role: 'CUSTOMER',
     password: '',
     commissionPercentage: 0,
+    status: 'ACTIVE',
   });
   const [formErrors, setFormErrors] = useState<{
     firstName?: string;
@@ -267,6 +269,7 @@ if (roleName === 'SUBLOCATION_PARTNER' && countryId && locIds.length > 0) {
       role: userRole,
       password: '',
       commissionPercentage: typeof user.commissionPercentage === 'number' ? user.commissionPercentage : 0,
+      status: user.status || 'ACTIVE',
     });
     // If editing a Location Head or Country Head, prefill stored assignment
     const storedCountryId = (user as any).locationCountryId || '';
@@ -497,6 +500,8 @@ if (!isValid) {
           phone: formData.phone,
           role: formData.role,
           commissionPercentage: Number(formData.commissionPercentage),
+          status: formData.status,
+          requesterRole: currentUserRole,
           ...(isLocationHead
             ? { countryId: selectedCountryId, locationIds: selectedLocationIds }
             : isCountryHead
@@ -663,6 +668,7 @@ showMessage('success', 'User created successfully');
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Commission</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Joined</th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -671,7 +677,7 @@ showMessage('success', 'User created successfully');
               <tbody className="bg-white divide-y divide-gray-200">
                 {filteredUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
+                    <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
                       No users found
                     </td>
                   </tr>
@@ -716,6 +722,15 @@ showMessage('success', 'User created successfully');
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
                           {typeof user.role === 'string' ? user.role : user.role?.name}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                          user.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 
+                          user.status === 'INACTIVE' ? 'bg-red-100 text-red-800' : 
+                          'bg-gray-100 text-gray-800'
+                        }`}>
+                          {user.status || 'ACTIVE'}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -832,6 +847,16 @@ showMessage('success', 'User created successfully');
           <span className="font-medium text-gray-700">Role:</span>{' '}
           <span className="text-gray-800">
             {typeof viewUser.role === 'string' ? viewUser.role : viewUser.role?.name}
+          </span>
+        </div>
+        <div className="text-sm">
+          <span className="font-medium text-gray-700">Status:</span>{' '}
+          <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+            viewUser.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 
+            viewUser.status === 'INACTIVE' ? 'bg-red-100 text-red-800' : 
+            'bg-gray-100 text-gray-800'
+          }`}>
+            {viewUser.status || 'ACTIVE'}
           </span>
         </div>
         <div className="text-sm">
@@ -1129,6 +1154,32 @@ showMessage('success', 'User created successfully');
                     )}
                   </select>
                 </div>
+
+                {/* Status selector - only in edit mode */}
+                {isEditModalOpen && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Status</label>
+                    <select
+                      value={formData.status}
+                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                      disabled={
+                        // Disable based on role permissions
+                        currentUserRole === 'COUNTRY_HEAD' && !['SUBLOCATION_PARTNER', 'HOST'].includes(formData.role) ||
+                        currentUserRole === 'HOST' && formData.role !== 'HOST'
+                      }
+                    >
+                      <option value="ACTIVE">Active</option>
+                      <option value="INACTIVE">Inactive</option>
+                    </select>
+                    {currentUserRole === 'COUNTRY_HEAD' && !['SUBLOCATION_PARTNER', 'HOST'].includes(formData.role) && (
+                      <p className="mt-1 text-xs text-gray-500">You can only change status for Location Heads and Hosts</p>
+                    )}
+                    {currentUserRole === 'HOST' && formData.role !== 'HOST' && (
+                      <p className="mt-1 text-xs text-gray-500">You can only change status for other Hosts</p>
+                    )}
+                  </div>
+                )}
 
                 {/* Country selection for Location Head or Country Head */}
                 {(formData.role === 'SUBLOCATION_PARTNER' || formData.role === 'COUNTRY_HEAD') && (
