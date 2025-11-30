@@ -23,6 +23,8 @@ const updateUserSchema = z.object({
   countryId: z.string().optional(),
   locationIds: z.array(z.string()).optional(),
   profilePicture: z.string().url().optional(),
+  status: z.enum(['ACTIVE', 'INACTIVE', 'DRAFT']).optional(),
+  requesterRole: z.string().optional(),
 });
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
@@ -78,6 +80,29 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       return NextResponse.json({ error: 'Editing Customer users is not allowed.' }, { status: 400 });
     }
 
+    // Role-based status change validation
+    if (validatedData.status && validatedData.status !== existingUser.status) {
+      const requesterRole = validatedData.requesterRole || '';
+      const targetRole = existingUser.role?.name || '';
+      
+      if (requesterRole === 'COUNTRY_HEAD') {
+        // COUNTRY_HEAD can only deactivate SUBLOCATION_PARTNER and HOST
+        if (!['SUBLOCATION_PARTNER', 'HOST'].includes(targetRole)) {
+          return NextResponse.json({ 
+            error: 'You can only change the status of SUBLOCATION_PARTNER and HOST users' 
+          }, { status: 403 });
+        }
+      } else if (requesterRole === 'HOST') {
+        // HOST can only deactivate other HOSTs
+        if (targetRole !== 'HOST') {
+          return NextResponse.json({ 
+            error: 'You can only change the status of HOST users' 
+          }, { status: 403 });
+        }
+      }
+      // ADMIN can deactivate anyone (no restriction)
+    }
+
     // If payload is for Location Head, mirror assignment fields on User
     if (validatedData.role === 'SUBLOCATION_PARTNER' || existingUser.role?.name === 'SUBLOCATION_PARTNER') {
       if (typeof validatedData.countryId !== 'undefined') {
@@ -96,6 +121,7 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
     // Remove transient request-only fields before updating Prisma model
     delete updateData.countryId;
+    delete updateData.requesterRole;
 
     console.log('[PUT /api/admin/users/:id] Final updateData before prisma.user.update:', updateData);
     const user = await prisma.user.update({

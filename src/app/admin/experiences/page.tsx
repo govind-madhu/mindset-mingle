@@ -13,6 +13,7 @@ interface Experience {
   shortDescription: string;
   price: number;
   status: string;
+  statusValue?: string;
   category: string[];
   // duration: string;
   maxParticipants: number;
@@ -95,6 +96,7 @@ function ExperiencesPage() {
     locationId: string;
     imageUrl: string;
     paymentMethod: string;
+    status: string;
   }>({
     title: '',
     description: '',
@@ -109,6 +111,7 @@ function ExperiencesPage() {
     locationId: '',
     imageUrl: '',
     paymentMethod: 'BOTH',
+    status: 'ACTIVE',
   });
 
   const [newRequirement, setNewRequirement] = useState('');
@@ -467,6 +470,7 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
       locationId: defaultLocationId,
       imageUrl: '',
       paymentMethod: 'BOTH',
+      status: 'ACTIVE',
     });
     setNewRequirement('');
     setNewInclude('');
@@ -526,6 +530,7 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
       locationId: singlePartnerLocationId || experience.location.id,
       imageUrl: experience.image,
       paymentMethod: (experience as any).paymentMethod || 'BOTH',
+      status: experience.statusValue || experience.status || 'ACTIVE',
       // experienceDate: formattedDate,
     });
     setNewRequirement('');
@@ -707,6 +712,7 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
         form.append('hostId', formData.hostId);
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
+        form.append('status', formData.status);
         // Provide the list of images to retain on the server (only gallery images, not thumbnail)
         // Provide the list of images to retain on the server (only gallery images, not thumbnail)
 form.append('existingImages', JSON.stringify(existingServerImages));
@@ -778,6 +784,7 @@ imageFiles.forEach((file) => {
               locationId: formData.locationId,
               imageUrl: formData.imageUrl || null,
               paymentMethod: formData.paymentMethod,
+              status: formData.status,
             }),
           });
           if (!res.ok) {
@@ -837,6 +844,7 @@ imageFiles.forEach((file) => {
         form.append('hostId', formData.hostId);
         form.append('countryId', formData.countryId);
         form.append('locationId', formData.locationId);
+        form.append('status', formData.status);
         if (currentUser) {
   form.append('userId', currentUser.id);
   form.append('userRole', currentUser.role);
@@ -912,6 +920,7 @@ imageFiles.forEach((file) => {
               locationId: formData.locationId,
               imageUrl: formData.imageUrl || null,
               paymentMethod: formData.paymentMethod,
+              status: formData.status,
               userId: currentUser?.id,
               userRole: currentUser?.role,
             }),
@@ -1013,6 +1022,9 @@ imageFiles.forEach((file) => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Price
                   </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Actions
                   </th>
@@ -1054,6 +1066,15 @@ imageFiles.forEach((file) => {
                     </td> */}
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                     ₹{experience.price}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                        experience.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
+                        experience.status === 'INACTIVE' ? 'bg-red-100 text-red-800' :
+                        'bg-yellow-100 text-yellow-800'
+                      }`}>
+                        {experience.status}
+                      </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <button
@@ -1292,6 +1313,24 @@ imageFiles.forEach((file) => {
                       <p className="mt-1 text-xs text-gray-500">Controls which payment options are available to customers</p>
                     </div>
                   )}
+
+                  {/* Status field - role-based editing */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Status <span className="text-red-500">*</span></label>
+                    <select
+                      value={formData.status}
+                      onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                      disabled={
+                        currentUser?.role === 'HOST' && selectedExperience?.host?.id !== currentUser?.id
+                      }
+                      required
+                    >
+                      <option value="ACTIVE">Active</option>
+                      <option value="INACTIVE">Inactive</option>
+                      <option value="DRAFT">Draft</option>
+                    </select>
+                  </div>
                   
                   {/* <div>
                     <label className="block text-sm font-medium text-gray-700">Experience Date *</label>

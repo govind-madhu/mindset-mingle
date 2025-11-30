@@ -29,6 +29,9 @@ export async function GET(request: Request) {
       }
     } catch {}
 
+    let requesterCountryId: string | undefined = undefined;
+    let requesterLocationIds: string[] = [];
+
     if (requesterId) {
       try {
         const me = await prisma.user.findUnique({
@@ -36,11 +39,10 @@ export async function GET(request: Request) {
           include: { role: { select: { name: true } } },
         });
         requesterRole = me?.role?.name;
+        requesterCountryId = me?.locationCountryId || undefined;
+        requesterLocationIds = me?.locationIds || [];
       } catch {}
     }
-
-    const restrictByCreatorUpdater =
-      requesterRole === 'COUNTRY_HEAD' || requesterRole === 'SUBLOCATION_PARTNER';
 
     // Pagination params
     const url = new URL(request.url);
@@ -48,9 +50,31 @@ export async function GET(request: Request) {
     const limit = Math.max(1, Math.min(100, parseInt(url.searchParams.get('limit') || '10', 10)));
     const skip = (page - 1) * limit;
 
-    const where = restrictByCreatorUpdater && requesterId
-      ? { OR: [{ createdById: requesterId }, { updatedById: requesterId }] }
-      : undefined;
+    // Build where clause based on role
+    let where: any = undefined;
+
+    if (requesterRole === 'COUNTRY_HEAD' && requesterCountryId) {
+      // Country Head sees SUBLOCATION_PARTNER and HOST users in their country
+      where = {
+        locationCountryId: requesterCountryId,
+        role: {
+          name: {
+            in: ['SUBLOCATION_PARTNER', 'HOST']
+          }
+        }
+      };
+    } else if (requesterRole === 'SUBLOCATION_PARTNER' && requesterLocationIds.length > 0) {
+      // Location Head sees HOST users whose locationIds overlap with theirs
+      where = {
+        locationIds: {
+          hasSome: requesterLocationIds
+        },
+        role: {
+          name: 'HOST'
+        }
+      };
+    }
+    // ADMIN sees all users (where = undefined)
 
     const [total, users] = await Promise.all([
       prisma.user.count({ where }),
