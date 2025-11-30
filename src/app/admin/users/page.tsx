@@ -230,12 +230,14 @@ if (roleName === 'SUBLOCATION_PARTNER' && countryId && locIds.length > 0) {
   const handleAdd = () => {
     setIsAddModalOpen(true);
     const defaultRole = 'HOST';
-    setFormData({ firstName: '', lastName: '', email: '', phone: '', role: defaultRole, password: '', commissionPercentage: 0 });
+    setFormData({ firstName: '', lastName: '', email: '', phone: '', role: defaultRole, password: '', commissionPercentage: 0, status: 'ACTIVE' });
     // reset assignment state
     setSelectedCountryId('');
     setSelectedLocationIds([]);
     setProfileFile(null);
     setProfilePreview('');
+    setFormErrors({});
+    setFormSubmitError(null);
   };
 
   const handleEdit = (user: User) => {
@@ -435,11 +437,9 @@ const validateForm = (isEdit: boolean) => {
     e.preventDefault();
     const isValid = validateForm(!!isEditModalOpen);
 if (!isValid) {
-  // Only inline field errors; no global red banner
+  // Errors are now displayed inline with red borders and error messages below fields
   return;
-}
-    
-    // Prevent COUNTRY_HEAD from creating or updating ADMIN or COUNTRY_HEAD users
+}    // Prevent COUNTRY_HEAD from creating or updating ADMIN or COUNTRY_HEAD users
     if (currentUserRole === 'COUNTRY_HEAD' && (formData.role === 'ADMIN' || formData.role === 'COUNTRY_HEAD')) {
       showMessage('error', 'You do not have permission to create or update Admin or Country Head users.');
       return;
@@ -514,7 +514,6 @@ if (!isValid) {
           // Include new image if uploaded
           ...(uploadedProfileUrl ? { profilePicture: uploadedProfileUrl } : {}),
         } as any;
-        console.log('[UsersPage] PUT payload:', payload);
         const res = await fetch(`/api/admin/users/${selectedUser.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -551,7 +550,6 @@ setFormSubmitError(errorData.error || 'Failed to update user');
             : {}),
           ...(uploadedProfileUrl ? { profilePicture: uploadedProfileUrl } : {}),
         } as any;
-        console.log('[UsersPage] POST payload:', payload);
         const res = await fetch('/api/admin/users', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -567,7 +565,7 @@ setIsAddModalOpen(false);
 setProfileFile(null);
 setProfilePreview('');
 setFormSubmitError(null);
-setFormData({ firstName: '', lastName: '', email: '', phone: '', role: 'CUSTOMER', password: '', commissionPercentage: 0 });
+setFormData({ firstName: '', lastName: '', email: '', phone: '', role: 'CUSTOMER', password: '', commissionPercentage: 0, status: 'ACTIVE' });
 showMessage('success', 'User created successfully');
         }
       } catch (err) {
@@ -600,26 +598,39 @@ showMessage('success', 'User created successfully');
 
   return (
     <div className="space-y-6">
-      {/* Message Display - Above Table */}
+      {/* Toast Notification - Fixed Position Popup */}
       {message && (
-        <div className={`p-4 rounded-md ${
-          message.type === 'success' 
-            ? 'bg-green-50 border border-green-200' 
-            : 'bg-red-50 border border-red-200'
-        }`}>
-          <span className={`text-sm font-medium ${
-            message.type === 'success' ? 'text-green-800' : 'text-red-800'
+        <div className="fixed top-4 right-4 z-[9999] animate-slide-in-right">
+          <div className={`flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg border ${
+            message.type === 'success' 
+              ? 'bg-white border-green-500' 
+              : 'bg-white border-red-500'
           }`}>
-            {message.text}
-          </span>
-          <button
-            onClick={() => setMessage(null)}
-            className={`ml-4 text-sm ${
-              message.type === 'success' ? 'text-green-600 hover:text-green-800' : 'text-red-600 hover:text-red-800'
-            }`}
-          >
-            <X className="h-5 w-5" />
-          </button>
+            {message.type === 'success' ? (
+              <div className="flex-shrink-0 w-6 h-6 rounded-full bg-green-100 flex items-center justify-center">
+                <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+            ) : (
+              <div className="flex-shrink-0 w-6 h-6 rounded-full bg-red-100 flex items-center justify-center">
+                <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </div>
+            )}
+            <span className={`text-sm font-medium ${
+              message.type === 'success' ? 'text-green-800' : 'text-red-800'
+            }`}>
+              {message.text}
+            </span>
+            <button
+              onClick={() => setMessage(null)}
+              className="flex-shrink-0 ml-2 text-gray-400 hover:text-gray-600 transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -657,34 +668,34 @@ showMessage('success', 'User created successfully');
         />
       </div>
 
-      <div className="bg-white shadow sm:rounded-md overflow-x-auto">
+      <div className="bg-white shadow sm:rounded-md overflow-hidden">
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading users...</div>
         ) : (
-          <>
-            <table className="min-w-[900px] w-full divide-y divide-gray-200">
+          <div className="overflow-x-auto">
+            <table className="min-w-full w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Commission</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Joined</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">User</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Contact</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Role</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Status</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Commission</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Joined</th>
+                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
                 {filteredUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
+                    <td colSpan={7} className="px-4 py-4 text-center text-gray-500">
                       No users found
                     </td>
                   </tr>
                 ) : (
                   filteredUsers.map((user) => (
                     <tr key={user.id}>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-4 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           <div className="flex-shrink-0 h-10 w-10">
                               {user.profilePicture ? (
@@ -707,24 +718,24 @@ showMessage('success', 'User created successfully');
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-4 py-4 whitespace-nowrap">
                         <div className="text-sm text-gray-900 flex items-center">
-                          <Mail className="h-4 w-4 mr-2 text-gray-400" />
-                          {user.email}
+                          <Mail className="h-4 w-4 mr-2 text-gray-400 flex-shrink-0" />
+                          <span className="truncate max-w-[200px]">{user.email}</span>
                         </div>
                         {user.phone && (
                           <div className="text-sm text-gray-500 flex items-center">
-                            <Phone className="h-4 w-4 mr-2 text-gray-400" />
-                            {user.phone}
+                            <Phone className="h-4 w-4 mr-2 text-gray-400 flex-shrink-0" />
+                            <span>{user.phone}</span>
                           </div>
                         )}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-4 py-4 whitespace-nowrap">
                         <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
                           {typeof user.role === 'string' ? user.role : user.role?.name}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-4 py-4 whitespace-nowrap">
                         <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
                           user.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 
                           user.status === 'INACTIVE' ? 'bg-red-100 text-red-800' : 
@@ -733,17 +744,17 @@ showMessage('success', 'User created successfully');
                           {user.status || 'ACTIVE'}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-4 py-4 whitespace-nowrap">
                         <span className="text-xs text-gray-500">
                           {user.commissionPercentage !== undefined ? `${Math.round(user.commissionPercentage)}%` : '-'}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
+                      <td className="px-4 py-4 whitespace-nowrap">
                         <span className="text-xs text-gray-500">
                           {new Date(user.createdAt).toLocaleDateString()}
                         </span>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <td className="px-4 py-4 whitespace-nowrap text-right text-sm font-medium">
                         {(() => {
                           const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
                           const canModify = canModifyUser(userRole);
@@ -753,7 +764,7 @@ showMessage('success', 'User created successfully');
                             <>
                               <button
                                 onClick={() => handleView(user)}
-                                className="mr-4 text-gray-600 hover:text-gray-900"
+                                className="mr-3 text-gray-600 hover:text-gray-900 inline-flex"
                                 title="View user"
                               >
                                 <Eye className="h-5 w-5" />
@@ -761,7 +772,7 @@ showMessage('success', 'User created successfully');
                               <button
                                 onClick={() => handleEdit(user)}
                                 disabled={!canModify}
-                                className={`mr-4 ${canModify ? 'text-indigo-600 hover:text-indigo-900' : 'text-gray-400 cursor-not-allowed'}`}
+                                className={`mr-3 inline-flex ${canModify ? 'text-indigo-600 hover:text-indigo-900' : 'text-gray-400 cursor-not-allowed'}`}
                                 title={canModify ? 'Edit user' : 'Cannot edit this user'}
                               >
                                 <Edit className="h-5 w-5" />
@@ -769,7 +780,7 @@ showMessage('success', 'User created successfully');
                               {canDelete && (
                                 <button
                                   onClick={() => handleDeleteClick(user)}
-                                  className={'text-red-600 hover:text-red-900'}
+                                  className={'text-red-600 hover:text-red-900 inline-flex'}
                                   title={'Delete user'}
                                 >
                                   <Trash2 className="h-5 w-5" />
@@ -784,7 +795,7 @@ showMessage('success', 'User created successfully');
                 )}
               </tbody>
             </table>
-          </>
+          </div>
         )}
       </div>
       
@@ -988,8 +999,8 @@ showMessage('success', 'User created successfully');
   type="text"
   value={formData.firstName}
   onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-  onBlur={() =>
-    setFormErrors((prev) => ({ ...prev, firstName: validateField('firstName', formData.firstName) }))
+  onBlur={(e) =>
+    setFormErrors((prev) => ({ ...prev, firstName: validateField('firstName', e.target.value) }))
   }
   className={`mt-1 block w-full border ${formErrors.firstName ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
   required
@@ -1002,8 +1013,8 @@ showMessage('success', 'User created successfully');
                     type="text"
                     value={formData.lastName}
                     onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                    onBlur={() =>
-                      setFormErrors((prev) => ({ ...prev, lastName: validateField('lastName', formData.lastName) }))
+                    onBlur={(e) =>
+                      setFormErrors((prev) => ({ ...prev, lastName: validateField('lastName', e.target.value) }))
                     }
                     className={`mt-1 block w-full border ${formErrors.lastName ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
                     required
@@ -1016,8 +1027,8 @@ showMessage('success', 'User created successfully');
                     type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    onBlur={() =>
-                      setFormErrors((prev) => ({ ...prev, email: validateField('email', formData.email) }))
+                    onBlur={(e) =>
+                      setFormErrors((prev) => ({ ...prev, email: validateField('email', e.target.value) }))
                     }
                     className={`mt-1 block w-full border ${formErrors.email ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
                     required
@@ -1030,8 +1041,8 @@ showMessage('success', 'User created successfully');
                     type="tel"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    onBlur={() =>
-                      setFormErrors((prev) => ({ ...prev, phone: validateField('phone', formData.phone) }))
+                    onBlur={(e) =>
+                      setFormErrors((prev) => ({ ...prev, phone: validateField('phone', e.target.value) }))
                     }
                     className={`mt-1 block w-full border ${formErrors.phone ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
                   />
@@ -1126,8 +1137,8 @@ showMessage('success', 'User created successfully');
                         }
                       }
                     }}
-                    onBlur={() =>
-                      setFormErrors((prev) => ({ ...prev, role: validateField('role', formData.role) }))
+                    onBlur={(e) =>
+                      setFormErrors((prev) => ({ ...prev, role: validateField('role', e.target.value) }))
                     }
                     className={`mt-1 block w-full border ${formErrors.role ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
                     required
@@ -1323,7 +1334,7 @@ showMessage('success', 'User created successfully');
 
       {/* Delete Confirmation Modal */}
       {isDeleteModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
             <div className="p-6">
               <div className="flex items-center mb-4">
