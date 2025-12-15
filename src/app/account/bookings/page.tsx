@@ -15,7 +15,6 @@ export default function BookingsPage() {
         const res = await fetch('/api/bookings');
         if (!res.ok) throw new Error('Failed to fetch bookings');
         const data = await res.json();
-        console.log('Bookings fetched:', data);
 
         // Split into upcoming and past
         const now = new Date();

@@ -10,19 +10,46 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
     const userRole = searchParams.get('userRole');
+    const minimal = searchParams.get('minimal') === 'true'; // For dropdown usage
 
     // Build where clause based on user role
     let whereClause: any = {};
 
     // Only apply role-based filtering if userId and userRole are provided (admin pages)
     if (userId && userRole) {
-      if (userRole === 'COUNTRY_HEAD') {
-        // COUNTRY_HEAD can only see their assigned country
-        whereClause.countryHeadId = userId;
+      if (userRole === 'COUNTRY_HEAD' || userRole === 'SUBLOCATION_PARTNER') {
+        // COUNTRY_HEAD/SUBLOCATION_PARTNER: Get their assigned country from User.locationCountryId
+        const user = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { locationCountryId: true },
+        });
+        
+        if (user?.locationCountryId) {
+          whereClause.id = user.locationCountryId;
+        } else {
+          // If no country assigned, return empty
+          return NextResponse.json([]);
+        }
       }
     }
     // If no userId/userRole provided (home page), show all countries
 
+    // Fast path for dropdown/minimal data - only fetch id and name
+    if (minimal) {
+      const countries = await prisma.country.findMany({
+        where: whereClause,
+        select: {
+          id: true,
+          name: true,
+        },
+        orderBy: {
+          name: 'asc',
+        },
+      });
+      return NextResponse.json(countries);
+    }
+
+    // Full data path for display pages
     const countries = await prisma.country.findMany({
       where: whereClause,
       select: {
