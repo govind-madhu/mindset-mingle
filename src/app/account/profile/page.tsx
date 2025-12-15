@@ -20,7 +20,6 @@ export default function ProfilePage() {
         const res = await fetch('/api/account/profile');
         if (!res.ok) throw new Error('Failed to fetch profile');
         const data = await res.json();
-        console.log('Profile data:', data);
         setUserData({
           name: `${data.firstName} ${data.lastName}`,
           email: data.email,

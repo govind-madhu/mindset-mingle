@@ -59,8 +59,6 @@ async function main() {
     },
   });
 
-  console.log("🌱 Country head ID:", adminUser.id);
-
   const indonesia = await prisma.country.create({
     data: {
       name: 'Indonesia',

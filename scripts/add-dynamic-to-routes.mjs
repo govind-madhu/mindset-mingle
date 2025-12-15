@@ -49,16 +49,13 @@ async function insertDynamic(file) {
 (async function main(){
   try {
     const files = await walk(root);
-    console.log(`Found ${files.length} route.ts files under src/app/api`);
     let changed = 0;
     for (const f of files) {
       const did = await insertDynamic(f);
-      if (did) {
-        console.log(`Updated: ${f}`);
+        if (did) {
         changed++;
       }
     }
-    console.log(`Done. Modified ${changed} files.`);
   } catch (err) {
     console.error(err);
     process.exit(1);

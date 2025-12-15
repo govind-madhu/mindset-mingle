@@ -104,7 +104,6 @@ const [viewLoading, setViewLoading] = useState<boolean>(false);
     const locIds = (Array.isArray((user as any).locationIds) ? (user as any).locationIds : []) as string[];
     const isLocationHead = formData.role === 'SUBLOCATION_PARTNER';
     const lockCountryForCH = currentUserRole === 'COUNTRY_HEAD' && isLocationHead;
-    console.debug('[ViewUser] role:', roleName, 'countryId:', countryId, 'locIds:', locIds);
   
     setViewCountryName('');
     setViewLocationNames([]);
@@ -114,8 +113,8 @@ const [viewLoading, setViewLoading] = useState<boolean>(false);
       try {
         // Only fetch names if we need to show them
         if (roleName === 'COUNTRY_HEAD' || roleName === 'SUBLOCATION_PARTNER' || lockCountryForCH) {
-          // Countries
-const resCountries = await fetch('/api/countries');
+          // Countries - use minimal=true for fast dropdown data
+const resCountries = await fetch('/api/countries?minimal=true');
 const countriesJson = await resCountries.json();
 const countries = Array.isArray(countriesJson) ? countriesJson : [];
 
@@ -279,20 +278,12 @@ if (roleName === 'SUBLOCATION_PARTNER' && countryId && locIds.length > 0) {
     setSelectedCountryId(storedCountryId);
     setSelectedLocationIds(storedLocationIds);
 
-    // Console log the details for debugging
-    console.log('[Edit User] Selected user details:', {
-      id: user.id,
-      role: userRole,
-      locationCountryId: storedCountryId,
-      locationIds: storedLocationIds,
-    });
-
     // If role is Location Head or Country Head, preload countries (and locations for Location Head)
     (async () => {
       try {
         if (userRole === 'SUBLOCATION_PARTNER' || userRole === 'COUNTRY_HEAD') {
-          // load countries first
-          const resCountries = await fetch('/api/countries');
+          // load countries first - use minimal=true for fast dropdown data
+          const resCountries = await fetch('/api/countries?minimal=true');
           const dataCountries = await resCountries.json();
           setCountries(Array.isArray(dataCountries) ? dataCountries : []);
           if (userRole === 'SUBLOCATION_PARTNER') {
@@ -308,7 +299,7 @@ if (roleName === 'SUBLOCATION_PARTNER' && countryId && locIds.length > 0) {
           }
         }
       } catch (e) {
-        console.warn('Failed to preload countries/locations for edit:', e);
+        // Failed to preload countries/locations
       }
     })();
     setIsEditModalOpen(true);
@@ -672,17 +663,17 @@ showMessage('success', 'User created successfully');
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading users...</div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full w-full divide-y divide-gray-200">
+          <div className="overflow-hidden">
+            <table className="w-full divide-y divide-gray-200 table-fixed">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">User</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Contact</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Role</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Commission</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Joined</th>
-                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">Actions</th>
+                  <th className="w-[15%] px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
+                  <th className="w-[25%] px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact</th>
+                  <th className="w-[12%] px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                  <th className="w-[10%] px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  <th className="w-[12%] px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Commission</th>
+                  <th className="w-[12%] px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Joined</th>
+                  <th className="w-[14%] px-3 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -695,8 +686,8 @@ showMessage('success', 'User created successfully');
                 ) : (
                   filteredUsers.map((user) => (
                     <tr key={user.id}>
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <div className="flex items-center">
+                      <td className="px-3 py-4">
+                        <div className="flex items-center min-w-0">
                           <div className="flex-shrink-0 h-10 w-10">
                               {user.profilePicture ? (
                                 // eslint-disable-next-line @next/next/no-img-element
@@ -707,35 +698,39 @@ showMessage('success', 'User created successfully');
                                 />
                               ) : (
                                 <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
-                                  <span className="text-gray-500 font-medium">
+                                  <span className="text-gray-500 font-medium text-sm">
                                     {user.firstName?.charAt(0)}
                                   </span>
                                 </div>
                               )}
                             </div>
-                          <div className="ml-4">
-                            <div className="text-sm font-medium text-gray-900">{`${user.firstName} ${user.lastName || ''}`.trim()}</div>
+                          <div className="ml-3 min-w-0 flex-1">
+                            <div className="text-sm font-medium text-gray-900 truncate">{`${user.firstName} ${user.lastName || ''}`.trim()}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-900 flex items-center">
-                          <Mail className="h-4 w-4 mr-2 text-gray-400 flex-shrink-0" />
-                          <span className="truncate max-w-[200px]">{user.email}</span>
-                        </div>
-                        {user.phone && (
-                          <div className="text-sm text-gray-500 flex items-center">
-                            <Phone className="h-4 w-4 mr-2 text-gray-400 flex-shrink-0" />
-                            <span>{user.phone}</span>
+                      <td className="px-3 py-4">
+                        <div className="min-w-0">
+                          <div className="text-sm text-gray-900 flex items-center min-w-0">
+                            <Mail className="h-4 w-4 mr-1.5 text-gray-400 flex-shrink-0" />
+                            <span className="truncate text-xs" title={user.email}>{user.email}</span>
                           </div>
-                        )}
+                          {user.phone && (
+                            <div className="text-sm text-gray-500 flex items-center mt-1 min-w-0">
+                              <Phone className="h-4 w-4 mr-1.5 text-gray-400 flex-shrink-0" />
+                              <span className="truncate text-xs">{user.phone}</span>
+                            </div>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-4 whitespace-nowrap">
-                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
-                          {typeof user.role === 'string' ? user.role : user.role?.name}
-                        </span>
+                      <td className="px-3 py-4">
+                        <div className="min-w-0">
+                          <span className="px-2 inline-block text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800 truncate max-w-full">
+                            {typeof user.role === 'string' ? user.role : user.role?.name}
+                          </span>
+                        </div>
                       </td>
-                      <td className="px-4 py-4 whitespace-nowrap">
+                      <td className="px-3 py-4">
                         <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
                           user.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : 
                           user.status === 'INACTIVE' ? 'bg-red-100 text-red-800' : 
@@ -744,49 +739,49 @@ showMessage('success', 'User created successfully');
                           {user.status || 'ACTIVE'}
                         </span>
                       </td>
-                      <td className="px-4 py-4 whitespace-nowrap">
+                      <td className="px-3 py-4 whitespace-nowrap">
                         <span className="text-xs text-gray-500">
-                          {user.commissionPercentage !== undefined ? `${Math.round(user.commissionPercentage)}%` : '-'}
+                          {user.commissionPercentage !== undefined ? `${Math.round(user.commissionPercentage)}%` : '0%'}
                         </span>
                       </td>
-                      <td className="px-4 py-4 whitespace-nowrap">
+                      <td className="px-3 py-4 whitespace-nowrap">
                         <span className="text-xs text-gray-500">
-                          {new Date(user.createdAt).toLocaleDateString()}
+                          {new Date(user.createdAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' })}
                         </span>
                       </td>
-                      <td className="px-4 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <td className="px-3 py-4 whitespace-nowrap">
                         {(() => {
                           const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
                           const canModify = canModifyUser(userRole);
                           const canDelete = canDeleteUser();
                           
                           return (
-                            <>
+                            <div className="flex justify-end items-center gap-1.5">
                               <button
                                 onClick={() => handleView(user)}
-                                className="mr-3 text-gray-600 hover:text-gray-900 inline-flex"
+                                className="text-gray-600 hover:text-gray-900 p-1"
                                 title="View user"
                               >
-                                <Eye className="h-5 w-5" />
+                                <Eye className="h-4 w-4" />
                               </button>
                               <button
                                 onClick={() => handleEdit(user)}
                                 disabled={!canModify}
-                                className={`mr-3 inline-flex ${canModify ? 'text-indigo-600 hover:text-indigo-900' : 'text-gray-400 cursor-not-allowed'}`}
+                                className={`p-1 ${canModify ? 'text-indigo-600 hover:text-indigo-900' : 'text-gray-400 cursor-not-allowed'}`}
                                 title={canModify ? 'Edit user' : 'Cannot edit this user'}
                               >
-                                <Edit className="h-5 w-5" />
+                                <Edit className="h-4 w-4" />
                               </button>
                               {canDelete && (
                                 <button
                                   onClick={() => handleDeleteClick(user)}
-                                  className={'text-red-600 hover:text-red-900 inline-flex'}
-                                  title={'Delete user'}
+                                  className="text-red-600 hover:text-red-900 p-1"
+                                  title="Delete user"
                                 >
-                                  <Trash2 className="h-5 w-5" />
+                                  <Trash2 className="h-4 w-4" />
                                 </button>
                               )}
-                            </>
+                            </div>
                           );
                         })()}
                       </td>
@@ -1076,7 +1071,7 @@ showMessage('success', 'User created successfully');
                         // load countries for assignment
                         try {
                           setLoadingCountries(true);
-                          const res = await fetch('/api/countries');
+                          const res = await fetch('/api/countries?minimal=true');
                           const data = await res.json();
                           setCountries(Array.isArray(data) ? data : []);
                           // If current user is COUNTRY_HEAD and creating Location Head, force their country

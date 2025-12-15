@@ -54,25 +54,76 @@ export async function GET(request: Request) {
     let where: any = undefined;
 
     if (requesterRole === 'COUNTRY_HEAD' && requesterCountryId) {
-      // Country Head sees SUBLOCATION_PARTNER and HOST users in their country
+      // Get all host IDs from experiences in this country
+      const experienceHosts = await prisma.experience.findMany({
+        where: { countryId: requesterCountryId },
+        select: { hostId: true },
+        distinct: ['hostId']
+      });
+
+      // Get all host IDs from events in locations in this country
+      const eventHosts = await prisma.event.findMany({
+        where: { 
+          location: { countryId: requesterCountryId } 
+        },
+        select: { hostId: true },
+        distinct: ['hostId']
+      });
+
+      // Combine and deduplicate host IDs
+      const hostIds = [...new Set([
+        ...experienceHosts.map(e => e.hostId),
+        ...eventHosts.map(e => e.hostId)
+      ])];
+
+      // Country Head sees SUBLOCATION_PARTNER users and HOST users who have experiences/events in their country
       where = {
-        locationCountryId: requesterCountryId,
-        role: {
-          name: {
-            in: ['SUBLOCATION_PARTNER', 'HOST']
-          }
-        }
+        OR: [
+          // Include SUBLOCATION_PARTNER users in their country
+          {
+            locationCountryId: requesterCountryId,
+            role: { name: 'SUBLOCATION_PARTNER' }
+          },
+          // Include HOST users who have experiences/events in this country
+          ...(hostIds.length > 0 ? [{
+            id: { in: hostIds },
+            role: { name: 'HOST' }
+          }] : [])
+        ]
       };
     } else if (requesterRole === 'SUBLOCATION_PARTNER' && requesterLocationIds.length > 0) {
-      // Location Head sees HOST users whose locationIds overlap with theirs
-      where = {
-        locationIds: {
-          hasSome: requesterLocationIds
-        },
-        role: {
-          name: 'HOST'
-        }
-      };
+      // Get all host IDs from experiences in these locations
+      const experienceHosts = await prisma.experience.findMany({
+        where: { locationId: { in: requesterLocationIds } },
+        select: { hostId: true },
+        distinct: ['hostId']
+      });
+
+      // Get all host IDs from events in these locations
+      const eventHosts = await prisma.event.findMany({
+        where: { locationId: { in: requesterLocationIds } },
+        select: { hostId: true },
+        distinct: ['hostId']
+      });
+
+      // Combine and deduplicate host IDs
+      const hostIds = [...new Set([
+        ...experienceHosts.map(e => e.hostId),
+        ...eventHosts.map(e => e.hostId)
+      ])];
+
+      // Sub Location Partner sees HOST users who have experiences/events in their locations
+      if (hostIds.length > 0) {
+        where = {
+          id: { in: hostIds },
+          role: { name: 'HOST' }
+        };
+      } else {
+        // No hosts found, return empty result
+        where = {
+          id: 'non-existent-id' // This will return no results
+        };
+      }
     }
     // ADMIN sees all users (where = undefined)
 
@@ -143,6 +194,7 @@ export async function POST(request: Request) {
 
     // Decode creator from auth-token cookie
     let createdById: string | undefined = undefined;
+    let creatorRole: string | undefined = undefined;
     try {
       const cookieHeader = request.headers.get('cookie') || '';
       const token = cookieHeader
@@ -155,6 +207,45 @@ export async function POST(request: Request) {
         createdById = decoded?.userId;
       }
     } catch {}
+
+    // Get creator's role for commission rate permission check
+    if (createdById) {
+      try {
+        const creator = await prisma.user.findUnique({
+          where: { id: createdById },
+          include: { role: { select: { name: true } } },
+        });
+        creatorRole = creator?.role?.name;
+      } catch {}
+    }
+
+    // Validate commission rate permissions
+    // ADMIN can set commission for all roles
+    // COUNTRY_HEAD can set commission for SUBLOCATION_PARTNER and HOST
+    // SUBLOCATION_PARTNER can set commission for HOST only
+    // HOST cannot set commission rates
+    if (validatedData.commissionPercentage !== undefined && validatedData.commissionPercentage > 0) {
+      if (creatorRole === 'COUNTRY_HEAD') {
+        if (!['SUBLOCATION_PARTNER', 'HOST'].includes(validatedData.role)) {
+          return NextResponse.json(
+            { error: 'Country Heads can only set commission rates for Sub Location Partners and Hosts' },
+            { status: 403 }
+          );
+        }
+      } else if (creatorRole === 'SUBLOCATION_PARTNER') {
+        if (validatedData.role !== 'HOST') {
+          return NextResponse.json(
+            { error: 'Sub Location Partners can only set commission rates for Hosts' },
+            { status: 403 }
+          );
+        }
+      } else if (creatorRole === 'HOST') {
+        return NextResponse.json(
+          { error: 'Hosts cannot set commission rates' },
+          { status: 403 }
+        );
+      }
+    }
 
     const existingUser = await prisma.user.findUnique({ where: { email: validatedData.email } });
     if (existingUser) {

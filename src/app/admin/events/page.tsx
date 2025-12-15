@@ -271,19 +271,16 @@ useEffect(() => {
       const payload = Array.isArray((data as any)?.events)
       ? (data as any).events
       : (Array.isArray(data) ? (data as any) : []);
-      console.log('[admin/events] fetched:', payload);
       
       if (data.events && Array.isArray(data.events)) {
         setEvents(data.events);
         setTotalEvents(data.pagination.total);
         setTotalPages(data.pagination.totalPages);
       } else if (data.error) {
-        console.error('API Error:', data.error);
         setEvents([]);
         setTotalEvents(0);
         setTotalPages(0);
       } else {
-        console.error('Unexpected API response:', data);
         setEvents([]);
         setTotalEvents(0);
         setTotalPages(0);
@@ -305,7 +302,6 @@ useEffect(() => {
       }
     }
   };
-  console.log(events,"=>events");
   
 
   const fetchCountries = async () => {
@@ -1035,12 +1031,14 @@ body: JSON.stringify({
                         >
                           <Edit className="h-5 w-5" />
                         </button>
-                        <button
-                          onClick={() => handleDeleteClick(event)}
-                          className="text-red-600 hover:text-red-900"
-                        >
-                          <Trash2 className="h-5 w-5" />
-                        </button>
+                        {currentUser?.role === 'ADMIN' && (
+                          <button
+                            onClick={() => handleDeleteClick(event)}
+                            className="text-red-600 hover:text-red-900"
+                          >
+                            <Trash2 className="h-5 w-5" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))

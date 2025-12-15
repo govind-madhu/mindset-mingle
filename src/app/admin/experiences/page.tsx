@@ -238,9 +238,6 @@ function ExperiencesPage() {
       const val = raw.split('=')[1];
       const userObj = JSON.parse(decodeURIComponent(val));
   
-      // DEBUG
-      try { console.log('[experiences] user cookie:', userObj); } catch {}
-  
       // Save cookie user for fetches
       setCookieUser({ id: userObj?.id, role: userObj?.role });
   
@@ -263,10 +260,14 @@ function ExperiencesPage() {
   }, [lockedCountryId, cookieUser]);
 
   useEffect(() => {
-    if (lockedCountryId) {
-      setFormData(prev => ({ ...prev, countryId: lockedCountryId, locationId: '' }));
+    if (lockedCountryId && countries.length > 0) {
+      // Only set if country exists in the loaded countries list
+      const countryExists = countries.some(c => c.id === lockedCountryId);
+      if (countryExists) {
+        setFormData(prev => ({ ...prev, countryId: lockedCountryId, locationId: '' }));
+      }
     }
-  }, [lockedCountryId]);
+  }, [lockedCountryId, countries]);
 
   useEffect(() => {
     if (singlePartnerLocationId) {
@@ -277,10 +278,10 @@ function ExperiencesPage() {
   useEffect(() => {
     if (currentUser) {
       fetchExperiences();
-      fetchCountries(currentUser);  // Pass currentUser here
+      fetchCountries(currentUser);  // Pass currentUser here (will use cookieUser internally if available)
       fetchHosts();
     }
-  }, [currentUser, currentPage]);
+  }, [currentUser, currentPage, cookieUser]); // Add cookieUser as dependency
 
   useEffect(() => {
     if (formData.countryId) {
@@ -303,20 +304,7 @@ function ExperiencesPage() {
       }
       
       const res = await fetch(`/api/experiences?${params.toString()}`, { cache: 'no-store' });
-      console.log('[fetchExperiences] params:', Object.fromEntries(params.entries()));
-      console.log('[fetchExperiences] url:', `/api/experiences?${params.toString()}`);
       const data = await res.json();
-
-      // Minimal log of the fetched experiences (non-breaking)
-      const payload = Array.isArray((data as any)?.experiences)
-      ? (data as any).experiences
-      : (Array.isArray(data) ? (data as any) : []);
-      console.log('[admin/experiences] fetched:', payload);
-
-      // Optional: compact table for quick glance
-      try {
-      console.table(payload.map((e: any) => ({ id: e.id, title: e.title })));
-      } catch {}
       
       if (data.experiences && Array.isArray(data.experiences)) {
         setExperiences(data.experiences);
@@ -366,14 +354,22 @@ const removeHighlight = (index: number) => {
 const fetchCountries = async (user: { id?: string; role?: string } | null) => {
   try {
     const params = new URLSearchParams();
-    if (user?.role === 'COUNTRY_HEAD') {
-      params.append('userId', user.id || '');
-      params.append('userRole', user.role);
+    params.append('minimal', 'true'); // Use minimal data for faster loading
+    
+    // Use cookieUser if available as it has the most reliable data
+    const effectiveUser = cookieUser?.id ? cookieUser : user;
+    
+    if (effectiveUser?.role === 'COUNTRY_HEAD' && effectiveUser?.id) {
+      params.append('userId', effectiveUser.id);
+      params.append('userRole', effectiveUser.role);
     }
     
     const res = await fetch(`/api/countries?${params.toString()}`);
     const data = await res.json();
-    setCountries(Array.isArray(data) ? data : []);
+    const countriesData = Array.isArray(data) ? data : [];
+    setCountries(countriesData);
+    
+    return countriesData;
   } catch (error) {
     console.error('Error fetching countries:', error);
   }
@@ -384,12 +380,6 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
     const ctx = user ?? currentUser;
     const params = new URLSearchParams();
     params.append('countryId', countryId);
-
-    // Only append user filters if both role and id are present
-    // if (ctx?.role === 'SUBLOCATION_PARTNER' && ctx?.id) {
-    //   params.append('userId', ctx.id);
-    //   params.append('userRole', ctx.role);
-    // }
 
     const res = await fetch(`/api/locations?${params.toString()}`);
     const data = await res.json();
@@ -402,17 +392,9 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
   const fetchHosts = async () => {
     try {
       const params = new URLSearchParams();
-      // if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') {
-      //   params.append('userId', currentUser.id);
-      //   params.append('userRole', currentUser.role);
-      // } else if (currentUser?.role === 'HOST') {
-      //   params.append('userId', currentUser.id);
-      //   params.append('userRole', currentUser.role);
-      // }
       
       const res = await fetch(`/api/users?${params.toString()}`);
       const data = await res.json();
-      // setHosts(data);
       setHosts(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Error fetching hosts:', error);
@@ -438,8 +420,7 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
   const filteredTotal = filteredExperiences.length;
   const totalPages = Math.ceil(filteredTotal / itemsPerPage);
 
-  const handleAdd = () => {
-    setIsAddModalOpen(true);
+  const handleAdd = async () => {
     setSelectedExperience(null);
     
     let defaultCountryId = '';
@@ -454,6 +435,20 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
     }
     if (currentUser?.role === 'HOST') {
       defaultHostId = cookieUser?.id || currentUser.id;
+    }
+    
+    // Always refetch countries to ensure fresh data
+    const fetchedCountries = await fetchCountries(currentUser);
+    const loadedCountries = fetchedCountries || countries;
+    
+    // For COUNTRY_HEAD, if defaultCountryId is not set but lockedCountryId is, use it
+    if (!defaultCountryId && lockedCountryId) {
+      defaultCountryId = lockedCountryId;
+    }
+    
+    // If still no country selected and we have loaded countries with only 1 option, auto-select it
+    if (!defaultCountryId && loadedCountries.length === 1) {
+      defaultCountryId = loadedCountries[0].id;
     }
     
     setFormData({
@@ -472,6 +467,8 @@ const fetchLocations = async (countryId: string, user?: { id?: string; role?: st
       paymentMethod: 'BOTH',
       status: 'ACTIVE',
     });
+    
+    setIsAddModalOpen(true);
     setNewRequirement('');
     setNewInclude('');
     setNewNotInclude('');
@@ -1083,12 +1080,14 @@ imageFiles.forEach((file) => {
                       >
                         <Edit className="h-5 w-5" />
                       </button>
-                      <button
-                        onClick={() => handleDeleteClick(experience)}
-                        className="text-red-600 hover:text-red-900"
-                      >
-                        <Trash2 className="h-5 w-5" />
-                      </button>
+                      {currentUser?.role === 'ADMIN' && (
+                        <button
+                          onClick={() => handleDeleteClick(experience)}
+                          className="text-red-600 hover:text-red-900"
+                        >
+                          <Trash2 className="h-5 w-5" />
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -1389,7 +1388,7 @@ imageFiles.forEach((file) => {
   <div>
     <label className="block text-sm font-medium text-gray-700">Country <span className="text-red-500">*</span></label>
     <select
-      value={lockedCountryId || formData.countryId}
+      value={formData.countryId || lockedCountryId || ''}
       onChange={(e) => {
         setFormData({ ...formData, countryId: e.target.value, locationId: '' });
         if (errors.countryId) {
@@ -1404,7 +1403,7 @@ imageFiles.forEach((file) => {
       }`}
     >
       <option value="">Select a country</option>
-      {(lockedCountryId ? countries.filter(c => c.id === lockedCountryId) : countries).map((country) => (
+      {countries.map((country) => (
         <option key={country.id} value={country.id}>
           {country.name}
         </option>
