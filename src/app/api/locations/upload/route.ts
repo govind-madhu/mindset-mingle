@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import path from 'path';
-import fs from 'fs/promises';
+import { uploadToCloudinary, CLOUDINARY_FOLDERS } from '@/lib/cloudinary';
 export const dynamic = "force-dynamic";
 
 
@@ -49,16 +48,14 @@ export async function POST(request: Request) {
 
     let imageUrl = null;
     
-    // Save image to uploads folder if provided
+    // Save image to Cloudinary if provided
     if (file && (file as File).size > 0) {
-      const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-      await fs.mkdir(uploadsDir, { recursive: true });
-      const ext = (file as File).name.split('.').pop();
-      const fileName = `${location.id}.${ext}`;
-      const filePath = path.join(uploadsDir, fileName);
-      const buffer = Buffer.from(await (file as File).arrayBuffer());
-      await fs.writeFile(filePath, buffer);
-      imageUrl = `/uploads/${fileName}`;
+      try {
+        imageUrl = await uploadToCloudinary(file as File, CLOUDINARY_FOLDERS.LOCATIONS);
+      } catch (error) {
+        console.error('Failed to upload location image:', error);
+        return NextResponse.json({ error: 'Failed to upload image' }, { status: 500 });
+      }
     }
 
     // Save media record if image was uploaded
@@ -108,16 +105,14 @@ export async function PUT(request: Request) {
 
     let imageUrl = null;
     
-    // Save image to uploads folder if provided
+    // Save image to Cloudinary if provided
     if (file && (file as File).size > 0) {
-      const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-      await fs.mkdir(uploadsDir, { recursive: true });
-      const ext = (file as File).name.split('.').pop();
-      const fileName = `${location.id}.${ext}`;
-      const filePath = path.join(uploadsDir, fileName);
-      const buffer = Buffer.from(await (file as File).arrayBuffer());
-      await fs.writeFile(filePath, buffer);
-      imageUrl = `/uploads/${fileName}`;
+      try {
+        imageUrl = await uploadToCloudinary(file as File, CLOUDINARY_FOLDERS.LOCATIONS);
+      } catch (error) {
+        console.error('Failed to upload location image:', error);
+        return NextResponse.json({ error: 'Failed to upload image' }, { status: 500 });
+      }
     }
 
     // Update or create media record if image was uploaded

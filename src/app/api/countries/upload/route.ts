@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import { writeFile, mkdir } from 'fs/promises';
-import { join } from 'path';
-import { existsSync } from 'fs';
+import { uploadToCloudinary, CLOUDINARY_FOLDERS } from '@/lib/cloudinary';
 export const dynamic = "force-dynamic";
 
 
@@ -21,22 +19,12 @@ export async function POST(request: NextRequest) {
 
     let imageUrl = null;
     if (image) {
-      const bytes = await image.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      
-      // Create uploads directory if it doesn't exist
-      const uploadsDir = join(process.cwd(), 'public', 'uploads');
-      if (!existsSync(uploadsDir)) {
-        await mkdir(uploadsDir, { recursive: true });
+      try {
+        imageUrl = await uploadToCloudinary(image, CLOUDINARY_FOLDERS.COUNTRIES);
+      } catch (error) {
+        console.error('Failed to upload country image:', error);
+        return NextResponse.json({ error: 'Failed to upload image' }, { status: 500 });
       }
-      
-      // Generate unique filename
-      const timestamp = Date.now();
-      const filename = `country-${timestamp}-${image.name}`;
-      const filepath = join(uploadsDir, filename);
-      
-      await writeFile(filepath, buffer);
-      imageUrl = `/uploads/${filename}`;
     }
 
     const country = await prisma.country.create({
@@ -68,22 +56,12 @@ export async function PUT(request: NextRequest) {
 
     let imageUrl = undefined;
     if (image) {
-      const bytes = await image.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      
-      // Create uploads directory if it doesn't exist
-      const uploadsDir = join(process.cwd(), 'public', 'uploads');
-      if (!existsSync(uploadsDir)) {
-        await mkdir(uploadsDir, { recursive: true });
+      try {
+        imageUrl = await uploadToCloudinary(image, CLOUDINARY_FOLDERS.COUNTRIES);
+      } catch (error) {
+        console.error('Failed to upload country image:', error);
+        return NextResponse.json({ error: 'Failed to upload image' }, { status: 500 });
       }
-      
-      // Generate unique filename
-      const timestamp = Date.now();
-      const filename = `country-${timestamp}-${image.name}`;
-      const filepath = join(uploadsDir, filename);
-      
-      await writeFile(filepath, buffer);
-      imageUrl = `/uploads/${filename}`;
     }
 
     const updateData: any = {

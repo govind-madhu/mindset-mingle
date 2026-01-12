@@ -19,6 +19,9 @@ model User {
   profilePicture       String?
   status               Status               @default(ACTIVE)
   passwordHash         String
+  emailVerified        Boolean              @default(false)
+  verificationToken    String?              @unique
+  verificationTokenExpiry DateTime?
   createdAt            DateTime             @default(now())
   updatedAt            DateTime             @updatedAt
   address              String?

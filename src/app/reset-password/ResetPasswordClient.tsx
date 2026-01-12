@@ -2,7 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Eye, EyeOff, CheckCircle, XCircle, Lock } from 'lucide-react';
+import Link from 'next/link';
+import { Eye, EyeOff, CheckCircle, XCircle, Lock, ArrowLeft } from 'lucide-react';
 
 export default function ResetPasswordClient() {
   const router = useRouter();
@@ -111,145 +112,218 @@ export default function ResetPasswordClient() {
     }
   };
 
+  // Loading state
   if (tokenValid === null) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-purple-50">
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-center mb-6">
+          <Link href="/" className="text-slate-900 text-2xl font-bold">
+            🧠 Mindset Mingle
+          </Link>
+        </div>
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Verifying token...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600 mx-auto"></div>
+          <p className="mt-4 text-slate-600">Verifying token...</p>
         </div>
       </div>
     );
   }
 
+  // Invalid token state
   if (tokenValid === false) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-purple-50 p-4">
-        <div className="bg-white rounded-lg shadow-xl p-8 max-w-md w-full text-center">
-          <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-red-100 mb-4">
-            <XCircle className="h-10 w-10 text-red-600" />
+      <div className="min-h-screen bg-white flex flex-col py-8 px-4 sm:px-6 lg:px-8">
+        {/* Header with Logo */}
+        <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
+          <div className="flex justify-center mb-6">
+            <Link href="/" className="text-slate-900 text-2xl font-bold">
+              🧠 Mindset Mingle
+            </Link>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">Invalid Token</h2>
-          <p className="text-gray-600 mb-6">{message?.text || 'The reset link is invalid or has expired.'}</p>
-          <button
-            onClick={() => router.push('/auth/login')}
-            className="w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 transition-colors"
-          >
-            Go to Login
-          </button>
+        </div>
+
+        {/* Error Container */}
+        <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
+          <div className="py-6 px-6 shadow-lg rounded-xl border border-red-200 bg-white">
+            <div className="text-center">
+              <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-red-100 mb-4">
+                <XCircle className="h-10 w-10 text-red-600" />
+              </div>
+              <h2 className="text-2xl font-bold text-slate-900 mb-2">Invalid Token</h2>
+              <p className="text-slate-600 mb-6">{message?.text || 'The reset link is invalid or has expired.'}</p>
+              <div className="space-y-3">
+                <button
+                  onClick={() => router.push('/auth/login')}
+                  className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 transition"
+                >
+                  Go to Login
+                </button>
+                <Link
+                  href="/auth/forgot-password"
+                  className="w-full inline-block py-3 px-4 text-center rounded-lg font-medium border border-slate-300 text-slate-700 bg-white hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 transition"
+                >
+                  Request New Reset Link
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="text-center text-xs text-slate-500 mt-4">
+          <p>© 2024 Mindset Mingle. All rights reserved.</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 via-white to-purple-50 p-4">
-      <div className="bg-white rounded-lg shadow-xl p-8 max-w-md w-full">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 mb-4">
-            <Lock className="h-8 w-8 text-white" />
-          </div>
-          <h2 className="text-3xl font-bold text-gray-900 mb-2">Set Your Password</h2>
-          <p className="text-gray-600">Create a strong password for your account</p>
+    <div className="min-h-screen bg-white flex flex-col py-8 px-4 sm:px-6 lg:px-8">
+      {/* Header with Logo */}
+      <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
+        <div className="flex justify-center mb-6">
+          <Link href="/" className="text-slate-900 text-2xl font-bold">
+            🧠 Mindset Mingle
+          </Link>
         </div>
+        <h2 className="text-center text-3xl font-bold text-slate-900">
+          Set Your Password
+        </h2>
+        <p className="mt-2 text-center text-sm text-slate-600">
+          Create a strong password for your account
+        </p>
+      </div>
 
-        {/* Success/Error Message */}
-        {message && (
-          <div
-            className={`mb-6 p-4 rounded-md flex items-start ${
-              message.type === 'success'
-                ? 'bg-green-50 border border-green-200'
-                : 'bg-red-50 border border-red-200'
-            }`}
+      {/* Form Container */}
+      <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
+        {/* Back to Login Button */}
+        <div className="flex justify-end mb-3">
+          <Link 
+            href="/auth/login" 
+            className="inline-flex items-center gap-2 text-teal-600 hover:text-teal-700 transition font-medium text-sm"
           >
-            {message.type === 'success' ? (
-              <CheckCircle className="h-5 w-5 text-green-600 mt-0.5 mr-3 flex-shrink-0" />
-            ) : (
-              <XCircle className="h-5 w-5 text-red-600 mt-0.5 mr-3 flex-shrink-0" />
-            )}
-            <span
-              className={`text-sm ${
-                message.type === 'success' ? 'text-green-800' : 'text-red-800'
-              }`}
-            >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Login
+          </Link>
+        </div>
+        <div className="py-6 px-6 shadow-lg rounded-xl border border-teal-200 bg-white">
+          {/* Success/Error Message */}
+          {message && (
+            <div className={`mb-6 px-4 py-3 rounded-lg text-sm ${
+              message.type === 'success'
+                ? 'bg-green-50 border border-green-200 text-green-700'
+                : 'bg-red-50 border border-red-200 text-red-700'
+            }`}>
               {message.text}
-            </span>
-          </div>
-        )}
+            </div>
+          )}
 
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* New Password */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              New Password
-            </label>
-            <div className="relative">
-              <input
-                type={showNewPassword ? 'text' : 'password'}
-                value={newPassword}
-                onChange={(e) => {
-                  setNewPassword(e.target.value);
-                  if (errors.newPassword) {
-                    setErrors({ ...errors, newPassword: undefined });
-                  }
-                }}
-                className={`w-full px-4 py-3 pr-12 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.newPassword ? 'border-red-500' : 'border-gray-300'
-                }`}
-              />
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {/* New Password */}
+            <div>
+              <label htmlFor="newPassword" className="block text-sm font-medium text-slate-700">
+                New Password
+              </label>
+              <div className="mt-2 relative rounded-lg">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <Lock className="h-5 w-5 text-slate-400" />
+                </div>
+                <input
+                  id="newPassword"
+                  name="newPassword"
+                  type={showNewPassword ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => {
+                    setNewPassword(e.target.value);
+                    if (errors.newPassword) {
+                      setErrors({ ...errors, newPassword: undefined });
+                    }
+                  }}
+                  className={`block w-full pl-11 pr-11 py-3 border rounded-lg bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 transition ${
+                    errors.newPassword 
+                      ? 'border-red-300 focus:ring-red-500 focus:border-transparent' 
+                      : 'border-slate-300 focus:ring-teal-500 focus:border-transparent'
+                  }`}
+                  placeholder="Enter new password"
+                />
+                <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword(!showNewPassword)}
+                    className="text-slate-400 hover:text-slate-600 focus:outline-none transition"
+                  >
+                    {showNewPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
+              </div>
+              {errors.newPassword && (
+                <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
+                  <span>✕</span> {errors.newPassword}
+                </p>
+              )}
+            </div>
+
+            {/* Confirm Password */}
+            <div>
+              <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700">
+                Confirm Password
+              </label>
+              <div className="mt-2 relative rounded-lg">
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                  <Lock className="h-5 w-5 text-slate-400" />
+                </div>
+                <input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (errors.confirmPassword) {
+                      setErrors({ ...errors, confirmPassword: undefined });
+                    }
+                  }}
+                  className={`block w-full pl-11 pr-11 py-3 border rounded-lg bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 transition ${
+                    errors.confirmPassword 
+                      ? 'border-red-300 focus:ring-red-500 focus:border-transparent' 
+                      : 'border-slate-300 focus:ring-teal-500 focus:border-transparent'
+                  }`}
+                  placeholder="Confirm new password"
+                />
+                <div className="absolute inset-y-0 right-0 pr-4 flex items-center">
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="text-slate-400 hover:text-slate-600 focus:outline-none transition"
+                  >
+                    {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
+              </div>
+              {errors.confirmPassword && (
+                <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
+                  <span>✕</span> {errors.confirmPassword}
+                </p>
+              )}
+            </div>
+
+            <div className="pt-4">
               <button
-                type="button"
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                onClick={() => setShowNewPassword(!showNewPassword)}
+                type="submit"
+                disabled={loading}
+                className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 disabled:opacity-50 disabled:cursor-not-allowed transition"
               >
-                {showNewPassword ? <EyeOff className="h-5 w-5 text-gray-400" /> : <Eye className="h-5 w-5 text-gray-400" />}
+                {loading ? 'Setting Password...' : 'Set Password'}
               </button>
             </div>
-            {errors.newPassword && <p className="mt-1 text-sm text-red-600">{errors.newPassword}</p>}
-          </div>
+          </form>
+        </div>
+      </div>
 
-          {/* Confirm Password */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Confirm Password
-            </label>
-            <div className="relative">
-              <input
-                type={showConfirmPassword ? 'text' : 'password'}
-                value={confirmPassword}
-                onChange={(e) => {
-                  setConfirmPassword(e.target.value);
-                  if (errors.confirmPassword) {
-                    setErrors({ ...errors, confirmPassword: undefined });
-                  }
-                }}
-                className={`w-full px-4 py-3 pr-12 border rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
-                  errors.confirmPassword ? 'border-red-500' : 'border-gray-300'
-                }`}
-              />
-              <button
-                type="button"
-                className="absolute inset-y-0 right-0 pr-3 flex items-center"
-                onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-              >
-                {showConfirmPassword ? <EyeOff className="h-5 w-5 text-gray-400" /> : <Eye className="h-5 w-5 text-gray-400" />}
-              </button>
-            </div>
-            {errors.confirmPassword && <p className="mt-1 text-sm text-red-600">{errors.confirmPassword}</p>}
-          </div>
-
-          <div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-indigo-600 text-white py-2 px-4 rounded-md hover:bg-indigo-700 transition-colors disabled:opacity-50"
-            >
-              {loading ? 'Saving...' : 'Set Password'}
-            </button>
-          </div>
-        </form>
+      {/* Footer */}
+      <div className="text-center text-xs text-slate-500 mt-4">
+        <p>© 2024 Mindset Mingle. All rights reserved.</p>
       </div>
     </div>
   );
