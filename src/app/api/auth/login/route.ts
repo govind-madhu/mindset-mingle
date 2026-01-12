@@ -48,6 +48,14 @@ export async function POST(request: Request) {
       );
     }
 
+    // Check if email is verified
+    if (!user.emailVerified) {
+      return NextResponse.json(
+        { message: 'Please verify your email before logging in. Check your inbox for the verification link.' },
+        { status: 403 }
+      );
+    }
+
     // Create user data (augment with assignment info for certain roles)
     const fullName = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || (user.firstName ?? '');
     const baseUserData: any = {

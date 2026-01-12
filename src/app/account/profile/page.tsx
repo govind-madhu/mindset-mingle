@@ -1,18 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { User, Mail, Phone, MapPin, Camera, Save, X } from 'lucide-react';
-import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { useState, useEffect, useRef } from 'react';
+import { User, Mail, Phone, MapPin, Camera, Save, X, XCircle } from 'lucide-react';
+import { useToast } from '@/components/ToastContainer';
 
 export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [userData, setUserData] = useState<any>(null);
   const [editedData, setEditedData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { showSuccess, showError } = useToast();
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -44,6 +44,79 @@ export default function ProfilePage() {
     };
     fetchProfile();
   }, []);
+
+  const handleProfilePictureUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    // Reset error state
+    setUploadError(null);
+
+    // Validate file client-side
+    const maxSize = 5 * 1024 * 1024; // 5MB
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg'];
+
+    if (file.size > maxSize) {
+      const errorMsg = 'File size must be under 5MB';
+      setUploadError(errorMsg);
+      showError('Upload Failed', errorMsg);
+      return;
+    }
+
+    if (!allowedTypes.includes(file.type)) {
+      const errorMsg = 'Only JPG and PNG formats are allowed';
+      setUploadError(errorMsg);
+      showError('Upload Failed', errorMsg);
+      return;
+    }
+
+    setUploading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('profilePicture', file);
+
+      const response = await fetch('/api/account/profile/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Upload failed');
+      }
+
+      // Update local state with new profile picture
+      const newAvatar = result.profilePicture;
+      setUserData(prev => ({ ...prev, avatar: newAvatar }));
+      setEditedData(prev => ({ ...prev, avatar: newAvatar }));
+
+      // Clear any previous errors
+      setUploadError(null);
+      
+      // Show success message
+      showSuccess('Profile Picture Updated', 'Your profile picture has been updated successfully');
+
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+
+    } catch (error: any) {
+      const errorMsg = error.message || 'Failed to upload profile picture';
+      setUploadError(errorMsg);
+      showError('Upload Failed', errorMsg);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const triggerFileUpload = () => {
+    // Clear any previous errors when opening file picker
+    setUploadError(null);
+    fileInputRef.current?.click();
+  };
 
   if (loading || !userData) {
     return (
@@ -118,9 +191,9 @@ export default function ProfilePage() {
         avatar: updated.profilePicture || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(`${updated.firstName} ${updated.lastName}`)
       });
       setIsEditing(false);
+      showSuccess('Profile Updated', 'Your profile has been updated successfully');
     } else {
-      // handle error (show toast, etc)
-      alert('Failed to update profile');
+      showError('Update Failed', 'Failed to update profile. Please try again.');
     }
   };
 
@@ -131,21 +204,59 @@ export default function ProfilePage() {
         <div className="h-32 bg-gradient-to-r from-blue-500 to-blue-600"></div>
         <div className="px-4 pb-6">
           <div className="relative -mt-16">
-            <div className="relative">
+            <div className="relative inline-block mx-auto">
               <img
                 src={userData.avatar}
                 alt="Profile"
-                className="h-32 w-32 rounded-full border-4 border-white shadow-lg"
+                className={`h-32 w-32 rounded-full border-4 border-white shadow-lg transition-all duration-300 ${uploading ? 'opacity-60 blur-sm' : ''}`}
               />
-              {isEditing && (
-                <button className="absolute bottom-0 right-0 bg-white rounded-full p-2 shadow-lg hover:bg-gray-50">
-                  <Camera className="h-5 w-5 text-gray-600" />
-                </button>
-              )}
+              <button 
+                onClick={triggerFileUpload}
+                disabled={uploading}
+                className={`absolute bottom-0 right-0 rounded-full p-2.5 shadow-lg transition-all duration-200 transform hover:scale-105 disabled:scale-100 disabled:cursor-not-allowed ${
+                  uploading 
+                    ? 'bg-blue-500 text-white' 
+                    : 'bg-white text-gray-600 hover:bg-gray-50 hover:text-blue-600'
+                }`}
+                title={uploading ? "Uploading..." : "Change profile picture"}
+              >
+                {uploading ? (
+                  <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" />
+                ) : (
+                  <Camera className="h-5 w-5" />
+                )}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/jpg"
+                onChange={handleProfilePictureUpload}
+                className="hidden"
+              />
             </div>
             <div className="mt-4">
               <h2 className="text-2xl font-bold text-gray-900">{userData.name}</h2>
               <p className="text-gray-600">{userData.bio}</p>
+              
+              {/* Upload feedback */}
+              {uploadError && (
+                <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <div className="flex items-start">
+                    <XCircle className="h-4 w-4 text-red-400 mr-2 mt-0.5 flex-shrink-0" />
+                    <p className="text-sm text-red-700 font-medium">{uploadError}</p>
+                  </div>
+                </div>
+              )}
+              
+              <div className="mt-2">
+                <p className="text-xs text-gray-500 flex items-center">
+                  <Camera className="h-3 w-3 mr-1" />
+                  Click the camera icon to upload a new profile picture
+                </p>
+                <p className="text-xs text-gray-400 mt-1">
+                  Supported: JPG, PNG • Max size: 5MB
+                </p>
+              </div>
             </div>
           </div>
         </div>
@@ -286,15 +397,6 @@ export default function ProfilePage() {
               </div>
               <button className="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 bg-blue-600">
                 <span className="translate-x-5 inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"></span>
-              </button>
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-medium text-gray-900">Two-Factor Authentication</h4>
-                <p className="text-sm text-gray-500">Add an extra layer of security to your account</p>
-              </div>
-              <button className="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 bg-gray-200">
-                <span className="translate-x-0 inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"></span>
               </button>
             </div>
           </div>

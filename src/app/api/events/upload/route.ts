@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import { writeFile, mkdir } from 'fs/promises';
-import path from 'path';
-import { createHash } from 'crypto';
+import { uploadToCloudinary, CLOUDINARY_FOLDERS } from '@/lib/cloudinary';
 export const dynamic = "force-dynamic";
-
 
 const prisma = new PrismaClient();
 
@@ -18,89 +15,6 @@ const isServerless = Boolean(
   process.env.FUNCTION_TARGET ||
   process.env.NEXT_RUNTIME
 );
-
-// Upload a File to Cloudinary and return the secure_url.
-// Supports unsigned uploads via CLOUDINARY_UNSIGNED_PRESET or CLOUDINARY_UPLOAD_PRESET,
-// with signed fallback using CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.
-async function uploadToCloudinary(file: File): Promise<string> {
-  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD;
-  const unsignedPreset = process.env.CLOUDINARY_UNSIGNED_PRESET || process.env.CLOUDINARY_UPLOAD_PRESET;
-  const apiKey = process.env.CLOUDINARY_API_KEY;
-  const apiSecret = process.env.CLOUDINARY_API_SECRET;
-  const folder = process.env.CLOUDINARY_FOLDER || 'mindset-mingle';
-
-  console.log('Cloudinary config:', {
-    cloudName: cloudName ? 'SET' : 'MISSING',
-    unsignedPreset: unsignedPreset ? 'SET' : 'MISSING',
-    apiKey: apiKey ? 'SET' : 'MISSING',
-    apiSecret: apiSecret ? 'SET' : 'MISSING',
-    folder: folder
-  });
-
-  if (!cloudName) {
-    throw new Error('Missing CLOUDINARY_CLOUD_NAME (or NEXT_PUBLIC_CLOUDINARY_CLOUD)');
-  }
-
-  const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
-
-  if (unsignedPreset) {
-    const form = new FormData();
-    form.append('upload_preset', unsignedPreset);
-    form.append('folder', folder);
-    form.append('file', file);
-    const res = await fetch(endpoint, { method: 'POST', body: form });
-    const data = await res.json();
-    if (!res.ok) {
-      console.error('Cloudinary unsigned upload failed:', {
-        status: res.status,
-        statusText: res.statusText,
-        error: data,
-        preset: unsignedPreset,
-        cloudName: cloudName,
-        folder: folder
-      });
-      
-      // If upload preset not found, try to fall back to signed upload if credentials are available
-      if (data?.error?.message?.includes('Upload preset not found') && apiKey && apiSecret) {
-        console.log('Falling back to signed upload due to missing preset...');
-        // Fall through to signed upload below
-      } else {
-        throw new Error(data?.error?.message || `Cloudinary upload failed: ${res.status} ${res.statusText}`);
-      }
-    } else {
-      return data.secure_url as string;
-    }
-  }
-
-  if (!apiKey || !apiSecret) {
-    throw new Error('Missing Cloudinary credentials. Set CLOUDINARY_UNSIGNED_PRESET or CLOUDINARY_API_KEY/SECRET.');
-  }
-
-  const timestamp = Math.floor(Date.now() / 1000).toString();
-  const paramsToSign = `folder=${folder}&timestamp=${timestamp}`;
-  const signature = createHash('sha1').update(paramsToSign + apiSecret).digest('hex');
-
-  const form = new FormData();
-  form.append('file', file);
-  form.append('folder', folder);
-  form.append('timestamp', timestamp);
-  form.append('api_key', apiKey);
-  form.append('signature', signature);
-
-  const res = await fetch(endpoint, { method: 'POST', body: form });
-  const data = await res.json();
-  if (!res.ok) {
-    console.error('Cloudinary signed upload failed:', {
-      status: res.status,
-      statusText: res.statusText,
-      error: data,
-      cloudName: cloudName,
-      folder: folder
-    });
-    throw new Error(data?.error?.message || `Cloudinary upload failed: ${res.status} ${res.statusText}`);
-  }
-  return data.secure_url as string;
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -316,7 +230,7 @@ export async function POST(request: NextRequest) {
       let uploaded = false;
       if (thumbnailFile && (thumbnailFile as File).size > 0) {
         try {
-          const secureUrl = await uploadToCloudinary(thumbnailFile as File);
+          const secureUrl = await uploadToCloudinary(thumbnailFile as File, CLOUDINARY_FOLDERS.EVENTS);
           imageUrl = secureUrl;
           // Only create Media record, don't update Event.thumbnailUrl
           try { await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', eventId: event.id } }); } catch {}
@@ -329,7 +243,7 @@ export async function POST(request: NextRequest) {
       if (galleryFiles && galleryFiles.length > 0) {
         for (const file of galleryFiles) {
           try {
-            const secureUrl = await uploadToCloudinary(file as File);
+            const secureUrl = await uploadToCloudinary(file as File, CLOUDINARY_FOLDERS.EVENTS);
             await prisma.media.create({ data: { url: secureUrl, type: 'IMAGE', eventId: event.id } });
           } catch (e) {
             console.error('Cloudinary gallery upload failed (event create):', e);
@@ -689,7 +603,7 @@ export async function PUT(request: NextRequest) {
       let uploaded = false;
       if (thumbnailFile && (thumbnailFile as File).size > 0) {
         try {
-          const secureUrl = await uploadToCloudinary(thumbnailFile as File);
+          const secureUrl = await uploadToCloudinary(thumbnailFile as File, CLOUDINARY_FOLDERS.EVENTS);
           imageUrl = secureUrl;
           // Only create Media record, don't update Event.thumbnailUrl
           uploaded = true;
@@ -780,7 +694,7 @@ export async function PUT(request: NextRequest) {
       if (galleryFiles && galleryFiles.length > 0) {
         for (const file of galleryFiles) {
           try {
-            const secureUrl = await uploadToCloudinary(file as File);
+            const secureUrl = await uploadToCloudinary(file as File, CLOUDINARY_FOLDERS.EVENTS);
             await prisma.media.create({ data: { url: secureUrl, type: 'IMAGE', eventId: parseInt(id, 10) } });
           } catch (e) {
             console.error('Cloudinary gallery upload failed (event update):', e);
