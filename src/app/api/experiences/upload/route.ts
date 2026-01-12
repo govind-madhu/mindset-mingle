@@ -1,6 +1,8 @@
 ﻿import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { uploadToCloudinary, CLOUDINARY_FOLDERS } from '@/lib/cloudinary';
+import { mkdir, writeFile } from 'fs/promises';
+import path from 'path';
 export const dynamic = "force-dynamic";
 
 const prisma = new PrismaClient();
