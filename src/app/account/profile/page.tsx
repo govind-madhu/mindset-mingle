@@ -4,10 +4,19 @@ import { useState, useEffect, useRef } from 'react';
 import { User, Mail, Phone, MapPin, Camera, Save, X, XCircle } from 'lucide-react';
 import { useToast } from '@/components/ToastContainer';
 
+interface UserData {
+  name: string;
+  email: string;
+  phone: string;
+  location: string;
+  bio: string;
+  avatar: string;
+}
+
 export default function ProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
-  const [userData, setUserData] = useState<any>(null);
-  const [editedData, setEditedData] = useState<any>(null);
+  const [userData, setUserData] = useState<UserData | null>(null);
+  const [editedData, setEditedData] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -89,8 +98,8 @@ export default function ProfilePage() {
 
       // Update local state with new profile picture
       const newAvatar = result.profilePicture;
-      setUserData(prev => ({ ...prev, avatar: newAvatar }));
-      setEditedData(prev => ({ ...prev, avatar: newAvatar }));
+      setUserData((prev: UserData | null) => prev ? { ...prev, avatar: newAvatar } : null);
+      setEditedData((prev: UserData | null) => prev ? { ...prev, avatar: newAvatar } : null);
 
       // Clear any previous errors
       setUploadError(null);
@@ -162,6 +171,8 @@ export default function ProfilePage() {
   }
 
   const handleSave = async () => {
+    if (!editedData) return;
+    
     // Split the name into firstName and lastName (or adjust as needed)
     const [firstName, ...lastArr] = editedData.name.split(' ');
     const lastName = lastArr.join(' ');
@@ -303,8 +314,8 @@ export default function ProfilePage() {
               {isEditing ? (
                 <input
                   type="text"
-                  value={editedData.name}
-                  onChange={(e) => setEditedData({ ...editedData, name: e.target.value })}
+                  value={editedData?.name || ''}
+                  onChange={(e) => setEditedData(prev => prev ? { ...prev, name: e.target.value } : null)}
                   className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                 />
               ) : (
@@ -320,8 +331,8 @@ export default function ProfilePage() {
               {isEditing ? (
                 <input
                   type="email"
-                  value={editedData.email}
-                  onChange={(e) => setEditedData({ ...editedData, email: e.target.value })}
+                  value={editedData?.email || ''}
+                  onChange={(e) => setEditedData(prev => prev ? { ...prev, email: e.target.value } : null)}
                   className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                 />
               ) : (
@@ -337,8 +348,8 @@ export default function ProfilePage() {
               {isEditing ? (
                 <input
                   type="tel"
-                  value={editedData.phone}
-                  onChange={(e) => setEditedData({ ...editedData, phone: e.target.value })}
+                  value={editedData?.phone || ''}
+                  onChange={(e) => setEditedData(prev => prev ? { ...prev, phone: e.target.value } : null)}
                   className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                 />
               ) : (
@@ -354,8 +365,8 @@ export default function ProfilePage() {
               {isEditing ? (
                 <input
                   type="text"
-                  value={editedData.location}
-                  onChange={(e) => setEditedData({ ...editedData, location: e.target.value })}
+                  value={editedData?.location || ''}
+                  onChange={(e) => setEditedData(prev => prev ? { ...prev, location: e.target.value } : null)}
                   className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                 />
               ) : (
@@ -370,8 +381,8 @@ export default function ProfilePage() {
               <label className="block text-sm font-medium text-gray-700">Bio</label>
               {isEditing ? (
                 <textarea
-                  value={editedData.bio}
-                  onChange={(e) => setEditedData({ ...editedData, bio: e.target.value })}
+                  value={editedData?.bio || ''}
+                  onChange={(e) => setEditedData(prev => prev ? { ...prev, bio: e.target.value } : null)}
                   rows={3}
                   className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
                 />

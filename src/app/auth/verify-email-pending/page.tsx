@@ -1,10 +1,11 @@
 'use client';
 
+import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Mail, ArrowLeft } from 'lucide-react';
+import { Mail, ArrowLeft, Loader } from 'lucide-react';
 
-export default function VerifyEmailPendingPage() {
+function VerifyEmailPendingContent() {
   const searchParams = useSearchParams();
   const email = searchParams.get('email') || 'your email';
 
@@ -54,5 +55,24 @@ export default function VerifyEmailPendingPage() {
         <p>© 2024 Mindset Mingle. All rights reserved.</p>
       </div>
     </div>
+  );
+}
+
+export default function VerifyEmailPendingPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-white flex flex-col py-8 px-4 sm:px-6 lg:px-8">
+        <div className="sm:mx-auto sm:w-full sm:max-w-md">
+          <div className="py-6 px-6 shadow-lg rounded-xl border border-teal-200 bg-white">
+            <div className="flex justify-center">
+              <Loader className="h-8 w-8 animate-spin text-teal-600" />
+            </div>
+            <p className="text-center mt-2 text-gray-600">Loading...</p>
+          </div>
+        </div>
+      </div>
+    }>
+      <VerifyEmailPendingContent />
+    </Suspense>
   );
 }
