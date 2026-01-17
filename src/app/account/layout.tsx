@@ -39,6 +39,12 @@ export default function AccountLayout({
       icon: Heart,
       description: 'Your saved experiences and wishlist'
     },
+    {
+      name: 'Saved Events',
+      href: '/account/saved-events',
+      icon: Calendar,
+      description: 'Your saved events and favorites'
+    },
     // {
     //   name: 'Settings',
     //   href: '/account/settings',

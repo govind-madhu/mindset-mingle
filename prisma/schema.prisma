@@ -46,6 +46,7 @@ model User {
   PasswordResetToken   PasswordResetToken[]
   reviews              Review[]
   savedExperiences     SavedExperience[]
+  savedEvents          SavedEvent[]
   createdBy            User?                @relation("UserCreatedBy", fields: [createdById], references: [id])
   createdUsers         User[]               @relation("UserCreatedBy")
   role                 Role                 @relation(fields: [roleId], references: [id])
@@ -217,6 +218,7 @@ model Event {
   updatedBy       User?         @relation("EventUpdatedBy", fields: [updatedById], references: [id])
   media           Media[]
   reviews         Review[]
+  savedBy         SavedEvent[]
 }
 
 model Booking {
@@ -334,6 +336,15 @@ model SavedExperience {
   createdAt    DateTime   @default(now())
   experience   Experience @relation(fields: [experienceId], references: [id])
   user         User       @relation(fields: [userId], references: [id])
+}
+
+model SavedEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  eventId   Int
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
 }
 
 model PasswordResetToken {

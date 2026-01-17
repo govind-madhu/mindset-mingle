@@ -314,6 +314,7 @@ export default function ExperienceCards({ location = null }) {
   const [paginationLoading, setPaginationLoading] = useState(false);
   const [error, setError] = useState(null);
   const [favorites, setFavorites] = useState({});
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [activeLocation, setActiveLocation] = useState('All Locations');
   const [activeIncludes, setActiveIncludes] = useState('All');
   const [sortBy, setSortBy] = useState(() => {
@@ -330,10 +331,22 @@ export default function ExperienceCards({ location = null }) {
 
   const ITEMS_PER_PAGE = 8;
 
-  // Fetch user's saved experiences
+  // Check authentication status and fetch user's saved experiences
   useEffect(() => {
-    const fetchFavorites = async () => {
+    const checkAuthAndFetchFavorites = async () => {
       try {
+        // Check if user is authenticated
+        const auth = localStorage.getItem('auth');
+        const userCookie = document.cookie.split('; ').find(row => row.startsWith('user='));
+        
+        if (!auth && !userCookie) {
+          // User not authenticated
+          setIsAuthenticated(false);
+          return;
+        }
+
+        setIsAuthenticated(true);
+        
         const res = await fetch('/api/account/saved');
         if (res.ok) {
           const saved = await res.json();
@@ -343,7 +356,7 @@ export default function ExperienceCards({ location = null }) {
         }
       } catch { }
     };
-    fetchFavorites();
+    checkAuthAndFetchFavorites();
   }, []);
 
   // Fetch all experiences initially for filtering
@@ -460,8 +473,11 @@ export default function ExperienceCards({ location = null }) {
   // Removed sorting state management for immediate response
 
   const toggleFavorite = async (id) => {
+    // Check authentication - check both localStorage and cookie
     const auth = localStorage.getItem('auth');
-    if (!auth) {
+    const userCookie = document.cookie.split('; ').find(row => row.startsWith('user='));
+    
+    if (!auth && !userCookie) {
       window.location.href = '/auth/login?callbackUrl=' + encodeURIComponent(window.location.pathname);
       return;
     }
@@ -660,19 +676,21 @@ export default function ExperienceCards({ location = null }) {
                             </span>
                           ))}
                         </div>
-                        {/* Favorite heart */}
-                        <button
-                          onClick={(e) => { e.preventDefault(); toggleFavorite(exp.id); }}
-                          className="absolute top-3 right-3 rounded-full p-1.5 bg-transparent  text-white"
-                        >
-                          <Heart
-                            size={28}
-                            className="drop-shadow"
-                            fill="none"
-                            strokeWidth={3}
-                            color={favorites[exp.id] ? '#e53e3e' : '#ffffff'}
-                          />
-                        </button>
+                        {/* Favorite heart - only show for authenticated users */}
+                        {isAuthenticated && (
+                          <button
+                            onClick={(e) => { e.preventDefault(); toggleFavorite(exp.id); }}
+                            className="absolute top-3 right-3 rounded-full p-1.5 bg-transparent  text-white"
+                          >
+                            <Heart
+                              size={28}
+                              className="drop-shadow"
+                              fill={favorites[exp.id] ? '#e53e3e' : 'none'}
+                              strokeWidth={3}
+                              color={favorites[exp.id] ? '#e53e3e' : '#ffffff'}
+                            />
+                          </button>
+                        )}
                         {/* Bottom content overlay */}
                         <div className="absolute inset-x-0 bottom-0 p-4">
                           <h3 className="text-white text-base sm:text-lg font-semibold mb-1 line-clamp-1">
