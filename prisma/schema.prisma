@@ -10,16 +10,18 @@ datasource db {
 
 model User {
   id                   String               @id @default(cuid())
-  roleId               String
-  firstName            String
-  lastName             String
+  roleId               String?
+  firstName            String?
+  lastName             String?
+  name                 String?              // For NextAuth compatibility
   email                String               @unique
+  emailVerified        DateTime?            // NextAuth uses DateTime? instead of Boolean
+  image                String?              // For NextAuth profile images
   phone                String?
   dob                  DateTime?
   profilePicture       String?
   status               Status               @default(ACTIVE)
-  passwordHash         String
-  emailVerified        Boolean              @default(false)
+  passwordHash         String?              // Optional for OAuth users
   verificationToken    String?              @unique
   verificationTokenExpiry DateTime?
   createdAt            DateTime             @default(now())
@@ -49,10 +51,13 @@ model User {
   savedEvents          SavedEvent[]
   createdBy            User?                @relation("UserCreatedBy", fields: [createdById], references: [id])
   createdUsers         User[]               @relation("UserCreatedBy")
-  role                 Role                 @relation(fields: [roleId], references: [id])
+  role                 Role?                @relation(fields: [roleId], references: [id])
   updatedBy            User?                @relation("UserUpdatedBy", fields: [updatedById], references: [id])
   updatedUsers         User[]               @relation("UserUpdatedBy")
   countries            Country[]            @relation("CountryUserAccess")
+  // NextAuth relations
+  accounts             Account[]
+  sessions             Session[]
 }
 
 model Role {
@@ -395,4 +400,40 @@ enum PaymentMethod {
   FULL
   ADVANCE
   BOTH
+}
+
+// NextAuth models
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
 }

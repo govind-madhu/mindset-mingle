@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { uploadToCloudinary, CLOUDINARY_FOLDERS } from '@/lib/cloudinary';
 import { cookies } from 'next/headers';
 import { PrismaClient } from '@prisma/client';
+import { getServerSession } from "next-auth/next";
+import { authOptions } from '@/lib/auth';
 
 export const dynamic = "force-dynamic";
 export const runtime = 'nodejs';
@@ -37,21 +39,28 @@ export async function POST(request: NextRequest) {
   try {
     console.log('[Profile Picture Upload] Starting upload process');
     
-    // Authenticate user
-    const cookieStore = cookies();
-    const userCookie = cookieStore.get('user');
-    if (!userCookie) {
-      console.log('[Profile Picture Upload] No user cookie found');
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    }
-
+    // Authenticate user - try NextAuth first, then fallback to legacy
+    const session = await getServerSession(authOptions);
     let userId = null;
-    try {
-      const user = JSON.parse(decodeURIComponent(userCookie.value));
-      userId = user.id;
-    } catch {
-      console.log('[Profile Picture Upload] Invalid user cookie');
-      return NextResponse.json({ error: 'Invalid user cookie' }, { status: 400 });
+
+    if (session?.user?.id) {
+      userId = session.user.id;
+    } else {
+      // Fallback to legacy cookie authentication
+      const cookieStore = cookies();
+      const userCookie = cookieStore.get('user');
+      if (!userCookie) {
+        console.log('[Profile Picture Upload] No user cookie found');
+        return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+      }
+
+      try {
+        const user = JSON.parse(decodeURIComponent(userCookie.value));
+        userId = user.id;
+      } catch {
+        console.log('[Profile Picture Upload] Invalid user cookie');
+        return NextResponse.json({ error: 'Invalid user cookie' }, { status: 400 });
+      }
     }
 
     if (!userId) {

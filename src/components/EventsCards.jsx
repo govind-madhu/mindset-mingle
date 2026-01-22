@@ -8,8 +8,10 @@ import {
   Heart,
 } from "lucide-react";
 import Link from "next/link";
+import { useSession } from 'next-auth/react';
 
 export default function EventsCarousel({ searchQuery }) {
+  const { data: session, status } = useSession();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState("");
@@ -51,10 +53,12 @@ export default function EventsCarousel({ searchQuery }) {
   useEffect(() => {
     const checkAuthAndFetchSaved = async () => {
       try {
-        // Check if user is authenticated
+        // Check if user is authenticated (NextAuth session or legacy auth)
         const auth = localStorage.getItem("auth");
         const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
-        if (!auth && !userCookie) {
+        const hasNextAuthSession = session && session.user;
+        
+        if (!auth && !userCookie && !hasNextAuthSession) {
           setIsAuthenticated(false);
           return;
         }
@@ -74,18 +78,23 @@ export default function EventsCarousel({ searchQuery }) {
       }
     };
 
-    checkAuthAndFetchSaved();
-  }, []);
+    // Only run auth check when session status is determined
+    if (status !== 'loading') {
+      checkAuthAndFetchSaved();
+    }
+  }, [session, status]);
 
   // Toggle save functionality
   const toggleSave = async (eventId, e) => {
     e.preventDefault(); // Prevent navigation
     e.stopPropagation(); // Stop event bubbling
     
-    // Check authentication - check both localStorage and cookie
+    // Check authentication - check localStorage, cookie, and NextAuth session
     const auth = localStorage.getItem("auth");
     const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
-    if (!auth && !userCookie) {
+    const hasNextAuthSession = session && session.user;
+    
+    if (!auth && !userCookie && !hasNextAuthSession) {
       window.location.href = "/auth/login?callbackUrl=" + encodeURIComponent(window.location.pathname);
       return;
     }

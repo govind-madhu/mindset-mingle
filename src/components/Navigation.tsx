@@ -3,8 +3,25 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { Menu, X, User, LogOut, Calendar, Heart } from 'lucide-react';
+import { useLogout } from '@/hooks/useLogout';
+import { useAuthSync } from '@/hooks/useAuthSync';
 import Image from 'next/image';
+
+function getUserFromLocalStorage() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const authData = localStorage.getItem('auth');
+    if (authData) {
+      const parsed = JSON.parse(authData);
+      return parsed.isAuthenticated ? parsed.user : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
 
 function getUserFromCookie() {
   if (typeof document === 'undefined') return null;
@@ -26,10 +43,23 @@ export default function Navigation() {
   const [hasAnimated, setHasAnimated] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const router = useRouter();
+  const logout = useLogout();
+  const { session, status, isLoading } = useAuthSync(); // Use our auth sync hook
 
   useEffect(() => {
-    // Check user cookie on mount
-    setUser(getUserFromCookie());
+    // Check for user from multiple sources
+    const checkUser = () => {
+      // Priority: NextAuth session > localStorage > cookie
+      if (session?.user) {
+        setUser(session.user);
+      } else {
+        const localStorageUser = getUserFromLocalStorage();
+        const cookieUser = getUserFromCookie();
+        setUser(localStorageUser || cookieUser);
+      }
+    };
+
+    checkUser();
 
     // Check if animation has already played
     const animationPlayed = localStorage.getItem('logoAnimationPlayed');
@@ -38,13 +68,10 @@ export default function Navigation() {
       localStorage.setItem('logoAnimationPlayed', 'true');
     }
 
-    // Listen for cookie changes (e.g., login/logout in another tab)
-    const interval = setInterval(() => {
-      const currentUser = getUserFromCookie();
-      setUser(currentUser);
-    }, 1000);
+    // Listen for auth changes
+    const interval = setInterval(checkUser, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [session]);
 
   // If there's no user, prefetch the login page to speed up navigation
   useEffect(() => {
@@ -57,45 +84,27 @@ export default function Navigation() {
     setIsLoggingOut(true);
     
     try {
-      // Call logout API to clear server-side cookies
-      const response = await fetch('/api/auth/logout', {
-        method: 'POST',
-        credentials: 'include', // Include cookies in request
-      });
-
-      if (response.ok) {
-        // Clear client-side data
-        localStorage.removeItem('auth');
-        localStorage.removeItem('logoAnimationPlayed'); // Optional: reset animation
-
-        // Clear cookies manually (fallback)
-        document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-        document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-
-        // Reset component state
-        setUser(null);
-        setIsUserMenuOpen(false);
-        setIsOpen(false);
-
-        // Redirect to home page
-        router.push('/');
-      } else {
-        console.error('Logout failed');
-        // Still clear local data even if API fails
-        localStorage.removeItem('auth');
-        document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-        document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-        setUser(null);
-        router.push('/');
-      }
+      // Clear any additional cookies this component was using
+      document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      
+      // Use our unified logout function (handles NextAuth signOut and localStorage)
+      await logout();
+      
+      // Reset component state
+      setUser(null);
+      setIsUserMenuOpen(false);
+      setIsOpen(false);
     } catch (error) {
       console.error('Logout error:', error);
-      // Fallback: clear local data
+      // Fallback: clear everything manually
       localStorage.removeItem('auth');
       document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
       document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
       setUser(null);
-      router.push('/');
+      setIsUserMenuOpen(false);
+      setIsOpen(false);
+      router.push('/auth/login');
     } finally {
       setIsLoggingOut(false);
     }
@@ -178,6 +187,18 @@ export default function Navigation() {
                       </div>
                     </div>
                   )}
+                </div>
+              </>
+            ) : isLoading ? (
+              <>
+                {/* Loading state - show placeholder to prevent flash */}
+                <div className="flex items-center space-x-4">
+                  <div className="bg-gray-200 animate-pulse px-4 py-2 rounded-lg">
+                    <div className="h-4 w-16 bg-gray-300 rounded"></div>
+                  </div>
+                  <div className="bg-gray-200 animate-pulse px-4 py-2 rounded">
+                    <div className="h-4 w-12 bg-gray-300 rounded"></div>
+                  </div>
                 </div>
               </>
             ) : (
@@ -274,6 +295,19 @@ export default function Navigation() {
                   <LogOut className="h-5 w-5 mr-3 text-gray-500" />
                   {isLoggingOut ? 'Signing out...' : 'Sign out'}
                 </button>
+              </>
+            ) : isLoading ? (
+              <>
+                {/* Loading state - mobile */}
+                <div className="px-4 py-3 space-y-3">
+                  <div className="bg-gray-200 animate-pulse rounded-lg p-4">
+                    <div className="h-4 w-24 bg-gray-300 rounded mb-2"></div>
+                    <div className="h-4 w-32 bg-gray-300 rounded"></div>
+                  </div>
+                  <div className="bg-gray-200 animate-pulse rounded-lg p-3">
+                    <div className="h-4 w-20 bg-gray-300 rounded mx-auto"></div>
+                  </div>
+                </div>
               </>
             ) : (
               <>

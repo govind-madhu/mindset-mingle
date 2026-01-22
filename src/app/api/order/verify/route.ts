@@ -5,8 +5,13 @@ import prisma from '@/lib/prisma';
 export const dynamic = "force-dynamic";
 
 
-const KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_RWmBtv1p2arUIw";
-const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "wBb61X44SeWPNqmGu3iAv2uC";
+const KEY_ID = process.env.RAZORPAY_KEY_ID;
+const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
+
+if (!KEY_ID || !KEY_SECRET) {
+  throw new Error('Razorpay credentials not configured');
+}
+
 const razorpay = new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
 
 type VerifyRequestBody = {

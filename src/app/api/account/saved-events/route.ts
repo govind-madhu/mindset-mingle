@@ -1,17 +1,32 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { cookies } from 'next/headers';
+import { getServerSession } from "next-auth/next";
+import { authOptions } from '@/lib/auth';
 export const dynamic = "force-dynamic";
 
 const prisma = new PrismaClient();
 
 export async function GET() {
   try {
-    const cookieStore = cookies();
-    const userCookie = cookieStore.get('user');
-    if (!userCookie) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    const user = JSON.parse(decodeURIComponent(userCookie.value));
-    const userId = user.id;
+    // First, try to get user from NextAuth session
+    const session = await getServerSession(authOptions);
+    let userId = null;
+
+    if (session?.user?.id) {
+      userId = session.user.id;
+    } else {
+      // Fallback to legacy cookie authentication
+      const cookieStore = cookies();
+      const userCookie = cookieStore.get('user');
+      if (!userCookie) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+      const user = JSON.parse(decodeURIComponent(userCookie.value));
+      userId = user.id;
+    }
+
+    if (!userId) {
+      return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
+    }
 
     const saved = await prisma.savedEvent.findMany({
       where: { userId },
@@ -26,11 +41,24 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const cookieStore = cookies();
-    const userCookie = cookieStore.get('user');
-    if (!userCookie) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    const user = JSON.parse(decodeURIComponent(userCookie.value));
-    const userId = user.id;
+    // First, try to get user from NextAuth session
+    const session = await getServerSession(authOptions);
+    let userId = null;
+
+    if (session?.user?.id) {
+      userId = session.user.id;
+    } else {
+      // Fallback to legacy cookie authentication
+      const cookieStore = cookies();
+      const userCookie = cookieStore.get('user');
+      if (!userCookie) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+      const user = JSON.parse(decodeURIComponent(userCookie.value));
+      userId = user.id;
+    }
+
+    if (!userId) {
+      return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
+    }
 
     const { eventId } = await request.json();
     if (!eventId) return NextResponse.json({ error: 'Missing eventId' }, { status: 400 });
@@ -48,11 +76,24 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const cookieStore = cookies();
-    const userCookie = cookieStore.get('user');
-    if (!userCookie) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
-    const user = JSON.parse(decodeURIComponent(userCookie.value));
-    const userId = user.id;
+    // First, try to get user from NextAuth session
+    const session = await getServerSession(authOptions);
+    let userId = null;
+
+    if (session?.user?.id) {
+      userId = session.user.id;
+    } else {
+      // Fallback to legacy cookie authentication
+      const cookieStore = cookies();
+      const userCookie = cookieStore.get('user');
+      if (!userCookie) return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+      const user = JSON.parse(decodeURIComponent(userCookie.value));
+      userId = user.id;
+    }
+
+    if (!userId) {
+      return NextResponse.json({ error: 'Missing userId' }, { status: 400 });
+    }
 
     const { eventId } = await request.json();
     if (!eventId) return NextResponse.json({ error: 'Missing eventId' }, { status: 400 });

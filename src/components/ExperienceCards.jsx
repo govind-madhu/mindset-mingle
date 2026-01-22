@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Heart, MapPin, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 
 // Simple hover effects CSS
 const animations = `
@@ -308,6 +309,7 @@ const SortFilter = ({ sortBy, setSortBy, location }) => {
 };
 
 export default function ExperienceCards({ location = null }) {
+  const { data: session, status } = useSession();
   const [experiences, setExperiences] = useState([]);
   const [allExperiences, setAllExperiences] = useState([]); // Store all experiences for filtering
   const [loading, setLoading] = useState(true);
@@ -335,11 +337,12 @@ export default function ExperienceCards({ location = null }) {
   useEffect(() => {
     const checkAuthAndFetchFavorites = async () => {
       try {
-        // Check if user is authenticated
+        // Check if user is authenticated (NextAuth session or legacy auth)
         const auth = localStorage.getItem('auth');
         const userCookie = document.cookie.split('; ').find(row => row.startsWith('user='));
+        const hasNextAuthSession = session && session.user;
         
-        if (!auth && !userCookie) {
+        if (!auth && !userCookie && !hasNextAuthSession) {
           // User not authenticated
           setIsAuthenticated(false);
           return;
@@ -356,8 +359,12 @@ export default function ExperienceCards({ location = null }) {
         }
       } catch { }
     };
-    checkAuthAndFetchFavorites();
-  }, []);
+    
+    // Only run auth check when session status is determined
+    if (status !== 'loading') {
+      checkAuthAndFetchFavorites();
+    }
+  }, [session, status]);
 
   // Fetch all experiences initially for filtering
   useEffect(() => {
@@ -473,11 +480,12 @@ export default function ExperienceCards({ location = null }) {
   // Removed sorting state management for immediate response
 
   const toggleFavorite = async (id) => {
-    // Check authentication - check both localStorage and cookie
+    // Check authentication - check localStorage, cookie, and NextAuth session
     const auth = localStorage.getItem('auth');
     const userCookie = document.cookie.split('; ').find(row => row.startsWith('user='));
+    const hasNextAuthSession = session && session.user;
     
-    if (!auth && !userCookie) {
+    if (!auth && !userCookie && !hasNextAuthSession) {
       window.location.href = '/auth/login?callbackUrl=' + encodeURIComponent(window.location.pathname);
       return;
     }
