@@ -10,7 +10,7 @@ import Image from 'next/image';
 export default function LoginClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextParam = searchParams.get('next') || '';
+  const nextParam = searchParams.get('next') || searchParams.get('callbackUrl') || '';
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -71,6 +71,12 @@ export default function LoginClient() {
       // If server returned a `next` target, redirect there first
       if (data.next) {
         router.push(data.next);
+        return;
+      }
+
+      // If we have a nextParam (from callbackUrl or next), redirect there
+      if (nextParam) {
+        router.push(nextParam);
         return;
       }
 

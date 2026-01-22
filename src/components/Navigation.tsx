@@ -205,7 +205,7 @@ export default function Navigation() {
               <>
                 {/* Become a Host Button */}
                 <button
-                  // onClick={() => router.push('/auth/login?callbackUrl=/partner')}
+                  onClick={() => router.push('/auth/login?callbackUrl=/partner')}
                   className="bg-[#327d81] text-white px-4 py-2 rounded-lg hover:bg-[#2a6a6d] transition-colors"
                 >
                   Become a Host
