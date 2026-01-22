@@ -2,8 +2,10 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
+import { useSession } from 'next-auth/react';
 import Navigation from '@/components/Navigation';
 import { User, Calendar, Heart, Settings, LogOut } from 'lucide-react';
+import { useLogout } from '@/hooks/useLogout';
 
 export default function AccountLayout({
   children,
@@ -11,14 +13,22 @@ export default function AccountLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const logout = useLogout();
+  const { data: session, status } = useSession();
 
   useEffect(() => {
-    // Check if user is logged in
+    // Don't redirect while NextAuth is loading
+    if (status === "loading") return;
+
+    // Check for NextAuth session first
+    if (session?.user) return; // User is authenticated via NextAuth
+
+    // Fallback to legacy authentication check
     const auth = localStorage.getItem('auth');
     if (!auth) {
       router.push('/auth/login');
     }
-  }, [router]);
+  }, [router, session, status]);
 
   const userMenuItems = [
     {
@@ -38,6 +48,12 @@ export default function AccountLayout({
       href: '/account/saved',
       icon: Heart,
       description: 'Your saved experiences and wishlist'
+    },
+    {
+      name: 'Saved Events',
+      href: '/account/saved-events',
+      icon: Calendar,
+      description: 'Your saved events and favorites'
     },
     // {
     //   name: 'Settings',
@@ -78,10 +94,7 @@ export default function AccountLayout({
                 })}
                 <div className="border-t border-gray-200 my-3"></div>
                 <button
-                  onClick={() => {
-                    localStorage.removeItem('auth');
-                    router.push('/');
-                  }}
+                  onClick={logout}
                   className="w-full flex items-center px-3 py-3 text-sm font-medium rounded-md text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors duration-150"
                 >
                   <LogOut className="flex-shrink-0 -ml-1 mr-3 h-5 w-5" />

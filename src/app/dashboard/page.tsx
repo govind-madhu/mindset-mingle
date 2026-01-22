@@ -10,9 +10,11 @@ import {
   LogOut,
   Package,
 } from 'lucide-react';
+import { useLogout } from '@/hooks/useLogout';
 
 export default function CustomerDashboard() {
   const router = useRouter();
+  const logout = useLogout();
   const [userData, setUserData] = useState({
     name: 'John Doe',
     email: 'customer@mindset-mingle.com',
@@ -31,10 +33,8 @@ export default function CustomerDashboard() {
     }
   }, [router]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('isAuthenticated');
-    localStorage.removeItem('userRole');
-    router.push('/');
+  const handleLogout = async () => {
+    await logout();
   };
 
   const dashboardItems = [

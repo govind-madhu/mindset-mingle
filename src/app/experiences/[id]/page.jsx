@@ -10,6 +10,7 @@ import img3 from "../../../../public/images/Rectangle 1 (2).png";
 import img4 from "../../../../public/images/Rectangle 1 (1).png";
 import img5 from "../../../../public/images/Rectangle 1 (2).png";
 import { FaCalendarAlt, FaUserFriends, FaChevronDown, FaRegClock, FaTimes } from "react-icons/fa";
+import { Heart } from "lucide-react";
 import Footer from "@/components/Footer";
 import BookingBtn from "@/components/BookingBtn";
 
@@ -209,6 +210,9 @@ export default function ExperienceDetailPage() {
   const [showBooking, setShowBooking] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");// start with empty
   const [participantsError, setParticipantsError] = useState("");
+  // Save functionality states
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
   // payment selection is handled inside BookingBtn; advance percent comes from host commission data
   const advancePercent = experience?.host?.commissionPercentage ? (experience.host.commissionPercentage / 100) : 0.15;
   // payment method from experience settings (FULL, ADVANCE, or BOTH)
@@ -264,6 +268,36 @@ export default function ExperienceDetailPage() {
       })
       .catch(() => setLoading(false));
   }, [id]);
+
+  // Check authentication and saved status
+  useEffect(() => {
+    const checkAuthAndSavedStatus = async () => {
+      try {
+        // Check if user is authenticated
+        const auth = localStorage.getItem("auth");
+        const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
+        if (!auth && !userCookie) {
+          setIsAuthenticated(false);
+          return;
+        }
+        setIsAuthenticated(true);
+
+        // Check if experience is saved
+        if (id) {
+          const res = await fetch("/api/account/saved");
+          if (res.ok) {
+            const saved = await res.json();
+            const isExperienceSaved = saved.some((exp) => exp.id === id);
+            setIsSaved(isExperienceSaved);
+          }
+        }
+      } catch (error) {
+        console.error("Error checking saved status:", error);
+      }
+    };
+
+    checkAuthAndSavedStatus();
+  }, [id]);
   console.log(experience, "experience");
 
   // Set default package on experience load
@@ -273,6 +307,44 @@ export default function ExperienceDetailPage() {
       setSelectedPackage(packages[0]);
     }
   }, [experience]);
+
+  // Toggle save functionality
+  const toggleSave = async () => {
+    // Check authentication - check both localStorage and cookie
+    const auth = localStorage.getItem("auth");
+    const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
+    if (!auth && !userCookie) {
+      window.location.href = "/auth/login?callbackUrl=" + encodeURIComponent(window.location.pathname);
+      return;
+    }
+
+    try {
+      if (!isSaved) {
+        await fetch("/api/account/saved", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            experienceId: id,
+          }),
+        });
+      } else {
+        await fetch("/api/account/saved", {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            experienceId: id,
+          }),
+        });
+      }
+      setIsSaved(!isSaved);
+    } catch (error) {
+      console.error("Error toggling save:", error);
+    }
+  };
 
   // Get packages array (from experience or fallback to dummy)
   const packages = experience?.packages || []
@@ -366,7 +438,23 @@ export default function ExperienceDetailPage() {
                 </span>
               </div>
 
-              <h3 className="text-lg sm:text-2xl text-black font-semibold mb-2">{experience.title}</h3>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-lg sm:text-2xl text-black font-semibold">{experience.title}</h3>
+                {isAuthenticated && (
+                  <button
+                    onClick={toggleSave}
+                    className="rounded-full p-2 hover:bg-gray-100 transition-colors"
+                    title={isSaved ? "Remove from saved" : "Save experience"}
+                  >
+                    <Heart
+                      size={24}
+                      fill={isSaved ? '#e53e3e' : 'none'}
+                      strokeWidth={2}
+                      color={isSaved ? '#e53e3e' : '#666'}
+                    />
+                  </button>
+                )}
+              </div>
 
               {/* About This */}
               <h2 className="font-semibold text-black text-lg mb-1">About Experience</h2>

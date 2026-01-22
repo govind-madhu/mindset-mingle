@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
+    if (!user || !user.role || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -58,17 +58,17 @@ export async function GET(request: NextRequest) {
     }
 
     // Role-based filtering
-    if (user.role.name === 'COUNTRY_HEAD') {
+    if (user.role!.name === 'COUNTRY_HEAD') {
       where.location = {
         country: {
           countryHeadId: user.id,
         },
       };
-    } else if (user.role.name === 'SUBLOCATION_PARTNER') {
+    } else if (user.role!.name === 'SUBLOCATION_PARTNER') {
       where.location = {
         locationHeadId: user.id,
       };
-    } else if (user.role.name === 'HOST') {
+    } else if (user.role!.name === 'HOST') {
       where.hostId = user.id;
     }
 
@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
+    if (!user || !user.role || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -195,7 +195,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    if (!host || host.role.name !== 'HOST') {
+    if (!host || !host.role || host.role.name !== 'HOST') {
       return NextResponse.json(
         { error: 'Invalid host' },
         { status: 400 }
@@ -203,21 +203,21 @@ export async function POST(request: NextRequest) {
     }
 
     // Role-based validation
-    if (user.role.name === 'COUNTRY_HEAD') {
+    if (user.role!.name === 'COUNTRY_HEAD') {
       if (location.country.countryHeadId !== user.id) {
         return NextResponse.json(
           { error: 'You can only create events in your assigned country' },
           { status: 403 }
         );
       }
-    } else if (user.role.name === 'SUBLOCATION_PARTNER') {
+    } else if (user.role!.name === 'SUBLOCATION_PARTNER') {
       if (location.locationHeadId !== user.id) {
         return NextResponse.json(
           { error: 'You can only create events in your assigned sublocation' },
           { status: 403 }
         );
       }
-    } else if (user.role.name === 'HOST') {
+    } else if (user.role!.name === 'HOST') {
       if (hostId !== user.id) {
         return NextResponse.json(
           { error: 'You can only create events for yourself' },

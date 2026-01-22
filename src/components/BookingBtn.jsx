@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Script from "next/script";
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ToastContainer';
+import { useSession } from 'next-auth/react';
 
 export default function BookingBtn({
   amount = 0,
@@ -15,6 +16,7 @@ export default function BookingBtn({
   bookingData = {},
   paymentMethod = 'BOTH', // FULL, ADVANCE, or BOTH
 }) {
+  const { data: session } = useSession();
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [localPaymentOption, setLocalPaymentOption] = useState(null); // 'advance' | 'full'
@@ -90,6 +92,12 @@ export default function BookingBtn({
   };
 
   const ensureLoggedIn = () => {
+    // Check NextAuth session first
+    if (session?.user) {
+      return true;
+    }
+    
+    // Fallback to cookie check
     const user = getUserFromCookie();
     if (!user) {
       // redirect to login with next param

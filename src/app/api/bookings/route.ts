@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
+import { getServerSession } from "next-auth/next";
+import { authOptions } from '@/lib/auth';
+import { cookies } from 'next/headers';
 export const dynamic = "force-dynamic";
 
 
@@ -19,25 +22,44 @@ const createBookingSchema = z.object({
 
 export async function GET(request: Request) {
   try {
-    // Decode user from auth-token cookie
     let userId: string | undefined = undefined;
     let userRole: string | undefined = undefined;
     let userCountryId: string | undefined = undefined;
     let userLocationIds: string[] = [];
 
-    try {
-      const cookieHeader = request.headers.get('cookie') || '';
-      const token = cookieHeader
-        .split(';')
-        .map((c) => c.trim())
-        .find((c) => c.startsWith('auth-token='))
-        ?.split('=')[1];
-      if (token) {
-        const jwt = await import('jsonwebtoken');
-        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
-        userId = decoded?.userId;
+    // First, try to get user from NextAuth session
+    const session = await getServerSession(authOptions);
+    if (session?.user?.id) {
+      userId = session.user.id;
+    } else {
+      // Fallback to legacy auth methods
+      // Try cookie auth
+      const cookieStore = cookies();
+      const userCookie = cookieStore.get('user');
+      if (userCookie) {
+        try {
+          const user = JSON.parse(decodeURIComponent(userCookie.value));
+          userId = user.id;
+        } catch {}
       }
-    } catch {}
+      
+      // Try JWT token auth if no cookie
+      if (!userId) {
+        try {
+          const cookieHeader = request.headers.get('cookie') || '';
+          const token = cookieHeader
+            .split(';')
+            .map((c) => c.trim())
+            .find((c) => c.startsWith('auth-token='))
+            ?.split('=')[1];
+          if (token) {
+            const jwt = await import('jsonwebtoken');
+            const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
+            userId = decoded?.userId;
+          }
+        } catch {}
+      }
+    }
 
     if (userId) {
       const user = await prisma.user.findUnique({

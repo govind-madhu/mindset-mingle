@@ -77,7 +77,7 @@ export async function POST(request: Request) {
         passwordHash: hashedPassword,
         verificationToken,
         verificationTokenExpiry,
-        emailVerified: false,
+        emailVerified: null,
         role: {
           connect: {
             name: role, 

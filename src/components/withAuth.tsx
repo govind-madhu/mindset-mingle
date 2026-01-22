@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 
 interface AuthState {
   isAuthenticated: boolean;
@@ -23,6 +24,7 @@ const withAuth = <P extends object>(
   options: WithAuthOptions = {}
 ) => {
   return function AuthenticatedComponent(props: P) {
+    const { data: session, status } = useSession();
     const [authState, setAuthState] = useState<AuthState>({
       isAuthenticated: false,
       isLoading: true,
@@ -39,8 +41,11 @@ const withAuth = <P extends object>(
     const adminRoles = ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'];
 
     useEffect(() => {
-      checkAuth();
-    }, []);
+      // Only check auth when NextAuth session status is determined
+      if (status !== 'loading') {
+        checkAuth();
+      }
+    }, [session, status]);
 
     const getCookieValue = (name: string): string | null => {
       if (typeof document === 'undefined') return null;
@@ -72,17 +77,29 @@ const withAuth = <P extends object>(
       try {
         let userData = null;
 
-        // Method 1: Check for user data in cookie
-        const userCookie = getCookieValue('user');
-        if (userCookie) {
-          try {
-            userData = JSON.parse(userCookie);
-          } catch (parseError) {
-            console.error('Failed to parse user cookie:', parseError);
+        // Method 1: Check NextAuth session first
+        if (session?.user) {
+          userData = {
+            id: session.user.id,
+            name: session.user.name,
+            email: session.user.email,
+            role: session.user.role,
+          };
+        }
+
+        // Method 2: Check for user data in cookie
+        if (!userData) {
+          const userCookie = getCookieValue('user');
+          if (userCookie) {
+            try {
+              userData = JSON.parse(userCookie);
+            } catch (parseError) {
+              console.error('Failed to parse user cookie:', parseError);
+            }
           }
         }
 
-        // Method 2: Check localStorage as fallback
+        // Method 3: Check localStorage as fallback
         if (!userData) {
           const authData = localStorage.getItem('auth');
           if (authData) {
@@ -95,7 +112,7 @@ const withAuth = <P extends object>(
           }
         }
 
-        // Method 3: Server-side verification
+        // Method 4: Server-side verification
         if (!userData) {
           const response = await fetch('/api/auth/verify', {
             method: 'GET',

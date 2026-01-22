@@ -26,7 +26,7 @@ export async function GET(
       },
     });
 
-    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
+    if (!user || !user.role || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -87,15 +87,15 @@ export async function GET(
     }
 
     // Role-based access control - USE user.role.name
-    if (user.role.name === 'COUNTRY_HEAD') {
+    if (user.role!.name === 'COUNTRY_HEAD') {
       if (event.location.country.countryHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role.name === 'SUBLOCATION_PARTNER') {
+    } else if (user.role!.name === 'SUBLOCATION_PARTNER') {
       if (event.location.locationHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role.name === 'HOST') {
+    } else if (user.role!.name === 'HOST') {
       if (event.hostId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
@@ -131,7 +131,7 @@ export async function PATCH(
       },
     });
 
-    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
+    if (!user || !user.role || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -155,15 +155,15 @@ export async function PATCH(
     }
 
     // Role-based access control - USE user.role.name
-    if (user.role.name === 'COUNTRY_HEAD') {
+    if (user.role!.name === 'COUNTRY_HEAD') {
       if (existingEvent.location.country.countryHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role.name === 'SUBLOCATION_PARTNER') {
+    } else if (user.role!.name === 'SUBLOCATION_PARTNER') {
       if (existingEvent.location.locationHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role.name === 'HOST') {
+    } else if (user.role!.name === 'HOST') {
       if (existingEvent.hostId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
@@ -202,14 +202,14 @@ export async function PATCH(
       }
 
       // Role-based validation for new location - USE user.role.name
-      if (user.role.name === 'COUNTRY_HEAD') {
+      if (user.role!.name === 'COUNTRY_HEAD') {
         if (newLocation.country.countryHeadId !== user.id) {
           return NextResponse.json(
             { error: 'You can only move events within your assigned country' },
             { status: 403 }
           );
         }
-      } else if (user.role.name === 'SUBLOCATION_PARTNER') {
+      } else if (user.role!.name === 'SUBLOCATION_PARTNER') {
         if (newLocation.locationHeadId !== user.id) {
           return NextResponse.json(
             { error: 'You can only move events within your assigned sublocation' },
@@ -230,7 +230,7 @@ export async function PATCH(
         },
       });
 
-      if (!newHost || newHost.role.name !== 'HOST') {
+      if (!newHost || !newHost.role || newHost.role.name !== 'HOST') {
         return NextResponse.json(
           { error: 'Invalid host' },
           { status: 400 }
@@ -305,7 +305,7 @@ export async function DELETE(
       },
     });
 
-    if (!user || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
+    if (!user || !user.role || !['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role.name)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
@@ -327,15 +327,15 @@ export async function DELETE(
     }
 
     // Role-based access control - USE user.role.name
-    if (user.role.name === 'COUNTRY_HEAD') {
+    if (user.role!.name === 'COUNTRY_HEAD') {
       if (existingEvent.location.country.countryHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role.name === 'SUBLOCATION_PARTNER') {
+    } else if (user.role!.name === 'SUBLOCATION_PARTNER') {
       if (existingEvent.location.locationHeadId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }
-    } else if (user.role.name === 'HOST') {
+    } else if (user.role!.name === 'HOST') {
       if (existingEvent.hostId !== user.id) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
       }

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useParams } from "next/navigation";
+import { Heart } from "lucide-react";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import BookingBtn from "@/components/BookingBtn";
@@ -15,6 +16,9 @@ export default function EventDetailPage() {
   const [showBooking, setShowBooking] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [participants, setParticipants] = useState(1);
+  // Save functionality states
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isSaved, setIsSaved] = useState(false);
   const toast = useToast();
 
   // Fetch event data from API
@@ -43,6 +47,36 @@ console.log("response=>",response);
     if (params.id) {
       fetchEvent();
     }
+  }, [params.id]);
+
+  // Check authentication and saved status
+  useEffect(() => {
+    const checkAuthAndSavedStatus = async () => {
+      try {
+        // Check if user is authenticated
+        const auth = localStorage.getItem("auth");
+        const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
+        if (!auth && !userCookie) {
+          setIsAuthenticated(false);
+          return;
+        }
+        setIsAuthenticated(true);
+
+        // Check if event is saved
+        if (params.id) {
+          const res = await fetch("/api/account/saved-events");
+          if (res.ok) {
+            const saved = await res.json();
+            const isEventSaved = saved.some((evt) => evt.id === parseInt(params.id));
+            setIsSaved(isEventSaved);
+          }
+        }
+      } catch (error) {
+        console.error("Error checking saved status:", error);
+      }
+    };
+
+    checkAuthAndSavedStatus();
   }, [params.id]);
 console.log("events=>",event);
 
@@ -79,6 +113,44 @@ console.log("events=>",event);
       document.body.style.overflow = "";
     };
   }, [showBooking]);
+
+  // Toggle save functionality
+  const toggleSave = async () => {
+    // Check authentication - check both localStorage and cookie
+    const auth = localStorage.getItem("auth");
+    const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
+    if (!auth && !userCookie) {
+      window.location.href = "/auth/login?callbackUrl=" + encodeURIComponent(window.location.pathname);
+      return;
+    }
+
+    try {
+      if (!isSaved) {
+        await fetch("/api/account/saved-events", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            eventId: parseInt(params.id),
+          }),
+        });
+      } else {
+        await fetch("/api/account/saved-events", {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            eventId: parseInt(params.id),
+          }),
+        });
+      }
+      setIsSaved(!isSaved);
+    } catch (error) {
+      console.error("Error toggling save:", error);
+    }
+  };
 
   const getUserFromCookie = () => {
     try {
@@ -362,20 +434,35 @@ console.log("events=>",event);
               <div className="mt-2 text-sm text-gray-600">
                 Hosted by <span className="font-medium text-gray-900">{event.host?.name}</span>
               </div>
-              {/* Event Title */}
-              <h1
-                className="text-gray-900 mb-6"
-                style={{
-                  fontFamily:
-                    'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                  fontWeight: 600,
-                  fontSize: "26px",
-                  lineHeight: "100%",
-                  letterSpacing: "0%",
-                }}
-              >
-                {event.title}
-              </h1>
+              <div className="flex items-center justify-between mb-6">
+                <h1
+                  className="text-gray-900"
+                  style={{
+                    fontFamily:
+                      'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                    fontWeight: 600,
+                    fontSize: "26px",
+                    lineHeight: "100%",
+                    letterSpacing: "0%",
+                  }}
+                >
+                  {event.title}
+                </h1>
+                {isAuthenticated && (
+                  <button
+                    onClick={toggleSave}
+                    className="rounded-full p-2 hover:bg-gray-100 transition-colors"
+                    title={isSaved ? "Remove from saved" : "Save event"}
+                  >
+                    <Heart
+                      size={24}
+                      fill={isSaved ? '#e53e3e' : 'none'}
+                      strokeWidth={2}
+                      color={isSaved ? '#e53e3e' : '#666'}
+                    />
+                  </button>
+                )}
+              </div>
 
               {/* About Section */}
               <div className="mb-8">

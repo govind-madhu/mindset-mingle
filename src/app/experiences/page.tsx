@@ -68,6 +68,15 @@ export default function ExperiencesPage() {
   useEffect(() => {
     const fetchFavorites = async () => {
       try {
+        // Check if user is authenticated before fetching favorites
+        const auth = localStorage.getItem('auth');
+        const userCookie = document.cookie.split('; ').find(row => row.startsWith('user='));
+        
+        if (!auth && !userCookie) {
+          // User not authenticated, don't fetch favorites
+          return;
+        }
+
         const res = await fetch('/api/account/saved');
         if (res.ok) {
           const saved = await res.json();
@@ -84,9 +93,11 @@ export default function ExperiencesPage() {
 
   // Toggle favorite function
   const toggleFavorite = async (id: string) => {
-    // Check if user is authenticated
+    // Check authentication - check both localStorage and cookie
     const auth = localStorage.getItem('auth');
-    if (!auth) {
+    const userCookie = document.cookie.split('; ').find(row => row.startsWith('user='));
+    
+    if (!auth && !userCookie) {
       // User is not logged in, redirect to login page
       window.location.href = '/auth/login';
       return;

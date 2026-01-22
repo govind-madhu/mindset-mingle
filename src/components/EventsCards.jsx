@@ -5,16 +5,22 @@ import {
   Calendar,
   MapPin,
   Ticket,
+  Heart,
 } from "lucide-react";
 import Link from "next/link";
+import { useSession } from 'next-auth/react';
 
 export default function EventsCarousel({ searchQuery }) {
+  const { data: session, status } = useSession();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const [startX, setStartX] = useState(0);
   const [scrollLeft, setScrollLeft] = useState(0);
+  // Save functionality states
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [savedEvents, setSavedEvents] = useState({});
   const carouselRef = useRef(null);
   const dateInputRef = useRef(null);
 
@@ -42,6 +48,104 @@ export default function EventsCarousel({ searchQuery }) {
     };
     fetchEvents();
   }, []);
+
+  // Check authentication status and fetch user's saved events
+  useEffect(() => {
+    const checkAuthAndFetchSaved = async () => {
+      try {
+        // Check if user is authenticated (NextAuth session or legacy auth)
+        const auth = localStorage.getItem("auth");
+        const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
+        const hasNextAuthSession = session && session.user;
+        
+        if (!auth && !userCookie && !hasNextAuthSession) {
+          setIsAuthenticated(false);
+          return;
+        }
+        setIsAuthenticated(true);
+
+        const res = await fetch("/api/account/saved-events");
+        if (res.ok) {
+          const saved = await res.json();
+          const savedMap = {};
+          saved.forEach((event) => {
+            savedMap[event.id] = true;
+          });
+          setSavedEvents(savedMap);
+        }
+      } catch (error) {
+        console.error("Error checking saved events:", error);
+      }
+    };
+
+    // Only run auth check when session status is determined
+    if (status !== 'loading') {
+      checkAuthAndFetchSaved();
+    }
+  }, [session, status]);
+
+  // Toggle save functionality
+  const toggleSave = async (eventId, e) => {
+    e.preventDefault(); // Prevent navigation
+    e.stopPropagation(); // Stop event bubbling
+    
+    // Check authentication - check localStorage, cookie, and NextAuth session
+    const auth = localStorage.getItem("auth");
+    const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
+    const hasNextAuthSession = session && session.user;
+    
+    if (!auth && !userCookie && !hasNextAuthSession) {
+      window.location.href = "/auth/login?callbackUrl=" + encodeURIComponent(window.location.pathname);
+      return;
+    }
+
+    setSavedEvents((prev) => ({
+      ...prev,
+      [eventId]: !prev[eventId],
+    }));
+
+    try {
+      if (!savedEvents[eventId]) {
+        await fetch("/api/account/saved-events", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            eventId: eventId,
+          }),
+        });
+      } else {
+        await fetch("/api/account/saved-events", {
+          method: "DELETE",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            eventId: eventId,
+          }),
+        });
+      }
+
+      // Refresh saved events
+      const res = await fetch("/api/account/saved-events");
+      if (res.ok) {
+        const saved = await res.json();
+        const savedMap = {};
+        saved.forEach((event) => {
+          savedMap[event.id] = true;
+        });
+        setSavedEvents(savedMap);
+      }
+    } catch (error) {
+      console.error("Error toggling save:", error);
+      // Revert optimistic update on error
+      setSavedEvents((prev) => ({
+        ...prev,
+        [eventId]: !prev[eventId],
+      }));
+    }
+  };
 
   const scroll = (direction) => {
     if (!carouselRef.current) return;
@@ -264,6 +368,21 @@ export default function EventsCarousel({ searchQuery }) {
                     className="w-full h-[12rem] object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+                  {/* Save button - only show for authenticated users */}
+                  {isAuthenticated && (
+                    <button
+                      onClick={(e) => toggleSave(event.id, e)}
+                      className="absolute top-3 right-3 rounded-full p-1.5 bg-transparent text-white hover:bg-black/20 transition-colors"
+                    >
+                      <Heart
+                        size={20}
+                        className="drop-shadow"
+                        fill={savedEvents[event.id] ? '#e53e3e' : 'none'}
+                        strokeWidth={2}
+                        color={savedEvents[event.id] ? '#e53e3e' : '#ffffff'}
+                      />
+                    </button>
+                  )}
                   <div className="absolute bottom-3 left-3 text-white font-semibold text-sm">
                     {event.title}
                   </div>
