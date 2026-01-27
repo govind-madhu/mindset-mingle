@@ -61,18 +61,18 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({ children }) => {
   return (
     <ToastContext.Provider value={{ showToast, showSuccess, showError, showWarning, showInfo }}>
       {children}
-      
+
       {/* Toast Container */}
-{/* Toast Container */}
-<div className="fixed top-4 left-0 right-0 z-50 flex flex-col items-center space-y-2 w-full px-4">
-  {toasts.map(toast => (
-    <Toast
-      key={toast.id}
-      toast={toast}
-      onClose={removeToast}
-    />
-  ))}
-</div>
+      {/* Toast Container */}
+      <div className="fixed top-4 left-0 right-0 z-[100] flex flex-col items-center space-y-2 pointer-events-none px-4">
+        {toasts.map(toast => (
+          <Toast
+            key={toast.id}
+            toast={toast}
+            onClose={removeToast}
+          />
+        ))}
+      </div>
     </ToastContext.Provider>
   );
 };

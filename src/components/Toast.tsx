@@ -74,35 +74,57 @@ const Toast: React.FC<ToastProps> = ({ toast, onClose }) => {
     <div
       className={`
         transform transition-all duration-300 ease-in-out
-        ${isVisible && !isLeaving ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0'}
-        max-w-sm w-full ${getColorClasses()} border rounded-lg shadow-lg pointer-events-auto
+        ${isVisible && !isLeaving ? 'translate-y-0 opacity-100 scale-100' : '-translate-y-4 opacity-0 scale-95'}
+        w-full max-w-md bg-white border rounded-xl shadow-2xl pointer-events-auto overflow-hidden
+        ${toast.type === 'success' ? 'border-green-100' : ''}
+        ${toast.type === 'error' ? 'border-red-100' : ''}
+        ${toast.type === 'warning' ? 'border-yellow-100' : ''}
+        ${toast.type === 'info' ? 'border-blue-100' : ''}
       `}
     >
-      <div className="p-4">
-        <div className="flex items-start">
-          <div className="flex-shrink-0">
-            {getIcon()}
-          </div>
-          <div className="ml-3 w-0 flex-1">
-            <p className="text-sm font-medium text-gray-900">
-              {toast.title}
-            </p>
-            {toast.message && (
-              <p className="mt-1 text-sm text-gray-500">
-                {toast.message}
-              </p>
-            )}
-          </div>
-          <div className="ml-4 flex-shrink-0 flex">
-            <button
-              className="bg-white rounded-md inline-flex text-gray-400 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-              onClick={handleClose}
-            >
-              <span className="sr-only">Close</span>
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+      <div className="p-4 flex gap-4 items-start">
+        <div className={`flex-shrink-0 rounded-full p-2 
+          ${toast.type === 'success' ? 'bg-green-50' : ''}
+          ${toast.type === 'error' ? 'bg-red-50' : ''}
+          ${toast.type === 'warning' ? 'bg-yellow-50' : ''}
+          ${toast.type === 'info' ? 'bg-blue-50' : ''}
+        `}>
+          {getIcon()}
         </div>
+        <div className="flex-1 pt-0.5">
+          <p className="text-sm font-semibold text-gray-900">
+            {toast.title}
+          </p>
+          {toast.message && (
+            <p className="mt-1 text-sm text-gray-600 leading-relaxed">
+              {toast.message}
+            </p>
+          )}
+        </div>
+        <button
+          className="flex-shrink-0 text-gray-400 hover:text-gray-600 transition-colors p-1 rounded-md hover:bg-gray-100"
+          onClick={handleClose}
+        >
+          <span className="sr-only">Close</span>
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      {/* Progress Bar (Optional) */}
+      <div className={`h-1 w-full 
+        ${toast.type === 'success' ? 'bg-green-50' : ''}
+        ${toast.type === 'error' ? 'bg-red-50' : ''}
+        ${toast.type === 'warning' ? 'bg-yellow-50' : ''}
+        ${toast.type === 'info' ? 'bg-blue-50' : ''}
+      `}>
+        <div
+          className={`h-full transition-all duration-100 ease-linear
+            ${toast.type === 'success' ? 'bg-green-500' : ''}
+            ${toast.type === 'error' ? 'bg-red-500' : ''}
+            ${toast.type === 'warning' ? 'bg-yellow-500' : ''}
+            ${toast.type === 'info' ? 'bg-blue-500' : ''}
+          `}
+          style={{ width: isVisible && !isLeaving ? '0%' : '100%', transitionDuration: `${toast.duration || 5000}ms` }}
+        />
       </div>
     </div>
   );

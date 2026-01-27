@@ -4,48 +4,80 @@ import { useState, useEffect } from 'react';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
 import Image from 'next/image';
-import { FaMoneyBillWave, FaUsers, FaRegClock, FaGlobeAmericas } from 'react-icons/fa';
-import { NextRequest, NextResponse } from 'next/server';
-import prisma from '@/lib/prisma';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useToast } from '@/components/ToastContainer';
+import {
+  Check,
+  ChevronRight,
+  ChevronLeft,
+  User,
+  MapPin,
+  Calendar,
+  FileText,
+  Briefcase,
+  DollarSign,
+  Users
+} from 'lucide-react';
 
 const steps = [
   {
     id: 1,
-    title: 'Basic Information',
-    description: 'Tell us about yourself and your experience',
+    title: 'Profile',
+    description: 'Basic Info',
+    icon: User
   },
   {
     id: 2,
-    title: 'Experience Details',
-    description: 'Describe the experiences you want to offer',
+    title: 'Experience',
+    description: 'What you offer',
+    icon: Briefcase
   },
   {
     id: 3,
-    title: 'Location & Availability',
-    description: 'Where and when will you host?',
+    title: 'Details',
+    description: 'Location & Time',
+    icon: MapPin
   },
   {
     id: 4,
-    title: 'Review & Submit',
-    description: 'Review your information and submit',
+    title: 'Review',
+    description: 'Final Step',
+    icon: FileText
   },
 ];
 
-function getUserFromCookie() {
+function getUser() {
   if (typeof document === 'undefined') return null;
+
+  // Try getting from cookie
   const match = document.cookie.match(new RegExp('(^| )user=([^;]+)'));
   if (match) {
     try {
       return JSON.parse(decodeURIComponent(match[2]));
     } catch {
-      return null;
+      // If cookie parsing fails, try localStorage
     }
   }
+
+  // Fallback to localStorage
+  try {
+    const authData = localStorage.getItem('auth');
+    if (authData) {
+      const parsed = JSON.parse(authData);
+      return parsed.user || null;
+    }
+  } catch {
+    return null;
+  }
+
   return null;
 }
 
 export default function PartnerPage() {
+  const { data: session } = useSession();
+  const { showSuccess, showError, showInfo } = useToast();
   const [currentStep, setCurrentStep] = useState(1);
   const [formData, setFormData] = useState({
     // Step 1
@@ -76,8 +108,38 @@ export default function PartnerPage() {
   const router = useRouter();
 
   useEffect(() => {
-    const user = getUserFromCookie();
-    console.log('User from cookie:', user);
+    const fetchUserProfile = async () => {
+      try {
+        const res = await fetch('/api/account/profile');
+        if (res.ok) {
+          const userData = await res.json();
+          console.log('Fetched user profile:', userData);
+          setFormData(prev => ({
+            ...prev,
+            firstName: userData.firstName || prev.firstName,
+            lastName: userData.lastName || prev.lastName,
+            email: userData.email || prev.email,
+            phone: userData.phone || prev.phone,
+            bio: userData.bio || prev.bio,
+          }));
+
+          // Check if already a partner
+          if (userData.id) {
+            const partnerRes = await fetch(`/api/partners/hosts?userId=${userData.id}`);
+            if (partnerRes.ok) {
+              showInfo('Info', 'You have already applied to become a host.');
+              setSubmitMessage('ℹ️ You have already applied to become a host.');
+              // Optionally disable the form or next buttons
+              setSubmitting(true); // Disable buttons
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Failed to fetch user profile:', error);
+      }
+    };
+
+    fetchUserProfile();
   }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -97,7 +159,7 @@ export default function PartnerPage() {
     e.preventDefault();
 
     if (!formData.termsAccepted) {
-      alert('You must accept the terms and conditions to proceed.');
+      showError('Required', 'You must accept the terms and conditions to proceed.');
       return;
     }
 
@@ -105,10 +167,12 @@ export default function PartnerPage() {
     setSubmitMessage('');
 
     try {
-      const user = getUserFromCookie();
-      const userId = user?.id;
+      const user = getUser();
+      // Check both custom auth (cookie/localstorage) and next-auth session
+      const userId = user?.id || (session?.user as any)?.id;
 
       if (!userId) {
+        showError('Authentication Error', 'User not authenticated. Please log in.');
         setSubmitMessage('User not authenticated. Please log in.');
         setSubmitting(false);
         return;
@@ -129,21 +193,19 @@ export default function PartnerPage() {
         const data = await res.json();
         console.log('Partner created:', data);
         // Show toast
-        if (typeof window !== 'undefined') {
-          window.alert('🎉 Application submitted successfully! Redirecting to your profile...');
-        }
+        showSuccess('Success', '🎉 Application submitted successfully! Redirecting...');
+        setSubmitMessage('🎉 Application submitted successfully!');
         setTimeout(() => {
           router.push('/account/profile');
         }, 1500);
-        setSubmitMessage('🎉 Application submitted successfully!');
-        // Optionally redirect
-        // router.push('/thank-you');
       } else {
         const errorData = await res.json();
+        showError('Submission Failed', errorData.error || 'Something went wrong');
         setSubmitMessage(`❌ Error: ${errorData.error || 'Something went wrong'}`);
       }
     } catch (err) {
       console.error('Submit error:', err);
+      showError('Network Error', 'Please try again.');
       setSubmitMessage('❌ Network error. Please try again.');
     } finally {
       setSubmitting(false);
@@ -154,259 +216,336 @@ export default function PartnerPage() {
     switch (currentStep) {
       case 1:
         return (
-          <div className="space-y-6">
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700">First Name</label>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700">First Name</label>
                 <input
                   type="text"
                   name="firstName"
                   value={formData.firstName}
                   onChange={handleInputChange}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
+                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                  placeholder="John"
                   required
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Last Name</label>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700">Last Name</label>
                 <input
                   type="text"
                   name="lastName"
                   value={formData.lastName}
                   onChange={handleInputChange}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
+                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                  placeholder="Doe"
                   required
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Email</label>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Email Address</label>
               <input
                 type="email"
                 name="email"
                 value={formData.email}
                 onChange={handleInputChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
+                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                placeholder="john@example.com"
                 required
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Phone</label>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Phone Number</label>
               <input
                 type="tel"
                 name="phone"
                 value={formData.phone}
                 onChange={handleInputChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
+                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                placeholder="+1 (555) 000-0000"
                 required
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Bio</label>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Your Bio</label>
               <textarea
                 name="bio"
                 value={formData.bio}
                 onChange={handleInputChange}
                 rows={4}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
+                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
+                placeholder="Tell us a bit about yourself..."
                 required
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Experience</label>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Experience Background</label>
               <textarea
                 name="experience"
                 value={formData.experience}
                 onChange={handleInputChange}
                 rows={4}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
-                placeholder="Tell us about your experience in hosting or leading activities"
+                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
+                placeholder="Share your experience in hosting or leading activities..."
                 required
               />
             </div>
-          </div>
+          </motion.div>
         );
       case 2:
         return (
-          <div className="space-y-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Experience Title</label>
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Experience Title</label>
               <input
                 type="text"
                 name="experienceTitle"
                 value={formData.experienceTitle}
                 onChange={handleInputChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
+                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                placeholder="e.g., Sunset Yoga in the Park"
                 required
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Experience Description</label>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Description</label>
               <textarea
                 name="experienceDescription"
                 value={formData.experienceDescription}
                 onChange={handleInputChange}
-                rows={4}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
+                rows={6}
+                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
+                placeholder="Describe what guests will do..."
                 required
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Experience Type</label>
-              <select
-                name="experienceType"
-                value={formData.experienceType}
-                onChange={handleInputChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
-                required
-              >
-                <option value="">Select a type</option>
-                <option value="food">Food & Cooking</option>
-                <option value="culture">Cultural Experience</option>
-                <option value="adventure">Adventure</option>
-                <option value="wellness">Wellness & Yoga</option>
-                <option value="art">Art & Craft</option>
-                <option value="other">Other</option>
-              </select>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Category</label>
+              <div className="relative">
+                <select
+                  name="experienceType"
+                  value={formData.experienceType}
+                  onChange={handleInputChange}
+                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none appearance-none bg-white"
+                  required
+                >
+                  <option value="">Select a category</option>
+                  <option value="food">Food & Cooking</option>
+                  <option value="culture">Cultural Experience</option>
+                  <option value="adventure">Adventure & Nature</option>
+                  <option value="wellness">Wellness & Yoga</option>
+                  <option value="art">Art & Creativity</option>
+                  <option value="other">Other</option>
+                </select>
+                <ChevronRight className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 rotate-90" />
+              </div>
             </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Maximum Participants</label>
-                <input
-                  type="number"
-                  name="maxParticipants"
-                  value={formData.maxParticipants}
-                  onChange={handleInputChange}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
-                  required
-                />
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700">Max Participants</label>
+                <div className="relative">
+                  <Users className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    type="number"
+                    name="maxParticipants"
+                    value={formData.maxParticipants}
+                    onChange={handleInputChange}
+                    className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                    placeholder="10"
+                    required
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Price per Person</label>
-                <input
-                  type="number"
-                  name="price"
-                  value={formData.price}
-                  onChange={handleInputChange}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
-                  required
-                />
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700">Price per Person</label>
+                <div className="relative">
+                  <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <input
+                    type="number"
+                    name="price"
+                    value={formData.price}
+                    onChange={handleInputChange}
+                    className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                    placeholder="0.00"
+                    required
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          </motion.div>
         );
       case 3:
         return (
-          <div className="space-y-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Location Name</label>
-              <input
-                type="text"
-                name="location"
-                value={formData.location}
-                onChange={handleInputChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
-                placeholder="e.g., My Home, Community Center, etc."
-                required
-              />
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            className="space-y-6"
+          >
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Location Name</label>
+              <div className="relative">
+                <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                <input
+                  type="text"
+                  name="location"
+                  value={formData.location}
+                  onChange={handleInputChange}
+                  className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                  placeholder="e.g., Central Park, My Studio"
+                  required
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Address</label>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Full Address</label>
               <input
                 type="text"
                 name="address"
                 value={formData.address}
                 onChange={handleInputChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
+                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                placeholder="Street Address"
                 required
               />
             </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div>
-                <label className="block text-sm font-medium text-gray-700">City</label>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700">City</label>
                 <input
                   type="text"
                   name="city"
                   value={formData.city}
                   onChange={handleInputChange}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
+                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                  placeholder="New York"
                   required
                 />
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700">Country</label>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-gray-700">Country</label>
                 <input
                   type="text"
                   name="country"
                   value={formData.country}
                   onChange={handleInputChange}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
+                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                  placeholder="USA"
                   required
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Availability</label>
-              <textarea
-                name="availability"
-                value={formData.availability}
-                onChange={handleInputChange}
-                rows={4}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#327d81] focus:ring-[#327d81]"
-                placeholder="Describe your availability (e.g., Weekends only, Flexible schedule, etc.)"
-                required
-              />
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Availability Schedule</label>
+              <div className="relative">
+                <Calendar className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
+                <textarea
+                  name="availability"
+                  value={formData.availability}
+                  onChange={handleInputChange}
+                  rows={4}
+                  className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
+                  placeholder="e.g., Weekends 9AM-5PM, Mon-Fri After 6PM"
+                  required
+                />
+              </div>
             </div>
-          </div>
+          </motion.div>
         );
       case 4:
         return (
-          <div className="space-y-6">
-            <div className="bg-gray-50 p-6 rounded-lg">
-              <h3 className="text-lg font-medium text-gray-900 mb-4">Review Your Information</h3>
-              <div className="space-y-4">
-                <div>
-                  <h4 className="font-medium text-gray-700">Personal Information</h4>
-                  <p className="text-gray-600">{formData.firstName} {formData.lastName}</p>
-                  <p className="text-gray-600">{formData.email}</p>
-                  <p className="text-gray-600">{formData.phone}</p>
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="space-y-6"
+          >
+            <div className="bg-gray-50 p-8 rounded-xl border border-gray-100">
+              <h3 className="text-xl font-semibold text-gray-900 mb-6">Review & Confirm</h3>
+
+              <div className="space-y-6">
+                <div className="flex border-b border-gray-200 pb-4">
+                  <div className="w-1/3">
+                    <p className="text-sm text-gray-500">Host</p>
+                  </div>
+                  <div className="w-2/3">
+                    <p className="font-medium text-gray-900">{formData.firstName} {formData.lastName}</p>
+                    <p className="text-sm text-gray-600">{formData.email}</p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="font-medium text-gray-700">Experience Details</h4>
-                  <p className="text-gray-600">{formData.experienceTitle}</p>
-                  <p className="text-gray-600">Type: {formData.experienceType}</p>
-                  <p className="text-gray-600">Max Participants: {formData.maxParticipants}</p>
-                  <p className="text-gray-600">Price: ${formData.price}/person</p>
+
+                <div className="flex border-b border-gray-200 pb-4">
+                  <div className="w-1/3">
+                    <p className="text-sm text-gray-500">Experience</p>
+                  </div>
+                  <div className="w-2/3">
+                    <p className="font-medium text-gray-900">{formData.experienceTitle}</p>
+                    <p className="text-sm text-gray-600 capitalize">{formData.experienceType}</p>
+                    <div className="flex gap-4 mt-2">
+                      <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">
+                        {formData.maxParticipants} Guests
+                      </span>
+                      <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
+                        ${formData.price} / person
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="font-medium text-gray-700">Location</h4>
-                  <p className="text-gray-600">{formData.location}</p>
-                  <p className="text-gray-600">{formData.address}</p>
-                  <p className="text-gray-600">{formData.city}, {formData.country}</p>
+
+                <div className="flex">
+                  <div className="w-1/3">
+                    <p className="text-sm text-gray-500">Location</p>
+                  </div>
+                  <div className="w-2/3">
+                    <p className="font-medium text-gray-900">{formData.location}</p>
+                    <p className="text-sm text-gray-600">{formData.address}</p>
+                    <p className="text-sm text-gray-600">{formData.city}, {formData.country}</p>
+                  </div>
                 </div>
               </div>
             </div>
-            <div className="flex items-start">
+
+            <div className="flex items-start bg-white p-4 rounded-lg border border-gray-200">
               <div className="flex items-center h-5">
                 <input
                   type="checkbox"
                   name="termsAccepted"
                   checked={formData.termsAccepted}
                   onChange={handleCheckboxChange}
-                  className="h-4 w-4 text-[#327d81] focus:ring-[#327d81] border-gray-300 rounded"
+                  className="w-5 h-5 text-[#327d81] focus:ring-[#327d81] border-gray-300 rounded cursor-pointer"
                   required
                 />
               </div>
-              <div className="ml-3 text-sm">
-                <label className="font-medium text-gray-700">
-                  I agree to the terms and conditions
+              <div className="ml-3">
+                <label className="font-medium text-gray-900 cursor-pointer text-sm">
+                  I agree to the Terms of Service
                 </label>
-                <p className="text-gray-500">
-                  By checking this box, you agree to our terms of service and confirm that all information provided is accurate.
+                <p className="text-gray-500 text-xs mt-1">
+                  By submitting this application, you confirm that all provided information is accurate and you agree to adhere to our community guidelines.
                 </p>
               </div>
             </div>
-          </div>
+          </motion.div>
         );
       default:
         return null;
@@ -414,55 +553,113 @@ export default function PartnerPage() {
   };
 
   return (
-    <div>
-    <Navigation/>
-    <div className="min-h-screen bg-gray-50 pt-20">
-      <main className="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8 pb-20">
-        <div className="max-w-3xl mx-auto">
-          <form onSubmit={handleSubmit} className="bg-white shadow-xl rounded-lg p-8 md:p-10">
-            {renderStep()}
+    <div className="min-h-screen bg-gray-50/50">
+      <Navigation />
 
-            {submitMessage && (
-              <div className="mt-4 text-center text-sm text-red-600">
-                {submitMessage}
+      <main className="pt-28 pb-20 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-4xl mx-auto">
+          {/* Header */}
+          <div className="text-center mb-12">
+            <h1 className="text-4xl font-bold text-gray-900 mb-4">Become a Host</h1>
+            <p className="text-lg text-gray-600 max-w-2xl mx-auto">
+              Share your passion with the world. Create unique experiences and connect with travelers.
+            </p>
+          </div>
+
+          <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+            {/* Progress Stepper */}
+            <div className="bg-gray-50/50 border-b border-gray-100 p-6 md:p-8">
+              <div className="flex justify-between items-center relative">
+                {/* Connection Line */}
+                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-0.5 bg-gray-200 -z-10 hidden md:block" />
+
+                {steps.map((step) => {
+                  const Icon = step.icon;
+                  const isActive = step.id === currentStep;
+                  const isCompleted = step.id < currentStep;
+
+                  return (
+                    <div key={step.id} className="flex flex-col items-center relative bg-gray-50/50 px-2">
+                      <div
+                        className={`
+                          w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300
+                          ${isActive ? 'bg-[#327d81] text-white shadow-lg scale-110' :
+                            isCompleted ? 'bg-[#327d81] text-white' : 'bg-white border-2 border-gray-200 text-gray-400'}
+                        `}
+                      >
+                        {isCompleted ? <Check className="w-6 h-6" /> : <Icon className="w-5 h-5" />}
+                      </div>
+                      <div className="mt-2 text-center hidden md:block">
+                        <p className={`text-sm font-medium ${isActive ? 'text-[#327d81]' : 'text-gray-500'}`}>
+                          {step.title}
+                        </p>
+                        <p className="text-xs text-gray-400">{step.description}</p>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            )}
-
-            <div className="mt-8 flex justify-between">
-              {currentStep > 1 && (
-                <button
-                  type="button"
-                  onClick={prevStep}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
-                  disabled={submitting}
-                >
-                  Back
-                </button>
-              )}
-              {currentStep < steps.length ? (
-                <button
-                  type="button"
-                  onClick={nextStep}
-                  className="ml-auto px-6 py-2 bg-[#327d81] text-white rounded-md font-semibold shadow hover:bg-[#2a6a6d] transition"
-                  disabled={submitting}
-                >
-                  Next
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  className="ml-auto px-6 py-2 bg-[#327d81] text-white rounded-md font-semibold shadow hover:bg-[#2a6a6d] transition"
-                  disabled={submitting}
-                >
-                  {submitting ? 'Submitting...' : 'Submit Application'}
-                </button>
-              )}
             </div>
-          </form>
+
+            {/* Form Content */}
+            <form onSubmit={handleSubmit} className="p-6 md:p-10">
+              <AnimatePresence mode="wait">
+                {renderStep()}
+              </AnimatePresence>
+
+              {submitMessage && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={`mt-6 p-4 rounded-lg text-center text-sm font-medium ${submitMessage.includes('Error') ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'
+                    }`}
+                >
+                  {submitMessage}
+                </motion.div>
+              )}
+
+              {/* Navigation Buttons */}
+              <div className="mt-10 flex flex-col-reverse sm:flex-row justify-between gap-4 pt-6 border-t border-gray-100 transition-all">
+                {currentStep > 1 ? (
+                  <button
+                    type="button"
+                    onClick={prevStep}
+                    className="flex justify-center items-center gap-2 px-5 py-2.5 border border-gray-300 rounded-xl text-gray-700 font-medium hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 w-full sm:w-auto"
+                    disabled={submitting}
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                    Back
+                  </button>
+                ) : (
+                  <div className="hidden sm:block"></div> /* Spacer */
+                )}
+
+                {currentStep < steps.length ? (
+                  <button
+                    type="button"
+                    onClick={nextStep}
+                    className="flex justify-center items-center gap-2 px-6 py-2.5 bg-[#327d81] text-white rounded-xl font-semibold shadow-lg hover:bg-[#2a6a6d] hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 w-full sm:w-auto"
+                    disabled={submitting}
+                  >
+                    Next Step
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                ) : (
+                  <button
+                    type="submit"
+                    className="flex justify-center items-center gap-2 px-6 py-2.5 bg-[#327d81] text-white rounded-xl font-semibold shadow-lg hover:bg-[#2a6a6d] hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-70 disabled:hover:translate-y-0 w-full sm:w-auto"
+                    disabled={submitting}
+                  >
+                    {submitting ? 'Submitting...' : 'Submit Application'}
+                    {!submitting && <Check className="w-5 h-5" />}
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
         </div>
       </main>
       <Footer />
-    </div>
     </div>
   );
 }
