@@ -167,15 +167,25 @@ model ExperiencePackage {
 }
 
 model Partner {
-  id             String        @id @default(cuid())
-  userId         String        @unique
-  businessName   String?
-  gstNumber      String?
-  website        String?
-  approvalStatus PartnerStatus @default(PENDING)
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  user           User          @relation("UserPartner", fields: [userId], references: [id])
+  id                   String        @id @default(cuid())
+  userId               String        @unique
+  businessName         String?
+  gstNumber            String?
+  website              String?
+  experienceBackground String?
+  description          String?
+  category             String?
+  maxParticipants      Int?
+  pricing              String?
+  locationName         String?
+  address              String?
+  city                 String?
+  country              String?
+  availability         String?
+  approvalStatus       PartnerStatus @default(PENDING)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  user                 User          @relation("UserPartner", fields: [userId], references: [id])
 }
 
 model ExperienceAvailability {

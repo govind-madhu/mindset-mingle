@@ -183,9 +183,19 @@ export default function PartnerPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: userId,
-          businessName: `${formData.experienceTitle}`,
-          gstNumber: '', // Optional: pass if available
-          website: '',   // Optional: pass if available
+          businessName: formData.experienceTitle,
+          gstNumber: '', // Not collected in this form
+          website: '',   // Not collected in this form
+          experienceBackground: formData.experience,
+          description: formData.experienceDescription,
+          category: formData.experienceType,
+          maxParticipants: formData.maxParticipants ? parseInt(formData.maxParticipants) : null,
+          pricing: formData.price,
+          locationName: formData.location,
+          address: formData.address,
+          city: formData.city,
+          country: formData.country,
+          availability: formData.availability,
         }),
       });
 
