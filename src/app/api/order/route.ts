@@ -34,6 +34,7 @@ export async function POST(request: NextRequest) {
         // If bookingData contains userId, create a pending booking record first so we can link it to the Razorpay order via the receipt
         if (bookingData && bookingData.userId) {
             try {
+                console.log('[order] Creating pending booking with data:', bookingData);
                 const created = await prisma.booking.create({
                     data: {
                         userId: String(bookingData.userId),
@@ -48,8 +49,9 @@ export async function POST(request: NextRequest) {
                     },
                 });
                 bookingId = created.id;
+                console.log('[order] Created pending booking:', bookingId);
             } catch (e) {
-                console.error('Failed to create pending booking', e);
+                console.error('[order] Failed to create pending booking', e);
                 // proceed without booking mapping
                 bookingId = null;
             }
@@ -61,18 +63,22 @@ export async function POST(request: NextRequest) {
             receipt: bookingId ? String(bookingId) : `receipt#${Math.random() * 1000000}`,
         };
 
+        console.log('[order] Creating Razorpay order with options:', options);
         const order = await razorpay.orders.create(options);
+        console.log('[order] Created Razorpay order:', order.id, 'with receipt:', order.receipt);
 
         // If we created a booking, update it with the razorpay order id
         if (bookingId) {
             try {
                 await prisma.booking.update({ where: { id: bookingId }, data: { razorpayOrderId: order.id } as any });
+                console.log('[order] Updated booking', bookingId, 'with razorpayOrderId:', order.id);
             } catch (e) {
-                console.error('Failed to update booking after order creation', e);
+                console.error('[order] Failed to update booking after order creation', e);
             }
         }
 
         // return the order along with the public key id for client-side checkout and bookingId when present
+        console.log('[order] Returning order details with bookingId:', bookingId);
         return NextResponse.json({ order, keyId: KEY_ID, bookingId });
     } catch (error) {
         console.error(error);

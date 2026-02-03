@@ -41,23 +41,31 @@ export async function POST(request: NextRequest) {
       .digest('hex');
 
     if (generatedSignature === razorpay_signature) {
-      console.log('Payment signature verified for order', razorpay_order_id);
+      console.log('[verify] Payment signature verified for order', razorpay_order_id);
 
       // Try to fetch the Razorpay order to obtain the receipt (we stored bookingId in receipt when creating the order)
       try {
         const rOrder = await razorpay.orders.fetch(razorpay_order_id);
         const receipt = rOrder?.receipt;
+        console.log('[verify] Razorpay order receipt:', receipt);
 
         if (receipt) {
           // attempt to find a booking with id equal to receipt
           try {
             const existingBooking = await prisma.booking.findUnique({ where: { id: String(receipt) } });
+            console.log('[verify] Found existing booking:', existingBooking ? `${existingBooking.id} (status: ${existingBooking.status})` : 'null');
+            
             if (existingBooking) {
               // update booking to confirmed
-              await prisma.booking.update({ where: { id: existingBooking.id }, data: { status: 'CONFIRMED', razorpayOrderId: razorpay_order_id } as any });
+              console.log('[verify] Updating booking to CONFIRMED status');
+              await prisma.booking.update({ 
+                where: { id: existingBooking.id }, 
+                data: { status: 'CONFIRMED', razorpayOrderId: razorpay_order_id } as any 
+              });
 
               // create payment record
-              await prisma.payment.create({
+              console.log('[verify] Creating payment record');
+              const paymentRecord = await prisma.payment.create({
                 data: {
                   bookingId: existingBooking.id,
                   amount: Number(rOrder.amount) / 100 || 0,
@@ -69,16 +77,19 @@ export async function POST(request: NextRequest) {
                 } as any,
               });
 
+              console.log('[verify] Payment verification complete. Booking:', existingBooking.id, 'Payment:', paymentRecord.id);
               return NextResponse.json({ ok: true, bookingId: existingBooking.id });
             }
           } catch (e) {
-            console.error('Error finding/updating booking from receipt', e);
+            console.error('[verify] Error finding/updating booking from receipt', e);
           }
         }
 
         // Fallback: if client sent bookingData, persist that as a confirmed booking
+        console.log('[verify] Attempting fallback booking creation with bookingData');
         if (bookingData && bookingData.userId) {
           try {
+            console.log('[verify] Creating new booking with data:', bookingData);
             const createdBooking = await prisma.booking.create({
               data: {
                 userId: String(bookingData.userId),
@@ -106,17 +117,19 @@ export async function POST(request: NextRequest) {
               } as any,
             });
 
+            console.log('[verify] Fallback booking created:', createdBooking.id);
             return NextResponse.json({ ok: true, bookingId: createdBooking.id });
           } catch (e) {
-            console.error('Error persisting booking/payment (fallback)', e);
+            console.error('[verify] Error persisting booking/payment (fallback)', e);
             return NextResponse.json({ ok: true });
           }
         }
 
         // if nothing to persist, just return success for verification
+        console.log('[verify] No booking to persist, returning success');
         return NextResponse.json({ ok: true });
       } catch (e) {
-        console.error('Error fetching razorpay order during verification', e);
+        console.error('[verify] Error fetching razorpay order during verification', e);
         // still return ok because signature matched
         return NextResponse.json({ ok: true });
       }

@@ -27,12 +27,29 @@ export default function BookingBtn({
   const toast = useToast();
 
   const openRazorpay = (ord, kId) => {
+    // Ensure we have user information in bookingData for verification
+    let enrichedBookingData = { ...bookingData };
+    
+    if (session?.user?.id) {
+      enrichedBookingData.userId = session.user.id;
+      enrichedBookingData.customerName = enrichedBookingData.customerName || `${session.user.firstName || ''} ${session.user.lastName || ''}`.trim() || session.user.name;
+      enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || session.user.email;
+    } else {
+      // Fallback to cookie-based auth
+      const user = getUserFromCookie();
+      if (user) {
+        enrichedBookingData.userId = user.id;
+        enrichedBookingData.customerName = enrichedBookingData.customerName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.name;
+        enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || user.email;
+      }
+    }
+
     const options = {
       key: kId,
       amount: ord.amount,
       currency: ord.currency,
-      name: bookingData?.experienceName || "Mindset Mingle",
-      description: bookingData?.packageName || "Experience booking",
+      name: enrichedBookingData?.experienceName || "Mindset Mingle",
+      description: enrichedBookingData?.packageName || "Experience booking",
       order_id: ord.id,
       handler: async function (response) {
         try {
@@ -44,7 +61,7 @@ export default function BookingBtn({
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
               razorpay_signature: response.razorpay_signature,
-              bookingData,
+              bookingData: enrichedBookingData,
             }),
           });
 
@@ -70,9 +87,9 @@ export default function BookingBtn({
         }
       },
       prefill: {
-        name: bookingData?.customerName || "",
-        email: bookingData?.customerEmail || "",
-        contact: bookingData?.customerPhone || "",
+        name: enrichedBookingData?.customerName || "",
+        email: enrichedBookingData?.customerEmail || "",
+        contact: enrichedBookingData?.customerPhone || "",
       },
       theme: { color: "#327d81" },
     };
@@ -157,11 +174,30 @@ export default function BookingBtn({
     // Default internal flow: create an order and redirect to checkout if URL returned
     (async () => {
       try {
+        // Ensure we have user information in bookingData
+        let enrichedBookingData = { ...bookingData };
+        
+        if (session?.user?.id) {
+          enrichedBookingData.userId = session.user.id;
+          enrichedBookingData.customerName = enrichedBookingData.customerName || `${session.user.firstName || ''} ${session.user.lastName || ''}`.trim() || session.user.name;
+          enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || session.user.email;
+        } else {
+          // Fallback to cookie-based auth
+          const user = getUserFromCookie();
+          if (user) {
+            enrichedBookingData.userId = user.id;
+            enrichedBookingData.customerName = enrichedBookingData.customerName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.name;
+            enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || user.email;
+          }
+        }
+
+        console.log('[booking] Sending order with enriched booking data:', enrichedBookingData);
+
         // Call the existing Next.js API route which creates a Razorpay order
         const res = await fetch("/api/order", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: payNow, currency, bookingData }),
+          body: JSON.stringify({ amount: payNow, currency, bookingData: enrichedBookingData }),
         });
 
         if (!res.ok) {

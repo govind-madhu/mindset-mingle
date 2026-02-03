@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 
     console.log('[forgot-password] Request for email:', email);
 
-    // Find user by email
+    // Find user by email and check if they have OAuth accounts
     const user = await prisma.user.findUnique({
       where: { email: email.toLowerCase() },
       select: {
@@ -27,6 +27,12 @@ export async function POST(request: Request) {
         email: true,
         firstName: true,
         lastName: true,
+        passwordHash: true,
+        accounts: {
+          select: {
+            provider: true,
+          },
+        },
       },
     });
 
@@ -36,6 +42,17 @@ export async function POST(request: Request) {
       console.log('[forgot-password] User not found, but returning success');
       return NextResponse.json({
         message: 'If an account exists with this email, you will receive a password reset link.',
+      });
+    }
+
+    // Check if user has a Google OAuth account
+    const hasGoogleAccount = user.accounts.some(account => account.provider === 'google');
+    
+    if (hasGoogleAccount && !user.passwordHash) {
+      console.log('[forgot-password] User has Google account and no password, sending different message');
+      return NextResponse.json({
+        message: 'This email is associated with a Google account. Please sign in using Google OAuth instead.',
+        isGoogleAccount: true,
       });
     }
 
