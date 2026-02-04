@@ -125,8 +125,21 @@ export async function GET(request: Request) {
           }
         ]
       };
+    } else if (userRole === 'CUSTOMER' && userId) {
+      // CUSTOMER: Only see their own bookings
+      where = {
+        userId: userId
+      };
+    } else if (userId && !userRole) {
+      // Fallback: Users without specific role (default customers) see their own bookings
+      where = {
+        userId: userId
+      };
     }
     // ADMIN: See all bookings (where = {})
+
+    console.log('[bookings] User info:', { userId, userRole, userCountryId, userLocationIds });
+    console.log('[bookings] Query where clause:', where);
 
     const bookings = await prisma.booking.findMany({
       where,
@@ -184,6 +197,8 @@ export async function GET(request: Request) {
         date: 'desc',
       },
     });
+
+    console.log('[bookings] Found bookings:', bookings.length, bookings.map(b => ({ id: b.id, userId: b.userId, status: b.status, experienceTitle: b.experience?.title })));
 
     // Transform for frontend
     const formatted = bookings.map(b => ({

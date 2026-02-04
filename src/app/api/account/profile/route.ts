@@ -24,7 +24,7 @@ export async function GET() {
       if (!userCookie) {
         return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
       }
-      
+
       try {
         const user = JSON.parse(decodeURIComponent(userCookie.value));
         userId = user.id;
@@ -48,6 +48,29 @@ export async function GET() {
         address: true,
         bio: true,
         profilePicture: true,
+        role: {
+          select: {
+            name: true,
+          },
+        },
+        partner: {
+          select: {
+            businessName: true,
+            gstNumber: true,
+            website: true,
+            approvalStatus: true,
+            experienceBackground: true,
+            description: true,
+            category: true,
+            maxParticipants: true,
+            pricing: true,
+            locationName: true,
+            address: true,
+            city: true,
+            country: true,
+            availability: true,
+          },
+        },
       },
     });
 
@@ -76,7 +99,7 @@ export async function PATCH(request: Request) {
       if (!userCookie) {
         return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
       }
-      
+
       try {
         const user = JSON.parse(decodeURIComponent(userCookie.value));
         userId = user.id;
@@ -90,19 +113,72 @@ export async function PATCH(request: Request) {
     }
 
     const body = await request.json();
-    const { firstName, lastName, email, phone, address, bio, profilePicture } = body;
+    // Extract extended partner fields from body
+    const {
+      firstName, lastName, email, phone, address, bio, profilePicture,
+      businessName, gstNumber, website,
+      experienceBackground, description, category, maxParticipants, pricing,
+      locationName, locationAddress, city, country, availability
+    } = body;
+
+    const dataToUpdate: any = {
+      firstName,
+      lastName,
+      email,
+      phone,
+      address,
+      bio,
+      profilePicture,
+    };
+
+    // Check if any partner-related field is present
+    const hasPartnerUpdates =
+      businessName !== undefined || gstNumber !== undefined || website !== undefined ||
+      experienceBackground !== undefined || description !== undefined || category !== undefined ||
+      maxParticipants !== undefined || pricing !== undefined ||
+      locationName !== undefined || locationAddress !== undefined || city !== undefined || country !== undefined ||
+      availability !== undefined;
+
+    if (hasPartnerUpdates) {
+      dataToUpdate.partner = {
+        upsert: {
+          create: {
+            businessName: businessName || undefined,
+            gstNumber: gstNumber || undefined,
+            website: website || undefined,
+            experienceBackground: experienceBackground || undefined,
+            description: description || undefined,
+            category: category || undefined,
+            maxParticipants: maxParticipants ? parseInt(maxParticipants) : undefined,
+            pricing: pricing || undefined,
+            locationName: locationName || undefined,
+            address: locationAddress || undefined, // Mapping locationAddress to Partner.address
+            city: city || undefined,
+            country: country || undefined,
+            availability: availability || undefined,
+          },
+          update: {
+            businessName: businessName || undefined,
+            gstNumber: gstNumber || undefined,
+            website: website || undefined,
+            experienceBackground: experienceBackground || undefined,
+            description: description || undefined,
+            category: category || undefined,
+            maxParticipants: maxParticipants ? parseInt(maxParticipants) : undefined,
+            pricing: pricing || undefined,
+            locationName: locationName || undefined,
+            address: locationAddress || undefined,
+            city: city || undefined,
+            country: country || undefined,
+            availability: availability || undefined,
+          }
+        }
+      };
+    }
 
     const updatedUser = await prisma.user.update({
       where: { id: userId },
-      data: {
-        firstName,
-        lastName,
-        email,
-        phone,
-        address,
-        bio,
-        profilePicture,
-      },
+      data: dataToUpdate,
       select: {
         id: true,
         firstName: true,
@@ -112,11 +188,35 @@ export async function PATCH(request: Request) {
         address: true,
         bio: true,
         profilePicture: true,
+        role: {
+          select: {
+            name: true,
+          },
+        },
+        partner: {
+          select: {
+            businessName: true,
+            gstNumber: true,
+            website: true,
+            approvalStatus: true,
+            experienceBackground: true,
+            description: true,
+            category: true,
+            maxParticipants: true,
+            pricing: true,
+            locationName: true,
+            address: true,
+            city: true,
+            country: true,
+            availability: true,
+          },
+        },
       },
     });
 
     return NextResponse.json(updatedUser);
   } catch (error) {
+    console.error("Error updating profile:", error);
     return NextResponse.json({ error: 'Failed to update user' }, { status: 500 });
   }
 }

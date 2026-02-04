@@ -16,9 +16,9 @@ const loginSchema = z.object({
 
 export async function POST(request: Request) {
   try {
-  const body = await request.json();
-  // allow optional 'next' param so the client can be redirected after login
-  const { email, password, next } = loginSchema.parse(body);
+    const body = await request.json();
+    // allow optional 'next' param so the client can be redirected after login
+    const { email, password, next } = loginSchema.parse(body);
     const normalizedEmail = email.trim().toLowerCase();
 
     const user = await prisma.user.findFirst({
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     }
 
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-    
+
     if (!isPasswordValid) {
       return NextResponse.json(
         { message: 'Invalid email or password' },
@@ -83,10 +83,10 @@ export async function POST(request: Request) {
 
     // Generate JWT token
     const token = jwt.sign(
-      { 
+      {
         userId: user.id,
         email: normalizedEmail,
-        role: user.role?.name 
+        role: user.role?.name
       },
       process.env.JWT_SECRET!,
       { expiresIn: '7d' }
@@ -100,16 +100,20 @@ export async function POST(request: Request) {
     });
 
     // Set two cookies:
+    // Determine if we should use Secure flag
+    const isProduction = process.env.NODE_ENV === 'production';
+    const secureFlag = isProduction ? 'Secure;' : '';
+
     // 1. HttpOnly secure cookie for server-side auth
     response.headers.append(
       'Set-Cookie',
-      `auth-token=${token}; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Strict`
+      `auth-token=${token}; Path=/; Max-Age=604800; HttpOnly; ${secureFlag} SameSite=Strict`
     );
 
     // 2. Accessible cookie for client-side UI (user info only, no sensitive data)
     response.headers.append(
       'Set-Cookie',
-      `user=${encodeURIComponent(JSON.stringify(userData))}; Path=/; Max-Age=604800; Secure; SameSite=Strict`
+      `user=${encodeURIComponent(JSON.stringify(userData))}; Path=/; Max-Age=604800; ${secureFlag} SameSite=Strict`
     );
 
     return response;

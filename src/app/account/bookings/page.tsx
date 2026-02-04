@@ -1,13 +1,24 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Calendar, MapPin, Clock, Users } from 'lucide-react';
+import { Calendar, MapPin, Clock, Users, ChevronDown, ChevronUp } from 'lucide-react';
 
 export default function BookingsPage() {
   const [activeTab, setActiveTab] = useState('upcoming');
   const [bookings, setBookings] = useState<{ upcoming: any[]; past: any[] }>({ upcoming: [], past: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [expandedBookings, setExpandedBookings] = useState<Set<string>>(new Set());
+
+  const toggleBookingExpansion = (bookingId: string) => {
+    const newExpanded = new Set(expandedBookings);
+    if (newExpanded.has(bookingId)) {
+      newExpanded.delete(bookingId);
+    } else {
+      newExpanded.add(bookingId);
+    }
+    setExpandedBookings(newExpanded);
+  };
 
   useEffect(() => {
     const fetchBookings = async () => {
@@ -15,14 +26,38 @@ export default function BookingsPage() {
         const res = await fetch('/api/bookings');
         if (!res.ok) throw new Error('Failed to fetch bookings');
         const data = await res.json();
+        
+        console.log('[bookings-page] Fetched bookings:', data);
+        console.log('[bookings-page] Current date:', new Date().toISOString());
+        console.log('[bookings-page] Bookings data:', data.map((b: any) => ({ 
+          id: b.id, 
+          date: b.date, 
+          title: b.experience?.title || b.event?.title,
+          status: b.status 
+        })));
 
         // Split into upcoming and past
         const now = new Date();
-        const upcoming = data.filter((b: any) => new Date(b.date) >= now);
-        const past = data.filter((b: any) => new Date(b.date) < now);
+        now.setHours(0, 0, 0, 0); // Set to start of today for proper comparison
+        
+        const upcoming = data.filter((b: any) => {
+          const bookingDate = new Date(b.date);
+          bookingDate.setHours(0, 0, 0, 0);
+          console.log('[bookings-page] Upcoming check:', { bookingDate: bookingDate.toDateString(), now: now.toDateString(), isUpcoming: bookingDate >= now });
+          return bookingDate >= now;
+        });
+        
+        const past = data.filter((b: any) => {
+          const bookingDate = new Date(b.date);
+          bookingDate.setHours(0, 0, 0, 0);
+          console.log('[bookings-page] Past check:', { bookingDate: bookingDate.toDateString(), now: now.toDateString(), isPast: bookingDate < now });
+          return bookingDate < now;
+        });
 
+        console.log('[bookings-page] Processed bookings:', { upcoming: upcoming.length, past: past.length });
         setBookings({ upcoming, past });
       } catch (err: any) {
+        console.error('[bookings-page] Error:', err);
         setError(err.message || 'Error fetching bookings');
       } finally {
         setLoading(false);
@@ -67,15 +102,18 @@ export default function BookingsPage() {
   // };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
+    const normalizedStatus = status?.toUpperCase();
+    switch (normalizedStatus) {
       case 'CONFIRMED':
-        return 'bg-green-100 text-green-800';
+        return 'bg-green-100 text-green-800 border-green-200';
       case 'COMPLETED':
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-blue-100 text-blue-800 border-blue-200';
       case 'CANCELLED':
-        return 'bg-red-100 text-red-800';
+        return 'bg-red-100 text-red-800 border-red-200';
+      case 'PENDING':
+        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-gray-100 text-gray-800 border-gray-200';
     }
   };
 
@@ -114,7 +152,7 @@ export default function BookingsPage() {
       </div>
 
       {/* Bookings List */}
-      <div className="mt-6">
+      <div className="mt-6 px-6 pb-8">
         {bookings[activeTab as keyof typeof bookings].length === 0 ? (
           <div className="text-center py-12">
             <Calendar className="mx-auto h-12 w-12 text-gray-400" />
@@ -126,78 +164,157 @@ export default function BookingsPage() {
             </p>
           </div>
         ) : (
-          <div className="space-y-6">
-            {bookings[activeTab as keyof typeof bookings].map((booking) => (
-              <div
-                key={booking.id}
-                className="bg-white shadow overflow-hidden sm:rounded-lg"
-              >
-                <div className="px-4 py-5 sm:px-6">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg leading-6 font-medium text-gray-900">
-                      {booking.experience.title}
-                    </h3>
-                    <span
-                      className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(
-                        booking.status
-                      )}`}
+          <div className="bg-white shadow-sm border border-gray-200 rounded-lg overflow-hidden">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Experience/Event
+                  </th>
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Date
+                  </th>
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th scope="col" className="px-6 py-4 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider w-16">
+                    {/* Expand */}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {bookings[activeTab as keyof typeof bookings].map((booking) => (
+                  <>
+                    <tr 
+                      key={booking.id} 
+                      className="hover:bg-blue-50 cursor-pointer transition-colors duration-150 ease-in-out border-b border-gray-100 last:border-b-0"
+                      onClick={() => toggleBookingExpansion(booking.id)}
                     >
-                      {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
-                    </span>
-                  </div>
-                </div>
-                <div className="border-t border-gray-200 px-4 py-5 sm:px-6">
-                  <dl className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                        <MapPin className="mr-1.5 h-4 w-4 text-gray-400" />
-                        Location
-                      </dt>
-                      <dd className="mt-1 text-sm text-gray-900">{booking.experience.location}</dd>
-                    </div>
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                        <Calendar className="mr-1.5 h-4 w-4 text-gray-400" />
-                        Date
-                      </dt>
-                      <dd className="mt-1 text-sm text-gray-900">{booking.date}</dd>
-                    </div>
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                        <Clock className="mr-1.5 h-4 w-4 text-gray-400" />
-                        Time
-                      </dt>
-                      <dd className="mt-1 text-sm text-gray-900">{booking.time}</dd>
-                    </div>
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                        <Users className="mr-1.5 h-4 w-4 text-gray-400" />
-                        Participants
-                      </dt>
-                      <dd className="mt-1 text-sm text-gray-900">{booking.participants}</dd>
-                    </div>
-                  </dl>
-                </div>
-                {activeTab === 'upcoming' && (
-                  <div className="bg-gray-50 px-4 py-4 sm:px-6">
-                    <div className="flex justify-end space-x-3">
-                      <button
-                        type="button"
-                        className="inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                      >
-                        Reschedule
-                      </button>
-                      <button
-                        type="button"
-                        className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
-                      >
-                        Cancel Booking
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
+                      <td className="px-6 py-5">
+                        <div className="text-sm font-medium text-gray-900 truncate max-w-xs">
+                          {booking.experience?.title || booking.event?.title || 'Experience/Event'}
+                        </div>
+                      </td>
+                      <td className="px-6 py-5 whitespace-nowrap">
+                        <div className="text-sm text-gray-700 font-medium">
+                          {new Date(booking.date).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric'
+                          })}
+                        </div>
+                      </td>
+                      <td className="px-6 py-5 whitespace-nowrap">
+                        <span
+                          className={`inline-flex px-3 py-1 text-xs leading-5 font-semibold rounded-full ${getStatusColor(
+                            booking.status
+                          )}`}
+                        >
+                          {booking.status.charAt(0).toUpperCase() + booking.status.slice(1).toLowerCase()}
+                        </span>
+                      </td>
+                      <td className="px-6 py-5 whitespace-nowrap text-center">
+                        <div className="flex justify-center">
+                          {expandedBookings.has(booking.id) ? (
+                            <ChevronUp className="h-5 w-5 text-gray-500" />
+                          ) : (
+                            <ChevronDown className="h-5 w-5 text-gray-500" />
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {expandedBookings.has(booking.id) && (
+                      <tr key={`${booking.id}-details`}>
+                        <td colSpan={4} className="px-0 py-0">
+                          <div className="bg-gradient-to-r from-blue-50 to-gray-50 border-t border-blue-100">
+                            <div className="px-6 py-6">
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div className="space-y-4">
+                                  <div>
+                                    <dt className="text-sm font-medium text-gray-500 flex items-center">
+                                      <MapPin className="mr-1.5 h-4 w-4 text-gray-400" />
+                                      Location
+                                    </dt>
+                                    <dd className="mt-1 text-sm text-gray-900">
+                                      {booking.experience?.location || booking.event?.location?.name || 'Location not specified'}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="text-sm font-medium text-gray-500 flex items-center">
+                                      <Clock className="mr-1.5 h-4 w-4 text-gray-400" />
+                                      Time
+                                    </dt>
+                                    <dd className="mt-1 text-sm text-gray-900">
+                                      {booking.time || 'Time not specified'}
+                                    </dd>
+                                  </div>
+                                </div>
+                                <div className="space-y-4">
+                                  <div>
+                                    <dt className="text-sm font-medium text-gray-500 flex items-center">
+                                      <Users className="mr-1.5 h-4 w-4 text-gray-400" />
+                                      Participants
+                                    </dt>
+                                    <dd className="mt-1 text-sm text-gray-900">
+                                      {booking.participants}
+                                    </dd>
+                                  </div>
+                                  {booking.totalPrice && (
+                                    <div>
+                                      <dt className="text-sm font-medium text-gray-500">
+                                        Total Price
+                                      </dt>
+                                      <dd className="mt-1 text-sm text-gray-900">
+                                        ₹{booking.totalPrice}
+                                      </dd>
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="flex flex-col justify-center">
+                                  <div className="space-y-2">
+                                    {activeTab === 'upcoming' ? (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                                        >
+                                          Reschedule
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
+                                        >
+                                          Cancel Booking
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                                        >
+                                          View Details
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-blue-600 shadow-sm text-sm font-medium rounded-md text-blue-600 bg-white hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                                        >
+                                          Book Again
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>

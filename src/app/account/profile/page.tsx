@@ -1,8 +1,14 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { User, Mail, Phone, MapPin, Camera, Save, X, XCircle } from 'lucide-react';
+import {
+  User, Mail, Phone, MapPin, Camera, Save, X,
+  Briefcase, Globe, FileText, Check, Award,
+  Users, DollarSign, Calendar, Map as MapIcon,
+  ChevronRight, Shield, Star
+} from 'lucide-react';
 import { useToast } from '@/components/ToastContainer';
+import { motion, AnimatePresence } from 'framer-motion';
 
 interface UserData {
   name: string;
@@ -11,15 +17,78 @@ interface UserData {
   location: string;
   bio: string;
   avatar: string;
+  role?: string;
+  businessName?: string;
+  gstNumber?: string;
+  website?: string;
+  hasPartner?: boolean;
+  experienceBackground?: string;
+  description?: string;
+  category?: string;
+  maxParticipants?: number;
+  pricing?: string;
+  locationName?: string;
+  address?: string;
+  city?: string;
+  country?: string;
+  availability?: string;
 }
 
+// Moved outside Component to prevent re-creation on render
+const InputField = ({ label, value, onChange, isEditing, type = "text", placeholder = "", icon: Icon }: any) => {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{label}</label>
+      {isEditing ? (
+        <div className="relative">
+          {Icon && <Icon className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />}
+          <input
+            type={type}
+            value={value ?? ''}
+            onChange={(e) => {
+              const newValue = type === 'number' ? parseFloat(e.target.value) : e.target.value;
+              onChange(newValue);
+            }}
+            className={`block w-full rounded-lg border-gray-200 bg-gray-50 focus:border-[#327d81] focus:ring-[#327d81] sm:text-sm py-2.5 ${Icon ? 'pl-9' : 'pl-3'}`}
+            placeholder={placeholder}
+          />
+        </div>
+      ) : (
+        <div className="flex items-center text-gray-900 font-medium py-2 border-b border-transparent">
+          {Icon && <Icon className="h-4 w-4 text-gray-400 mr-2" />}
+          {value || <span className="text-gray-400 italic text-sm">Not provided</span>}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// Moved outside Component to prevent re-creation on render
+const TextAreaField = ({ label, value, onChange, isEditing, rows = 3 }: any) => (
+  <div className="space-y-1.5">
+    <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{label}</label>
+    {isEditing ? (
+      <textarea
+        rows={rows}
+        value={value || ''}
+        onChange={(e) => onChange(e.target.value)}
+        className="block w-full rounded-lg border-gray-200 bg-gray-50 focus:border-[#327d81] focus:ring-[#327d81] sm:text-sm p-3 resize-none"
+      />
+    ) : (
+      <div className="text-gray-900 text-sm whitespace-pre-wrap py-2 leading-relaxed">
+        {value || <span className="text-gray-400 italic">Not provided</span>}
+      </div>
+    )}
+  </div>
+);
+
 export default function ProfilePage() {
+  const [activeTab, setActiveTab] = useState<'personal' | 'host'>('personal');
   const [isEditing, setIsEditing] = useState(false);
   const [userData, setUserData] = useState<UserData | null>(null);
   const [editedData, setEditedData] = useState<UserData | null>(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { showSuccess, showError } = useToast();
 
@@ -29,24 +98,39 @@ export default function ProfilePage() {
         const res = await fetch('/api/account/profile');
         if (!res.ok) throw new Error('Failed to fetch profile');
         const data = await res.json();
-        setUserData({
+
+        const info: UserData = {
           name: `${data.firstName} ${data.lastName}`,
           email: data.email,
           phone: data.phone || '',
           location: data.address || '',
           bio: data.bio || '',
-          avatar: data.profilePicture || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(`${data.firstName} ${data.lastName}`)
-        });
-        setEditedData({
-          name: `${data.firstName} ${data.lastName}`,
-          email: data.email,
-          phone: data.phone || '',
-          location: data.address || '',
-          bio: data.bio || '',
-          avatar: data.profilePicture || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(`${data.firstName} ${data.lastName}`)
-        });
+          avatar: data.profilePicture || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(`${data.firstName} ${data.lastName}`),
+          role: data.role?.name,
+          businessName: data.partner?.businessName || '',
+          gstNumber: data.partner?.gstNumber || '',
+          website: data.partner?.website || '',
+          hasPartner: !!data.partner,
+          experienceBackground: data.partner?.experienceBackground || '',
+          description: data.partner?.description || '',
+          category: data.partner?.category || '',
+          maxParticipants: data.partner?.maxParticipants || 0,
+          pricing: data.partner?.pricing || '',
+          locationName: data.partner?.locationName || '',
+          address: data.partner?.address || '',
+          city: data.partner?.city || '',
+          country: data.partner?.country || '',
+          availability: data.partner?.availability || '',
+        };
+        setUserData(info);
+        setEditedData(info);
+
+        // Auto-switch to host tab if parameter present or just default behavior logic
+        if ((data.role?.name === 'HOST' || !!data.partner) && window.location.hash === '#host') {
+          setActiveTab('host');
+        }
       } catch (err) {
-        // handle error
+        console.error(err);
       } finally {
         setLoading(false);
       }
@@ -58,361 +142,389 @@ export default function ProfilePage() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    // Reset error state
-    setUploadError(null);
-
-    // Validate file client-side
-    const maxSize = 5 * 1024 * 1024; // 5MB
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/jpg'];
-
-    if (file.size > maxSize) {
-      const errorMsg = 'File size must be under 5MB';
-      setUploadError(errorMsg);
-      showError('Upload Failed', errorMsg);
+    // Validate
+    if (file.size > 5 * 1024 * 1024) {
+      showError('Upload Failed', 'File size must be under 5MB');
       return;
     }
-
-    if (!allowedTypes.includes(file.type)) {
-      const errorMsg = 'Only JPG and PNG formats are allowed';
-      setUploadError(errorMsg);
-      showError('Upload Failed', errorMsg);
+    if (!['image/jpeg', 'image/png', 'image/jpg'].includes(file.type)) {
+      showError('Upload Failed', 'Only JPG and PNG formats are allowed');
       return;
     }
 
     setUploading(true);
-
     try {
       const formData = new FormData();
       formData.append('profilePicture', file);
-
-      const response = await fetch('/api/account/profile/upload', {
-        method: 'POST',
-        body: formData,
-      });
-
+      const response = await fetch('/api/account/profile/upload', { method: 'POST', body: formData });
       const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
 
-      if (!response.ok) {
-        throw new Error(result.error || 'Upload failed');
-      }
-
-      // Update local state with new profile picture
       const newAvatar = result.profilePicture;
-      setUserData((prev: UserData | null) => prev ? { ...prev, avatar: newAvatar } : null);
-      setEditedData((prev: UserData | null) => prev ? { ...prev, avatar: newAvatar } : null);
-
-      // Clear any previous errors
-      setUploadError(null);
-      
-      // Show success message
-      showSuccess('Profile Picture Updated', 'Your profile picture has been updated successfully');
-
-      // Reset file input
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-
+      setUserData(prev => prev ? { ...prev, avatar: newAvatar } : null);
+      setEditedData(prev => prev ? { ...prev, avatar: newAvatar } : null);
+      showSuccess('Success', 'Profile picture updated');
     } catch (error: any) {
-      const errorMsg = error.message || 'Failed to upload profile picture';
-      setUploadError(errorMsg);
-      showError('Upload Failed', errorMsg);
+      showError('Error', error.message || 'Failed to upload');
     } finally {
       setUploading(false);
     }
   };
 
-  const triggerFileUpload = () => {
-    // Clear any previous errors when opening file picker
-    setUploadError(null);
-    fileInputRef.current?.click();
+  const handleSave = async () => {
+    if (!editedData) return;
+
+    setLoading(true);
+    const [firstName, ...lastArr] = editedData.name.split(' ');
+    const lastName = lastArr.join(' ');
+
+    try {
+      const res = await fetch('/api/account/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          firstName,
+          lastName,
+          email: editedData.email,
+          phone: editedData.phone,
+          address: editedData.location,
+          bio: editedData.bio,
+          profilePicture: editedData.avatar,
+          businessName: editedData.businessName,
+          gstNumber: editedData.gstNumber,
+          website: editedData.website,
+          experienceBackground: editedData.experienceBackground,
+          description: editedData.description,
+          category: editedData.category,
+          maxParticipants: editedData.maxParticipants,
+          pricing: editedData.pricing,
+          locationName: editedData.locationName,
+          locationAddress: editedData.address,
+          city: editedData.city,
+          country: editedData.country,
+          availability: editedData.availability,
+        }),
+      });
+
+      if (res.ok) {
+        const updated = await res.json();
+        const info: UserData = {
+          name: `${updated.firstName} ${updated.lastName}`,
+          email: updated.email,
+          phone: updated.phone || '',
+          location: updated.address || '',
+          bio: updated.bio || '',
+          avatar: updated.profilePicture || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(`${updated.firstName} ${updated.lastName}`),
+          role: updated.role?.name,
+          businessName: updated.partner?.businessName || '',
+          gstNumber: updated.partner?.gstNumber || '',
+          website: updated.partner?.website || '',
+          hasPartner: !!updated.partner,
+          experienceBackground: updated.partner?.experienceBackground || '',
+          description: updated.partner?.description || '',
+          category: updated.partner?.category || '',
+          maxParticipants: updated.partner?.maxParticipants || 0,
+          pricing: updated.partner?.pricing || '',
+          locationName: updated.partner?.locationName || '',
+          address: updated.partner?.address || '', // The address from Host Profile
+          city: updated.partner?.city || '',
+          country: updated.partner?.country || '',
+          availability: updated.partner?.availability || '',
+        };
+        setUserData(info);
+        setEditedData(info);
+        setIsEditing(false);
+        showSuccess('Saved', 'Profile updated successfully');
+      } else {
+        throw new Error('Failed to update');
+      }
+    } catch (err) {
+      showError('Error', 'Failed to save changes');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  if (loading || !userData) {
+  const handleFieldChange = (field: keyof UserData, value: any) => {
+    setEditedData(prev => prev ? { ...prev, [field]: value } : null);
+  };
+
+  if (loading && !userData) {
     return (
-      <div className="space-y-6 animate-pulse">
-        {/* Profile Header Skeleton */}
-        <div className="bg-white shadow rounded-lg overflow-hidden">
-          <div className="h-32 bg-gradient-to-r from-blue-500 to-blue-600"></div>
-          <div className="px-4 pb-6">
-            <div className="relative -mt-16">
-              <div className="relative">
-                <div className="h-32 w-32 rounded-full border-4 border-white shadow-lg bg-gray-200 mx-auto" />
-              </div>
-              <div className="mt-4">
-                <div className="h-6 w-40 bg-gray-200 rounded mb-2 mx-auto" />
-                <div className="h-4 w-64 bg-gray-100 rounded mx-auto" />
-              </div>
-            </div>
-          </div>
-        </div>
-        {/* Profile Information Skeleton */}
-        <div className="bg-white shadow rounded-lg">
-          <div className="px-4 py-5 sm:p-6">
-            <div className="flex justify-between items-center mb-6">
-              <div className="h-6 w-32 bg-gray-200 rounded" />
-              <div className="h-8 w-24 bg-gray-200 rounded" />
-            </div>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              {[...Array(4)].map((_, i) => (
-                <div key={i}>
-                  <div className="h-4 w-24 bg-gray-200 rounded mb-2" />
-                  <div className="h-10 w-full bg-gray-100 rounded" />
-                </div>
-              ))}
-              <div className="sm:col-span-2">
-                <div className="h-4 w-24 bg-gray-200 rounded mb-2" />
-                <div className="h-20 w-full bg-gray-100 rounded" />
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="min-h-screen bg-gray-50 p-8 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-[#327d81]"></div>
       </div>
     );
   }
 
-  const handleSave = async () => {
-    if (!editedData) return;
-    
-    // Split the name into firstName and lastName (or adjust as needed)
-    const [firstName, ...lastArr] = editedData.name.split(' ');
-    const lastName = lastArr.join(' ');
-
-    const res = await fetch('/api/account/profile', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        firstName,
-        lastName,
-        email: editedData.email,
-        phone: editedData.phone,
-        address: editedData.location,
-        bio: editedData.bio,
-        profilePicture: editedData.avatar,
-      }),
-    });
-
-    if (res.ok) {
-      const updated = await res.json();
-      setUserData({
-        name: `${updated.firstName} ${updated.lastName}`,
-        email: updated.email,
-        phone: updated.phone || '',
-        location: updated.address || '',
-        bio: updated.bio || '',
-        avatar: updated.profilePicture || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(`${updated.firstName} ${updated.lastName}`)
-      });
-      setIsEditing(false);
-      showSuccess('Profile Updated', 'Your profile has been updated successfully');
-    } else {
-      showError('Update Failed', 'Failed to update profile. Please try again.');
-    }
-  };
+  const isHost = userData?.role?.toUpperCase() === 'HOST' || userData?.hasPartner;
 
   return (
-    <div className="space-y-6">
-      {/* Profile Header */}
-      <div className="bg-white shadow rounded-lg overflow-hidden">
-        <div className="h-32 bg-gradient-to-r from-blue-500 to-blue-600"></div>
-        <div className="px-4 pb-6">
-          <div className="relative -mt-16">
-            <div className="relative inline-block mx-auto">
-              <img
-                src={userData.avatar}
-                alt="Profile"
-                className={`h-32 w-32 rounded-full border-4 border-white shadow-lg transition-all duration-300 ${uploading ? 'opacity-60 blur-sm' : ''}`}
-              />
-              <button 
-                onClick={triggerFileUpload}
-                disabled={uploading}
-                className={`absolute bottom-0 right-0 rounded-full p-2.5 shadow-lg transition-all duration-200 transform hover:scale-105 disabled:scale-100 disabled:cursor-not-allowed ${
-                  uploading 
-                    ? 'bg-blue-500 text-white' 
-                    : 'bg-white text-gray-600 hover:bg-gray-50 hover:text-blue-600'
-                }`}
-                title={uploading ? "Uploading..." : "Change profile picture"}
+    <div className="min-h-screen bg-gray-50/50">
+
+      {/* Banner */}
+      <div className="h-64 bg-gradient-to-r from-slate-900 via-[#1e4e50] to-[#327d81] relative overflow-hidden">
+        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20"></div>
+        <div className="absolute inset-0 bg-black/10"></div>
+      </div>
+
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-24 pb-20">
+
+        {/* Profile Header Card */}
+        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 sm:p-8 mb-8 relative z-10">
+          <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6">
+
+            {/* Avatar */}
+            <div className="relative group">
+              <div className="h-32 w-32 sm:h-40 sm:w-40 rounded-full ring-4 ring-white shadow-lg overflow-hidden bg-gray-100">
+                <img src={userData?.avatar} alt="Profile" className={`h-full w-full object-cover transition duration-300 ${uploading ? 'opacity-50' : ''}`} />
+              </div>
+
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className="absolute bottom-2 right-2 p-2.5 bg-[#327d81] text-white rounded-full shadow-lg hover:bg-[#2a6a6d] transition-transform hover:scale-105"
+                title="Change Photo"
               >
-                {uploading ? (
-                  <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" />
-                ) : (
-                  <Camera className="h-5 w-5" />
-                )}
+                {uploading ? <div className="animate-spin h-5 w-5 border-2 border-white rounded-full border-t-transparent" /> : <Camera className="h-5 w-5" />}
               </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/jpg"
-                onChange={handleProfilePictureUpload}
-                className="hidden"
-              />
+              <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={handleProfilePictureUpload} />
             </div>
-            <div className="mt-4">
-              <h2 className="text-2xl font-bold text-gray-900">{userData.name}</h2>
-              <p className="text-gray-600">{userData.bio}</p>
-              
-              {/* Upload feedback */}
-              {uploadError && (
-                <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
-                  <div className="flex items-start">
-                    <XCircle className="h-4 w-4 text-red-400 mr-2 mt-0.5 flex-shrink-0" />
-                    <p className="text-sm text-red-700 font-medium">{uploadError}</p>
+
+            {/* Main Info */}
+            <div className="flex-1 text-center sm:text-left mb-2">
+              <h1 className="text-3xl font-bold text-gray-900">{userData?.name}</h1>
+              <div className="flex items-center justify-center sm:justify-start gap-3 mt-2 text-gray-500">
+                <span className="flex items-center text-sm"><Mail className="h-3.5 w-3.5 mr-1" />{userData?.email}</span>
+                {isHost && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 border border-teal-100">
+                    <Award className="w-3 h-3 mr-1" /> Host
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex gap-3 mt-4 sm:mt-0">
+              {!isEditing ? (
+                <button
+                  onClick={() => setIsEditing(true)}
+                  className="flex items-center px-5 py-2.5 bg-[#327d81] text-white text-sm font-medium rounded-xl hover:bg-[#2a6a6d] transition-all shadow-md shadow-teal-900/10"
+                >
+                  Edit Profile
+                </button>
+              ) : (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => { setIsEditing(false); setEditedData(userData); }}
+                    className="flex items-center px-4 py-2 bg-white border border-gray-200 text-gray-700 text-sm font-medium rounded-xl hover:bg-gray-50 transition-all"
+                  >
+                    <X className="w-4 h-4 mr-2" /> Cancel
+                  </button>
+                  <button
+                    onClick={handleSave}
+                    disabled={loading}
+                    className="flex items-center px-5 py-2 bg-[#327d81] text-white text-sm font-medium rounded-xl hover:bg-[#2a6a6d] transition-all shadow-md"
+                  >
+                    {loading ? 'Saving...' : <><Save className="w-4 h-4 mr-2" /> Save Changes</>}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Bio Section */}
+          <div className="mt-8 pt-8 border-t border-gray-100">
+            <TextAreaField
+              label="About"
+              value={editedData?.bio}
+              onChange={(v: any) => handleFieldChange('bio', v)}
+              isEditing={isEditing}
+              rows={isEditing ? 3 : 1}
+            />
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        {isHost && (
+          <div className="flex space-x-1 bg-gray-200/50 p-1 rounded-xl mb-8 w-fit mx-auto sm:mx-0">
+            <button
+              onClick={() => setActiveTab('personal')}
+              className={`px-6 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'personal' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
+                }`}
+            >
+              Personal Details
+            </button>
+            <button
+              onClick={() => setActiveTab('host')}
+              className={`px-6 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center ${activeTab === 'host' ? 'bg-white text-[#327d81] shadow-sm' : 'text-gray-500 hover:text-gray-900'
+                }`}
+            >
+              <Briefcase className="w-4 h-4 mr-2" /> Host Profile
+            </button>
+          </div>
+        )}
+
+        {/* Tab Content */}
+        <AnimatePresence mode="wait">
+          {activeTab === 'personal' && (
+            <motion.div
+              key="personal"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="grid grid-cols-1 md:grid-cols-2 gap-6"
+            >
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
+                  <User className="w-5 h-5 mr-2 text-[#327d81]" /> Contact Information
+                </h3>
+                <div className="space-y-6">
+                  <InputField label="Full Name" value={editedData?.name} onChange={(v: any) => handleFieldChange('name', v)} isEditing={isEditing} />
+                  <InputField label="Email Address" value={editedData?.email} onChange={(v: any) => handleFieldChange('email', v)} isEditing={isEditing} type="email" icon={Mail} />
+                  <InputField label="Phone Number" value={editedData?.phone} onChange={(v: any) => handleFieldChange('phone', v)} isEditing={isEditing} type="tel" icon={Phone} />
+                  <InputField label="Location" value={editedData?.location} onChange={(v: any) => handleFieldChange('location', v)} isEditing={isEditing} icon={MapPin} />
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
+                  <Shield className="w-5 h-5 mr-2 text-gray-400" /> Account Security
+                </h3>
+                <div className="space-y-4">
+                  <div className="p-4 bg-gray-50 rounded-xl flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">Email Notifications</p>
+                      <p className="text-xs text-gray-500">Receive updates about your activity</p>
+                    </div>
+                    <div className="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-[#327d81] focus:ring-offset-2 bg-[#327d81]">
+                      <span className="translate-x-5 inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"></span>
+                    </div>
+                  </div>
+                  <div className="p-4 bg-gray-50 rounded-xl flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-medium text-gray-900">Password</p>
+                      <p className="text-xs text-gray-500">Last changed 3 months ago</p>
+                    </div>
+                    <button className="text-sm text-[#327d81] font-medium hover:underline">Update</button>
                   </div>
                 </div>
-              )}
-              
-              <div className="mt-2">
-                <p className="text-xs text-gray-500 flex items-center">
-                  <Camera className="h-3 w-3 mr-1" />
-                  Click the camera icon to upload a new profile picture
-                </p>
-                <p className="text-xs text-gray-400 mt-1">
-                  Supported: JPG, PNG • Max size: 5MB
-                </p>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            </motion.div>
+          )}
 
-      {/* Profile Information */}
-      <div className="bg-white shadow rounded-lg">
-        <div className="px-4 py-5 sm:p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h3 className="text-lg font-medium text-gray-900">Personal Information</h3>
-            {!isEditing ? (
-              <button
-                onClick={() => setIsEditing(true)}
-                className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-              >
-                Edit Profile
-              </button>
-            ) : (
-              <div className="flex space-x-3">
-                <button
-                  onClick={() => {
-                    setEditedData(userData);
-                    setIsEditing(false);
-                  }}
-                  className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                >
-                  <X className="h-4 w-4 mr-2" />
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSave}
-                  className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                >
-                  <Save className="h-4 w-4 mr-2" />
-                  Save Changes
-                </button>
+          {activeTab === 'host' && isHost && (
+            <motion.div
+              key="host"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="grid grid-cols-1 lg:grid-cols-3 gap-8"
+            >
+              {/* Left Col: Main Business Info */}
+              <div className="lg:col-span-2 space-y-8">
+
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                  <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center pb-4 border-b border-gray-100">
+                    <Briefcase className="w-5 h-5 mr-2 text-[#327d81]" /> Business Profile
+                  </h3>
+                  <div className="grid grid-cols-1 gap-6">
+                    <InputField label="Business / Brand Name" value={editedData?.businessName} onChange={(v: any) => handleFieldChange('businessName', v)} isEditing={isEditing} placeholder="e.g. Mountain Explorers" />
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Category</label>
+                        {isEditing ? (
+                          <select
+                            value={editedData?.category || ''}
+                            onChange={(e) => handleFieldChange('category', e.target.value)}
+                            className="block w-full rounded-lg border-gray-200 bg-gray-50 focus:border-[#327d81] focus:ring-[#327d81] sm:text-sm py-2.5"
+                          >
+                            <option value="">Select Category</option>
+                            <option value="food">Food & Cooking</option>
+                            <option value="culture">Cultural Experience</option>
+                            <option value="adventure">Adventure & Nature</option>
+                            <option value="wellness">Wellness & Yoga</option>
+                            <option value="art">Art & Creativity</option>
+                            <option value="other">Other</option>
+                          </select>
+                        ) : (
+                          <div className="flex items-center text-gray-900 font-medium py-2">
+                            <span className="capitalize">{editedData?.category || <span className="text-gray-400 italic">Not set</span>}</span>
+                          </div>
+                        )}
+                      </div>
+                      <InputField label="Website" value={editedData?.website} onChange={(v: any) => handleFieldChange('website', v)} isEditing={isEditing} type="url" icon={Globe} placeholder="https://" />
+                    </div>
+
+                    <TextAreaField label="Description" value={editedData?.description} onChange={(v: any) => handleFieldChange('description', v)} isEditing={isEditing} rows={4} />
+                    <TextAreaField label="Host Experience & Background" value={editedData?.experienceBackground} onChange={(v: any) => handleFieldChange('experienceBackground', v)} isEditing={isEditing} rows={4} />
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                  <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center pb-4 border-b border-gray-100">
+                    <MapIcon className="w-5 h-5 mr-2 text-[#327d81]" /> Location & Schedule
+                  </h3>
+                  <div className="space-y-6">
+                    <InputField label="Location Name" value={editedData?.locationName} onChange={(v: any) => handleFieldChange('locationName', v)} isEditing={isEditing} placeholder="e.g. Central Park West" />
+                    <InputField label="Full Address" value={editedData?.address} onChange={(v: any) => handleFieldChange('address', v)} isEditing={isEditing} icon={MapPin} />
+                    <div className="grid grid-cols-2 gap-6">
+                      <InputField label="City" value={editedData?.city} onChange={(v: any) => handleFieldChange('city', v)} isEditing={isEditing} />
+                      <InputField label="Country" value={editedData?.country} onChange={(v: any) => handleFieldChange('country', v)} isEditing={isEditing} />
+                    </div>
+                    <TextAreaField label="Availability / Typical Schedule" value={editedData?.availability} onChange={(v: any) => handleFieldChange('availability', v)} isEditing={isEditing} rows={3} />
+                  </div>
+                </div>
               </div>
-            )}
-          </div>
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Full Name</label>
-              {isEditing ? (
-                <input
-                  type="text"
-                  value={editedData?.name || ''}
-                  onChange={(e) => setEditedData(prev => prev ? { ...prev, name: e.target.value } : null)}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                />
-              ) : (
-                <div className="mt-1 flex items-center text-sm text-gray-900">
-                  <User className="flex-shrink-0 mr-1.5 h-5 w-5 text-gray-400" />
-                  {userData.name}
+              {/* Right Col: Stats & Compliance */}
+              <div className="space-y-6">
+                <div className="bg-[#327d81] rounded-2xl shadow-lg p-6 text-white relative overflow-hidden">
+                  <div className="absolute top-0 right-0 -mt-2 -mr-2 w-24 h-24 bg-white opacity-10 rounded-full blur-xl"></div>
+                  <h3 className="text-lg font-bold mb-4 flex items-center relative z-10"><Star className="w-5 h-5 mr-2" /> Quick Stats</h3>
+                  <div className="grid grid-cols-2 gap-4 relative z-10">
+                    <div className="bg-white/10 rounded-xl p-3 backdrop-blur-sm">
+                      <p className="text-xs opacity-70 uppercase tracking-wider">Rating</p>
+                      <p className="text-2xl font-bold">4.9</p>
+                    </div>
+                    <div className="bg-white/10 rounded-xl p-3 backdrop-blur-sm">
+                      <p className="text-xs opacity-70 uppercase tracking-wider">Reviews</p>
+                      <p className="text-2xl font-bold">12</p>
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Email</label>
-              {isEditing ? (
-                <input
-                  type="email"
-                  value={editedData?.email || ''}
-                  onChange={(e) => setEditedData(prev => prev ? { ...prev, email: e.target.value } : null)}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                />
-              ) : (
-                <div className="mt-1 flex items-center text-sm text-gray-900">
-                  <Mail className="flex-shrink-0 mr-1.5 h-5 w-5 text-gray-400" />
-                  {userData.email}
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                  <h3 className="text-sm font-bold text-gray-900 mb-4 uppercase tracking-wider flex items-center">
+                    <Users className="w-4 h-4 mr-2" /> Capacity
+                  </h3>
+                  <div className="space-y-4">
+                    <InputField label="Max Participants" value={editedData?.maxParticipants} onChange={(v: any) => handleFieldChange('maxParticipants', v)} isEditing={isEditing} type="number" icon={Users} />
+                    <InputField label="Price / Person" value={editedData?.pricing} onChange={(v: any) => handleFieldChange('pricing', v)} isEditing={isEditing} icon={DollarSign} />
+                  </div>
                 </div>
-              )}
-            </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Phone</label>
-              {isEditing ? (
-                <input
-                  type="tel"
-                  value={editedData?.phone || ''}
-                  onChange={(e) => setEditedData(prev => prev ? { ...prev, phone: e.target.value } : null)}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                />
-              ) : (
-                <div className="mt-1 flex items-center text-sm text-gray-900">
-                  <Phone className="flex-shrink-0 mr-1.5 h-5 w-5 text-gray-400" />
-                  {userData.phone}
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                  <h3 className="text-sm font-bold text-gray-900 mb-4 uppercase tracking-wider flex items-center">
+                    <FileText className="w-4 h-4 mr-2" /> Compliance
+                  </h3>
+                  <div className="space-y-4">
+                    <InputField label="GST / VAT Number" value={editedData?.gstNumber} onChange={(v: any) => handleFieldChange('gstNumber', v)} isEditing={isEditing} icon={Award} />
+                    <div className="p-3 bg-green-50 rounded-lg flex items-start">
+                      <Check className="w-4 h-4 text-green-600 mt-0.5 mr-2" />
+                      <div>
+                        <p className="text-xs font-bold text-green-800">Verified Host</p>
+                        <p className="text-[10px] text-green-600">Your profile meets our community standards.</p>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Location</label>
-              {isEditing ? (
-                <input
-                  type="text"
-                  value={editedData?.location || ''}
-                  onChange={(e) => setEditedData(prev => prev ? { ...prev, location: e.target.value } : null)}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                />
-              ) : (
-                <div className="mt-1 flex items-center text-sm text-gray-900">
-                  <MapPin className="flex-shrink-0 mr-1.5 h-5 w-5 text-gray-400" />
-                  {userData.location}
-                </div>
-              )}
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-gray-700">Bio</label>
-              {isEditing ? (
-                <textarea
-                  value={editedData?.bio || ''}
-                  onChange={(e) => setEditedData(prev => prev ? { ...prev, bio: e.target.value } : null)}
-                  rows={3}
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm"
-                />
-              ) : (
-                <div className="mt-1 text-sm text-gray-900">
-                  {userData.bio}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Account Settings */}
-      <div className="bg-white shadow rounded-lg">
-        <div className="px-4 py-5 sm:p-6">
-          <h3 className="text-lg font-medium text-gray-900 mb-4">Account Settings</h3>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h4 className="text-sm font-medium text-gray-900">Email Notifications</h4>
-                <p className="text-sm text-gray-500">Receive email updates about your bookings and experiences</p>
               </div>
-              <button className="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 bg-blue-600">
-                <span className="translate-x-5 inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out"></span>
-              </button>
-            </div>
-          </div>
-        </div>
+
+            </motion.div>
+          )}
+        </AnimatePresence>
+
       </div>
     </div>
   );
-} 
+}

@@ -15,6 +15,16 @@ export async function POST(req: Request) {
       businessName: string;
       gstNumber?: string;
       website?: string;
+      experienceBackground?: string;
+      description?: string;
+      category?: string;
+      maxParticipants?: number;
+      pricing?: string;
+      locationName?: string;
+      address?: string;
+      city?: string;
+      country?: string;
+      availability?: string;
     };
 
     // Validate required fields
@@ -56,6 +66,16 @@ export async function POST(req: Request) {
         businessName: data.businessName,
         gstNumber: data.gstNumber || null,
         website: data.website || null,
+        experienceBackground: data.experienceBackground || null,
+        description: data.description || null,
+        category: data.category || null,
+        maxParticipants: data.maxParticipants ? parseInt(data.maxParticipants.toString()) : null,
+        pricing: data.pricing || null,
+        locationName: data.locationName || null,
+        address: data.address || null,
+        city: data.city || null,
+        country: data.country || null,
+        availability: data.availability || null,
         approvalStatus: 'PENDING',
       },
       include: {
@@ -74,7 +94,7 @@ export async function POST(req: Request) {
 
   } catch (error: any) {
     console.error('Error creating partner:', error);
-    
+
     // Handle Prisma specific errors
     if (error.code === 'P2002') {
       return NextResponse.json(
@@ -154,6 +174,16 @@ export async function PUT(req: Request) {
       businessName?: string;
       gstNumber?: string;
       website?: string;
+      experienceBackground?: string;
+      description?: string;
+      category?: string;
+      maxParticipants?: number;
+      pricing?: string;
+      locationName?: string;
+      address?: string;
+      city?: string;
+      country?: string;
+      availability?: string;
       approvalStatus?: 'PENDING' | 'APPROVED' | 'REJECTED';
     };
 
@@ -183,6 +213,16 @@ export async function PUT(req: Request) {
         ...(data.businessName && { businessName: data.businessName }),
         ...(data.gstNumber !== undefined && { gstNumber: data.gstNumber }),
         ...(data.website !== undefined && { website: data.website }),
+        ...(data.experienceBackground !== undefined && { experienceBackground: data.experienceBackground }),
+        ...(data.description !== undefined && { description: data.description }),
+        ...(data.category !== undefined && { category: data.category }),
+        ...(data.maxParticipants !== undefined && { maxParticipants: data.maxParticipants ? parseInt(data.maxParticipants.toString()) : null }),
+        ...(data.pricing !== undefined && { pricing: data.pricing }),
+        ...(data.locationName !== undefined && { locationName: data.locationName }),
+        ...(data.address !== undefined && { address: data.address }),
+        ...(data.city !== undefined && { city: data.city }),
+        ...(data.country !== undefined && { country: data.country }),
+        ...(data.availability !== undefined && { availability: data.availability }),
         ...(data.approvalStatus && { approvalStatus: data.approvalStatus }),
       },
       include: {
