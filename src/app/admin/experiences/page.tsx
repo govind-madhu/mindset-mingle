@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search, X, Calendar } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
@@ -59,6 +60,7 @@ interface Host {
 }
 
 function ExperiencesPage() {
+  const { data: session, status } = useSession();
   const [searchQuery, setSearchQuery] = useState('');
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [countries, setCountries] = useState<Country[]>([]);
@@ -218,18 +220,33 @@ function ExperiencesPage() {
   };
 
   useEffect(() => {
-    const authData = localStorage.getItem('auth');
-    if (authData) {
-      try {
-        const userData = JSON.parse(authData);
-        const id = userData?.user?.id || userData?.id || '';
-        const role = userData?.role || userData?.user?.role || '';
-        setCurrentUser(id && role ? { id, role } : null);
-      } catch {
-        setCurrentUser(null);
+    // Get user from NextAuth session or localStorage
+    let userId = '';
+    let userRole = '';
+    
+    // Method 1: Check NextAuth session (Google OAuth)
+    if (session?.user) {
+      userId = session.user.id || '';
+      userRole = session.user.role || '';
+    } 
+    // Method 2: Check localStorage (custom email/password login)
+    else {
+      const authData = localStorage.getItem('auth');
+      if (authData) {
+        try {
+          const userData = JSON.parse(authData);
+          userId = userData?.user?.id || userData?.id || '';
+          userRole = userData?.role || userData?.user?.role || '';
+        } catch {
+          // Ignore parse errors
+        }
       }
     }
-  }, []);
+    
+    if (userId && userRole) {
+      setCurrentUser({ id: userId, role: userRole });
+    }
+  }, [session, status]);
 
   useEffect(() => {
     try {

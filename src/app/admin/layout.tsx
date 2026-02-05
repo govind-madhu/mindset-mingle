@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
 
 import {
@@ -47,6 +48,7 @@ function AdminLayout({
   const [showSidebar, setShowSidebar] = useState(false);
   const [isClient, setIsClient] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const { data: session, status } = useSession();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -54,23 +56,30 @@ function AdminLayout({
   useEffect(() => {
     setIsClient(true);
     
-    // Get user role from localStorage
-    const authData = localStorage.getItem('auth');
-    if (authData) {
-      try {
-        const role = JSON.parse(authData).role;
-        const allowedRoles = ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'];
-        setShowSidebar(allowedRoles.includes(role));
-        setUserRole(role);
-      } catch {
-        setShowSidebar(false);
-        setUserRole(null);
+    // Get user role from NextAuth session or localStorage
+    let role = null;
+    
+    // Method 1: Check NextAuth session (Google OAuth)
+    if (session?.user?.role) {
+      role = session.user.role;
+    } 
+    // Method 2: Check localStorage (custom email/password login)
+    else {
+      const authData = localStorage.getItem('auth');
+      if (authData) {
+        try {
+          role = JSON.parse(authData).role;
+        } catch {
+          role = null;
+        }
       }
-    } else {
-      setShowSidebar(false);
-      setUserRole(null);
     }
-  }, []);
+    
+    // Check if user has admin access
+    const allowedRoles = ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'];
+    setShowSidebar(role && allowedRoles.includes(role));
+    setUserRole(role);
+  }, [session, status]);
 
   // Filter navigation items based on user role
   const getFilteredNavigation = () => {
@@ -219,4 +228,4 @@ function AdminLayout({
   );
 } 
 
-export default withHostOrAdminAuth(AdminLayout);
+export default AdminLayout;

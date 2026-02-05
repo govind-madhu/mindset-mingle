@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
 
 import {
@@ -18,6 +19,7 @@ import {
 } from 'lucide-react';
 
 function AdminDashboard() {
+  const { data: session, status } = useSession();
   const router = useRouter();
   const [stats, setStats] = useState({
     totalUsers: 0,
@@ -78,16 +80,52 @@ function AdminDashboard() {
   };
 
   useEffect(() => {
-    // Check if user is admin
-    const auth = localStorage.getItem('auth');
-    if (!auth) {
+    // Wait for NextAuth session to load
+    if (status === 'loading') {
+      console.log('Session loading...');
+      return;
+    }
+
+    let userRole = null;
+    
+    // Method 1: Check NextAuth session (for Google OAuth login)
+    if (session?.user?.role) {
+      console.log('Using NextAuth session, role:', session.user.role);
+      userRole = session.user.role;
+    } 
+    // Method 2: Check localStorage (for custom email/password login)
+    else {
+      const authStr = localStorage.getItem('auth');
+      console.log('Auth check - localStorage auth:', authStr);
+      
+      if (authStr) {
+        try {
+          const auth = JSON.parse(authStr);
+          console.log('Parsed auth data:', auth);
+          userRole = auth.role;
+          console.log('User role from localStorage:', userRole);
+        } catch (error) {
+          console.error('Error parsing auth data:', error);
+        }
+      }
+    }
+    
+    // If no auth found anywhere, redirect to login
+    if (!userRole) {
+      console.log('No auth found, redirecting to login');
       router.push('/auth/login');
       return;
     }
-    const { role } = JSON.parse(auth);
-    if (role === 'CUSTOMER') {
+    
+    // Check if user has admin privileges
+    const allowedRoles = ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'];
+    if (!allowedRoles.includes(userRole)) {
+      console.log('Role not allowed, redirecting to home. Role:', userRole);
       router.push('/');
+      return;
     }
+    
+    console.log('Auth check passed, user is authorized');
 
     // Fetch analytics overview from API
     fetchStats();
@@ -96,7 +134,7 @@ function AdminDashboard() {
     const interval = setInterval(fetchStats, 30000);
 
     return () => clearInterval(interval);
-  }, [router]);
+  }, [router, session, status]);
 
   const handleRefresh = () => {
     fetchStats();
@@ -280,4 +318,4 @@ function AdminDashboard() {
   );
 }
 
-export default withHostOrAdminAuth(AdminDashboard);
+export default AdminDashboard;

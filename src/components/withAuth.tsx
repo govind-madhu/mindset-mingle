@@ -104,23 +104,20 @@ const withAuth = <P extends object>(
           const authData = localStorage.getItem('auth');
           if (authData) {
             try {
-              userData = JSON.parse(authData);
+              const parsed = JSON.parse(authData);
+              // Handle the custom auth format: { isAuthenticated, role, user: {...}, token }
+              if (parsed.isAuthenticated && parsed.user) {
+                userData = {
+                  id: parsed.user.id,
+                  name: parsed.user.name,
+                  email: parsed.user.email,
+                  role: parsed.role
+                };
+              }
             } catch (parseError) {
               console.error('Failed to parse auth data:', parseError);
               localStorage.removeItem('auth');
             }
-          }
-        }
-
-        // Method 4: Server-side verification
-        if (!userData) {
-          const response = await fetch('/api/auth/verify', {
-            method: 'GET',
-            credentials: 'include',
-          });
-
-          if (response.ok) {
-            userData = await response.json();
           }
         }
 

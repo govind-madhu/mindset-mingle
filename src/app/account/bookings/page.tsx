@@ -28,13 +28,6 @@ export default function BookingsPage() {
         const data = await res.json();
         
         console.log('[bookings-page] Fetched bookings:', data);
-        console.log('[bookings-page] Current date:', new Date().toISOString());
-        console.log('[bookings-page] Bookings data:', data.map((b: any) => ({ 
-          id: b.id, 
-          date: b.date, 
-          title: b.experience?.title || b.event?.title,
-          status: b.status 
-        })));
 
         // Split into upcoming and past
         const now = new Date();
