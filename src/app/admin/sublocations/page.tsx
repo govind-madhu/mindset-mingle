@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
 import withAuth, { withAdminAuth } from '@/components/withAuth';
+import { getAuthUser } from '@/lib/adminAuth';
 
 type Experience = any;
 
@@ -87,16 +88,16 @@ function SubLocationsPage() {
     fetchLocations();
   }, []);
 
-  // Load user info from cookie for role-based locking
-useEffect(() => {
-  try {
-    const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
-    if (!raw) return;
-    const val = raw.split('=')[1];
-    const userObj = JSON.parse(decodeURIComponent(val));
-    setCurrentUser({ role: userObj?.role, locationCountryId: userObj?.locationCountryId });
-  } catch {}
-}, []);
+  // Load user info from unified auth (supports both NextAuth and custom login)
+  useEffect(() => {
+    const user = getAuthUser();
+    if (user) {
+      setCurrentUser({ 
+        role: user.role, 
+        locationCountryId: user.locationCountryId 
+      });
+    }
+  }, []);
 
 const lockedCountryId =
   currentUser?.role === 'COUNTRY_HEAD' && currentUser.locationCountryId
