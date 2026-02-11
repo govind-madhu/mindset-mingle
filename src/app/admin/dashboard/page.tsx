@@ -35,18 +35,26 @@ function AdminDashboard() {
   const fetchStats = async () => {
     setRefreshing(true);
     try {
-      // Get user info from localStorage
-      const auth = localStorage.getItem('auth');
+      // Get user info from NextAuth session or localStorage
       let userId = '';
       let userRole = '';
       
-      if (auth) {
-        try {
-          const userData = JSON.parse(auth);
-          userId = userData.id || '';
-          userRole = userData.role || '';
-        } catch (e) {
-          console.error('Error parsing auth data:', e);
+      // Method 1: Check NextAuth session (Google OAuth)
+      if (session?.user) {
+        userId = session.user.id || '';
+        userRole = session.user.role || '';
+      } 
+      // Method 2: Check localStorage (custom email/password)
+      else {
+        const auth = localStorage.getItem('auth');
+        if (auth) {
+          try {
+            const userData = JSON.parse(auth);
+            userId = userData.id || '';
+            userRole = userData.role || '';
+          } catch (e) {
+            console.error('Error parsing auth data:', e);
+          }
         }
       }
 

@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Plus, Edit, Trash2, Search, Mail, Phone, RefreshCw, Eye, X } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import withAuth, { withAdminAuth } from '@/components/withAuth';
+import { getAuthUser } from '@/lib/adminAuth';
 import Pagination from '@/components/Pagination';
 
 interface User {
@@ -24,6 +26,7 @@ interface Message {
 }
 
 function UsersPage() {
+  const { data: session, status } = useSession();
   const [users, setUsers] = useState<User[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -84,6 +87,7 @@ const [viewLoading, setViewLoading] = useState<boolean>(false);
   const itemsPerPage = 10;
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [viewUser, setViewUser] = useState<User | null>(null);
+  const prevPageRef = useRef<number>(1);
 
   // Function to show a message
   const showMessage = (type: 'success' | 'error', text: string) => {
@@ -146,34 +150,7 @@ if (roleName === 'SUBLOCATION_PARTNER' && countryId && locIds.length > 0) {
     })();
   };
 
-  useEffect(() => {
-    try {
-      const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
-      if (!raw) return;
-      const val = raw.split('=')[1];
-      const userObj = JSON.parse(decodeURIComponent(val));
-      if (userObj?.role === 'COUNTRY_HEAD' && typeof userObj.locationCountryId === 'string') {
-        setCurrentUserCountryId(userObj.locationCountryId);
-      }
-    } catch {}
-  }, []);
-
-  // Get current user role from localStorage
-  useEffect(() => {
-    const authData = localStorage.getItem('auth');
-    if (authData) {
-      try {
-        const role = JSON.parse(authData).role;
-        setCurrentUserRole(role);
-      } catch {
-        setCurrentUserRole(null);
-      }
-    } else {
-      setCurrentUserRole(null);
-    }
-  }, []);
-
-  const fetchUsers = async (page = currentPage, showLoading = true) => {
+  const fetchUsers = useCallback(async (page = currentPage, search = searchQuery, showLoading = true) => {
     if (showLoading) {
       setRefreshing(true);
     }
@@ -181,6 +158,9 @@ if (roleName === 'SUBLOCATION_PARTNER' && countryId && locIds.length > 0) {
       const params = new URLSearchParams();
       params.append('page', page.toString());
       params.append('limit', itemsPerPage.toString());
+      if (search && search.trim()) {
+        params.append('search', search.trim());
+      }
       
       const res = await fetch(`/api/admin/users?${params.toString()}`);
       const data = await res.json();
@@ -211,20 +191,61 @@ if (roleName === 'SUBLOCATION_PARTNER' && countryId && locIds.length > 0) {
       }
       setLoading(false);
     }
-  };
+  }, [currentPage, searchQuery]);
 
+  // Get current user info and fetch users only once
   useEffect(() => {
-    fetchUsers(1);
-  }, []);
+    // Skip if session is still loading
+    if (status === 'loading') {
+      return;
+    }
 
+    // Method 1: Check NextAuth session (Google OAuth)
+    if (session?.user?.role) {
+      setCurrentUserRole(session.user.role);
+      if (session.user.role === 'COUNTRY_HEAD' && session.user.locationCountryId) {
+        setCurrentUserCountryId(session.user.locationCountryId);
+      }
+    } else {
+      // Method 2: Check unified auth helper (custom login)
+      const user = getAuthUser();
+      if (user) {
+        setCurrentUserRole(user.role);
+        if (user.role === 'COUNTRY_HEAD' && user.locationCountryId) {
+          setCurrentUserCountryId(user.locationCountryId);
+        }
+      }
+    }
+
+    // Fetch users only once on mount (when session is ready)
+    fetchUsers(1, '', true);
+  }, [status]);
+
+  // Handle page changes separately
   useEffect(() => {
-    fetchUsers(currentPage, false);
-  }, [currentPage]);
+    // Only fetch if page actually changed (prevents duplicate call on mount)
+    if (currentPage !== prevPageRef.current) {
+      prevPageRef.current = currentPage;
+      fetchUsers(currentPage, searchQuery, false);
+    }
+  }, [currentPage, fetchUsers, searchQuery]);
 
-  const filteredUsers = users.filter(user =>
-    (user.firstName?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
-    (user.email?.toLowerCase() || '').includes(searchQuery.toLowerCase())
-  );
+  // Debounced search effect
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      // Reset to page 1 when search changes
+      if (currentPage === 1) {
+        fetchUsers(1, searchQuery, true);
+      } else {
+        setCurrentPage(1);
+      }
+    }, 500); // 500ms debounce
+
+    return () => clearTimeout(timeoutId);
+  }, [searchQuery]);
+
+  // Users are now filtered on backend
+  const filteredUsers = users;
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
@@ -241,27 +262,32 @@ if (roleName === 'SUBLOCATION_PARTNER' && countryId && locIds.length > 0) {
 
   const handleEdit = (user: User) => {
     const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
-    // Disallow editing CUSTOMER users entirely
-    if (userRole === 'CUSTOMER') {
-      showMessage('error', 'Editing Customer users is not allowed.');
-      return;
-    }
     
-    // Prevent COUNTRY_HEAD from editing ADMIN or COUNTRY_HEAD users
-    if (currentUserRole === 'COUNTRY_HEAD' && (userRole === 'ADMIN' || userRole === 'COUNTRY_HEAD')) {
-      showMessage('error', 'You do not have permission to edit Admin or Country Head users.');
-      return;
-    }
+    // Check permission using same logic as API
+    const canModify = (() => {
+      if (currentUserRole === 'ADMIN' || currentUserRole === 'SUPER_ADMIN') return true;
+      
+      if (currentUserRole === 'COUNTRY_HEAD') {
+        return userRole !== 'ADMIN' && userRole !== 'SUPER_ADMIN' && userRole !== 'COUNTRY_HEAD';
+      }
+      
+      if (currentUserRole === 'SUBLOCATION_PARTNER') {
+        return userRole === 'HOST';
+      }
+      
+      return false;
+    })();
     
-    // Prevent SUBLOCATION_PARTNER from editing non-HOST users
-    if (currentUserRole === 'SUBLOCATION_PARTNER' && userRole !== 'HOST') {
-      showMessage('error', 'You can only edit Host users.');
+    if (!canModify) {
+      showMessage('error', 'You do not have permission to edit this user.');
       return;
     }
     
     setSelectedUser(user);
     setProfileFile(null);
     setProfilePreview((user as any).profilePicture || '');
+    setFormErrors({});
+    setFormSubmitError(null);
     setFormData({
       firstName: user.firstName,
       lastName: user.lastName || '',
@@ -306,9 +332,25 @@ if (roleName === 'SUBLOCATION_PARTNER' && countryId && locIds.length > 0) {
   };
 
   const handleDeleteClick = (user: User) => {
-    // Only ADMIN can delete users
-    if (currentUserRole !== 'ADMIN') {
-      showMessage('error', 'Only administrators can delete users.');
+    const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
+    
+    // Check permission using same logic as API
+    const canModify = (() => {
+      if (currentUserRole === 'ADMIN' || currentUserRole === 'SUPER_ADMIN') return true;
+      
+      if (currentUserRole === 'COUNTRY_HEAD') {
+        return userRole !== 'ADMIN' && userRole !== 'SUPER_ADMIN' && userRole !== 'COUNTRY_HEAD';
+      }
+      
+      if (currentUserRole === 'SUBLOCATION_PARTNER') {
+        return userRole === 'HOST';
+      }
+      
+      return false;
+    })();
+    
+    if (!canModify) {
+      showMessage('error', 'You do not have permission to delete this user.');
       return;
     }
     
@@ -515,7 +557,7 @@ if (!isValid) {
 setFormSubmitError(errorData.error || 'Failed to update user');
         } else {
           // Refresh the users list to show updated data
-          fetchUsers(currentPage, false);
+          fetchUsers(currentPage, searchQuery, false);
           setIsEditModalOpen(false);
           setSelectedUser(null);
           showMessage('success', 'User updated successfully');
@@ -551,7 +593,7 @@ setFormSubmitError(errorData.error || 'Failed to update user');
 setFormSubmitError(errorData.error || 'Failed to create user');
         } else {
           // Refresh the users list to show new user
-          fetchUsers(currentPage, false);
+          fetchUsers(currentPage, searchQuery, false);
 setIsAddModalOpen(false);
 setProfileFile(null);
 setProfilePreview('');
@@ -566,11 +608,12 @@ showMessage('success', 'User created successfully');
   };
 
   const handleRefresh = () => {
-    fetchUsers(currentPage);
+    fetchUsers(currentPage, searchQuery, true);
   };
 
   // Helper function to check if current user can modify a specific user
   const canModifyUser = (userRole: string) => {
+    if (!currentUserRole) return false;
     if (currentUserRole === 'ADMIN') return true;
     if (currentUserRole === 'COUNTRY_HEAD') {
       return userRole !== 'ADMIN' && userRole !== 'COUNTRY_HEAD' && userRole !== 'CUSTOMER';
@@ -584,6 +627,7 @@ showMessage('success', 'User created successfully');
 
   // Helper function to check if current user can delete users
   const canDeleteUser = () => {
+    if (!currentUserRole) return false;
     return currentUserRole === 'ADMIN';
   };
 
@@ -653,10 +697,15 @@ showMessage('success', 'User created successfully');
         <input
           type="text"
           className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-          placeholder="Search users..."
+          placeholder="Search by name or email..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
+        {refreshing && searchQuery && (
+          <div className="absolute inset-y-0 right-0 pr-3 flex items-center">
+            <RefreshCw className="h-4 w-4 text-gray-400 animate-spin" />
+          </div>
+        )}
       </div>
 
       <div className="bg-white shadow sm:rounded-md overflow-hidden">
@@ -1150,12 +1199,15 @@ showMessage('success', 'User created successfully');
                         <option value="HOST">Host</option>
                       </>
                     ) : (
-                      // ADMIN can create all roles except CUSTOMER
+                      // ADMIN can create all roles except CUSTOMER, but can view CUSTOMER in edit mode
                       <>
                         <option value="ADMIN">Admin</option>
                         <option value="COUNTRY_HEAD">Country Head</option>
                         <option value="SUBLOCATION_PARTNER">Location Head</option>
                         <option value="HOST">Host</option>
+                        {isEditModalOpen && formData.role === 'CUSTOMER' && (
+                          <option value="CUSTOMER">Customer</option>
+                        )}
                       </>
                     )}
                   </select>
