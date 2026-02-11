@@ -205,6 +205,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       locationId,
       imageUrl,
       // experienceDate, // Add experienceDate field
+      status, // Add status field
     } = body;
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
@@ -237,6 +238,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         countryId,
         locationId,
         // experienceDate: experienceDate ? new Date(experienceDate) : null, // Add experienceDate handling
+        status, // Add status field
       },
     });
 
