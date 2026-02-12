@@ -116,6 +116,7 @@ model Experience {
   shortDescription String
   price            Float
   status           Status                   @default(ACTIVE)
+  isDeactivated    Boolean                  @default(false)
   hostId           String
   countryId        String
   locationId       String

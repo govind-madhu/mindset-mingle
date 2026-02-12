@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Search, X, Calendar, Check } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, X, Calendar, Check, Ban } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
@@ -20,6 +20,7 @@ interface Experience {
   maxParticipants: number;
   // requirements: string[];
   isFeatured: boolean;
+  isDeactivated?: boolean;
   includes: string[];
 
   highlights: string[];
@@ -136,7 +137,7 @@ function ExperiencesPage() {
     thumbnail?: string;
   }>({});
 
-  const [activeTab, setActiveTab] = useState<'all' | 'pending'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'deactivated'>('all');
 
   // Hardcoded pending experiences state
   const [viewingPendingExperience, setViewingPendingExperience] = useState<any | null>(null);
@@ -145,8 +146,15 @@ function ExperiencesPage() {
     ? experiences.filter(exp => exp.status === 'PENDING')
     : [];
 
+  const derivedDeactivatedExperiences = Array.isArray(experiences)
+    ? experiences.filter(exp => exp.isDeactivated === true)
+    : [];
+
   const derivedAllExperiences = Array.isArray(experiences)
     ? experiences.filter(exp => {
+      // Exclude deactivated experiences from the main list
+      if (exp.isDeactivated) return false;
+
       // For Admins/Partners who see the Pending Approvals tab, exclude PENDING from main list
       if (currentUser && ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(currentUser.role)) {
         return exp.status !== 'PENDING';
@@ -156,7 +164,12 @@ function ExperiencesPage() {
     })
     : [];
 
-  const handleUpdateStatus = async (id: string, newStatus: string, actionName: string) => {
+  const handleUpdateStatus = async (
+    id: string,
+    newStatus: string,
+    actionName: string,
+    newIsDeactivated?: boolean
+  ) => {
     try {
       const expToUpdate = experiences.find(e => e.id === id);
       if (!expToUpdate) return;
@@ -164,6 +177,9 @@ function ExperiencesPage() {
       const form = new FormData();
       form.append('id', id);
       form.append('status', newStatus);
+      if (newIsDeactivated !== undefined) {
+        form.append('isDeactivated', String(newIsDeactivated));
+      }
       // Required fields for validation if backend is strict (sending existing values)
       form.append('title', expToUpdate.title);
       form.append('description', expToUpdate.description);
@@ -1068,7 +1084,6 @@ function ExperiencesPage() {
         </button>
       </div>
 
-      {/* Tabs Navigation */}
       <div className="border-b border-gray-200 mb-6">
         <nav className="-mb-px flex space-x-8">
           <button
@@ -1081,20 +1096,36 @@ function ExperiencesPage() {
             All Experiences
           </button>
           {currentUser && ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(currentUser.role) && (
-            <button
-              onClick={() => setActiveTab('pending')}
-              className={`${activeTab === 'pending'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
-            >
-              Pending Approvals
-              {derivedPendingExperiences.length > 0 && (
-                <span className="ml-2 bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs">
-                  {derivedPendingExperiences.length}
-                </span>
-              )}
-            </button>
+            <>
+              <button
+                onClick={() => setActiveTab('pending')}
+                className={`${activeTab === 'pending'
+                  ? 'border-indigo-500 text-indigo-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+              >
+                Pending Approvals
+                {derivedPendingExperiences.length > 0 && (
+                  <span className="ml-2 bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs">
+                    {derivedPendingExperiences.length}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => setActiveTab('deactivated')}
+                className={`${activeTab === 'deactivated'
+                  ? 'border-indigo-500 text-indigo-600'
+                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+              >
+                Deactivated
+                {derivedDeactivatedExperiences.length > 0 && (
+                  <span className="ml-2 bg-gray-100 text-gray-600 py-0.5 px-2 rounded-full text-xs">
+                    {derivedDeactivatedExperiences.length}
+                  </span>
+                )}
+              </button>
+            </>
           )}
         </nav>
       </div>
@@ -1197,6 +1228,13 @@ function ExperiencesPage() {
                             >
                               <Edit className="h-5 w-5" />
                             </button>
+                            <button
+                              onClick={() => handleUpdateStatus(experience.id, experience.status, 'deactivated', true)}
+                              className="text-orange-500 hover:text-orange-700 mr-4"
+                              title="Deactivate"
+                            >
+                              <Ban className="h-5 w-5" />
+                            </button>
                             {currentUser?.role === 'ADMIN' && (
                               <button
                                 onClick={() => handleDeleteClick(experience)}
@@ -1227,6 +1265,72 @@ function ExperiencesPage() {
               </div>
             )}
           </>
+        ) : activeTab === 'deactivated' ? (
+          /* Deactivated Experiences Tab */
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {derivedDeactivatedExperiences.length > 0 ? (
+              derivedDeactivatedExperiences.map((experience) => (
+                <div
+                  key={experience.id}
+                  className="bg-white border rounded-xl shadow-sm overflow-hidden hover:shadow-md transition-shadow cursor-pointer opacity-90 hover:opacity-100"
+                  onClick={() => setViewingPendingExperience(experience)} // Reuse viewing modal for now
+                >
+                  <div className="relative h-48">
+                    <img
+                      src={experience.image}
+                      alt={experience.title}
+                      className="w-full h-full object-cover grayscale"
+                    />
+                    <div className="absolute top-4 right-4 bg-gray-100/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-semibold text-gray-600">
+                      ₹{experience.price}
+                    </div>
+                    <div className="absolute inset-0 bg-gray-900/10 flex items-center justify-center">
+                      <span className="bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-sm">
+                        Deactivated
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-5">
+                    <div className="flex items-start justify-between mb-2">
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
+                        {experience.category}
+                      </span>
+                      <span className="text-xs text-gray-500">
+                        Updated: {new Date(experience.updatedAt).toLocaleDateString()}
+                      </span>
+                    </div>
+
+                    <h3 className="text-lg font-bold text-gray-600 mb-2 truncate" title={experience.title}>
+                      {experience.title}
+                    </h3>
+
+                    <div className="flex items-center text-sm text-gray-500 mb-4">
+                      <span className="font-medium mr-1">Host:</span> {experience.host?.name || 'Unknown Host'}
+                    </div>
+
+                    <div className="flex gap-3" onClick={(e) => e.stopPropagation()}>
+                      <button
+                        onClick={() => handleUpdateStatus(experience.id, 'ACTIVE', 'restored', false)}
+                        className="w-full bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2"
+                      >
+                        <Check size={16} />
+                        Restore to Active
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="col-span-full py-12 text-center bg-gray-50 rounded-lg border border-dashed border-gray-300">
+                <div className="mx-auto h-12 w-12 text-gray-400 mb-3">
+                  <Search className="h-full w-full" />
+                </div>
+                <h3 className="text-lg font-medium text-gray-900">No deactivated experiences</h3>
+                <p className="mt-1 text-sm text-gray-500">All experiences are currently active or pending.</p>
+              </div>
+            )}
+          </div>
         ) : (
           /* Pending Approvals Tab */
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1299,146 +1403,154 @@ function ExperiencesPage() {
       }
 
       {/* View Pending Details Modal */}
-      {viewingPendingExperience && (
-        <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="relative">
-              <img
-                src={viewingPendingExperience.image}
-                alt={viewingPendingExperience.title}
-                className="w-full h-64 object-cover rounded-t-lg"
-              />
-              <button
-                onClick={() => setViewingPendingExperience(null)}
-                className="absolute top-4 right-4 bg-black/50 hover:bg-black/70 text-white rounded-full p-2 backdrop-blur-sm transition-colors"
-                aria-label="Close"
-              >
-                <X size={20} />
-              </button>
-              <div className="absolute bottom-4 left-4">
-                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-white/90 text-gray-900 shadow-sm backdrop-blur-sm">
-                  {viewingPendingExperience.category}
-                </span>
-              </div>
-            </div>
-
-            <div className="p-6">
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-900 mb-1">{viewingPendingExperience.title}</h2>
-                  <p className="text-gray-500 flex items-center gap-2 text-sm">
-                    Submitted on {new Date(viewingPendingExperience.createdAt).toLocaleDateString()} • by {viewingPendingExperience.host?.name}
-                  </p>
-                </div>
-                <div className="text-xl font-bold text-gray-900">
-                  ₹{viewingPendingExperience.price}
+      {
+        viewingPendingExperience && (
+          <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+              <div className="relative">
+                <img
+                  src={viewingPendingExperience.image}
+                  alt={viewingPendingExperience.title}
+                  className="w-full h-64 object-cover rounded-t-lg"
+                />
+                <button
+                  onClick={() => setViewingPendingExperience(null)}
+                  className="absolute top-4 right-4 bg-black/50 hover:bg-black/70 text-white rounded-full p-2 backdrop-blur-sm transition-colors"
+                  aria-label="Close"
+                >
+                  <X size={20} />
+                </button>
+                <div className="absolute bottom-4 left-4">
+                  <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-white/90 text-gray-900 shadow-sm backdrop-blur-sm">
+                    {viewingPendingExperience.category}
+                  </span>
                 </div>
               </div>
 
-              <div className="space-y-6">
-                <div>
-                  <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">Description</h3>
-                  <p className="text-gray-600 leading-relaxed">
-                    {viewingPendingExperience.description || "No description provided."}
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-gray-50 p-4 rounded-lg">
-                    <h3 className="text-sm font-medium text-gray-900 mb-1">Location</h3>
-                    <p className="text-gray-600 text-sm">
-                      {viewingPendingExperience.location?.name}, {viewingPendingExperience.country?.name}
+              <div className="p-6">
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <h2 className="text-2xl font-bold text-gray-900 mb-1">{viewingPendingExperience.title}</h2>
+                    <p className="text-gray-500 flex items-center gap-2 text-sm">
+                      Submitted on {new Date(viewingPendingExperience.createdAt).toLocaleDateString()} • by {viewingPendingExperience.host?.name}
                     </p>
                   </div>
-                  <div className="bg-gray-50 p-4 rounded-lg">
-                    <h3 className="text-sm font-medium text-gray-900 mb-1">Capacity</h3>
-                    <p className="text-gray-600 text-sm">
-                      Max {viewingPendingExperience.maxParticipants} participants
-                    </p>
+                  <div className="text-xl font-bold text-gray-900">
+                    ₹{viewingPendingExperience.price}
                   </div>
                 </div>
 
-                {viewingPendingExperience.includes && viewingPendingExperience.includes.length > 0 && (
+                <div className="space-y-6">
                   <div>
-                    <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">What's Included</h3>
-                    <ul className="grid grid-cols-2 gap-2">
-                      {viewingPendingExperience.includes.map((item: string, idx: number) => (
-                        <li key={idx} className="flex items-center text-sm text-gray-600">
-                          <Check className="h-4 w-4 text-green-500 mr-2 flex-shrink-0" />
-                          {item}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-
-                {viewingPendingExperience.highlights && viewingPendingExperience.highlights.length > 0 && (
-                  <div>
-                    <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">Highlights</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {viewingPendingExperience.highlights.map((item: string, idx: number) => (
-                        <span key={idx} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                          {item}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {viewingPendingExperience.shortDescription && (
-                  <div>
-                    <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">Short Description</h3>
-                    <p className="text-gray-600 text-sm">
-                      {viewingPendingExperience.shortDescription}
+                    <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">Description</h3>
+                    <p className="text-gray-600 leading-relaxed">
+                      {viewingPendingExperience.description || "No description provided."}
                     </p>
                   </div>
-                )}
 
-                {viewingPendingExperience.images && viewingPendingExperience.images.length > 0 && (
-                  <div>
-                    <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">Gallery</h3>
-                    <div className="grid grid-cols-3 gap-2">
-                      {viewingPendingExperience.images.map((img: string, idx: number) => (
-                        img && (
-                          <img
-                            key={idx}
-                            src={img}
-                            alt={`Gallery ${idx + 1}`}
-                            className="w-full h-24 object-cover rounded-md border"
-                          />
-                        )
-                      ))}
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-gray-50 p-4 rounded-lg">
+                      <h3 className="text-sm font-medium text-gray-900 mb-1">Location</h3>
+                      <p className="text-gray-600 text-sm">
+                        {viewingPendingExperience.location?.name}, {viewingPendingExperience.country?.name}
+                      </p>
+                    </div>
+                    <div className="bg-gray-50 p-4 rounded-lg">
+                      <h3 className="text-sm font-medium text-gray-900 mb-1">Capacity</h3>
+                      <p className="text-gray-600 text-sm">
+                        Max {viewingPendingExperience.maxParticipants} participants
+                      </p>
                     </div>
                   </div>
-                )}
 
-                <div className="border-t pt-6 flex gap-4">
-                  <button
-                    onClick={() => {
-                      handleReject(viewingPendingExperience.id, viewingPendingExperience.title);
-                      setViewingPendingExperience(null);
-                    }}
-                    className="flex-1 bg-white border border-red-300 text-red-700 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-red-50 transition-colors flex items-center justify-center gap-2"
-                  >
-                    <X size={18} />
-                    Reject Experience
-                  </button>
-                  <button
-                    onClick={() => {
-                      handleApprove(viewingPendingExperience.id, viewingPendingExperience.title);
-                      setViewingPendingExperience(null);
-                    }}
-                    className="flex-1 bg-green-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-green-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
-                  >
-                    <Check size={18} />
-                    Approve & Publish
-                  </button>
+                  {viewingPendingExperience.includes && viewingPendingExperience.includes.length > 0 && (
+                    <div>
+                      <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">What's Included</h3>
+                      <ul className="grid grid-cols-2 gap-2">
+                        {viewingPendingExperience.includes.map((item: string, idx: number) => (
+                          <li key={idx} className="flex items-center text-sm text-gray-600">
+                            <Check className="h-4 w-4 text-green-500 mr-2 flex-shrink-0" />
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {viewingPendingExperience.highlights && viewingPendingExperience.highlights.length > 0 && (
+                    <div>
+                      <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">Highlights</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {viewingPendingExperience.highlights.map((item: string, idx: number) => (
+                          <span key={idx} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {viewingPendingExperience.shortDescription && (
+                    <div>
+                      <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">Short Description</h3>
+                      <p className="text-gray-600 text-sm">
+                        {viewingPendingExperience.shortDescription}
+                      </p>
+                    </div>
+                  )}
+
+                  {viewingPendingExperience.images && viewingPendingExperience.images.length > 0 && (
+                    <div>
+                      <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">Gallery</h3>
+                      <div className="grid grid-cols-3 gap-2">
+                        {viewingPendingExperience.images.map((img: string, idx: number) => (
+                          img && (
+                            <img
+                              key={idx}
+                              src={img}
+                              alt={`Gallery ${idx + 1}`}
+                              className="w-full h-24 object-cover rounded-md border"
+                            />
+                          )
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="border-t pt-6 flex gap-4">
+                    {!viewingPendingExperience.isDeactivated && (
+                      <button
+                        onClick={() => {
+                          handleReject(viewingPendingExperience.id, viewingPendingExperience.title);
+                          setViewingPendingExperience(null);
+                        }}
+                        className="flex-1 bg-white border border-red-300 text-red-700 px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-red-50 transition-colors flex items-center justify-center gap-2"
+                      >
+                        <X size={18} />
+                        Reject Experience
+                      </button>
+                    )}
+                    <button
+                      onClick={() => {
+                        if (viewingPendingExperience.isDeactivated) {
+                          handleUpdateStatus(viewingPendingExperience.id, 'ACTIVE', 'restored', false);
+                        } else {
+                          handleApprove(viewingPendingExperience.id, viewingPendingExperience.title);
+                        }
+                        setViewingPendingExperience(null);
+                      }}
+                      className="flex-1 bg-green-600 text-white px-4 py-2.5 rounded-lg text-sm font-semibold hover:bg-green-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
+                    >
+                      <Check size={18} />
+                      {viewingPendingExperience.isDeactivated ? 'Reactivate Experience' : 'Approve & Publish'}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )
+      }
 
       {/* Delete Confirmation Modal */}
       {

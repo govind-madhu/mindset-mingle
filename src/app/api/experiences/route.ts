@@ -97,6 +97,7 @@ export async function GET(request: NextRequest) {
       highlights: exp.highlights,
       isFeatured: exp.isFeatured,
       includes: exp.includes,
+      isDeactivated: exp.isDeactivated,
       paymentMethod: exp.paymentMethod,
       createdById: (exp as any).createdById ?? null,
       updatedById: (exp as any).updatedById ?? null,
@@ -162,6 +163,7 @@ export async function POST(request: Request) {
       userId, // Add user context for role validation
       userRole, // Add user context for role validation
       status,
+      isDeactivated,
     } = body;
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
@@ -218,6 +220,7 @@ export async function POST(request: Request) {
         locationId,
         createdById: userId || null,
         status: status || 'ACTIVE',
+        isDeactivated: isDeactivated || false,
       },
     });
 
@@ -270,6 +273,7 @@ export async function PUT(request: Request) {
       experienceDate,
       userId,
       status,
+      isDeactivated,
     } = body;
 
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
@@ -299,6 +303,7 @@ export async function PUT(request: Request) {
         createdById: userId || null,
         updatedById: userId || null,
         status: status || undefined,
+        isDeactivated: isDeactivated !== undefined ? isDeactivated : undefined,
       },
     });
 

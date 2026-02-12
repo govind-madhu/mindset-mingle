@@ -50,6 +50,8 @@ export async function POST(request: NextRequest) {
     const userId = formData.get('userId') as string;
     const userRole = formData.get('userRole') as string;
     const status = formData.get('status') as string;
+    const isDeactivatedStr = formData.get('isDeactivated') as string;
+    const isDeactivated = isDeactivatedStr === 'true';
 
     // Parse JSON fields
     // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
@@ -127,7 +129,9 @@ export async function POST(request: NextRequest) {
         countryId,
         locationId,
         // experienceDate: experienceDate ? new Date(experienceDate) : null,
+        // experienceDate: experienceDate ? new Date(experienceDate) : null,
         status: (status as any) || 'ACTIVE',
+        isDeactivated: isDeactivated || false,
       },
     });
 
@@ -277,6 +281,10 @@ export async function PUT(request: NextRequest) {
     const locationId = formData.get('locationId') as string;
     // const experienceDate = formData.get('experienceDate') as string;
     const status = formData.get('status') as string;
+    const isDeactivatedStr = formData.get('isDeactivated') as string;
+    let isDeactivated = undefined;
+    if (isDeactivatedStr === 'true') isDeactivated = true;
+    if (isDeactivatedStr === 'false') isDeactivated = false;
 
     // Parse JSON fields
     // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
@@ -357,7 +365,9 @@ export async function PUT(request: NextRequest) {
         countryId,
         locationId,
         // experienceDate: experienceDate ? new Date(experienceDate) : null,
+        // experienceDate: experienceDate ? new Date(experienceDate) : null,
         status: (status as any) || undefined,
+        isDeactivated: isDeactivated !== undefined ? isDeactivated : undefined,
       },
     });
 
