@@ -20,7 +20,7 @@ export async function PATCH(
     const { status } = body;
 
     // Validate status
-    if (!['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED'].includes(status)) {
+    if (!['PENDING', 'CONFIRMED', 'CANCELLED', 'COMPLETED', 'CANCELLATION_REQUESTED'].includes(status)) {
       return NextResponse.json(
         { error: 'Invalid status' },
         { status: 400 }
@@ -45,7 +45,7 @@ export async function PATCH(
         const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
         userId = decoded?.userId;
       }
-    } catch {}
+    } catch { }
 
     if (userId) {
       const user = await prisma.user.findUnique({
@@ -67,6 +67,8 @@ export async function PATCH(
         experienceId: true,
         eventId: true,
         status: true,
+        cancellationReason: true,
+        userCancellationReason: true,
       }
     });
 
@@ -101,7 +103,7 @@ export async function PATCH(
           locationId: true,
         }
       });
-      
+
       if (evt) {
         const location = await prisma.location.findUnique({
           where: { id: evt.locationId },
@@ -118,10 +120,10 @@ export async function PATCH(
     // Role-based permission check
     if (userRole === 'HOST') {
       // HOST can only update their own bookings
-      const isOwnBooking = 
+      const isOwnBooking =
         (experienceData && experienceData.hostId === userId) ||
         (eventData && eventData.hostId === userId);
-      
+
       if (!isOwnBooking) {
         return NextResponse.json(
           { error: 'You do not have permission to update this booking' },
@@ -130,10 +132,10 @@ export async function PATCH(
       }
     } else if (userRole === 'SUBLOCATION_PARTNER') {
       // SUBLOCATION_PARTNER can only update bookings in their locations
-      const isInLocation = 
+      const isInLocation =
         (experienceData && userLocationIds.includes(experienceData.locationId)) ||
         (eventData && userLocationIds.includes(eventData.locationId));
-      
+
       if (!isInLocation) {
         return NextResponse.json(
           { error: 'You do not have permission to update this booking' },
@@ -142,10 +144,10 @@ export async function PATCH(
       }
     } else if (userRole === 'COUNTRY_HEAD') {
       // COUNTRY_HEAD can only update bookings in their country
-      const isInCountry = 
+      const isInCountry =
         (experienceData && experienceData.countryId === userCountryId) ||
         (eventData && eventData.countryId === userCountryId);
-      
+
       if (!isInCountry) {
         return NextResponse.json(
           { error: 'You do not have permission to update this booking' },
@@ -155,14 +157,48 @@ export async function PATCH(
     }
     // ADMIN has full access
 
-    // Update the booking status
+    const { cancellationReason, rejectionReason } = body;
+    // ... validation ...
+
+    const updateData: any = {};
+
+    if (status === 'CANCELLATION_REQUESTED') {
+      updateData.cancellationRequested = true;
+      if (cancellationReason) updateData.cancellationReason = cancellationReason;
+    } else {
+      updateData.status = status;
+      if (status === 'CANCELLED') {
+        updateData.cancellationRequested = false;
+        if (cancellationReason) {
+          // If userCancellationReason exists, use separate fields strategy
+          if (existingBooking.userCancellationReason) {
+            updateData.cancellationReason = cancellationReason;
+          } else {
+            // Backward compatibility: append to cancellationReason if it holds user reason
+            const existingReason = existingBooking.cancellationReason;
+            updateData.cancellationReason = existingReason
+              ? `${existingReason} | Admin Note: ${cancellationReason}`
+              : cancellationReason;
+          }
+        }
+      }
+
+      // If admin rejects the cancellation request (e.g. status remains confirmed/completed or explicitly handled)
+      // Wait, if admin rejects, they might set status back to CONFIRMED or keep it as is, but clear cancellationRequested.
+      // Let's assume on frontend, "Reject" sets status to what it was (or keeps it) and clears flag.
+      // Or we can add a special check.
+      // If we receive `rejectionReason`, we assume rejection of cancellation?
+      if (rejectionReason) {
+        updateData.rejectionReason = rejectionReason;
+        updateData.cancellationRequested = false; // Clear the request
+      }
+    }
+
     const updatedBooking = await prisma.booking.update({
       where: {
         id: params.id,
       },
-      data: {
-        status,
-      },
+      data: updateData,
     });
 
     // Fetch the complete booking data with includes

@@ -245,6 +245,10 @@ model Booking {
   time            String
   participants    Int
   status          BookingStatus       @default(PENDING)
+  cancellationRequested Boolean       @default(false)
+  cancellationReason    String?
+  userCancellationReason String?
+  rejectionReason       String?
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
   totalPrice      Float?
