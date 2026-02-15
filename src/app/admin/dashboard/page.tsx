@@ -40,13 +40,23 @@ function AdminDashboard() {
       let userId = '';
       let userRole = '';
 
-      if (auth) {
-        try {
-          const userData = JSON.parse(auth);
-          userId = userData.id || '';
-          userRole = userData.role || '';
-        } catch (e) {
-          console.error('Error parsing auth data:', e);
+      // Method 1: Check NextAuth session
+      if (session?.user?.id && session?.user?.role) {
+        userId = session.user.id;
+        userRole = session.user.role;
+      } else {
+        // Method 2: Check localStorage for custom JWT auth
+        if (typeof window !== 'undefined') {
+          const authData = localStorage.getItem('auth');
+          if (authData) {
+            try {
+              const userData = JSON.parse(authData);
+              userId = userData.user?.id || '';
+              userRole = userData.role || '';
+            } catch (e) {
+              console.error('Error parsing auth data:', e);
+            }
+          }
         }
       }
 

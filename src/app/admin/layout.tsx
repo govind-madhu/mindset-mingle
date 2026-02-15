@@ -131,19 +131,8 @@ function AdminLayout({
     return navigationItems.filter(item => item.roles.includes(userRole));
   };
 
-  const handleSignOut = () => {
-    // Clear user cookie
-    document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-
-    // Clear auth data from localStorage
-    localStorage.removeItem('auth');
-
-    // Reset user state
-    setUserRole(null);
-    setShowSidebar(false);
-
-    // Redirect to home page
-    router.push('/');
+  const handleSignOut = async () => {
+    await logout();
   };
 
   const filteredNavigation = getFilteredNavigation();
