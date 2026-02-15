@@ -4,7 +4,7 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { sendMail } from '@/lib/mailer';
-import jwt from 'jsonwebtoken';
+import { getApiUser } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 
 
@@ -12,48 +12,28 @@ const prisma = new PrismaClient();
 
 // GET /api/admin/users
 export async function GET(request: Request) {
+  const startTime = Date.now();
   try {
-    // Decode requester from auth-token cookie to apply role-based filtering
-    let requesterId: string | undefined = undefined;
-    let requesterRole: string | undefined = undefined;
-    try {
-      const cookieHeader = request.headers.get('cookie') || '';
-      const token = cookieHeader
-        .split(';')
-        .map((c) => c.trim())
-        .find((c) => c.startsWith('auth-token='))
-        ?.split('=')[1];
-      if (token) {
-        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
-        requesterId = decoded?.userId;
-      }
-    } catch {}
-
-    let requesterCountryId: string | undefined = undefined;
-    let requesterLocationIds: string[] = [];
-
-    if (requesterId) {
-      try {
-        const me = await prisma.user.findUnique({
-          where: { id: requesterId },
-          include: { role: { select: { name: true } } },
-        });
-        requesterRole = me?.role?.name;
-        requesterCountryId = me?.locationCountryId || undefined;
-        requesterLocationIds = me?.locationIds || [];
-      } catch {}
-    }
+    // Use unified auth helper to get user info efficiently
+    const authUser = await getApiUser(request);
+    const requesterRole = authUser?.role;
+    const requesterCountryId = authUser?.locationCountryId;
+    const requesterLocationIds = authUser?.locationIds || [];
 
     // Pagination params
     const url = new URL(request.url);
     const page = Math.max(1, parseInt(url.searchParams.get('page') || '1', 10));
     const limit = Math.max(1, Math.min(100, parseInt(url.searchParams.get('limit') || '10', 10)));
     const skip = (page - 1) * limit;
+    const search = url.searchParams.get('search') || '';
 
     // Build where clause based on role
     let where: any = undefined;
 
-    if (requesterRole === 'COUNTRY_HEAD' && requesterCountryId) {
+    // ADMIN sees all users - skip expensive queries
+    if (requesterRole === 'ADMIN' || requesterRole === 'SUPER_ADMIN') {
+      // where remains undefined = all users
+    } else if (requesterRole === 'COUNTRY_HEAD' && requesterCountryId) {
       // Get all host IDs from experiences in this country
       const experienceHosts = await prisma.experience.findMany({
         where: { countryId: requesterCountryId },
@@ -125,7 +105,27 @@ export async function GET(request: Request) {
         };
       }
     }
-    // ADMIN sees all users (where = undefined)
+
+    // Add search filter if provided
+    if (search && search.trim()) {
+      const searchFilter = {
+        OR: [
+          { firstName: { contains: search, mode: 'insensitive' as const } },
+          { lastName: { contains: search, mode: 'insensitive' as const } },
+          { email: { contains: search, mode: 'insensitive' as const } },
+        ],
+      };
+
+      if (where) {
+        // Combine existing where clause with search
+        where = {
+          AND: [where, searchFilter],
+        };
+      } else {
+        // No role-based filtering, just search
+        where = searchFilter;
+      }
+    }
 
     const [total, users] = await Promise.all([
       prisma.user.count({ where }),
@@ -147,6 +147,8 @@ export async function GET(request: Request) {
     ]);
 
     const totalPages = Math.max(1, Math.ceil(total / limit));
+    const duration = Date.now() - startTime;
+    console.log(`[GET /api/admin/users] Role: ${requesterRole}, Page: ${page}, Search: "${search}", Users: ${users.length}, Duration: ${duration}ms`);
     return NextResponse.json({ users, pagination: { page, limit, total, totalPages } });
   } catch (error) {
     console.error('Error fetching users:', error);
@@ -192,32 +194,10 @@ export async function POST(request: Request) {
     console.log('[POST /api/admin/users] Incoming body:', { ...body, password: body?.password ? '***' : undefined });
     const validatedData = createUserSchema.parse(body);
 
-    // Decode creator from auth-token cookie
-    let createdById: string | undefined = undefined;
-    let creatorRole: string | undefined = undefined;
-    try {
-      const cookieHeader = request.headers.get('cookie') || '';
-      const token = cookieHeader
-        .split(';')
-        .map((c) => c.trim())
-        .find((c) => c.startsWith('auth-token='))
-        ?.split('=')[1];
-      if (token) {
-        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
-        createdById = decoded?.userId;
-      }
-    } catch {}
-
-    // Get creator's role for commission rate permission check
-    if (createdById) {
-      try {
-        const creator = await prisma.user.findUnique({
-          where: { id: createdById },
-          include: { role: { select: { name: true } } },
-        });
-        creatorRole = creator?.role?.name;
-      } catch {}
-    }
+    // Get creator info using unified auth helper
+    const authUser = await getApiUser(request);
+    const createdById = authUser?.userId;
+    const creatorRole = authUser?.role;
 
     // Validate commission rate permissions
     // ADMIN can set commission for all roles

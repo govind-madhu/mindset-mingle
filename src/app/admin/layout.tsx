@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { useLogout } from '@/hooks/useLogout';
 import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
 
 import {
@@ -49,6 +50,7 @@ function AdminLayout({
   const [isClient, setIsClient] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
   const { data: session, status } = useSession();
+  const logout = useLogout();
   const pathname = usePathname();
   const router = useRouter();
 

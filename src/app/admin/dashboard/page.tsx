@@ -36,8 +36,7 @@ function AdminDashboard() {
   const fetchStats = async () => {
     setRefreshing(true);
     try {
-      // Get user info from localStorage
-      const auth = localStorage.getItem('auth');
+      // Get user info from NextAuth session or localStorage
       let userId = '';
       let userRole = '';
 

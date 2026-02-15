@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
+import { getAuthUser } from '@/lib/adminAuth';
 import {
   Search,
   Calendar,
@@ -90,22 +91,11 @@ function BookingsPage() {
 
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string; locationCountryId?: string; locationIds?: string[] } | null>(null);
 
-  // Get current user from cookie
+  // Get current user from unified auth (supports both NextAuth and custom login)
   useEffect(() => {
-    try {
-      const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
-      if (raw) {
-        const val = raw.split('=')[1];
-        const userObj = JSON.parse(decodeURIComponent(val));
-        setCurrentUser({
-          id: userObj.id,
-          role: userObj.role,
-          locationCountryId: userObj.locationCountryId,
-          locationIds: userObj.locationIds || []
-        });
-      }
-    } catch (error) {
-      console.error('Error parsing user cookie:', error);
+    const user = getAuthUser();
+    if (user) {
+      setCurrentUser(user);
     }
   }, []);
 

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import withAuth, { withAdminAuth } from '@/components/withAuth';
+import { getAuthUser } from '@/lib/adminAuth';
 import { 
   Users, 
   Calendar, 
@@ -18,15 +19,10 @@ function AnalyticsPage() {
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
 
   useEffect(() => {
-    // Get current user info from localStorage
-    const authData = localStorage.getItem('auth');
-    if (authData) {
-      try {
-        const userData = JSON.parse(authData);
-        setCurrentUser({ id: userData.id, role: userData.role });
-      } catch {
-        setCurrentUser(null);
-      }
+    // Get current user info from unified auth (supports both NextAuth and custom login)
+    const user = getAuthUser();
+    if (user) {
+      setCurrentUser({ id: user.id, role: user.role });
     }
   }, []);
 

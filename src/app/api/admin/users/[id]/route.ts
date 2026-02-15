@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { getApiUser, canModifyUser, isAdmin } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 
 
@@ -12,7 +13,7 @@ const updateUserSchema = z.object({
   firstName: z.string().min(2).optional(),
   lastName: z.string().min(2).optional(),
   email: z.string().email().optional(),
-  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']).optional(),
+  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST', 'CUSTOMER']).optional(),
   phone: z.string().optional(),
   password: z.string().min(8).optional(),
   commissionPercentage: z
@@ -29,6 +30,12 @@ const updateUserSchema = z.object({
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
   try {
+    // Get authenticated user
+    const apiUser = await getApiUser(request);
+    if (!apiUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     const body = await request.json();
     console.log('[PUT /api/admin/users/:id] Incoming body:', { ...body, password: body?.password ? '***' : undefined });
     const validatedData = updateUserSchema.parse(body);
@@ -39,19 +46,10 @@ export async function PUT(request: Request, { params }: { params: { id: string }
     });
     const updateData: any = { ...validatedData };
 
-    // Decode updater from auth-token cookie
-    try {
-      const cookieHeader = request.headers.get('cookie') || '';
-      const token = cookieHeader
-        .split(';')
-        .map((c) => c.trim())
-        .find((c) => c.startsWith('auth-token='))
-        ?.split('=')[1];
-      if (token) {
-        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
-        if (decoded?.userId) updateData.updatedById = decoded.userId;
-      }
-    } catch {}
+    // Decode updater from auth-token cookie for audit trail
+    if (apiUser.userId) {
+      updateData.updatedById = apiUser.userId;
+    }
 
     // If password is provided, hash it
     if (validatedData.password) {
@@ -75,25 +73,27 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Disallow editing CUSTOMER users entirely
-    if (existingUser.role?.name === 'CUSTOMER') {
-      return NextResponse.json({ error: 'Editing Customer users is not allowed.' }, { status: 400 });
+    // Check if requester can modify this user (ADMIN can edit anyone including CUSTOMER)
+    const targetRole = existingUser.role?.name || '';
+    if (!canModifyUser(apiUser.role, targetRole)) {
+      return NextResponse.json({ 
+        error: `You do not have permission to edit ${targetRole} users` 
+      }, { status: 403 });
     }
 
     // Role-based status change validation
     if (validatedData.status && validatedData.status !== existingUser.status) {
-      const requesterRole = validatedData.requesterRole || '';
       const targetRole = existingUser.role?.name || '';
       
-      if (requesterRole === 'COUNTRY_HEAD') {
+      if (apiUser.role === 'COUNTRY_HEAD') {
         // COUNTRY_HEAD can only deactivate SUBLOCATION_PARTNER and HOST
         if (!['SUBLOCATION_PARTNER', 'HOST'].includes(targetRole)) {
           return NextResponse.json({ 
             error: 'You can only change the status of SUBLOCATION_PARTNER and HOST users' 
           }, { status: 403 });
         }
-      } else if (requesterRole === 'HOST') {
-        // HOST can only deactivate other HOSTs
+      } else if (apiUser.role === 'SUBLOCATION_PARTNER') {
+        // SUBLOCATION_PARTNER can only deactivate HOSTs
         if (targetRole !== 'HOST') {
           return NextResponse.json({ 
             error: 'You can only change the status of HOST users' 
@@ -201,60 +201,35 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   try {
-    // Authorization: only ADMIN can delete users
-    let requesterId: string | undefined = undefined;
-    let requesterRole: string | undefined = undefined;
-    try {
-      const cookieHeader = request.headers.get('cookie') || '';
-      const token = cookieHeader
-        .split(';')
-        .map((c) => c.trim())
-        .find((c) => c.startsWith('auth-token='))
-        ?.split('=')[1];
-      if (token) {
-        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
-        requesterId = decoded?.userId;
-      }
-    } catch {}
-
-    if (requesterId) {
-      try {
-        const me = await prisma.user.findUnique({
-          where: { id: requesterId },
-          include: { role: { select: { name: true } } },
-        });
-        requesterRole = me?.role?.name;
-      } catch {}
+    console.log(`[DELETE /api/admin/users/${params.id}] Starting delete operation`);
+    
+    // Get authenticated user
+    const apiUser = await getApiUser(request);
+    if (!apiUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Fallback: if no requesterRole resolved yet, try 'user' cookie JSON
-    if (!requesterRole) {
-      try {
-        const cookieHeader = request.headers.get('cookie') || '';
-        const userCookie = cookieHeader
-          .split(';')
-          .map((c) => c.trim())
-          .find((c) => c.startsWith('user='))
-          ?.split('=')[1];
-        if (userCookie) {
-          const decodedUser = JSON.parse(decodeURIComponent(userCookie));
-          const roleVal = decodedUser?.role;
-          requesterRole = typeof roleVal === 'string' ? roleVal : roleVal?.name;
-        }
-      } catch {}
-    }
-
-    if (requesterRole !== 'ADMIN') {
+    // Only ADMIN can delete users
+    if (!isAdmin(apiUser.role)) {
       return NextResponse.json({ error: 'Forbidden: only administrators can delete users' }, { status: 403 });
     }
 
     const existingUser = await prisma.user.findUnique({
       where: { id: params.id },
-      include: { role: { select: { name: true } } },
+      include: { 
+        role: { select: { name: true } },
+        accounts: { select: { provider: true } },
+        sessions: { select: { id: true } },
+      },
     });
+    
     if (!existingUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
+    
+    const isGoogleUser = existingUser.accounts.some(acc => acc.provider === 'google');
+    console.log(`[DELETE] User: ${existingUser.email}, Role: ${existingUser.role?.name}, Auth: ${isGoogleUser ? 'Google OAuth' : 'Custom JWT'}`);
+    console.log(`[DELETE] Accounts: ${existingUser.accounts.length}, Sessions: ${existingUser.sessions.length}`);
     // If the user is a SUBLOCATION_PARTNER, try to unassign their locations before deleting
     if (existingUser.role?.name === 'SUBLOCATION_PARTNER') {
       try {
@@ -309,11 +284,29 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
     // Clean up dependent records that have FK to user before deleting
     try {
       await prisma.passwordResetToken.deleteMany({ where: { userId: params.id } });
-    } catch {}
+      console.log('[DELETE] Cleaned up password reset tokens');
+    } catch (e) {
+      console.warn('[DELETE] Failed to clean password reset tokens:', e);
+    }
+    
+    // Delete user (CASCADE will handle Account and Session records)
     await prisma.user.delete({ where: { id: params.id } });
+    console.log(`[DELETE] Successfully deleted user ${existingUser.email}`);
+    
     return NextResponse.json({ message: 'User deleted successfully' }, { status: 200 });
-  } catch (error) {
-    console.error('Error deleting user:', error);
-    return NextResponse.json({ error: 'Failed to delete user' }, { status: 500 });
+  } catch (error: any) {
+    console.error('[DELETE] Error deleting user:', error);
+    
+    // Check for common Prisma errors
+    if (error.code === 'P2003') {
+      return NextResponse.json({ 
+        error: 'Cannot delete user due to existing references. Please remove all related records first.' 
+      }, { status: 400 });
+    }
+    
+    return NextResponse.json({ 
+      error: 'Failed to delete user',
+      details: error.message 
+    }, { status: 500 });
   }
 }
