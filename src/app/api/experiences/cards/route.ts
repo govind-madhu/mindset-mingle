@@ -13,17 +13,20 @@ export async function GET(req: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '9', 10);
     const location = searchParams.get('location'); // Primary location filter
     const sublocation = searchParams.get('sublocation'); // Secondary location filter
-    const includes = searchParams.get('includes'); 
+    const includes = searchParams.get('includes');
 
-    const where: any = {};
-    
+    const where: any = {
+      status: 'ACTIVE',
+      isDeactivated: false,
+    };
+
     // Primary location filter - filters by main location (Mumbai, Goa, etc.)
-if (location && location !== 'All') {
-  where.OR = [
-    { location: { name: { contains: location, mode: 'insensitive' } } },
-    { country: { name: { contains: location, mode: 'insensitive' } } },
-  ];
-}
+    if (location && location !== 'All') {
+      where.OR = [
+        { location: { name: { contains: location, mode: 'insensitive' } } },
+        { country: { name: { contains: location, mode: 'insensitive' } } },
+      ];
+    }
 
     // Secondary location filter - for sub-locations within the primary location
     if (sublocation && sublocation !== 'All Locations') {
@@ -59,11 +62,11 @@ if (location && location !== 'All') {
     console.log('Location parameter length:', location?.length || 'N/A');
     console.log('Sublocation parameter received:', sublocation);
     console.log('Includes parameter received:', includes);
-    
+
     // Test query to see if Mumbai experiences exist at all
     if (location && location !== 'All') {
       console.log('✅ FILTERING BY LOCATION:', location);
-      
+
       // Test query to check if any experiences exist for this location
       const testQuery = await prisma.experience.findMany({
         where: {
@@ -76,7 +79,7 @@ if (location && location !== 'All') {
         take: 5
       });
       console.log(`Test query for "${location}" found ${testQuery.length} experiences:`, testQuery);
-      
+
       // Additional test - check all experiences to see what locations exist
       const allLocations = await prisma.experience.findMany({
         select: { id: true, title: true, location: { select: { name: true } }, country: { select: { name: true } } },
@@ -86,13 +89,13 @@ if (location && location !== 'All') {
     } else {
       console.log('❌ NO LOCATION FILTER - SHOWING ALL EXPERIENCES');
     }
-    
+
     console.log('Final where clause:', JSON.stringify(where, null, 2));
 
     // Get total count for pagination with the same filters
     console.log('=== DATABASE QUERY ===');
     console.log('Querying with where clause:', JSON.stringify(where, null, 2));
-    
+
     const total = await prisma.experience.count({ where });
     console.log('Total count result:', total);
 
@@ -103,7 +106,7 @@ if (location && location !== 'All') {
       page,
       limit
     });
-    
+
     const experiences = await prisma.experience.findMany({
       where,
       include: {
@@ -121,7 +124,7 @@ if (location && location !== 'All') {
       skip: (page - 1) * limit,
       take: limit,
     });
-    
+
     console.log('Raw experiences from database:', experiences.length);
 
     console.log('=== QUERY RESULTS ===');
@@ -133,7 +136,7 @@ if (location && location !== 'All') {
       location: exp.location?.name,
       country: exp.country?.name
     })));
-    
+
     if (location && location !== 'All') {
       console.log(`✅ Successfully filtered to show only ${location} experiences`);
     } else {

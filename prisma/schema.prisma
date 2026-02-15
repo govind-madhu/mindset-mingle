@@ -9,55 +9,54 @@ datasource db {
 }
 
 model User {
-  id                   String               @id @default(cuid())
-  roleId               String?
-  firstName            String?
-  lastName             String?
-  name                 String?              // For NextAuth compatibility
-  email                String               @unique
-  emailVerified        DateTime?            // NextAuth uses DateTime? instead of Boolean
-  image                String?              // For NextAuth profile images
-  phone                String?
-  dob                  DateTime?
-  profilePicture       String?
-  status               Status               @default(ACTIVE)
-  passwordHash         String?              // Optional for OAuth users
-  verificationToken    String?              @unique
+  id                      String               @id @default(cuid())
+  roleId                  String?
+  firstName               String?
+  lastName                String?
+  email                   String               @unique
+  phone                   String?
+  dob                     DateTime?
+  profilePicture          String?
+  status                  Status               @default(ACTIVE)
+  passwordHash            String?
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+  address                 String?
+  bio                     String?
+  commissionPercentage    Float                @default(0)
+  verificationToken       String?              @unique
   verificationTokenExpiry DateTime?
-  createdAt            DateTime             @default(now())
-  updatedAt            DateTime             @updatedAt
-  address              String?
-  bio                  String?
-  commissionPercentage Float                @default(0)
-  locationCountryId    String?
-  locationIds          String[]             @default([])
-  createdById          String?
-  updatedById          String?
-  affiliates           Affiliate[]
-  bookings             Booking[]
-  commissions          Commission[]
-  countryHeadOf        Country[]            @relation("CountryHeadAccess")
-  createdEvents        Event[]              @relation("EventCreatedBy")
-  events               Event[]              @relation("EventHost")
-  updatedEvents        Event[]              @relation("EventUpdatedBy")
-  createdExperiences   Experience[]         @relation("ExperienceCreatedBy")
-  experiences          Experience[]         @relation("ExperienceHost")
-  updatedExperiences   Experience[]         @relation("ExperienceUpdatedBy")
-  locations            Location[]           @relation("LocationHead")
-  partner              Partner?             @relation("UserPartner")
-  PasswordResetToken   PasswordResetToken[]
-  reviews              Review[]
-  savedExperiences     SavedExperience[]
-  savedEvents          SavedEvent[]
-  createdBy            User?                @relation("UserCreatedBy", fields: [createdById], references: [id])
-  createdUsers         User[]               @relation("UserCreatedBy")
-  role                 Role?                @relation(fields: [roleId], references: [id])
-  updatedBy            User?                @relation("UserUpdatedBy", fields: [updatedById], references: [id])
-  updatedUsers         User[]               @relation("UserUpdatedBy")
-  countries            Country[]            @relation("CountryUserAccess")
-  // NextAuth relations
-  accounts             Account[]
-  sessions             Session[]
+  createdById             String?
+  locationCountryId       String?
+  locationIds             String[]             @default([])
+  updatedById             String?
+  image                   String?
+  name                    String?
+  emailVerified           DateTime?
+  accounts                Account[]
+  affiliates              Affiliate[]
+  bookings                Booking[]
+  commissions             Commission[]
+  countryHeadOf           Country[]            @relation("CountryHeadAccess")
+  createdEvents           Event[]              @relation("EventCreatedBy")
+  events                  Event[]              @relation("EventHost")
+  updatedEvents           Event[]              @relation("EventUpdatedBy")
+  createdExperiences      Experience[]         @relation("ExperienceCreatedBy")
+  experiences             Experience[]         @relation("ExperienceHost")
+  updatedExperiences      Experience[]         @relation("ExperienceUpdatedBy")
+  locations               Location[]           @relation("LocationHead")
+  partner                 Partner?             @relation("UserPartner")
+  PasswordResetToken      PasswordResetToken[]
+  reviews                 Review[]
+  savedEvents             SavedEvent[]
+  savedExperiences        SavedExperience[]
+  sessions                Session[]
+  createdBy               User?                @relation("UserCreatedBy", fields: [createdById], references: [id])
+  createdUsers            User[]               @relation("UserCreatedBy")
+  role                    Role?                @relation(fields: [roleId], references: [id])
+  updatedBy               User?                @relation("UserUpdatedBy", fields: [updatedById], references: [id])
+  updatedUsers            User[]               @relation("UserUpdatedBy")
+  countries               Country[]            @relation("CountryUserAccess")
 }
 
 model Role {
@@ -117,6 +116,7 @@ model Experience {
   shortDescription String
   price            Float
   status           Status                   @default(ACTIVE)
+  isDeactivated    Boolean                  @default(false)
   hostId           String
   countryId        String
   locationId       String
@@ -131,10 +131,10 @@ model Experience {
   includes         Json                     @default("[]")
   highlights       Json                     @default("[]")
   thumbnailUrl     String?
-  category         String[]
   createdById      String?
-  updatedById      String?
   paymentMethod    PaymentMethod            @default(BOTH)
+  updatedById      String?
+  category         String[]
   bookings         Booking[]
   country          Country                  @relation(fields: [countryId], references: [id])
   createdBy        User?                    @relation("ExperienceCreatedBy", fields: [createdById], references: [id])
@@ -172,19 +172,19 @@ model Partner {
   businessName         String?
   gstNumber            String?
   website              String?
-  experienceBackground String?
-  description          String?
-  category             String?
-  maxParticipants      Int?
-  pricing              String?
-  locationName         String?
-  address              String?
-  city                 String?
-  country              String?
-  availability         String?
   approvalStatus       PartnerStatus @default(PENDING)
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
+  address              String?
+  availability         String?
+  category             String?
+  city                 String?
+  country              String?
+  description          String?
+  experienceBackground String?
+  locationName         String?
+  maxParticipants      Int?
+  pricing              String?
   user                 User          @relation("UserPartner", fields: [userId], references: [id])
 }
 
@@ -202,7 +202,6 @@ model ExperienceAvailability {
 }
 
 model Event {
-  id              Int           @id(map: "_temp_Event_pkey") @default(autoincrement())
   title           String
   description     String
   dateTime        DateTime
@@ -217,15 +216,16 @@ model Event {
   agenda          String[]
   imageUrl        String?
   ageLimit        Int?
-  duration        String?
-  venue           String?
-  dateRanges      Json?
-  includes        String[]
   createdById     String?
-  updatedById     String?
+  dateRanges      Json?
+  duration        String?
+  includes        String[]
   locationLink    String[]
-  thumbnailUrl    String?
   paymentMethod   PaymentMethod @default(BOTH)
+  thumbnailUrl    String?
+  updatedById     String?
+  venue           String?
+  id              Int           @id(map: "_temp_Event_pkey") @default(autoincrement())
   bookings        Booking[]
   createdBy       User?         @relation("EventCreatedBy", fields: [createdById], references: [id])
   host            User          @relation("EventHost", fields: [hostId], references: [id])
@@ -245,11 +245,15 @@ model Booking {
   time            String
   participants    Int
   status          BookingStatus       @default(PENDING)
+  cancellationRequested Boolean       @default(false)
+  cancellationReason    String?
+  userCancellationReason String?
+  rejectionReason       String?
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
   totalPrice      Float?
-  eventId         Int?
   razorpayOrderId String?
+  eventId         Int?
   affiliateTrack  AffiliateTracking[]
   event           Event?              @relation(fields: [eventId], references: [id])
   experience      Experience?         @relation(fields: [experienceId], references: [id])
@@ -374,60 +378,20 @@ model PasswordResetToken {
   @@index([userId])
 }
 
-enum PartnerStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
-enum UserRole {
-  ADMIN
-  COUNTRY_HEAD
-  SUBLOCATION_PARTNER
-  HOST
-  CUSTOMER
-}
-
-enum Status {
-  ACTIVE
-  INACTIVE
-  DRAFT
-}
-
-enum BookingStatus {
-  PENDING
-  CONFIRMED
-  COMPLETED
-  CANCELLED
-}
-
-enum MediaType {
-  IMAGE
-  VIDEO
-}
-
-enum PaymentMethod {
-  FULL
-  ADVANCE
-  BOTH
-}
-
-// NextAuth models
 model Account {
   id                String  @id @default(cuid())
   userId            String
   type              String
   provider          String
   providerAccountId String
-  refresh_token     String? @db.Text
-  access_token      String? @db.Text
+  refresh_token     String?
+  access_token      String?
   expires_at        Int?
   token_type        String?
   scope             String?
-  id_token          String? @db.Text
+  id_token          String?
   session_state     String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
 }
@@ -446,4 +410,44 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+enum PartnerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum UserRole {
+  ADMIN
+  COUNTRY_HEAD
+  SUBLOCATION_PARTNER
+  HOST
+  CUSTOMER
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+  DRAFT
+  PENDING
+  REJECTED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum PaymentMethod {
+  FULL
+  ADVANCE
+  BOTH
 }

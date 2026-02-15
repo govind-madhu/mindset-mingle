@@ -26,6 +26,7 @@ export async function GET(
         language: true,
         isFeatured: true,
         status: true,
+        isDeactivated: true,
         requirements: true,
         includes: true,
         highlights: true,
@@ -146,6 +147,7 @@ export async function GET(
       language: exp.language,
       isFeatured: exp.isFeatured,
       status: exp.status,
+      isDeactivated: exp.isDeactivated,
       highlights: exp.highlights,
       notIncluded: exp.notIncluded,
       paymentMethod: exp.paymentMethod,
@@ -205,6 +207,9 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       locationId,
       imageUrl,
       // experienceDate, // Add experienceDate field
+      // experienceDate, // Add experienceDate field
+      status, // Add status field
+      isDeactivated,
     } = body;
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
@@ -237,6 +242,9 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         countryId,
         locationId,
         // experienceDate: experienceDate ? new Date(experienceDate) : null, // Add experienceDate handling
+        // experienceDate: experienceDate ? new Date(experienceDate) : null, // Add experienceDate handling
+        status, // Add status field
+        isDeactivated: isDeactivated !== undefined ? isDeactivated : undefined,
       },
     });
 
