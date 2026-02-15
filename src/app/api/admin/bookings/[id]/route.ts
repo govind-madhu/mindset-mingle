@@ -67,8 +67,10 @@ export async function PATCH(
         experienceId: true,
         eventId: true,
         status: true,
+        cancellationRequested: true,
         cancellationReason: true,
         userCancellationReason: true,
+        rejectionReason: true,
       }
     });
 
