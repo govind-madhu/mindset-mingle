@@ -40,9 +40,9 @@ export async function GET(request: Request) {
         try {
           const user = JSON.parse(decodeURIComponent(userCookie.value));
           userId = user.id;
-        } catch {}
+        } catch { }
       }
-      
+
       // Try JWT token auth if no cookie
       if (!userId) {
         try {
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
             const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
             userId = decoded?.userId;
           }
-        } catch {}
+        } catch { }
       }
     }
 
@@ -71,10 +71,20 @@ export async function GET(request: Request) {
       userLocationIds = user?.locationIds || [];
     }
 
+    // Ensure user is authenticated
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     // Build where clause based on role
     let where: any = {};
+    const { searchParams } = new URL(request.url);
+    const view = searchParams.get('view');
 
-    if (userRole === 'HOST' && userId) {
+    if (view === 'my_bookings') {
+      // If asking for personal bookings, return bookings where the user is the customer
+      where = { userId };
+    } else if (userRole === 'HOST') {
       // HOST: Only see bookings for their own experiences/events
       const hostExperiences = await prisma.experience.findMany({
         where: { hostId: userId },
@@ -84,7 +94,7 @@ export async function GET(request: Request) {
         where: { hostId: userId },
         select: { id: true }
       });
-      
+
       where = {
         OR: [
           { experienceId: { in: hostExperiences.map(e => e.id) } },
@@ -143,6 +153,9 @@ export async function GET(request: Request) {
 
     const bookings = await prisma.booking.findMany({
       where,
+      orderBy: {
+        createdAt: 'desc'
+      },
       include: {
         experience: {
           select: {

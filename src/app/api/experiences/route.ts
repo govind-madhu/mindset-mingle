@@ -97,6 +97,7 @@ export async function GET(request: NextRequest) {
       highlights: exp.highlights,
       isFeatured: exp.isFeatured,
       includes: exp.includes,
+      isDeactivated: exp.isDeactivated,
       paymentMethod: exp.paymentMethod,
       createdById: (exp as any).createdById ?? null,
       updatedById: (exp as any).updatedById ?? null,
@@ -118,8 +119,8 @@ export async function GET(request: NextRequest) {
       image: exp.media?.[0]?.url || '',
       // Exclude thumbnail entries (prefixed with /uploads/thumb_) from additional images
       images: exp.media?.filter(m => !m.url.startsWith('/uploads/thumb_')).map(m => m.url) || [],
-      rating: exp.reviews.length > 0 
-        ? exp.reviews.reduce((acc, review) => acc + review.rating, 0) / exp.reviews.length 
+      rating: exp.reviews.length > 0
+        ? exp.reviews.reduce((acc, review) => acc + review.rating, 0) / exp.reviews.length
         : 0,
       reviewCount: exp.reviews.length,
       createdAt: exp.createdAt,
@@ -141,7 +142,7 @@ export async function POST(request: Request) {
       requirements: body.requirements,
       includes: body.includes,
     });
-    
+
     const {
       title,
       description,
@@ -161,11 +162,13 @@ export async function POST(request: Request) {
       experienceDate, // accepted but ignored (not in schema)
       userId, // Add user context for role validation
       userRole, // Add user context for role validation
+      status,
+      isDeactivated,
     } = body;
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
-      return NextResponse.json({ 
-        error: 'Title, description, price, hostId, countryId, and locationId are required' 
+      return NextResponse.json({
+        error: 'Title, description, price, hostId, countryId, and locationId are required'
       }, { status: 400 });
     }
 
@@ -216,6 +219,8 @@ export async function POST(request: Request) {
         countryId,
         locationId,
         createdById: userId || null,
+        status: status || 'ACTIVE',
+        isDeactivated: isDeactivated || false,
       },
     });
 
@@ -230,8 +235,8 @@ export async function POST(request: Request) {
       });
     }
 
-    return NextResponse.json({ 
-      message: 'Experience created successfully', 
+    return NextResponse.json({
+      message: 'Experience created successfully',
       experience: {
         id: experience.id,
         title: experience.title,
@@ -267,11 +272,13 @@ export async function PUT(request: Request) {
       imageUrl,
       experienceDate,
       userId,
+      status,
+      isDeactivated,
     } = body;
 
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
-      return NextResponse.json({ 
-        error: 'ID, title, description, price, hostId, countryId, and locationId are required' 
+      return NextResponse.json({
+        error: 'ID, title, description, price, hostId, countryId, and locationId are required'
       }, { status: 400 });
     }
 
@@ -295,6 +302,8 @@ export async function PUT(request: Request) {
         locationId,
         createdById: userId || null,
         updatedById: userId || null,
+        status: status || undefined,
+        isDeactivated: isDeactivated !== undefined ? isDeactivated : undefined,
       },
     });
 
@@ -320,8 +329,8 @@ export async function PUT(request: Request) {
       }
     }
 
-    return NextResponse.json({ 
-      message: 'Experience updated successfully', 
+    return NextResponse.json({
+      message: 'Experience updated successfully',
       experience: {
         id: experience.id,
         title: experience.title,

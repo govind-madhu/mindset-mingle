@@ -82,15 +82,15 @@ export default function Navigation() {
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
-    
+
     try {
       // Clear any additional cookies this component was using
       document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
       document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-      
+
       // Use our unified logout function (handles NextAuth signOut and localStorage)
       await logout();
-      
+
       // Reset component state
       setUser(null);
       setIsUserMenuOpen(false);
@@ -167,13 +167,13 @@ export default function Navigation() {
                           <User className="h-5 w-5 text-[#327d81]" />
                           Become a Host
                         </button>
-                        {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) && (
+                        {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role) && (
                           <button
                             onClick={() => router.push('/admin/dashboard')}
                             className="flex items-center gap-3 w-full text-left px-5 py-3 text-gray-700 hover:bg-gray-100 font-semibold transition-colors text-base"
                           >
                             <Calendar className="h-5 w-5 text-[#327d81]" />
-                            Admin
+                            {user.role === 'HOST' ? 'Host Dashboard' : 'Admin'}
                           </button>
                         )}
                         <button
@@ -210,7 +210,7 @@ export default function Navigation() {
                 >
                   Become a Host
                 </button>
-                     {/* Login Button */}
+                {/* Login Button */}
                 <Link
                   href="/auth/login"
                   className="text-gray-600 hover:text-[#327d81] transition-colors px-4 py-2"
@@ -257,8 +257,8 @@ export default function Navigation() {
                   Become a Host
                 </button>
 
-                {/* Admin Dashboard (if admin) */}
-                {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) && (
+                {/* Admin/Host Dashboard */}
+                {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role) && (
                   <button
                     className="w-full text-center px-4 py-3 text-base font-medium bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
                     onClick={() => {
@@ -266,7 +266,7 @@ export default function Navigation() {
                       router.push('/admin/dashboard');
                     }}
                   >
-                    Admin Dashboard
+                    {user.role === 'HOST' ? 'Host Dashboard' : 'Admin Dashboard'}
                   </button>
                 )}
 

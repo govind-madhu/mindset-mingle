@@ -49,12 +49,15 @@ export async function POST(request: NextRequest) {
     // const experienceDate = formData.get('experienceDate') as string;
     const userId = formData.get('userId') as string;
     const userRole = formData.get('userRole') as string;
-    
+    const status = formData.get('status') as string;
+    const isDeactivatedStr = formData.get('isDeactivated') as string;
+    const isDeactivated = isDeactivatedStr === 'true';
+
     // Parse JSON fields
     // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
     const includes = JSON.parse(formData.get('includes') as string || '[]');
     const highlights = JSON.parse(formData.get('highlights') as string || '[]');
-    
+
     // Get thumbnail and experience images
     const thumbnailFile = formData.get('thumbnail');
     let imageFiles: File[] = [];
@@ -74,8 +77,8 @@ export async function POST(request: NextRequest) {
     });
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
-      return NextResponse.json({ 
-        error: 'Title, description, price, hostId, countryId, and locationId are required' 
+      return NextResponse.json({
+        error: 'Title, description, price, hostId, countryId, and locationId are required'
       }, { status: 400 });
     }
 
@@ -86,8 +89,8 @@ export async function POST(request: NextRequest) {
           where: { countryHeadId: userId }
         });
         if (!country || country.id !== countryId) {
-          return NextResponse.json({ 
-            error: 'You can only create experiences in your assigned country' 
+          return NextResponse.json({
+            error: 'You can only create experiences in your assigned country'
           }, { status: 403 });
         }
       } else if (userRole === 'SUBLOCATION_PARTNER') {
@@ -95,11 +98,11 @@ export async function POST(request: NextRequest) {
           where: { locationHeadId: userId }
         });
         if (!location || location.id !== locationId) {
-          return NextResponse.json({ 
-            error: 'You can only create experiences in your assigned location' 
+          return NextResponse.json({
+            error: 'You can only create experiences in your assigned location'
           }, { status: 403 });
         }
-      } 
+      }
       // else if (userRole === 'HOST') {
       //   if (hostId !== userId) {
       //     return NextResponse.json({ 
@@ -126,6 +129,9 @@ export async function POST(request: NextRequest) {
         countryId,
         locationId,
         // experienceDate: experienceDate ? new Date(experienceDate) : null,
+        // experienceDate: experienceDate ? new Date(experienceDate) : null,
+        status: (status as any) || 'ACTIVE',
+        isDeactivated: isDeactivated || false,
       },
     });
 
@@ -214,7 +220,7 @@ export async function POST(request: NextRequest) {
             await prisma.media.create({ data: { url, type: 'IMAGE', experienceId: experience.id } });
           }
         }
-      } catch {}
+      } catch { }
     }
 
     console.log('âœ… Experience created with images:', {
@@ -226,8 +232,8 @@ export async function POST(request: NextRequest) {
       imagesUploaded: uploadedImages.length
     });
 
-    return NextResponse.json({ 
-      message: 'Experience created successfully', 
+    return NextResponse.json({
+      message: 'Experience created successfully',
       experience: {
         id: experience.id,
         title: experience.title,
@@ -247,7 +253,7 @@ export async function POST(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   try {
     const formData = await request.formData();
-    
+
     // Extract form fields
     const id = formData.get('id') as string;
     const title = formData.get('title') as string;
@@ -274,7 +280,12 @@ export async function PUT(request: NextRequest) {
     const countryId = formData.get('countryId') as string;
     const locationId = formData.get('locationId') as string;
     // const experienceDate = formData.get('experienceDate') as string;
-    
+    const status = formData.get('status') as string;
+    const isDeactivatedStr = formData.get('isDeactivated') as string;
+    let isDeactivated = undefined;
+    if (isDeactivatedStr === 'true') isDeactivated = true;
+    if (isDeactivatedStr === 'false') isDeactivated = false;
+
     // Parse JSON fields
     // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
     const includes = JSON.parse(formData.get('includes') as string || '[]');
@@ -313,12 +324,12 @@ export async function PUT(request: NextRequest) {
       imageCount: imageFiles.length
     });
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
-      return NextResponse.json({ 
-        error: 'ID, title, description, price, hostId, countryId, and locationId are required' 
+      return NextResponse.json({
+        error: 'ID, title, description, price, hostId, countryId, and locationId are required'
       }, { status: 400 });
     }
 
-        // Delete removed gallery images only. Preserve the current thumbnail (oldest media).
+    // Delete removed gallery images only. Preserve the current thumbnail (oldest media).
     try {
       const existingMedia = await prisma.media.findMany({
         where: { experienceId: id, type: 'IMAGE' },
@@ -343,7 +354,7 @@ export async function PUT(request: NextRequest) {
         description,
         shortDescription: shortDescription || description.substring(0, 100),
         price: parseFloat(price),
-  category: Array.isArray(category) ? category : (typeof category === 'string' ? [category] : []),
+        category: Array.isArray(category) ? category : (typeof category === 'string' ? [category] : []),
         // language: language || 'English',
         // duration: duration || '2 hours',
         maxParticipants: parseInt(maxParticipants) || 10,
@@ -354,6 +365,9 @@ export async function PUT(request: NextRequest) {
         countryId,
         locationId,
         // experienceDate: experienceDate ? new Date(experienceDate) : null,
+        // experienceDate: experienceDate ? new Date(experienceDate) : null,
+        status: (status as any) || undefined,
+        isDeactivated: isDeactivated !== undefined ? isDeactivated : undefined,
       },
     });
 
@@ -442,7 +456,7 @@ export async function PUT(request: NextRequest) {
             await prisma.media.create({ data: { url, type: 'IMAGE', experienceId: id } });
           }
         }
-      } catch {}
+      } catch { }
     }
 
     console.log('âœ… Experience updated with images:', {
@@ -454,8 +468,8 @@ export async function PUT(request: NextRequest) {
       newImagesUploaded: uploadedImages.length
     });
 
-    return NextResponse.json({ 
-      message: 'Experience updated successfully', 
+    return NextResponse.json({
+      message: 'Experience updated successfully',
       experience: {
         id: experience.id,
         title: experience.title,
