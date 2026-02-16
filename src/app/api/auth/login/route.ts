@@ -29,7 +29,12 @@ export async function POST(request: Request) {
             name: true,
           },
         },
-      },
+        partner: {
+          select: {
+            approvalStatus: true,
+          }
+        }
+      }
     });
 
     if (!user || !user.passwordHash) {
@@ -63,6 +68,7 @@ export async function POST(request: Request) {
       email: user.email,
       name: fullName,
       role: user.role?.name || 'USER',
+      approvalStatus: user.partner?.approvalStatus,
     };
     // If the user is a COUNTRY_HEAD, include locationCountryId in cookie
     if (baseUserData.role === 'COUNTRY_HEAD') {

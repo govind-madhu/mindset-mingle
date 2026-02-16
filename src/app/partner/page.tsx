@@ -124,15 +124,7 @@ export default function PartnerPage() {
           }));
 
           // Check if already a partner
-          if (userData.id) {
-            const partnerRes = await fetch(`/api/partners/hosts?userId=${userData.id}`);
-            if (partnerRes.ok) {
-              showInfo('Info', 'You have already applied to become a host.');
-              setSubmitMessage('ℹ️ You have already applied to become a host.');
-              // Optionally disable the form or next buttons
-              setSubmitting(true); // Disable buttons
-            }
-          }
+          // Check if already a partner - REMOVED as per user request (handled in Navigation)
         }
       } catch (error) {
         console.error('Failed to fetch user profile:', error);

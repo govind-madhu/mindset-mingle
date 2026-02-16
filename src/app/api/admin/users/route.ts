@@ -26,6 +26,7 @@ export async function GET(request: Request) {
     const limit = Math.max(1, Math.min(100, parseInt(url.searchParams.get('limit') || '10', 10)));
     const skip = (page - 1) * limit;
     const search = url.searchParams.get('search') || '';
+    const roleFilter = url.searchParams.get('role');
 
     // Build where clause based on role
     let where: any = undefined;
@@ -33,6 +34,9 @@ export async function GET(request: Request) {
     // ADMIN sees all users - skip expensive queries
     if (requesterRole === 'ADMIN' || requesterRole === 'SUPER_ADMIN') {
       // where remains undefined = all users
+      if (roleFilter) {
+        where = { role: { name: roleFilter } };
+      }
     } else if (requesterRole === 'COUNTRY_HEAD' && requesterCountryId) {
       // Get all host IDs from experiences in this country
       const experienceHosts = await prisma.experience.findMany({
@@ -43,8 +47,8 @@ export async function GET(request: Request) {
 
       // Get all host IDs from events in locations in this country
       const eventHosts = await prisma.event.findMany({
-        where: { 
-          location: { countryId: requesterCountryId } 
+        where: {
+          location: { countryId: requesterCountryId }
         },
         select: { hostId: true },
         distinct: ['hostId']
@@ -137,6 +141,7 @@ export async function GET(request: Request) {
               name: true,
             },
           },
+          partner: true,
         },
         orderBy: {
           createdAt: 'desc',
@@ -162,7 +167,7 @@ const createUserSchema = z.object({
   lastName: z.string().min(1),
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']),
+  role: z.enum(['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']),
   phone: z.string().optional(),
   commissionPercentage: z
     .number({ invalid_type_error: 'commissionPercentage must be a number' })
@@ -249,8 +254,8 @@ export async function POST(request: Request) {
         ...(validatedData.role === 'SUBLOCATION_PARTNER'
           ? { locationCountryId: validatedData.countryId ?? null, locationIds: Array.isArray(validatedData.locationIds) ? validatedData.locationIds : [] }
           : validatedData.role === 'COUNTRY_HEAD'
-          ? { locationCountryId: validatedData.countryId ?? null }
-          : {}),
+            ? { locationCountryId: validatedData.countryId ?? null }
+            : {}),
       },
       select: {
         id: true,
@@ -268,7 +273,7 @@ export async function POST(request: Request) {
     if (validatedData.role === 'SUBLOCATION_PARTNER') {
       const { countryId, locationIds } = validatedData as any;
       if (countryId) {
-        try { await prisma.user.update({ where: { id: user.id }, data: { countries: { set: [{ id: countryId }] } } }); } catch {}
+        try { await prisma.user.update({ where: { id: user.id }, data: { countries: { set: [{ id: countryId }] } } }); } catch { }
       }
       if (Array.isArray(locationIds) && locationIds.length > 0) {
         await prisma.location.updateMany({ where: { id: { in: locationIds } }, data: { locationHeadId: user.id } });
@@ -277,7 +282,7 @@ export async function POST(request: Request) {
     if (validatedData.role === 'COUNTRY_HEAD') {
       const { countryId } = validatedData as any;
       if (countryId) {
-        try { await prisma.user.update({ where: { id: user.id }, data: { countries: { set: [{ id: countryId }] } } }); } catch {}
+        try { await prisma.user.update({ where: { id: user.id }, data: { countries: { set: [{ id: countryId }] } } }); } catch { }
       }
     }
 
@@ -290,7 +295,7 @@ export async function POST(request: Request) {
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
       const resetLink = `${appUrl}/reset-password?token=${token}`;
       console.log('[POST /api/admin/users] Reset link:', resetLink);
-      
+
       // Send user addition completed email
       await sendMail({
         to: user.email,

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 
+
 interface AuthState {
   isAuthenticated: boolean;
   isLoading: boolean;
@@ -10,6 +11,7 @@ interface AuthState {
     name: string;
     email: string;
     role: string;
+    approvalStatus?: string;
   };
 }
 
@@ -49,7 +51,7 @@ const withAuth = <P extends object>(
 
     const getCookieValue = (name: string): string | null => {
       if (typeof document === 'undefined') return null;
-      
+
       const value = `; ${document.cookie}`;
       const parts = value.split(`; ${name}=`);
       if (parts.length === 2) {
@@ -59,7 +61,14 @@ const withAuth = <P extends object>(
       return null;
     };
 
-    const hasRequiredRole = (userRole: string): boolean => {
+    const hasRequiredRole = (user: NonNullable<AuthState['user']>): boolean => {
+      const userRole = user.role;
+
+      // If user is a HOST, they must be APPROVED to access protected routes
+      if (userRole === 'HOST' && user.approvalStatus !== 'APPROVED') {
+        return false;
+      }
+
       // If admin only, check if user has admin role
       if (adminOnly && !adminRoles.includes(userRole)) {
         return false;
@@ -75,15 +84,16 @@ const withAuth = <P extends object>(
 
     const checkAuth = async () => {
       try {
-        let userData = null;
+        let userData: AuthState['user'] | null = null;
 
         // Method 1: Check NextAuth session first
         if (session?.user) {
           userData = {
             id: session.user.id,
-            name: session.user.name,
-            email: session.user.email,
-            role: session.user.role,
+            name: session.user.name || '',
+            email: session.user.email || '',
+            role: session.user.role || 'CUSTOMER',
+            approvalStatus: session.user.approvalStatus,
           };
         }
 
@@ -111,7 +121,8 @@ const withAuth = <P extends object>(
                   id: parsed.user.id,
                   name: parsed.user.name,
                   email: parsed.user.email,
-                  role: parsed.role
+                  role: parsed.role,
+                  approvalStatus: parsed.user.approvalStatus // Assuming localized auth stores this too, but if not, logic might fail safely (undefined !== APPROVED)
                 };
               }
             } catch (parseError) {
@@ -128,7 +139,7 @@ const withAuth = <P extends object>(
         }
 
         // Check role-based access
-        if (!hasRequiredRole(userData.role)) {
+        if (!hasRequiredRole(userData)) {
           redirectToUnauthorized();
           return;
         }
@@ -150,12 +161,12 @@ const withAuth = <P extends object>(
       // Clean up any invalid auth data
       localStorage.removeItem('auth');
       document.cookie = 'user=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
-      
+
       setAuthState({
         isAuthenticated: false,
         isLoading: false,
       });
-      
+
       router.push(redirectTo);
     };
 
@@ -164,7 +175,7 @@ const withAuth = <P extends object>(
         isAuthenticated: false,
         isLoading: false,
       });
-      
+
       router.push('/unauthorized'); // Create this page for role-based access denial
     };
 
@@ -194,7 +205,7 @@ export default withAuth;
 
 // Convenience functions for different access levels
 export const withAdminAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
-//   withAuth(WrappedComponent, { adminOnly: true });
+  //   withAuth(WrappedComponent, { adminOnly: true });
   withAuth(WrappedComponent, { requiredRoles: ['SUBLOCATION_PARTNER', 'COUNTRY_HEAD', 'ADMIN'] });
 
 export const withSuperAdminAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>

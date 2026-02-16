@@ -7,6 +7,7 @@ import { useSession } from 'next-auth/react';
 import { Menu, X, User, LogOut, Calendar, Heart } from 'lucide-react';
 import { useLogout } from '@/hooks/useLogout';
 import { useAuthSync } from '@/hooks/useAuthSync';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 
 function getUserFromLocalStorage() {
@@ -110,6 +111,33 @@ export default function Navigation() {
     }
   };
 
+
+  const [statusModal, setStatusModal] = useState<{ isOpen: boolean; type: 'PENDING' | 'REJECTED' | null }>({
+    isOpen: false,
+    type: null
+  });
+
+  const handleBecomeHostClick = () => {
+    if (!user) {
+      router.push('/auth/login?callbackUrl=/partner');
+      return;
+    }
+
+    if (user.approvalStatus === 'PENDING') {
+      setStatusModal({ isOpen: true, type: 'PENDING' });
+    } else if (user.approvalStatus === 'REJECTED') {
+      setStatusModal({ isOpen: true, type: 'REJECTED' });
+    } else if (user.approvalStatus === 'APPROVED') {
+      // Should be hidden, but if clicked somehow, redirect to dashboard or do nothing
+      router.push('/admin/dashboard');
+    } else {
+      // No status or new user
+      router.push('/partner');
+    }
+    setIsOpen(false);
+    setIsUserMenuOpen(false);
+  };
+
   const userMenuItems = [
     { name: 'Profile', href: '/account/profile', icon: User },
     { name: 'My Bookings', href: '/account/bookings', icon: Calendar },
@@ -160,14 +188,16 @@ export default function Navigation() {
                             {item.name}
                           </Link>
                         ))}
-                        <button
-                          className="flex items-center gap-3 w-full text-left px-5 py-3 text-[#327d81] hover:bg-[#e6f7f7] font-semibold transition-colors text-base"
-                          onClick={() => router.push('/partner')}
-                        >
-                          <User className="h-5 w-5 text-[#327d81]" />
-                          Become a Host
-                        </button>
-                        {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role) && (
+                        {user.approvalStatus !== 'APPROVED' && (
+                          <button
+                            className="flex items-center gap-3 w-full text-left px-5 py-3 text-[#327d81] hover:bg-[#e6f7f7] font-semibold transition-colors text-base"
+                            onClick={handleBecomeHostClick}
+                          >
+                            <User className="h-5 w-5 text-[#327d81]" />
+                            Become a Host
+                          </button>
+                        )}
+                        {(['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) || (user.role === 'HOST' && user.approvalStatus === 'APPROVED')) && (
                           <button
                             onClick={() => router.push('/admin/dashboard')}
                             className="flex items-center gap-3 w-full text-left px-5 py-3 text-gray-700 hover:bg-gray-100 font-semibold transition-colors text-base"
@@ -247,18 +277,17 @@ export default function Navigation() {
                 </div>
 
                 {/* Become a Host */}
-                <button
-                  className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
-                  onClick={() => {
-                    setIsOpen(false);
-                    router.push('/partner');
-                  }}
-                >
-                  Become a Host
-                </button>
+                {user.approvalStatus !== 'APPROVED' && (
+                  <button
+                    className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
+                    onClick={handleBecomeHostClick}
+                  >
+                    Become a Host
+                  </button>
+                )}
 
                 {/* Admin/Host Dashboard */}
-                {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role) && (
+                {(['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) || (user.role === 'HOST' && user.approvalStatus === 'APPROVED')) && (
                   <button
                     className="w-full text-center px-4 py-3 text-base font-medium bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
                     onClick={() => {
@@ -337,17 +366,104 @@ export default function Navigation() {
         </div>
       )}
 
-      {/* Dropdown animation style */}
-      {isUserMenuOpen && (
+      {/* Dropdown and Modal animations */}
+      {/* We keep the style tag for keyframes, but use Tailwind for transitions where possible */}
+      {(isUserMenuOpen || statusModal.isOpen) && (
         <style jsx>{`
           .animate-fade-in {
-            animation: fadeIn 0.2s ease;
+            animation: fadeIn 0.2s ease-out forwards;
+          }
+          .animate-scale-in {
+            animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
           }
           @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          @keyframes scaleIn {
+            from { opacity: 0; transform: scale(0.95) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
           }
         `}</style>
+      )}
+
+      {/* Status Modal */}
+      {/* Status Modal - Rendered in Portal to escape Navigation stacking context */}
+      {statusModal.isOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
+            onClick={() => setStatusModal({ ...statusModal, isOpen: false })}
+          ></div>
+
+          {/* Modal Content */}
+          <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-auto relative z-10 animate-scale-in border border-gray-100">
+            <button
+              onClick={() => setStatusModal({ ...statusModal, isOpen: false })}
+              className="absolute top-4 right-4 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-all duration-200"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="text-center pt-2">
+              {statusModal.type === 'PENDING' ? (
+                <>
+                  <div className="mx-auto flex items-center justify-center h-20 w-20 rounded-full bg-yellow-50 mb-6 shadow-sm ring-8 ring-yellow-50/50">
+                    <svg className="h-10 w-10 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-900 mb-3 tracking-tight">Application Pending</h3>
+                  <p className="text-gray-500 mb-8 leading-relaxed text-base">
+                    Your application to become a host is currently under review by our team.
+                    We will notify you via email as soon as a decision has been made.
+                  </p>
+                  <button
+                    type="button"
+                    className="w-full inline-flex justify-center rounded-xl border border-transparent shadow-lg shadow-teal-500/20 px-6 py-3.5 bg-[#327d81] text-base font-semibold text-white hover:bg-[#2a6a6d] hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#327d81]"
+                    onClick={() => setStatusModal({ ...statusModal, isOpen: false })}
+                  >
+                    Okay, got it
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="mx-auto flex items-center justify-center h-20 w-20 rounded-full bg-red-50 mb-6 shadow-sm ring-8 ring-red-50/50">
+                    <svg className="h-10 w-10 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-900 mb-3 tracking-tight">Application Rejected</h3>
+                  <p className="text-gray-500 mb-8 leading-relaxed text-base">
+                    We're sorry, but your host application was not approved at this time.
+                    Don't worry though - you can review your details and apply again!
+                  </p>
+                  <div className="flex flex-col gap-3">
+                    <button
+                      type="button"
+                      className="w-full inline-flex justify-center rounded-xl border border-transparent shadow-lg shadow-teal-500/20 px-6 py-3.5 bg-[#327d81] text-base font-semibold text-white hover:bg-[#2a6a6d] hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#327d81]"
+                      onClick={() => {
+                        setStatusModal({ ...statusModal, isOpen: false });
+                        router.push('/partner');
+                      }}
+                    >
+                      Apply Again
+                    </button>
+                    <button
+                      type="button"
+                      className="w-full inline-flex justify-center rounded-xl border border-gray-200 px-6 py-3.5 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-200"
+                      onClick={() => setStatusModal({ ...statusModal, isOpen: false })}
+                    >
+                      Close
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </nav>
   );
