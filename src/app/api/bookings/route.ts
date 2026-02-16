@@ -153,9 +153,6 @@ export async function GET(request: Request) {
 
     const bookings = await prisma.booking.findMany({
       where,
-      orderBy: {
-        createdAt: 'desc'
-      },
       include: {
         experience: {
           select: {
