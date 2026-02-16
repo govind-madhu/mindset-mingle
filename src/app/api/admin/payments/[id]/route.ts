@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+export const dynamic = "force-dynamic";
+
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -18,11 +20,41 @@ export async function PATCH(
     const { status } = body;
 
     // Validate status
-    if (!['pending', 'paid', 'refunded'].includes(status)) {
+    if (!['pending', 'paid', 'refunded', 'PENDING', 'PAID', 'REFUNDED'].includes(status)) {
       return NextResponse.json(
         { error: 'Invalid payment status' },
         { status: 400 }
       );
+    }
+
+    // Decode user from auth-token cookie
+    let userId: string | undefined = undefined;
+    let userRole: string | undefined = undefined;
+    let userCountryId: string | undefined = undefined;
+    let userLocationIds: string[] = [];
+
+    try {
+      const cookieHeader = request.headers.get('cookie') || '';
+      const token = cookieHeader
+        .split(';')
+        .map((c) => c.trim())
+        .find((c) => c.startsWith('auth-token='))
+        ?.split('=')[1];
+      if (token) {
+        const jwt = await import('jsonwebtoken');
+        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
+        userId = decoded?.userId;
+      }
+    } catch {}
+
+    if (userId) {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { role: { select: { name: true } } },
+      });
+      userRole = user?.role?.name;
+      userCountryId = user?.locationCountryId || undefined;
+      userLocationIds = user?.locationIds || [];
     }
 
     // Check if the payment exists
@@ -30,6 +62,27 @@ export async function PATCH(
       where: {
         id: params.id,
       },
+      include: {
+        booking: {
+          include: {
+            experience: {
+              select: {
+                hostId: true,
+                countryId: true,
+                locationId: true,
+              }
+            },
+            event: {
+              select: {
+                hostId: true,
+                location: {
+                  select: { countryId: true, id: true }
+                }
+              }
+            }
+          }
+        }
+      }
     });
 
     if (!existingPayment) {
@@ -39,14 +92,55 @@ export async function PATCH(
       );
     }
 
+    // HOST cannot process refunds
+    if (userRole === 'HOST') {
+      return NextResponse.json(
+        { error: 'Hosts are not authorized to process refunds' },
+        { status: 403 }
+      );
+    }
+
+    // Role-based permission check for refunds
+    if (userRole === 'SUBLOCATION_PARTNER') {
+      // SUBLOCATION_PARTNER can only process refunds in their locations
+      const booking = existingPayment.booking;
+      const isInLocation = 
+        (booking.experience && userLocationIds.includes(booking.experience.locationId)) ||
+        (booking.event && userLocationIds.includes(booking.event.location.id));
+      
+      if (!isInLocation) {
+        return NextResponse.json(
+          { error: 'You do not have permission to process this refund' },
+          { status: 403 }
+        );
+      }
+    } else if (userRole === 'COUNTRY_HEAD') {
+      // COUNTRY_HEAD can only process refunds in their country
+      const booking = existingPayment.booking;
+      const isInCountry = 
+        (booking.experience && booking.experience.countryId === userCountryId) ||
+        (booking.event && booking.event.location.countryId === userCountryId);
+      
+      if (!isInCountry) {
+        return NextResponse.json(
+          { error: 'You do not have permission to process this refund' },
+          { status: 403 }
+        );
+      }
+    }
+    // ADMIN has full access
+
+    // Normalize status to lowercase for database
+    const normalizedStatus = status.toLowerCase();
+
     // Update the payment status
     const updatedPayment = await prisma.payment.update({
       where: {
         id: params.id,
       },
       data: {
-        status,
-        refunded: status === 'refunded',
+        status: normalizedStatus,
+        refunded: normalizedStatus === 'refunded',
       },
       include: {
         booking: {
@@ -56,6 +150,12 @@ export async function PATCH(
                 id: true,
                 title: true,
               },
+            },
+            event: {
+              select: {
+                id: true,
+                title: true,
+              }
             },
             user: {
               select: {

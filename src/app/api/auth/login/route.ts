@@ -2,21 +2,27 @@ import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
+  next: z.string().optional(),
 });
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { email, password } = loginSchema.parse(body);
+    // allow optional 'next' param so the client can be redirected after login
+    const { email, password, next } = loginSchema.parse(body);
+    const normalizedEmail = email.trim().toLowerCase();
 
-    const user = await prisma.user.findUnique({
-      where: { email },
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
       include: {
         role: {
           select: {
@@ -25,18 +31,16 @@ export async function POST(request: Request) {
         },
       },
     });
-    console.log('User found:', user);
 
-    if (!user) {
+    if (!user || !user.passwordHash) {
       return NextResponse.json(
         { message: 'Invalid email or password' },
         { status: 401 }
       );
     }
 
-    // Verify password using bcrypt
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
-    
+
     if (!isPasswordValid) {
       return NextResponse.json(
         { message: 'Invalid email or password' },
@@ -44,27 +48,74 @@ export async function POST(request: Request) {
       );
     }
 
-    // In a real app, you would generate a JWT token here
-    const token = 'dummy-token';
+    // Check if email is verified
+    if (!user.emailVerified) {
+      return NextResponse.json(
+        { message: 'Please verify your email before logging in. Check your inbox for the verification link.' },
+        { status: 403 }
+      );
+    }
+
+    // Create user data (augment with assignment info for certain roles)
+    const fullName = `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim() || (user.firstName ?? '');
+    const baseUserData: any = {
+      id: user.id,
+      email: user.email,
+      name: fullName,
+      role: user.role?.name || 'USER',
+    };
+    // If the user is a COUNTRY_HEAD, include locationCountryId in cookie
+    if (baseUserData.role === 'COUNTRY_HEAD') {
+      if (typeof (user as any).locationCountryId !== 'undefined') {
+        baseUserData.locationCountryId = (user as any).locationCountryId;
+      }
+    }
+    // If the user is a SUBLOCATION_PARTNER, include both locationCountryId and locationIds in cookie
+    if (baseUserData.role === 'SUBLOCATION_PARTNER') {
+      if (typeof (user as any).locationCountryId !== 'undefined') {
+        baseUserData.locationCountryId = (user as any).locationCountryId;
+      }
+      if (Array.isArray((user as any).locationIds)) {
+        baseUserData.locationIds = (user as any).locationIds;
+      }
+    }
+    const userData = baseUserData;
+
+    // Generate JWT token
+    const token = jwt.sign(
+      {
+        userId: user.id,
+        email: normalizedEmail,
+        role: user.role?.name
+      },
+      process.env.JWT_SECRET!,
+      { expiresIn: '7d' }
+    );
 
     const response = NextResponse.json({
+      message: 'Login successful',
+      user: userData,
       token,
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.firstName,
-        role: user.role,
-      },
+      next: typeof next === 'string' ? next : undefined,
     });
-    response.headers.set(
+
+    // Set two cookies:
+    // Determine if we should use Secure flag
+    const isProduction = process.env.NODE_ENV === 'production';
+    const secureFlag = isProduction ? 'Secure;' : '';
+
+    // 1. HttpOnly secure cookie for server-side auth
+    response.headers.append(
       'Set-Cookie',
-      `user=${encodeURIComponent(JSON.stringify({
-        id: user.id,
-        name: user.firstName,
-        email: user.email,
-        role: user.role?.name || user.role
-      }))}; Path=/; Max-Age=604800`
+      `auth-token=${token}; Path=/; Max-Age=604800; HttpOnly; ${secureFlag} SameSite=Strict`
     );
+
+    // 2. Accessible cookie for client-side UI (user info only, no sensitive data)
+    response.headers.append(
+      'Set-Cookie',
+      `user=${encodeURIComponent(JSON.stringify(userData))}; Path=/; Max-Age=604800; ${secureFlag} SameSite=Strict`
+    );
+
     return response;
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -80,4 +131,4 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
-} 
+}

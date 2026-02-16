@@ -23,8 +23,24 @@ export default function SavedExperiencesPage() {
     fetchExperiences();
   }, []);
 
-  const removeExperience = (id: number) => {
-    setSavedExperiences(savedExperiences.filter((exp) => exp.id !== id));
+  const removeExperience = async (experienceId: number) => {
+    try {
+      const res = await fetch('/api/account/saved', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ experienceId }),
+      });
+
+      if (res.ok) {
+        setSavedExperiences(savedExperiences.filter((exp) => exp.id !== experienceId));
+      } else {
+        console.error('Failed to remove saved experience');
+      }
+    } catch (error) {
+      console.error('Error removing saved experience:', error);
+    }
   };
 
   return (
@@ -112,7 +128,7 @@ export default function SavedExperiencesPage() {
               </div>
               <div className="mt-4 flex items-center justify-between">
                 <span className="text-lg font-medium text-gray-900">
-                  ${experience.price}
+                ₹{experience.price}
                 </span>
                 <button
                   type="button"

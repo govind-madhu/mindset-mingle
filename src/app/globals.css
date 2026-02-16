@@ -1,3 +1,9 @@
+/* Remove inner border from React Select input */
+.react-select__input input {
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -19,7 +25,10 @@ body {
   color: var(--text);
   min-height: 100vh;
 }
-
+input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  display: none;
+}
 @layer base {
   body {
     @apply bg-gradient-to-br from-[#f4f6ef] via-white to-[#f4f6ef] min-h-screen;
@@ -152,4 +161,54 @@ body {
 
 .animate-shimmer {
   @apply bg-gradient-to-r from-white/10 via-white/20 to-white/10 bg-[length:200%_100%] animate-[shimmer_2s_infinite];
+}
+
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Hide scrollbar for IE, Edge and Firefox */
+.scrollbar-hide {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;     /* Firefox */
+}
+.react-datepicker-popper {
+  z-index: 9999 !important;
+}
+.custom-datepicker-popper {
+  position: absolute !important;
+  left: 50px !important;
+  top: 0px !important;
+  transform: translate(-60.8px, 47.2px) !important;
+  z-index: 9999 !important;
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-slideUp {
+  animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideInRight {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in-right {
+  animation: slideInRight 0.3s ease-out;
 }

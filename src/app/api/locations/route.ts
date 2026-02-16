@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 
@@ -95,26 +97,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Name and countryId are required' }, { status: 400 });
     }
 
-    // Get the first user with HOST role as locationHeadId (temporary solution)
-    const hostUser = await prisma.user.findFirst({
-      where: {
-        role: {
-          name: 'HOST'
-        }
-      }
-    });
-
-    if (!hostUser) {
-      return NextResponse.json({ error: 'No host user found for location head' }, { status: 400 });
-    }
-
     // Create location
     const location = await prisma.location.create({
       data: {
         name,
         description: description || '',
         countryId,
-        locationHeadId: hostUser.id,
+        // Initially unassigned; can be assigned later to a SUBLOCATION_PARTNER
+        locationHeadId: null as unknown as string,
       },
     });
 

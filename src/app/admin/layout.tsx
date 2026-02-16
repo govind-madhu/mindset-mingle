@@ -3,6 +3,10 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { useLogout } from '@/hooks/useLogout';
+import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
+
 import {
   Users,
   Globe,
@@ -14,21 +18,29 @@ import {
   X,
   ExternalLink,
   LogOut,
+  CalendarDays,
+  Package,
+  ShoppingCart,
+  TrendingUp,
+  Star,
 } from 'lucide-react';
 
 // Define navigation items with role-based access
+// ADMIN, COUNTRY_HEAD, SUBLOCATION_PARTNER: see all items
+// HOST: only Experiences, Events, Packages, Bookings
 const navigationItems = [
   { name: 'Users', href: '/admin/users', icon: Users, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
-  { name: 'Countries', href: '/admin/countries', icon: Globe, roles: ['ADMIN', 'COUNTRY_HEAD'] },
+  { name: 'Countries', href: '/admin/countries', icon: Globe, roles: ['ADMIN'] },
   { name: 'Sub-locations', href: '/admin/sublocations', icon: MapPin, roles: ['ADMIN', 'COUNTRY_HEAD'] },
-  { name: 'Experiences', href: '/admin/experiences', icon: Calendar, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
-  { name: 'Packages', href: '/admin/packages', icon: Calendar, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
-  { name: 'Bookings', href: '/admin/bookings', icon: Calendar, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
-  { name: 'Commissions', href: '/admin/commissions', icon: CreditCard, roles: ['ADMIN', 'COUNTRY_HEAD'] },
-  { name: 'Analytics', href: '/admin/analytics', icon: BarChart, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
+  { name: 'Experiences', href: '/admin/experiences', icon: Star, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
+  { name: 'Events', href: '/admin/events', icon: CalendarDays, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
+  { name: 'Packages', href: '/admin/packages', icon: Package, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
+  { name: 'Bookings', href: '/admin/bookings', icon: ShoppingCart, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
+  { name: 'Commissions', href: '/admin/commissions', icon: CreditCard, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
+  { name: 'Analytics', href: '/admin/analytics', icon: TrendingUp, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
 ];
 
-export default function AdminLayout({
+function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
@@ -37,30 +49,81 @@ export default function AdminLayout({
   const [showSidebar, setShowSidebar] = useState(false);
   const [isClient, setIsClient] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
+  const { data: session, status } = useSession();
+  const logout = useLogout();
   const pathname = usePathname();
   const router = useRouter();
 
   // Handle client-side initialization
   useEffect(() => {
     setIsClient(true);
-    
-    // Get user role from localStorage
-    const authData = localStorage.getItem('auth');
-    if (authData) {
-      try {
-        const role = JSON.parse(authData).role;
-        const allowedRoles = ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'];
-        setShowSidebar(allowedRoles.includes(role));
-        setUserRole(role);
-      } catch {
-        setShowSidebar(false);
-        setUserRole(null);
-      }
-    } else {
-      setShowSidebar(false);
-      setUserRole(null);
+
+    // Get user role from NextAuth session or localStorage
+    let role = null;
+
+    // Method 1: Check NextAuth session (Google OAuth)
+    if (session?.user?.role) {
+      role = session.user.role;
     }
-  }, []);
+    // Method 2: Check for user data in cookie (fallback if not in session)
+    if (!role) {
+      // Helper to get cookie value (simple client-side impl)
+      const getCookie = (name: string) => {
+        const matches = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([\.$?*|{}\(\)\[\]\\\/\+^])/g, '\\$1') + '=([^;]*)'));
+        return matches ? decodeURIComponent(matches[1]) : undefined;
+      };
+      const userCookie = getCookie('user');
+      if (userCookie) {
+        try {
+          const parsed = JSON.parse(userCookie);
+          if (parsed.role) role = parsed.role;
+        } catch (e) {
+          console.error('Failed to parse user cookie in layout', e);
+        }
+      }
+    }
+
+    // Method 3: Check localStorage (custom email/password login)
+    if (!role) {
+      const authData = localStorage.getItem('auth');
+      if (authData) {
+        try {
+          role = JSON.parse(authData).role;
+        } catch {
+          role = null;
+        }
+      }
+    }
+
+    // Check if user has admin access
+    const allowedRoles = ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'];
+    setShowSidebar(Boolean(role && allowedRoles.includes(role)));
+    setUserRole(role);
+    if (role) {
+      fetchPendingCounts(role);
+    }
+  }, [session, status]);
+
+  const [pendingCounts, setPendingCounts] = useState<{ experiences: number }>({ experiences: 0 });
+
+  const fetchPendingCounts = async (role: string) => {
+    try {
+      // Don't fetch if not authorized to see pending approvals
+      // pending approvals are only for admins, not HOSTS
+      if (!['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(role)) return;
+
+      const res = await fetch('/api/experiences');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          const count = data.filter((exp: any) => exp.status === 'PENDING').length;
+          setPendingCounts(prev => ({ ...prev, experiences: count }));
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching pending counts:', error);
+    }
+  };
 
   // Filter navigation items based on user role
   const getFilteredNavigation = () => {
@@ -68,19 +131,8 @@ export default function AdminLayout({
     return navigationItems.filter(item => item.roles.includes(userRole));
   };
 
-  const handleSignOut = () => {
-    // Clear user cookie
-    document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-    
-    // Clear auth data from localStorage
-    localStorage.removeItem('auth');
-    
-    // Reset user state
-    setUserRole(null);
-    setShowSidebar(false);
-    
-    // Redirect to home page
-    router.push('/');
+  const handleSignOut = async () => {
+    await logout();
   };
 
   const filteredNavigation = getFilteredNavigation();
@@ -88,7 +140,7 @@ export default function AdminLayout({
   return (
     <div className="min-h-screen bg-gray-100">
       {/* Mobile sidebar */}
-      {isClient && showSidebar && (
+      {isClient && showSidebar && !sidebarOpen && (
         <div className="lg:hidden">
           <button
             type="button"
@@ -103,9 +155,8 @@ export default function AdminLayout({
       {/* Sidebar */}
       {isClient && showSidebar && (
         <div
-          className={`fixed inset-y-0 left-0 z-30 w-64 bg-white shadow-lg transform ${
-            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-          } lg:translate-x-0 transition-transform duration-200 ease-in-out`}
+          className={`fixed inset-y-0 left-0 z-30 w-64 bg-white shadow-lg transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+            } lg:translate-x-0 transition-transform duration-200 ease-in-out`}
         >
           <div className="flex items-center justify-between h-16 px-4 border-b">
             <div>
@@ -133,18 +184,21 @@ export default function AdminLayout({
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={`group flex items-center px-2 py-2 text-base font-medium rounded-md ${
-                      isActive
-                        ? 'bg-gray-100 text-gray-900'
-                        : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                    }`}
+                    className={`group flex items-center px-2 py-2 text-base font-medium rounded-md ${isActive
+                      ? 'bg-gray-100 text-gray-900'
+                      : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                      }`}
                   >
                     <item.icon
-                      className={`mr-4 h-6 w-6 ${
-                        isActive ? 'text-gray-500' : 'text-gray-400 group-hover:text-gray-500'
-                      }`}
+                      className={`mr-4 h-6 w-6 ${isActive ? 'text-gray-500' : 'text-gray-400 group-hover:text-gray-500'
+                        }`}
                     />
                     {item.name}
+                    {item.name === 'Experiences' && pendingCounts.experiences > 0 && (
+                      <span className="ml-auto bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs font-medium">
+                        {pendingCounts.experiences}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -176,7 +230,7 @@ export default function AdminLayout({
       )}
 
       {/* Main content */}
-      <div className={isClient && showSidebar ? "lg:pl-64" : ""}>
+      <div className={isClient && showSidebar ? "lg:pl-64 pt-16 lg:pt-0" : "pt-16 lg:pt-0"}>
         {/* Top header bar */}
         {isClient && showSidebar && (
           <div className="bg-white shadow-sm border-b border-gray-200">
@@ -187,6 +241,7 @@ export default function AdminLayout({
                     {userRole === 'ADMIN' && 'System Administration'}
                     {userRole === 'COUNTRY_HEAD' && 'Country Management'}
                     {userRole === 'SUBLOCATION_PARTNER' && 'Location Management'}
+                    {userRole === 'HOST' && 'Host Dashboard'}
                   </h2>
                 </div>
                 <div className="flex items-center space-x-4">
@@ -198,7 +253,7 @@ export default function AdminLayout({
             </div>
           </div>
         )}
-        
+
         <main className="py-6">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             {children}
@@ -207,4 +262,6 @@ export default function AdminLayout({
       </div>
     </div>
   );
-} 
+}
+
+export default AdminLayout;

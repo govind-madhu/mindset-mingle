@@ -1,0 +1,144 @@
+import { NextRequest, NextResponse } from 'next/server';
+import crypto from 'crypto';
+import Razorpay from 'razorpay';
+import prisma from '@/lib/prisma';
+export const dynamic = "force-dynamic";
+
+
+const KEY_ID = process.env.RAZORPAY_KEY_ID;
+const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
+
+if (!KEY_ID || !KEY_SECRET) {
+  throw new Error('Razorpay credentials not configured');
+}
+
+const razorpay = new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
+
+type VerifyRequestBody = {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+  bookingData?: any;
+};
+
+export async function POST(request: NextRequest) {
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingData }: VerifyRequestBody = await request.json();
+
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+
+    const keySecret = process.env.RAZORPAY_KEY_SECRET;
+    if (!keySecret) {
+      console.error('RAZORPAY_KEY_SECRET not set in env');
+      return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
+    }
+
+    const generatedSignature = crypto
+      .createHmac('sha256', keySecret)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest('hex');
+
+    if (generatedSignature === razorpay_signature) {
+      console.log('[verify] Payment signature verified for order', razorpay_order_id);
+
+      // Try to fetch the Razorpay order to obtain the receipt (we stored bookingId in receipt when creating the order)
+      try {
+        const rOrder = await razorpay.orders.fetch(razorpay_order_id);
+        const receipt = rOrder?.receipt;
+        console.log('[verify] Razorpay order receipt:', receipt);
+
+        if (receipt) {
+          // attempt to find a booking with id equal to receipt
+          try {
+            const existingBooking = await prisma.booking.findUnique({ where: { id: String(receipt) } });
+            console.log('[verify] Found existing booking:', existingBooking ? `${existingBooking.id} (status: ${existingBooking.status})` : 'null');
+            
+            if (existingBooking) {
+              // update booking to confirmed
+              console.log('[verify] Updating booking to CONFIRMED status');
+              await prisma.booking.update({ 
+                where: { id: existingBooking.id }, 
+                data: { status: 'CONFIRMED', razorpayOrderId: razorpay_order_id } as any 
+              });
+
+              // create payment record
+              console.log('[verify] Creating payment record');
+              const paymentRecord = await prisma.payment.create({
+                data: {
+                  bookingId: existingBooking.id,
+                  amount: Number(rOrder.amount) / 100 || 0,
+                  paymentMethod: 'razorpay',
+                  status: 'SUCCESS',
+                  refunded: false,
+                  razorpayOrderId: razorpay_order_id,
+                  razorpayPaymentId: razorpay_payment_id,
+                } as any,
+              });
+
+              console.log('[verify] Payment verification complete. Booking:', existingBooking.id, 'Payment:', paymentRecord.id);
+              return NextResponse.json({ ok: true, bookingId: existingBooking.id });
+            }
+          } catch (e) {
+            console.error('[verify] Error finding/updating booking from receipt', e);
+          }
+        }
+
+        // Fallback: if client sent bookingData, persist that as a confirmed booking
+        console.log('[verify] Attempting fallback booking creation with bookingData');
+        if (bookingData && bookingData.userId) {
+          try {
+            console.log('[verify] Creating new booking with data:', bookingData);
+            const createdBooking = await prisma.booking.create({
+              data: {
+                userId: String(bookingData.userId),
+                experienceId: bookingData.experienceId || null,
+                eventId: bookingData.eventId ? Number(bookingData.eventId) : null,
+                packageId: bookingData.packageId || null,
+                date: bookingData.date ? new Date(bookingData.date) : new Date(),
+                time: bookingData.time || '',
+                participants: Number(bookingData.participants) || 1,
+                status: 'CONFIRMED',
+                razorpayOrderId: razorpay_order_id,
+                totalPrice: bookingData.totalAmount ? Number(bookingData.totalAmount) : undefined,
+              } as any,
+            });
+
+            await prisma.payment.create({
+              data: {
+                bookingId: createdBooking.id,
+                amount: bookingData.payNowAmount ? Number(bookingData.payNowAmount) : 0,
+                paymentMethod: 'razorpay',
+                status: 'SUCCESS',
+                refunded: false,
+                razorpayOrderId: razorpay_order_id,
+                razorpayPaymentId: razorpay_payment_id,
+              } as any,
+            });
+
+            console.log('[verify] Fallback booking created:', createdBooking.id);
+            return NextResponse.json({ ok: true, bookingId: createdBooking.id });
+          } catch (e) {
+            console.error('[verify] Error persisting booking/payment (fallback)', e);
+            return NextResponse.json({ ok: true });
+          }
+        }
+
+        // if nothing to persist, just return success for verification
+        console.log('[verify] No booking to persist, returning success');
+        return NextResponse.json({ ok: true });
+      } catch (e) {
+        console.error('[verify] Error fetching razorpay order during verification', e);
+        // still return ok because signature matched
+        return NextResponse.json({ ok: true });
+      }
+    }
+
+    console.warn('Invalid payment signature', { razorpay_order_id, razorpay_payment_id });
+    return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
+  } catch (err) {
+    console.error(err);
+    return NextResponse.json({ error: 'Server error' }, { status: 500 });
+  }
+}

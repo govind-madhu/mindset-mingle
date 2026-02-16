@@ -1,0 +1,1775 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { Plus, Edit, Trash2, X, Search, Calendar as CalendarIcon } from 'lucide-react';
+import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
+import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
+import { useToast } from '@/components/ToastContainer';
+import Pagination from '@/components/Pagination';
+
+interface Event {
+  locationLink: string | string[];
+  id: number;
+  title: string;
+  description: string;
+  dateTime: string;
+  locationId: string;
+  hostId: string;
+  price: number;
+  type: string;
+  maxParticipants: number;
+  status: string;
+  agenda: string[];
+  imageUrl?: string; // legacy
+  thumbnailUrl?: string;
+  images?: string[];
+  gallery?: { id: string; url: string }[];
+  venue?: string;
+  duration?: string;
+  ageLimit?: number;
+  host: {
+    id: string;
+    name: string;
+  };
+  location: {
+    id: string;
+    name: string;
+  };
+  country: {
+    id: string;
+    name: string;
+  };
+  bookings: any[];
+  includes?: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface Country {
+  id: string;
+  name: string;
+}
+
+interface Location {
+  id: string;
+  name: string;
+  countryId: string;
+}
+
+interface Host {
+  id: string;
+  firstName: string;
+  lastName: string;
+}
+
+function EventsPage() {
+  const [newInclude, setNewInclude] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [events, setEvents] = useState<Event[]>([]);
+  const [totalEvents, setTotalEvents] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [countries, setCountries] = useState<Country[]>([]);
+  const [locations, setLocations] = useState<Location[]>([]);
+  const [hosts, setHosts] = useState<Host[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
+  const [eventToDelete, setEventToDelete] = useState<Event | null>(null);
+  const [submitLoading, setSubmitLoading] = useState(false);
+  const { showSuccess, showError } = useToast();
+  const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
+  const [lockedCountryId, setLockedCountryId] = useState<string>(''); // add this
+  const [partnerLocationIds, setPartnerLocationIds] = useState<string[]>([]);
+const singlePartnerLocationId = partnerLocationIds.length === 1 ? partnerLocationIds[0] : '';
+const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | null>(null);
+  const [errors, setErrors] = useState<{
+    title?: string;
+    description?: string;
+    dateTime?: string;
+    maxParticipants?: string;
+    price?: string;
+    hostId?: string;
+    countryId?: string;
+    locationId?: string;
+  }>({});
+  
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+  const [isLoadingPage, setIsLoadingPage] = useState(false);
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    dateTime: '',
+    startDate: '',
+    endDate: '',
+    price: '',
+    type: 'WORKSHOP',
+    maxParticipants: '',
+    agenda: [] as string[],
+    hostId: '',
+    countryId: '',
+    locationId: '',
+    imageUrl: '',
+    isPaid: false,
+    venue: '',
+    duration: '',
+    ageLimit: '',
+    locationLink: '',
+    includes: [] as string[],
+    dateMode: 'single', // 'single' or 'multiple'
+    paymentMethod: 'BOTH',
+    status: 'ACTIVE',
+  });
+  // Duration calculation for multiple days
+  useEffect(() => {
+    if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
+      const start = new Date(formData.startDate);
+      const end = new Date(formData.endDate);
+      const diff = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+      setDateRangeDays(diff > 0 ? diff : null);
+      setFormData(prev => ({ ...prev, duration: diff > 0 ? `${diff} day${diff > 1 ? 's' : ''}` : '' }));
+    } else if (formData.dateMode === 'single' && formData.dateTime) {
+      setDateRangeDays(1);
+      setFormData(prev => ({ ...prev, duration: '1 day' }));
+    } else {
+      setDateRangeDays(null);
+      setFormData(prev => ({ ...prev, duration: '' }));
+    }
+  }, [formData.dateMode, formData.startDate, formData.endDate, formData.dateTime]);
+
+  const [dateRangeDays, setDateRangeDays] = useState<number | null>(null);
+  useEffect(() => {
+    if (formData.startDate && formData.endDate) {
+      const start = new Date(formData.startDate);
+      const end = new Date(formData.endDate);
+      const diff = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+      setDateRangeDays(diff > 0 ? diff : null);
+    } else {
+      setDateRangeDays(null);
+    }
+  }, [formData.startDate, formData.endDate]);
+
+  useEffect(() => {
+    try {
+      const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
+      if (!raw) return;
+      const val = raw.split('=')[1];
+      const userObj = JSON.parse(decodeURIComponent(val));
+  
+      // Save cookie user for server calls
+      setCookieUser({ id: userObj?.id, role: userObj?.role });
+  
+      // Lock country for COUNTRY_HEAD and SUBLOCATION_PARTNER
+      if ((userObj?.role === 'COUNTRY_HEAD' || userObj?.role === 'SUBLOCATION_PARTNER') && userObj?.locationCountryId) {
+        setLockedCountryId(String(userObj.locationCountryId));
+      }
+  
+      // Capture assigned locations for SUBLOCATION_PARTNER
+      if (userObj?.role === 'SUBLOCATION_PARTNER' && Array.isArray(userObj.locationIds)) {
+        setPartnerLocationIds(userObj.locationIds.map(String));
+      }
+    } catch {}
+  }, []);
+
+  // Force-select locked country when available
+useEffect(() => {
+  if (lockedCountryId) {
+    setFormData(prev => ({ ...prev, countryId: lockedCountryId, locationId: '' }));
+  }
+}, [lockedCountryId]);
+
+// If exactly one assigned location, auto-select and lock it
+useEffect(() => {
+  if (singlePartnerLocationId) {
+    setFormData(prev => ({ ...prev, locationId: singlePartnerLocationId }));
+  }
+}, [singlePartnerLocationId]);
+
+useEffect(() => {
+  if (lockedCountryId) {
+    fetchLocations(lockedCountryId);
+  }
+}, [lockedCountryId]);
+
+  const [newAgendaItem, setNewAgendaItem] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>('');
+  const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
+  const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
+  const [initialGalleryPreviews, setInitialGalleryPreviews] = useState<string[]>([]);
+  const [removedImageIds, setRemovedImageIds] = useState<string[]>([]);
+
+  const formatEventDateTime = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  };
+
+  useEffect(() => {
+    const authData = localStorage.getItem('auth');
+    if (authData) {
+      try {
+        const userData = JSON.parse(authData);
+        const id = userData?.user?.id || userData?.id || '';
+        const role = userData?.role || userData?.user?.role || '';
+        setCurrentUser(id && role ? { id, role } : null);
+      } catch {
+        setCurrentUser(null);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (currentUser) {
+      fetchEvents(1);
+      fetchCountries();
+      fetchHosts();
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (currentUser) {
+      fetchEvents(currentPage, false);
+    }
+  }, [currentPage]);
+
+  useEffect(() => {
+    if (formData.countryId) {
+      fetchLocations(formData.countryId);
+    }
+  }, [formData.countryId]);
+
+  const fetchEvents = async (page = currentPage, showLoading = true) => {
+    if (showLoading) {
+      setLoading(true);
+    } else {
+      setIsLoadingPage(true);
+    }
+    try {
+      const params = new URLSearchParams();
+      if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER' || currentUser?.role === 'HOST') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      params.append('page', page.toString());
+      params.append('limit', itemsPerPage.toString());
+      // For sublocation partners, pass assigned locationIds from cookie to server for filtering
+      if (currentUser?.role === 'SUBLOCATION_PARTNER' && partnerLocationIds.length > 0) {
+        params.append('locationIds', partnerLocationIds.join(','));
+      }
+      const res = await fetch(`/api/events?${params.toString()}`);
+      const data = await res.json();
+      const payload = Array.isArray((data as any)?.events)
+      ? (data as any).events
+      : (Array.isArray(data) ? (data as any) : []);
+      
+      if (data.events && Array.isArray(data.events)) {
+        setEvents(data.events);
+        setTotalEvents(data.pagination.total);
+        setTotalPages(data.pagination.totalPages);
+      } else if (data.error) {
+        setEvents([]);
+        setTotalEvents(0);
+        setTotalPages(0);
+      } else {
+        setEvents([]);
+        setTotalEvents(0);
+        setTotalPages(0);
+      }
+      if (showLoading) {
+        setLoading(false);
+      } else {
+        setIsLoadingPage(false);
+      }
+    } catch (error) {
+      console.error('Error fetching events:', error);
+      setEvents([]);
+      setTotalEvents(0);
+      setTotalPages(0);
+      if (showLoading) {
+        setLoading(false);
+      } else {
+        setIsLoadingPage(false);
+      }
+    }
+  };
+  
+
+  const fetchCountries = async () => {
+    try {
+      const params = new URLSearchParams();
+      if (currentUser?.role === 'COUNTRY_HEAD') {
+        // params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      
+      const res = await fetch(`/api/countries?${params.toString()}`);
+      const data = await res.json();
+      setCountries(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Error fetching countries:', error);
+    }
+  };
+
+  const fetchLocations = async (countryId: string) => {
+    try {
+      const params = new URLSearchParams();
+      params.append('countryId', countryId);
+      if (currentUser?.role === 'SUBLOCATION_PARTNER') {
+        // params.append('userId', currentUser.id);
+        // params.append('userRole', currentUser.role);
+      }
+      
+      const res = await fetch(`/api/locations?${params.toString()}`);
+      const data = await res.json();
+      setLocations(data);
+    } catch (error) {
+      console.error('Error fetching locations:', error);
+    }
+  };
+
+  const fetchHosts = async () => {
+    try {
+      const params = new URLSearchParams();
+      if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      } else if (currentUser?.role === 'HOST') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      
+      const res = await fetch(`/api/users?${params.toString()}`);
+      const data = await res.json();
+      setHosts(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Error fetching hosts:', error);
+    }
+  };
+
+  // For server-side pagination, we'll handle search on the server side later
+  // For now, we'll use client-side filtering on the current page
+  const filteredEvents = Array.isArray(events)
+  ? events
+      // If locked to a country (COUNTRY_HEAD), only include events in that country
+      .filter(ev => !lockedCountryId || ev.country?.id === lockedCountryId)
+      // Then apply search filter
+      .filter(event =>
+        event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        event.location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        event.country.name.toLowerCase().includes(searchQuery.toLowerCase())
+      )
+  : [];
+
+  const handleAdd = () => {
+    setImageFile(null);
+    setImagePreview('');
+    setGalleryFiles([]);
+    setGalleryPreviews([]);
+    setInitialGalleryPreviews([]);
+    setRemovedImageIds([]);
+    setIsAddModalOpen(true);
+    setSelectedEvent(null);
+    
+    let defaultCountryId = '';
+    let defaultLocationId = '';
+    let defaultHostId = '';
+    
+    if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') {
+      defaultCountryId = lockedCountryId || '';
+    }
+    if (currentUser?.role === 'SUBLOCATION_PARTNER' && singlePartnerLocationId) {
+      defaultLocationId = singlePartnerLocationId;
+    } else if (currentUser?.role === 'HOST') {
+      defaultHostId = cookieUser?.id || currentUser.id;
+    }
+    
+    setFormData({
+      title: '',
+      description: '',
+      dateTime: '',
+      startDate: '',
+      endDate: '',
+      price: '',
+      type: 'WORKSHOP',
+      maxParticipants: '',
+      agenda: [],
+      hostId: defaultHostId,
+      countryId: defaultCountryId,
+      locationId: defaultLocationId,
+      imageUrl: '',
+      isPaid: false,
+      venue: '',
+      duration: '',
+      ageLimit: '',
+      includes: [],
+      locationLink: '',
+      dateMode: 'single',
+      paymentMethod: 'BOTH',
+      status: 'ACTIVE',
+    });
+    setNewAgendaItem('');
+    setImageFile(null);
+    setImagePreview('');
+    setErrors({});
+  };
+
+  const handleEdit = (event: Event) => {
+    setSelectedEvent(event);
+
+    let formattedDateTime = '';
+    if (event.dateTime) {
+      const date = new Date(event.dateTime);
+      formattedDateTime = date.toISOString().slice(0, 16);
+    }
+
+    let dateMode = 'single';
+    let startDate = '';
+    let endDate = '';
+    const eventWithRanges = event as Event & { dateRanges?: { start: string; end: string }[] };
+    if (Array.isArray(eventWithRanges.dateRanges) && eventWithRanges.dateRanges.length > 0) {
+      dateMode = 'multiple';
+      startDate = eventWithRanges.dateRanges[0].start || '';
+      endDate = eventWithRanges.dateRanges[0].end || '';
+    }
+    setFormData({
+      title: event.title,
+      description: event.description,
+      dateTime: dateMode === 'single' ? formattedDateTime : '',
+      startDate,
+      endDate,
+      price: event.price?.toString() ?? '',
+      type: event.type,
+      maxParticipants: event.maxParticipants?.toString() ?? '',
+      agenda: Array.isArray(event.agenda) ? event.agenda : [],
+      hostId: (currentUser?.role === 'HOST')
+        ? (cookieUser?.id || currentUser?.id || '')
+        : (event.host?.id ?? ''),
+      countryId: lockedCountryId || event.country?.id || '',
+locationId: singlePartnerLocationId || event.location?.id || '',
+      imageUrl: event.imageUrl || '',
+      // prefer thumbnailUrl for UI
+      // but keep legacy imageUrl fallback for existing records
+      isPaid: event.price > 0,
+      venue: typeof event.venue === 'string' ? event.venue : (event.venue ? String(event.venue) : ''),
+      locationLink: String(Array.isArray(event.locationLink) ? (event.locationLink[0] ?? '') : (event.locationLink ?? '')),
+      duration: typeof event.duration === 'string' ? event.duration : (event.duration ? String(event.duration) : ''),
+      ageLimit: event.ageLimit !== undefined && event.ageLimit !== null ? String(event.ageLimit) : '',
+      includes: Array.isArray(event.includes) ? event.includes : [],
+      dateMode,
+      paymentMethod: (event as any).paymentMethod || 'BOTH',
+      status: event.status || 'ACTIVE',
+    });
+    setNewAgendaItem('');
+    setImageFile(null);
+    setImagePreview(event.thumbnailUrl || event.imageUrl || '');
+    // Seed gallery previews with existing images from API (exclude thumbnail)
+    setGalleryFiles([]);
+    const existing = Array.isArray(event.images)
+      ? event.images.filter((u) => u && u !== (event.thumbnailUrl || ''))
+      : [];
+    setGalleryPreviews(existing);
+    setInitialGalleryPreviews(existing);
+    setRemovedImageIds([]);
+    setErrors({});
+    setIsEditModalOpen(true);
+  };
+
+  const handleDeleteClick = (event: Event) => {
+    setEventToDelete(event);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!eventToDelete) return;
+    
+    setSubmitLoading(true);
+    try {
+      const res = await fetch(`/api/events/${eventToDelete.id}`, {
+        method: 'DELETE',
+      });
+      
+      let result: { error?: string; message?: string } = {};
+      try {
+        result = await res.json();
+      } catch (err) {
+        result = { error: 'No response body' };
+      }
+      
+      if (res.ok) {
+        fetchEvents(currentPage, false);
+        showSuccess('Event deleted successfully!', 'The event has been permanently removed.');
+        setIsDeleteModalOpen(false);
+        setEventToDelete(null);
+      } else {
+        showError('Failed to delete event', result.error || 'An error occurred while deleting the event.');
+      }
+    } catch (error) {
+      console.error('Error deleting event:', error);
+      showError('Failed to delete event', 'An error occurred while deleting the event.');
+    } finally {
+      setSubmitLoading(false);
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setIsDeleteModalOpen(false);
+    setEventToDelete(null);
+  };
+
+  const addAgendaItem = () => {
+    if (newAgendaItem.trim()) {
+      setFormData(prev => ({
+        ...prev,
+        agenda: [...prev.agenda, newAgendaItem.trim()]
+      }));
+      setNewAgendaItem('');
+    }
+  };
+
+  const removeAgendaItem = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      agenda: prev.agenda.filter((_, i) => i !== index)
+    }));
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      setImageFile(file);
+      
+      const previewUrl = URL.createObjectURL(file);
+      setImagePreview(previewUrl);
+    }
+  };
+
+  const removeImage = () => {
+    setImageFile(null);
+    setImagePreview('');
+    if (imagePreview.startsWith('blob:')) {
+      URL.revokeObjectURL(imagePreview);
+    }
+  };
+
+  const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const files = Array.from(e.target.files);
+      setGalleryFiles(prev => [...prev, ...files]);
+      const newPreviews = files.map(file => URL.createObjectURL(file));
+      setGalleryPreviews(prev => [...prev, ...newPreviews]);
+    }
+  };
+
+  const removeGalleryImage = (index: number) => {
+    setGalleryFiles(prev => prev.filter((_, i) => i !== index));
+    const url = galleryPreviews[index];
+    
+    // First remove from gallery previews
+    setGalleryPreviews(prev => prev.filter((_, i) => i !== index));
+    
+    // If it's an existing image (not a new upload), track it for removal
+    if (!url.startsWith('blob:')) {
+      // Find if this URL corresponds to a gallery item with an ID
+      const existing = (selectedEvent?.gallery || []).find(g => g.url === url);
+      if (existing?.id) {
+        // Track the ID for removal
+        setRemovedImageIds(prev => Array.from(new Set([...prev, existing.id])));
+      } else {
+        // If no ID found but it's an existing URL, track the URL itself
+        setRemovedImageIds(prev => Array.from(new Set([...prev, url])));
+      }
+    }
+    
+    // Clean up blob URL if needed
+    if (url && url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const validateForm = () => {
+    const newErrors: {
+      title?: string;
+      description?: string;
+      dateTime?: string;
+      maxParticipants?: string;
+      price?: string;
+      hostId?: string;
+      countryId?: string;
+      locationId?: string;
+    } = {};
+
+    if (!formData.title.trim()) {
+      newErrors.title = 'Title is required';
+    } else if (formData.title.trim().length < 3) {
+      newErrors.title = 'Title must be at least 3 characters';
+    }
+
+    if (!formData.description.trim()) {
+      newErrors.description = 'Description is required';
+    } else if (formData.description.trim().length < 10) {
+      newErrors.description = 'Description must be at least 10 characters';
+    }
+
+    if (formData.dateMode === 'single') {
+      if (!formData.dateTime) {
+        newErrors.dateTime = 'Event date and time is required';
+      }
+    } else {
+      if (!formData.startDate || !formData.endDate) {
+        newErrors.dateTime = 'Start and end dates are required';
+      }
+    }
+
+    if (!formData.maxParticipants || parseInt(formData.maxParticipants) <= 0) {
+      newErrors.maxParticipants = 'Valid max participants is required';
+    }
+
+    if (formData.isPaid && (!formData.price || parseFloat(formData.price) <= 0)) {
+      newErrors.price = 'Valid price is required for paid events';
+    }
+
+    if (!formData.hostId) {
+      newErrors.hostId = 'Host is required';
+    }
+
+    if (!formData.countryId) {
+      newErrors.countryId = 'Country is required';
+    }
+
+    if (!formData.locationId) {
+      newErrors.locationId = 'Location is required';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!validateForm()) {
+      showError('Fill the required fields before submitting');
+      return;
+    }
+
+    if (lockedCountryId && formData.countryId !== lockedCountryId) {
+      setFormData(prev => ({ ...prev, countryId: lockedCountryId }));
+    }
+    setSubmitLoading(true);
+
+    try {
+      if (isEditModalOpen && selectedEvent) {
+        // --- UPDATE EVENT ---
+        const form = new FormData();
+        form.append('id', selectedEvent.id.toString());
+        form.append('title', formData.title);
+        form.append('description', formData.description);
+        form.append('dateTime', formData.dateTime);
+        form.append('price', formData.price);
+        form.append('type', formData.type);
+        form.append('maxParticipants', formData.maxParticipants);
+        form.append('agenda', JSON.stringify(formData.agenda));
+        form.append('hostId', formData.hostId);
+        form.append('countryId', formData.countryId);
+        form.append('locationId', formData.locationId);
+        form.append('isPaid', formData.isPaid.toString());
+        form.append('venue', formData.venue);
+        form.append('duration', formData.duration);
+        form.append('ageLimit', formData.ageLimit);
+        form.append('locationLink', formData.locationLink);
+        form.append('includes', JSON.stringify(formData.includes));
+        form.append('paymentMethod', formData.paymentMethod);
+        form.append('status', formData.status);
+        // Add dateRanges for multiple selection
+        if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
+          form.append('dateRanges', JSON.stringify([{ start: formData.startDate, end: formData.endDate }]));
+        }
+
+        if (imageFile) {
+          form.append('thumbnail', imageFile);
+        } else if (imagePreview && !imagePreview.startsWith('blob:')) {
+          // Send existing thumbnail URL so server can preserve it
+          form.append('imageUrl', imagePreview);
+        }
+        // Prepare the list of images to keep
+        // 1. Get all current gallery previews that aren't new uploads (not blob URLs)
+        const existingImages = galleryPreviews.filter(url => 
+          typeof url === 'string' && !url.startsWith('blob:')
+        );
+        
+        // 2. Include the current thumbnail if it's an existing image (not a new upload)
+        if (imagePreview && !imagePreview.startsWith('blob:') && !existingImages.includes(imagePreview)) {
+          existingImages.push(imagePreview);
+        }
+        
+        // Send the list of images to keep
+        form.append('existingImages', JSON.stringify(existingImages));
+        
+        // Send the list of removed image IDs (tracked during removal)
+        form.append('removeImageIds', JSON.stringify(removedImageIds));
+        
+        // For extra safety, also send the list of URLs that should be removed
+        // This helps handle cases where we have URLs but no IDs
+        const removedUrls = initialGalleryPreviews.filter(url => 
+          !existingImages.includes(url) && 
+          !removedImageIds.includes(url)
+        );
+        form.append('removeImages', JSON.stringify(removedUrls));
+        
+        console.log('Gallery update data:', {
+          existingImages,
+          removedUrls,
+          removedImageIds,
+          galleryFiles: galleryFiles.length,
+          galleryPreviews: galleryPreviews.length
+        });
+        if (galleryFiles.length > 0) {
+          galleryFiles.forEach(file => form.append('gallery', file));
+        }
+        const res = await fetch('/api/events/upload', {
+          method: 'PUT',
+          body: form,
+        });
+
+        let result: { error?: string; message?: string } = {};
+        try {
+          result = await res.json();
+        } catch {
+          result = { error: 'No response body' };
+        }
+
+        if (res.ok) {
+          fetchEvents(currentPage, false);
+          showSuccess('Event updated successfully!', 'The event has been updated and is now live.');
+          setIsEditModalOpen(false);
+          setImageFile(null);
+          setImagePreview('');
+        } else {
+          showError('Failed to update event', result.error || 'An error occurred while updating the event.');
+        }
+      } else {
+        // --- CREATE EVENT ---
+        if (imageFile) {
+          const form = new FormData();
+          form.append('title', formData.title);
+          form.append('description', formData.description);
+          form.append('dateTime', formData.dateTime);
+          form.append('price', formData.price);
+          form.append('type', formData.type);
+          form.append('maxParticipants', formData.maxParticipants);
+          form.append('agenda', JSON.stringify(formData.agenda));
+          form.append('hostId', formData.hostId);
+          form.append('countryId', formData.countryId);
+          form.append('locationId', formData.locationId);
+          form.append('isPaid', formData.isPaid.toString());
+          form.append('venue', formData.venue); 
+          form.append('duration', formData.duration);
+          form.append('locationLink', formData.locationLink);
+          form.append('ageLimit', formData.ageLimit);
+          form.append('includes', JSON.stringify(formData.includes));
+          form.append('paymentMethod', formData.paymentMethod);
+          form.append('status', formData.status);
+          // Add dateRanges for multiple selection
+          if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
+            form.append('dateRanges', JSON.stringify([{ start: formData.startDate, end: formData.endDate }]));
+          }
+
+          const uid = cookieUser?.id || currentUser?.id;
+const urole = cookieUser?.role || currentUser?.role;
+if (uid && urole) {
+  form.append('userId', uid);
+  form.append('userRole', urole);
+} else {
+  // Optional: log for debugging
+  try { console.warn('[events] Missing userId/userRole for create'); } catch {}
+}
+
+          form.append('thumbnail', imageFile);
+          if (galleryFiles.length > 0) {
+            galleryFiles.forEach(file => form.append('gallery', file));
+          }
+          const res = await fetch('/api/events/upload', {
+            method: 'POST',
+            body: form,
+          });
+
+          let result: { error?: string; message?: string } = {};
+          try {
+            result = await res.json();
+          } catch {
+            result = { error: 'No response body' };
+          }
+          if (res.ok) {
+            fetchEvents(currentPage, false);
+            showSuccess('Event created successfully!', 'The new event has been created and is now live.');
+            setIsAddModalOpen(false);
+            setImageFile(null);
+            setImagePreview('');
+            setGalleryFiles([]);
+            setGalleryPreviews([]);
+            setInitialGalleryPreviews([]);
+            setRemovedImageIds([]);
+          } else {
+            showError('Failed to create event', result.error || 'An error occurred while creating the event.');
+          }
+        } else {
+          const uid = cookieUser?.id || currentUser?.id;
+const urole = cookieUser?.role || currentUser?.role;
+          const res = await fetch('/api/events', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+
+body: JSON.stringify({
+  title: formData.title,
+  description: formData.description,
+  dateTime: formData.dateTime,
+  price: formData.isPaid ? parseFloat(formData.price) : 0,
+  type: formData.type,
+  maxParticipants: parseInt(formData.maxParticipants),
+  agenda: formData.agenda,
+  hostId: formData.hostId,
+  countryId: formData.countryId,
+  locationId: formData.locationId,
+  imageUrl: formData.imageUrl || null,
+  userId: uid,
+  userRole: urole,
+  venue: formData.venue,
+  duration: formData.duration,
+  ageLimit: formData.ageLimit,
+  locationLink: formData.locationLink,
+  includes: formData.includes,
+  paymentMethod: formData.paymentMethod,
+  status: formData.status,
+  ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
+    ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
+    : {}),
+})
+          });
+
+          let result: { error?: string; message?: string } = {};
+          try {
+            result = await res.json();
+          } catch {
+            result = { error: 'No response body' };
+          }
+
+          if (res.ok) {
+            fetchEvents(currentPage, false);
+            showSuccess('Event created successfully!', 'The new event has been created and is now live.');
+            setIsAddModalOpen(false);
+            setGalleryFiles([]);
+            setGalleryPreviews([]);
+          } else {
+            showError('Failed to create event', result.error || 'An error occurred while creating the event.');
+          }
+        }
+      }
+    } finally {
+      setSubmitLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-lg">Loading events...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6">
+      <div className="flex justify-between items-center mb-6">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">
+            {currentUser?.role === 'COUNTRY_HEAD' ? 'Country Events' : 
+             currentUser?.role === 'SUBLOCATION_PARTNER' ? 'Location Events' :
+             currentUser?.role === 'HOST' ? 'My Events' : 'Events'}
+          </h1>
+          {currentUser?.role === 'COUNTRY_HEAD' && (
+            <p className="text-sm text-gray-500 mt-1">
+              Managing events for your assigned country
+            </p>
+          )}
+          {currentUser?.role === 'SUBLOCATION_PARTNER' && (
+            <p className="text-sm text-gray-500 mt-1">
+              Managing events for your assigned location
+            </p>
+          )}
+          {currentUser?.role === 'HOST' && (
+            <p className="text-sm text-gray-500 mt-1">
+              Managing your own events
+            </p>
+          )}
+        </div>
+        <button
+          onClick={handleAdd}
+          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 flex items-center"
+        >
+          <Plus className="h-4 w-4 mr-2" />
+          Add Event
+        </button>
+      </div>
+
+      <div className="relative mb-6">
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+        <Search className="h-5 w-5 text-gray-400" />
+        </div>
+        <input
+          type="text"
+          className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+          placeholder="Search events..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+      </div>
+
+      <div className="bg-white shadow overflow-hidden sm:rounded-md">
+        {loading ? (
+          <div className="p-6 text-center text-gray-500">Loading events...</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Event
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Location
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Type
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Price
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Status
+                  </th>
+                  {/* <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Participants
+                  </th> */}
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {isLoadingPage ? (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
+                      Loading...
+                    </td>
+                  </tr>
+                ) : filteredEvents.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
+                      No events found
+                    </td>
+                  </tr>
+                ) : (
+                  filteredEvents.map((event) => (
+                    <tr key={event.id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <div className="h-10 w-10 flex-shrink-0">
+                            <img
+                              className="h-10 w-10 rounded-full object-cover"
+                              src={(event as any).thumbnailUrl || event.imageUrl || '/placeholder-image.jpg'}
+                              alt={event.title}
+                            />
+                          </div>
+                          <div className="ml-4">
+                            <div className="text-sm font-medium text-gray-900">
+                              {event.title}
+                            </div>
+                            <div className="text-sm text-gray-500">
+                              {event.host.name}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-gray-900">{event.location.name}</div>
+                        <div className="text-sm text-gray-500">{event.country.name}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
+                          {event.type}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        ₹{event.price}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                          event.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
+                          event.status === 'INACTIVE' ? 'bg-red-100 text-red-800' :
+                          'bg-yellow-100 text-yellow-800'
+                        }`}>
+                          {event.status}
+                        </span>
+                      </td>
+                      {/* <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {event.bookings.length}/{event.maxParticipants}
+                      </td> */}
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <button
+                          onClick={() => handleEdit(event)}
+                          className="text-indigo-600 hover:text-indigo-900 mr-4"
+                        >
+                          <Edit className="h-5 w-5" />
+                        </button>
+                        {currentUser?.role === 'ADMIN' && (
+                          <button
+                            onClick={() => handleDeleteClick(event)}
+                            className="text-red-600 hover:text-red-900"
+                          >
+                            <Trash2 className="h-5 w-5" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Pagination */}
+      {totalEvents > itemsPerPage && (
+        <div className="mt-6">
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalEvents}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+            <div className="p-6">
+              <div className="flex items-center mb-4">
+                <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+                  <Trash2 className="h-6 w-6 text-red-600" />
+                </div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  Delete Event
+                </h3>
+                <p className="text-sm text-gray-500 mb-4">
+                  Are you sure you want to delete "{eventToDelete?.title}"? This action cannot be undone.
+                </p>
+              </div>
+              <div className="flex space-x-3">
+                <button
+                  onClick={handleDeleteCancel}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteConfirm}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {submitLoading ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add/Edit Modal */}
+      {(isAddModalOpen || isEditModalOpen) && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-5xl max-h-[95vh] flex flex-col">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-6 border-b border-gray-200">
+              <h2 className="text-xl font-semibold text-gray-900">
+                {isEditModalOpen ? 'Edit Event' : 'Add Event'}
+              </h2>
+              <button
+                onClick={() => {
+                  setIsAddModalOpen(false);
+                  setIsEditModalOpen(false);
+                }}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <X className="h-6 w-6" />
+              </button>
+            </div>
+            
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-6">
+              <form id="event-form" onSubmit={handleSubmit} noValidate className="space-y-6">
+                {/* Form Grid */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {/* Left Column */}
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Title *
+                      </label>
+                      <input
+                        type="text"
+                        value={formData.title}
+                        onChange={(e) => {
+                          setFormData({ ...formData, title: e.target.value });
+                          if (errors.title) {
+                            setErrors({ ...errors, title: undefined });
+                          }
+                        }}
+                        className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+                          errors.title ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                        }`}
+                        placeholder="Enter event title"
+                      />
+                      {errors.title && (
+                        <p className="mt-1 text-sm text-red-600">{errors.title}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Description *
+                      </label>
+                      <textarea
+                        value={formData.description}
+                        onChange={(e) => {
+                          setFormData({ ...formData, description: e.target.value });
+                          if (errors.description) {
+                            setErrors({ ...errors, description: undefined });
+                          }
+                        }}
+                        rows={4}
+                        className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+                          errors.description ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                        }`}
+                        placeholder="Enter event description"
+                      />
+                      {errors.description && (
+                        <p className="mt-1 text-sm text-red-600">{errors.description}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Date Selection
+                      </label>
+                      <div className="flex gap-4 mb-2">
+                        <label className="flex items-center text-sm font-medium text-gray-700">
+                          <input
+                            type="radio"
+                            name="dateMode"
+                            value="single"
+                            checked={formData.dateMode === 'single'}
+                            onChange={() => setFormData({ ...formData, dateMode: 'single', startDate: '', endDate: '' })}
+                            className="mr-2"
+                          />
+                          Single Day
+                        </label>
+                        <label className="flex items-center text-sm font-medium text-gray-700">
+                          <input
+                            type="radio"
+                            name="dateMode"
+                            value="multiple"
+                            checked={formData.dateMode === 'multiple'}
+                            onChange={() => setFormData({ ...formData, dateMode: 'multiple', dateTime: '' })}
+                            className="mr-2"
+                          />
+                          Multiple Days
+                        </label>
+                      </div>
+                      {formData.dateMode === 'single' ? (
+                        <div className="grid grid-cols-2 gap-4 items-end">
+                          <div className="col-span-2 relative">
+                            <DatePicker
+                              selected={formData.dateTime ? new Date(formData.dateTime) : null}
+                              onChange={(date: Date | null) => {
+                                setFormData({ ...formData, dateTime: date ? date.toISOString() : '', startDate: '', endDate: '' });
+                                if (errors.dateTime) {
+                                  setErrors({ ...errors, dateTime: undefined });
+                                }
+                              }}
+                              minDate={new Date()}
+                              showTimeSelect
+                              timeFormat="HH:mm"
+                              timeIntervals={15}
+                              dateFormat="yyyy-MM-dd HH:mm"
+                              placeholderText="Select date and time"
+                              popperPlacement="bottom-start"
+                              portalId="event-modal-datepicker"
+                              customInput={
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    value={formData.dateTime ? new Date(formData.dateTime).toLocaleString() : ''}
+                                    readOnly
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-10"
+                                    placeholder="Select date and time"
+                                  />
+                                  <CalendarIcon className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={18} />
+                                </div>
+                              }
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-4 items-end">
+                   <div className="relative">
+  <DatePicker
+    selected={formData.startDate ? new Date(formData.startDate) : null}
+    onChange={(date: Date | null) => {
+      setFormData({ ...formData, startDate: date ? date.toISOString() : '', dateTime: '' });
+      if (errors.dateTime) {
+        setErrors({ ...errors, dateTime: undefined });
+      }
+    }}
+    minDate={new Date()}
+    showTimeSelect
+    timeFormat="HH:mm"
+    timeIntervals={15}
+    dateFormat="yyyy-MM-dd HH:mm"
+    placeholderText="Start Date & Time"
+    popperClassName="custom-datepicker-popper"
+    customInput={
+      <div className="relative">
+        <input
+          type="text"
+          value={formData.startDate ? new Date(formData.startDate).toLocaleString() : ''}
+          readOnly
+          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-10"
+          placeholder="Start Date & Time"
+        />
+        <CalendarIcon className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={18} />
+      </div>
+    }
+  />
+</div>
+                          <div className="relative">
+                            <DatePicker
+                              selected={formData.endDate ? new Date(formData.endDate) : null}
+                              onChange={(date: Date | null) => {
+                                setFormData({ ...formData, endDate: date ? date.toISOString() : '', dateTime: '' });
+                                if (errors.dateTime) {
+                                  setErrors({ ...errors, dateTime: undefined });
+                                }
+                              }}
+                              minDate={formData.startDate ? new Date(formData.startDate) : new Date()}
+                              showTimeSelect
+                              timeFormat="HH:mm"
+                              timeIntervals={15}
+                              dateFormat="yyyy-MM-dd HH:mm"
+                              placeholderText="End Date & Time"
+                              customInput={
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    value={formData.endDate ? new Date(formData.endDate).toLocaleString() : ''}
+                                    readOnly
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-10"
+                                    placeholder="End Date & Time"
+                                  />
+                                  <CalendarIcon className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={18} />
+                                </div>
+                              }
+                            />
+                          </div>
+                          {dateRangeDays !== null && (
+                            <div className="col-span-2 flex items-center text-xs text-gray-600 ml-2 mt-2">
+                              {dateRangeDays} day{dateRangeDays > 1 ? 's' : ''}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {errors.dateTime && (
+                        <p className="mt-1 text-sm text-red-600">{errors.dateTime}</p>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-4 lg:flex-row">
+                      <div className="flex-1">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Venue
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.venue}
+                          onChange={(e) => setFormData({ ...formData, venue: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                          placeholder="Enter venue (optional)"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Duration
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.duration}
+                          onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                          placeholder="Enter duration (e.g. 2 hours)"
+                        />
+                      </div>
+                                           <div className="flex-1">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Venu Link
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.locationLink}
+                          onChange={(e) => setFormData({ ...formData, locationLink: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                          placeholder="Enter venue link"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Event Pricing
+                      </label>
+                      <div className="space-y-2">
+                        <div className="flex items-center">
+                          <input
+                            type="radio"
+                            id="free"
+                            name="eventPricing"
+                            checked={!formData.isPaid}
+                            onChange={() => setFormData({ ...formData, isPaid: false, price: '0' })}
+                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300"
+                          />
+                          <label htmlFor="free" className="ml-2 text-sm text-gray-700">
+                            Free Event
+                          </label>
+                        </div>
+                        <div className="flex items-center">
+                          <input
+                            type="radio"
+                            id="paid"
+                            name="eventPricing"
+                            checked={formData.isPaid}
+                            onChange={() => setFormData({ ...formData, isPaid: true })}
+                            className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300"
+                          />
+                          <label htmlFor="paid" className="ml-2 text-sm text-gray-700">
+                            Paid Event
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+                    {formData.isPaid && (
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Price *
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={formData.price}
+                          onChange={(e) => {
+                            setFormData({ ...formData, price: e.target.value });
+                            if (errors.price) {
+                              setErrors({ ...errors, price: undefined });
+                            }
+                          }}
+                          className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+                            errors.price ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                          }`}
+                          placeholder="Enter event price"
+                        />
+                        {errors.price && (
+                          <p className="mt-1 text-sm text-red-600">{errors.price}</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Right Column */}
+                  <div className="space-y-4">
+                    
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Max Participants *
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={formData.maxParticipants}
+                        onChange={(e) => {
+                          setFormData({ ...formData, maxParticipants: e.target.value });
+                          if (errors.maxParticipants) {
+                            setErrors({ ...errors, maxParticipants: undefined });
+                          }
+                        }}
+                        className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+                          errors.maxParticipants ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                        }`}
+                        placeholder="Enter maximum participants"
+                      />
+                      {errors.maxParticipants && (
+                        <p className="mt-1 text-sm text-red-600">{errors.maxParticipants}</p>
+                      )}
+                    </div>
+                    
+                    <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+  Country *
+</label>
+<select
+  value={lockedCountryId || formData.countryId}
+  onChange={(e) => {
+    setFormData({ ...formData, countryId: e.target.value, locationId: '' });
+    if (errors.countryId) {
+      setErrors({ ...errors, countryId: undefined });
+    }
+  }}
+  disabled={currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER'}
+  className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+    (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER') ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+  } ${
+    errors.countryId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+  }`}
+>
+  <option value="">Select a country</option>
+  {(lockedCountryId ? countries.filter(c => c.id === lockedCountryId) : countries).map((country) => (
+    <option key={country.id} value={country.id}>
+      {country.name}
+    </option>
+  ))}
+</select>
+{errors.countryId && (
+  <p className="mt-1 text-sm text-red-600">{errors.countryId}</p>
+)}
+                    </div>
+                    
+                    <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+  Location *
+</label>
+<select
+  value={formData.locationId}
+  onChange={(e) => {
+    setFormData({ ...formData, locationId: e.target.value });
+    if (errors.locationId) {
+      setErrors({ ...errors, locationId: undefined });
+    }
+  }}
+  className={`w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm ${
+    (currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId) ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+  } ${
+    errors.locationId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+  }`}
+  disabled={
+    (!formData.countryId && currentUser?.role !== 'SUBLOCATION_PARTNER') ||
+    (currentUser?.role === 'SUBLOCATION_PARTNER' && !!singlePartnerLocationId)
+  }
+>
+  <option value="">Select a location</option>
+  {(partnerLocationIds.length > 0
+    ? locations.filter(l => partnerLocationIds.includes(l.id))
+    : locations
+  ).map((location) => (
+    <option key={location.id} value={location.id}>
+      {location.name}
+    </option>
+  ))}
+</select>
+{errors.locationId && (
+  <p className="mt-1 text-sm text-red-600">{errors.locationId}</p>
+)}
+                    </div>
+                    
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Host *
+                      </label>
+                      <select
+                      value={formData.hostId}
+                      onChange={(e) => {
+                        setFormData({ ...formData, hostId: e.target.value });
+                        if (errors.hostId) {
+                          setErrors({ ...errors, hostId: undefined });
+                        }
+                      }}
+                      disabled={currentUser?.role === 'HOST'}
+                      className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                        currentUser?.role === 'HOST' ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+                      } ${
+                        errors.hostId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                      }`}
+                    >
+                      <option value="">Select a host</option>
+                      {hosts.map((host) => (
+                        <option key={host.id} value={host.id}>
+                          {host.firstName} {host.lastName}
+                        </option>
+                      ))}
+                    </select>
+                    {errors.hostId && (
+                      <p className="mt-1 text-sm text-red-600">{errors.hostId}</p>
+                    )}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Age Limit
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        value={formData.ageLimit}
+                        onChange={(e) => setFormData({ ...formData, ageLimit: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                        placeholder="Enter age limit (optional)"
+                      />
+                    </div>
+                    
+                    {(currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD') && (
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Payment Options
+                        </label>
+                        <select
+                          value={formData.paymentMethod}
+                          onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                        >
+                          <option value="BOTH">Both (Full & Advance)</option>
+                          <option value="FULL">Full Payment Only</option>
+                          <option value="ADVANCE">Advance Payment Only</option>
+                        </select>
+                        <p className="mt-1 text-xs text-gray-500">Controls which payment options are available to customers</p>
+                      </div>
+                    )}
+
+                    {/* Status field - role-based editing */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Status <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={formData.status}
+                        onChange={(e) => setFormData({ ...formData, status: e.target.value as any })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                        disabled={
+                          currentUser?.role === 'HOST' && selectedEvent?.host?.id !== currentUser?.id
+                        }
+                        required
+                      >
+                        <option value="ACTIVE">Active</option>
+                        <option value="INACTIVE">Inactive</option>
+                        <option value="DRAFT">Draft</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                
+                {/* Full Width Sections */}
+                <div className="space-y-6">
+                {/* Package Includes Section */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Package Includes
+                  </label>
+                  <div className="flex gap-2 mb-2">
+                    <input
+                      type="text"
+                      value={newInclude || ''}
+                      onChange={e => setNewInclude(e.target.value)}
+                      placeholder="Add an inclusion"
+                      className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (newInclude && newInclude.trim()) {
+                          setFormData(prev => ({ ...prev, includes: Array.isArray(prev.includes) ? [...prev.includes, newInclude.trim()] : [newInclude.trim()] }));
+                          setNewInclude('');
+                        }
+                      }}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    {Array.isArray(formData.includes) && formData.includes.map((inc, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <span className="text-sm bg-green-100 px-2 py-1 rounded text-green-800">{inc}</span>
+                        <button
+                          type="button"
+                          onClick={() => setFormData(prev => ({ ...prev, includes: prev.includes.filter((_, i) => i !== index) }))}
+                          className="text-red-600 hover:text-red-800"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                  {/* Thumbnail Image Upload Section */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Thumbnail Image</label>
+                    <div className="space-y-4">
+                      {imagePreview && (
+                        <div className="relative inline-block">
+                          <img
+                            src={imagePreview}
+                            alt="Event preview"
+                            className="h-32 w-48 object-cover rounded-md border border-gray-300"
+                          />
+                          <button
+                            type="button"
+                            onClick={removeImage}
+                            className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 shadow-sm"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
+                      <div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageChange}
+                          className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 file:cursor-pointer cursor-pointer"
+                        />
+                        <p className="text-xs text-gray-500 mt-1">
+                          PNG, JPG, GIF up to 10MB
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Gallery Images Upload Section */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Gallery Images</label>
+                    <div className="space-y-4">
+                      {galleryPreviews.length > 0 && (
+                        <div className="flex flex-wrap gap-3">
+                          {galleryPreviews.map((src, idx) => (
+                            <div key={idx} className="relative inline-block">
+                              <img
+                                src={src}
+                                alt={`Gallery ${idx + 1}`}
+                                className="h-24 w-36 object-cover rounded-md border border-gray-300"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removeGalleryImage(idx)}
+                                className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600 shadow-sm"
+                              >
+                                <X className="h-4 w-4" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={handleGalleryChange}
+                          className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 file:cursor-pointer cursor-pointer"
+                        />
+                        <p className="text-xs text-gray-500 mt-1">You can add multiple images. PNG, JPG, GIF up to 10MB each</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </div>
+            {/* Modal Footer */}
+            <div className="flex items-center justify-end gap-3 p-6 border-t border-gray-200 bg-gray-50">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAddModalOpen(false);
+                  setIsEditModalOpen(false);
+                }}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="event-form"
+                onClick={handleSubmit}
+                disabled={submitLoading}
+                className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {submitLoading ? (
+                  <div className="flex items-center">
+                    <div className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full mr-2"></div>
+                    {isEditModalOpen ? 'Updating...' : 'Creating...'}
+                  </div>
+                ) : (
+                  isEditModalOpen ? 'Update Event' : 'Create Event'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    {/* Custom CSS to make react-datepicker calendar and time picker side by side */}
+    <style jsx global>{`
+      .react-datepicker__time-container {
+        position: static !important;
+        display: inline-block !important;
+        width: auto !important;
+        vertical-align: top !important;
+      }
+      .react-datepicker__time {
+        border-left: 1px solid #ccc !important;
+      }
+      .react-datepicker__triangle {
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+      }
+      .react-datepicker__time, .react-datepicker__time-box {
+        width: 80px !important;
+        min-width: 80px !important;
+      }
+      .react-datepicker__month-container {
+        display: inline-block !important;
+        vertical-align: top !important;
+      }
+      .react-datepicker-popper[data-placement^="bottom"] .react-datepicker__triangle {
+        left: 50% !important;
+        transform: translateX(-50%) !important;
+      }
+      .react-datepicker__time-container--with-today-button {
+        display: inline-block !important;
+      }
+      .react-datepicker__time-container, .react-datepicker__month-container {
+        vertical-align: top !important;
+      }
+      .react-datepicker {
+        min-width: 350px !important;
+      }
+    `}</style>
+  </div>
+  );
+}
+
+export default withHostOrAdminAuth(EventsPage);

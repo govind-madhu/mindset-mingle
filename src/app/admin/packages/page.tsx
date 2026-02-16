@@ -1,7 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSign } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSign, X, CheckCircle, XCircle } from 'lucide-react';
+import ExperienceDropdown from './ExperienceDropdown';
+import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
+import Pagination from '@/components/Pagination';
 
 interface Experience {
   id: string;
@@ -19,6 +22,8 @@ interface Package {
   maxParticipants: number;
   description: string;
   inclusions: string[];
+  notIncluded: string[];
+  schedule: string[];
   highlights: string[];
   createdAt: string;
   experience: {
@@ -29,13 +34,18 @@ interface Package {
   };
 }
 
-export default function PackagesPage() {
+function PackagesPage() {
   const [packages, setPackages] = useState<Package[]>([]);
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<Package | null>(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [packageToDelete, setPackageToDelete] = useState<Package | null>(null);
+  const [submitLoading, setSubmitLoading] = useState(false);
+  // Experience search state for modal
+  const [experienceSearch, setExperienceSearch] = useState("");
   const [formData, setFormData] = useState({
     experienceId: '',
     name: '',
@@ -44,32 +54,78 @@ export default function PackagesPage() {
     maxParticipants: '',
     description: '',
     inclusions: [''],
+    notIncluded: [''],
+    schedule: [''],
     highlights: [''],
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [errors, setErrors] = useState<{
+    experienceId?: string;
+    name?: string;
+    duration?: string;
+    pricePerPerson?: string;
+    maxParticipants?: string;
+    description?: string;
+    inclusions?: string;
+    notIncluded?: string;
+    schedule?: string;
+    highlights?: string;
+  }>({});
 
-  const fetchPackages = async () => {
-    setRefreshing(true);
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPackages, setTotalPackages] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const itemsPerPage = 10;
+
+  const showMessage = (type: 'success' | 'error', text: string) => {
+    setMessage({ type, text });
+    setTimeout(() => setMessage(null), 5000);
+  };
+
+  const fetchPackages = async (page = currentPage, showLoading = true) => {
+    if (showLoading) {
+      setRefreshing(true);
+    }
     try {
-      const res = await fetch('/api/admin/packages');
+      const params = new URLSearchParams();
+      params.append('page', page.toString());
+      params.append('limit', itemsPerPage.toString());
+
+      const res = await fetch(`/api/admin/packages?${params.toString()}`);
       const data = await res.json();
-      
-      // Handle both array and error responses
-      if (Array.isArray(data)) {
+
+      if (data.packages && Array.isArray(data.packages)) {
+        setPackages(data.packages);
+        setTotalPackages(data.pagination.total);
+        setTotalPages(data.pagination.totalPages);
+      } else if (Array.isArray(data)) {
+        // Fallback for non-paginated response
         setPackages(data);
+        setTotalPackages(data.length);
+        setTotalPages(Math.ceil(data.length / itemsPerPage));
       } else if (data.error) {
         console.error('API Error:', data.error);
         setPackages([]);
+        setTotalPackages(0);
+        setTotalPages(0);
       } else {
         console.error('Unexpected API response:', data);
         setPackages([]);
+        setTotalPackages(0);
+        setTotalPages(0);
       }
     } catch (error) {
       console.error('Failed to fetch packages:', error);
       setPackages([]);
+      setTotalPackages(0);
+      setTotalPages(0);
     } finally {
-      setRefreshing(false);
+      if (showLoading) {
+        setRefreshing(false);
+      }
       setLoading(false);
     }
   };
@@ -78,7 +134,7 @@ export default function PackagesPage() {
     try {
       const res = await fetch('/api/admin/experiences/list');
       const data = await res.json();
-      
+
       // Handle both array and error responses
       if (Array.isArray(data)) {
         setExperiences(data);
@@ -96,9 +152,13 @@ export default function PackagesPage() {
   };
 
   useEffect(() => {
-    fetchPackages();
+    fetchPackages(1);
     fetchExperiences();
   }, []);
+
+  useEffect(() => {
+    fetchPackages(currentPage, false);
+  }, [currentPage]);
 
   const filteredPackages = Array.isArray(packages) ? packages.filter(pkg =>
     pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -116,8 +176,11 @@ export default function PackagesPage() {
       maxParticipants: '',
       description: '',
       inclusions: [''],
+      notIncluded: [''],
+      schedule: [''],
       highlights: [''],
     });
+    setErrors({});
   };
 
   const handleEdit = (pkg: Package) => {
@@ -130,86 +193,145 @@ export default function PackagesPage() {
       maxParticipants: pkg.maxParticipants.toString(),
       description: pkg.description,
       inclusions: pkg.inclusions.length > 0 ? pkg.inclusions : [''],
+      notIncluded: pkg.notIncluded?.length > 0 ? pkg.notIncluded : [''],
+      schedule: pkg.schedule?.length > 0 ? pkg.schedule : [''],
       highlights: pkg.highlights.length > 0 ? pkg.highlights : [''],
     });
+    setErrors({});
     setIsEditModalOpen(true);
   };
 
-  const handleDelete = async (packageId: string) => {
-    if (confirm('Are you sure you want to delete this package?')) {
-      try {
-        const res = await fetch(`/api/admin/packages/${packageId}`, {
-          method: 'DELETE',
-        });
-        if (!res.ok) {
-          const errorData = await res.json();
-          alert(errorData.error || 'Failed to delete package');
-        } else {
-          fetchPackages();
-        }
-      } catch (err) {
-        alert('Failed to delete package');
+  const handleDeleteClick = (pkg: Package) => {
+    setPackageToDelete(pkg);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!packageToDelete) return;
+    
+    setSubmitLoading(true);
+    
+    // Optimistic update - remove from UI immediately
+    const originalPackages = [...packages];
+    setPackages(prev => prev.filter(pkg => pkg.id !== packageToDelete.id));
+    setTotalPackages(prev => prev - 1);
+    setIsDeleteModalOpen(false);
+    setPackageToDelete(null);
+    showMessage('success', 'Package deleted successfully');
+    
+    try {
+      const res = await fetch(`/api/admin/packages/${packageToDelete.id}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok) {
+        // Revert optimistic update on error
+        setPackages(originalPackages);
+        setTotalPackages(prev => prev + 1);
+        const errorData = await res.json();
+        showMessage('error', errorData.error || 'Failed to delete package');
       }
+    } catch (err) {
+      // Revert optimistic update on error
+      setPackages(originalPackages);
+      setTotalPackages(prev => prev + 1);
+      showMessage('error', 'Failed to delete package');
+    } finally {
+      setSubmitLoading(false);
     }
+  };
+
+  const handleDeleteCancel = () => {
+    setIsDeleteModalOpen(false);
+    setPackageToDelete(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // Frontend validation
+    const newErrors: typeof errors = {};
+
     if (!formData.experienceId) {
-      alert('Please select an experience');
-      return;
+      newErrors.experienceId = 'Please select an experience';
     }
 
     if (!formData.name.trim()) {
-      alert('Please enter a package name');
-      return;
+      newErrors.name = 'Please enter a package name';
     }
 
     if (!formData.duration.trim()) {
-      alert('Please enter duration');
-      return;
+      newErrors.duration = 'Please enter duration';
     }
 
     if (!formData.pricePerPerson || parseFloat(formData.pricePerPerson) <= 0) {
-      alert('Please enter a valid price');
-      return;
+      newErrors.pricePerPerson = 'Please enter a valid price';
     }
 
     if (!formData.maxParticipants || parseInt(formData.maxParticipants) <= 0) {
-      alert('Please enter a valid number of max participants');
-      return;
+      newErrors.maxParticipants = 'Please enter a valid number of max participants';
     }
 
     if (!formData.description.trim() || formData.description.trim().length < 3) {
-      alert('Please enter a description (at least 3 characters)');
-      return;
+      newErrors.description = 'Please enter a description (at least 3 characters)';
     }
-    
-    // Filter out empty inclusions and highlights
+
+    // Filter out empty inclusions, notIncluded, schedule, and highlights
     const filteredInclusions = formData.inclusions.filter(item => item.trim() !== '');
+    const filteredNotIncluded = formData.notIncluded.filter(item => item.trim() !== '');
+    const filteredSchedule = formData.schedule.filter(item => item.trim() !== '');
     const filteredHighlights = formData.highlights.filter(item => item.trim() !== '');
 
     if (filteredInclusions.length === 0) {
-      alert('Please add at least one inclusion');
-      return;
+      newErrors.inclusions = 'Please add at least one inclusion';
+    }
+
+    if (filteredNotIncluded.length === 0) {
+      newErrors.notIncluded = 'Please add at least one not included item';
+    }
+
+    if (filteredSchedule.length === 0) {
+      newErrors.schedule = 'Please add at least one schedule item';
     }
 
     if (filteredHighlights.length === 0) {
-      alert('Please add at least one highlight');
+      newErrors.highlights = 'Please add at least one highlight';
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setErrors(newErrors);
       return;
     }
+
+    setErrors({});
 
     const submitData = {
       ...formData,
       pricePerPerson: parseFloat(formData.pricePerPerson),
       maxParticipants: parseInt(formData.maxParticipants),
       inclusions: filteredInclusions,
+      notIncluded: filteredNotIncluded,
+      schedule: filteredSchedule,
       highlights: filteredHighlights,
     };
 
     if (isEditModalOpen && selectedPackage) {
+      // Optimistic update - update UI immediately
+      const updatedPackage = {
+        ...selectedPackage,
+        ...submitData,
+        experience: selectedPackage.experience // Keep existing experience data
+      };
+      
+      const originalPackages = [...packages];
+      setPackages(prev => prev.map(pkg => 
+        pkg.id === selectedPackage.id ? updatedPackage : pkg
+      ));
+      
+      // Close modal immediately
+      setIsEditModalOpen(false);
+      setSelectedPackage(null);
+      showMessage('success', 'Package updated successfully');
+      
       try {
         const res = await fetch(`/api/admin/packages/${selectedPackage.id}`, {
           method: 'PUT',
@@ -217,60 +339,99 @@ export default function PackagesPage() {
           body: JSON.stringify(submitData),
         });
         if (!res.ok) {
+          // Revert optimistic update on error
+          setPackages(originalPackages);
           const errorData = await res.json();
           if (errorData.details) {
-            // Show specific validation errors
             const errorMessages = errorData.details.map((err: any) => err.message).join('\n');
             alert(`Validation errors:\n${errorMessages}`);
           } else {
-            alert(errorData.error || 'Failed to update package');
+            showMessage('error', errorData.error || 'Failed to update package');
           }
-        } else {
-          fetchPackages();
-          setIsEditModalOpen(false);
-          setSelectedPackage(null);
         }
       } catch (err) {
-        alert('Failed to update package');
+        // Revert optimistic update on error
+        setPackages(originalPackages);
+        showMessage('error', 'Failed to update package');
       }
     } else {
+      // Find the selected experience for optimistic update
+      const selectedExperience = experiences.find(exp => exp.id === submitData.experienceId);
+      
+      // Create temporary package for optimistic update
+      const tempPackage = {
+        id: `temp-${Date.now()}`, // Temporary ID
+        ...submitData,
+        createdAt: new Date().toISOString(),
+        experience: selectedExperience ? {
+          id: selectedExperience.id,
+          title: selectedExperience.title,
+          country: selectedExperience.country,
+          location: selectedExperience.location
+        } : {
+          id: submitData.experienceId,
+          title: 'Loading...',
+          country: { name: 'Loading...' },
+          location: { name: 'Loading...' }
+        }
+      };
+      
+      // Optimistic update - add to UI immediately
+      setPackages(prev => [tempPackage, ...prev]);
+      setTotalPackages(prev => prev + 1);
+      
+      // Close modal and reset form immediately
+      setIsAddModalOpen(false);
+      setFormData({
+        experienceId: '',
+        name: '',
+        duration: '',
+        pricePerPerson: '',
+        maxParticipants: '',
+        description: '',
+        inclusions: [''],
+        notIncluded: [''],
+        schedule: [''],
+        highlights: [''],
+      });
+      showMessage('success', 'Package created successfully');
+      
       try {
         const res = await fetch('/api/admin/packages', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(submitData),
         });
+        
         if (!res.ok) {
+          // Revert optimistic update on error
+          setPackages(prev => prev.filter(pkg => pkg.id !== tempPackage.id));
+          setTotalPackages(prev => prev - 1);
           const errorData = await res.json();
           if (errorData.details) {
-            // Show specific validation errors
             const errorMessages = errorData.details.map((err: any) => err.message).join('\n');
             alert(`Validation errors:\n${errorMessages}`);
           } else {
-            alert(errorData.error || 'Failed to create package');
+            showMessage('error', errorData.error || 'Failed to create package');
           }
         } else {
-          fetchPackages();
-          setIsAddModalOpen(false);
-          setFormData({
-            experienceId: '',
-            name: '',
-            duration: '',
-            pricePerPerson: '',
-            maxParticipants: '',
-            description: '',
-            inclusions: [''],
-            highlights: [''],
-          });
+          // Replace temporary package with real one from server
+          const newPackage = await res.json();
+          setPackages(prev => prev.map(pkg => 
+            pkg.id === tempPackage.id ? newPackage : pkg
+          ));
         }
       } catch (err) {
-        alert('Failed to create package');
+        // Revert optimistic update on error
+        setPackages(prev => prev.filter(pkg => pkg.id !== tempPackage.id));
+        setTotalPackages(prev => prev - 1);
+        showMessage('error', 'Failed to create package');
       }
     }
   };
 
   const handleRefresh = () => {
-    fetchPackages();
+    fetchPackages(currentPage);
   };
 
   const addInclusion = () => {
@@ -291,6 +452,48 @@ export default function PackagesPage() {
     setFormData(prev => ({
       ...prev,
       inclusions: prev.inclusions.map((item, i) => i === index ? value : item),
+    }));
+  };
+
+  const addNotIncluded = () => {
+    setFormData(prev => ({
+      ...prev,
+      notIncluded: [...prev.notIncluded, ''],
+    }));
+  };
+
+  const removeNotIncluded = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      notIncluded: prev.notIncluded.filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateNotIncluded = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      notIncluded: prev.notIncluded.map((item, i) => i === index ? value : item),
+    }));
+  };
+
+  const addSchedule = () => {
+    setFormData(prev => ({
+      ...prev,
+      schedule: [...prev.schedule, ''],
+    }));
+  };
+
+  const removeSchedule = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      schedule: prev.schedule.filter((_, i) => i !== index),
+    }));
+  };
+
+  const updateSchedule = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      schedule: prev.schedule.map((item, i) => i === index ? value : item),
     }));
   };
 
@@ -317,6 +520,47 @@ export default function PackagesPage() {
 
   return (
     <div className="space-y-6">
+      {/* Success/Error Message Banner */}
+      {message && (
+        <div className={`rounded-md p-4 ${
+          message.type === 'success' 
+            ? 'bg-green-50 border border-green-200' 
+            : 'bg-red-50 border border-red-200'
+        }`}>
+          <div className="flex">
+            <div className="flex-shrink-0">
+              {message.type === 'success' ? (
+                <CheckCircle className="h-5 w-5 text-green-400" />
+              ) : (
+                <XCircle className="h-5 w-5 text-red-400" />
+              )}
+            </div>
+            <div className="ml-3">
+              <p className={`text-sm font-medium ${
+                message.type === 'success' ? 'text-green-800' : 'text-red-800'
+              }`}>
+                {message.text}
+              </p>
+            </div>
+            <div className="ml-auto pl-3">
+              <div className="-mx-1.5 -my-1.5">
+                <button
+                  type="button"
+                  onClick={() => setMessage(null)}
+                  className={`inline-flex rounded-md p-1.5 focus:outline-none focus:ring-2 focus:ring-offset-2 ${
+                    message.type === 'success'
+                      ? 'bg-green-50 text-green-500 hover:bg-green-100 focus:ring-green-600 focus:ring-offset-green-50'
+                      : 'bg-red-50 text-red-500 hover:bg-red-100 focus:ring-red-600 focus:ring-offset-red-50'
+                  }`}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-semibold text-gray-900">Experience Packages</h1>
         <div className="flex space-x-3">
@@ -417,7 +661,6 @@ export default function PackagesPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center text-sm font-medium text-gray-900">
-                        <DollarSign className="h-4 w-4 mr-1 text-green-500" />
                         ₹{pkg.pricePerPerson.toLocaleString()}
                       </div>
                       <div className="text-sm text-gray-500">per person</div>
@@ -430,7 +673,7 @@ export default function PackagesPage() {
                         <Edit className="h-5 w-5" />
                       </button>
                       <button
-                        onClick={() => handleDelete(pkg.id)}
+                        onClick={() => handleDeleteClick(pkg)}
                         className="text-red-600 hover:text-red-900"
                       >
                         <Trash2 className="h-5 w-5" />
@@ -443,6 +686,58 @@ export default function PackagesPage() {
           </div>
         )}
       </div>
+
+      {/* Pagination */}
+      {totalPackages > itemsPerPage && (
+        <div className="mt-6">
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            totalItems={totalPackages}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+          />
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+            <div className="p-6">
+              <div className="flex items-center mb-4">
+                <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+                  <Trash2 className="h-6 w-6 text-red-600" />
+                </div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  Delete Package
+                </h3>
+                <p className="text-sm text-gray-500 mb-4">
+                  Are you sure you want to delete "{packageToDelete?.name}"? This action cannot be undone.
+                </p>
+              </div>
+              <div className="flex space-x-3">
+                <button
+                  onClick={handleDeleteCancel}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteConfirm}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {submitLoading ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Add/Edit Modal */}
       {(isAddModalOpen || isEditModalOpen) && (
@@ -457,93 +752,133 @@ export default function PackagesPage() {
             <form onSubmit={handleSubmit} className="px-6 py-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Experience</label>
-                  <select
-                    value={formData.experienceId}
-                    onChange={(e) => setFormData({ ...formData, experienceId: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-                    required
-                  >
-                    <option value="">Select an experience</option>
-                    {experiences.map((exp) => (
-                      <option key={exp.id} value={exp.id}>
-                        {exp.title} - {exp.country.name}, {exp.location.name}
-                      </option>
-                    ))}
-                  </select>
+                  <ExperienceDropdown experiences={experiences} formData={formData} setFormData={setFormData} errors={errors} setErrors={setErrors} />
+                  {errors.experienceId && (
+                    <p className="mt-1 text-sm text-red-600">{errors.experienceId}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Package Name</label>
+                  <label className="block text-sm font-medium text-gray-700">Package Name *</label>
                   <input
                     type="text"
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onChange={(e) => {
+                      setFormData({ ...formData, name: e.target.value });
+                      if (errors.name) {
+                        setErrors({ ...errors, name: undefined });
+                      }
+                    }}
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.name ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
                     placeholder="e.g., Standard Package, Premium Package"
-                    required
                   />
+                  {errors.name && (
+                    <p className="mt-1 text-sm text-red-600">{errors.name}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Duration</label>
+                  <label className="block text-sm font-medium text-gray-700">Duration *</label>
                   <input
                     type="text"
                     value={formData.duration}
-                    onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onChange={(e) => {
+                      setFormData({ ...formData, duration: e.target.value });
+                      if (errors.duration) {
+                        setErrors({ ...errors, duration: undefined });
+                      }
+                    }}
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.duration ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
                     placeholder="e.g., 2 hours, 1 day"
-                    required
                   />
+                  {errors.duration && (
+                    <p className="mt-1 text-sm text-red-600">{errors.duration}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Price per Person (₹)</label>
+                  <label className="block text-sm font-medium text-gray-700">Price per Person (₹) *</label>
                   <input
                     type="number"
                     value={formData.pricePerPerson}
-                    onChange={(e) => setFormData({ ...formData, pricePerPerson: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onChange={(e) => {
+                      setFormData({ ...formData, pricePerPerson: e.target.value });
+                      if (errors.pricePerPerson) {
+                        setErrors({ ...errors, pricePerPerson: undefined });
+                      }
+                    }}
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.pricePerPerson ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
                     placeholder="500"
                     min="0"
                     step="0.01"
-                    required
                   />
+                  {errors.pricePerPerson && (
+                    <p className="mt-1 text-sm text-red-600">{errors.pricePerPerson}</p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Max Participants</label>
+                  <label className="block text-sm font-medium text-gray-700">Max Participants *</label>
                   <input
                     type="number"
                     value={formData.maxParticipants}
-                    onChange={(e) => setFormData({ ...formData, maxParticipants: e.target.value })}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    onChange={(e) => {
+                      setFormData({ ...formData, maxParticipants: e.target.value });
+                      if (errors.maxParticipants) {
+                        setErrors({ ...errors, maxParticipants: undefined });
+                      }
+                    }}
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.maxParticipants ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
                     placeholder="10"
                     min="1"
-                    required
                   />
+                  {errors.maxParticipants && (
+                    <p className="mt-1 text-sm text-red-600">{errors.maxParticipants}</p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700">Description</label>
+                  <label className="block text-sm font-medium text-gray-700">Description *</label>
                   <textarea
                     value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    onChange={(e) => {
+                      setFormData({ ...formData, description: e.target.value });
+                      if (errors.description) {
+                        setErrors({ ...errors, description: undefined });
+                      }
+                    }}
                     rows={3}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.description ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
                     placeholder="Detailed description of the package..."
-                    required
                   />
+                  {errors.description && (
+                    <p className="mt-1 text-sm text-red-600">{errors.description}</p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Inclusions</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Inclusions *</label>
                   {formData.inclusions.map((inclusion, index) => (
                     <div key={index} className="flex items-center mb-2">
                       <input
                         type="text"
                         value={inclusion}
-                        onChange={(e) => updateInclusion(index, e.target.value)}
+                        onChange={(e) => {
+                          updateInclusion(index, e.target.value);
+                          if (errors.inclusions) {
+                            setErrors({ ...errors, inclusions: undefined });
+                          }
+                        }}
                         className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                         placeholder="e.g., Professional guide, Equipment"
                       />
@@ -563,16 +898,98 @@ export default function PackagesPage() {
                   >
                     + Add Inclusion
                   </button>
+                  {errors.inclusions && (
+                    <p className="mt-1 text-sm text-red-600">{errors.inclusions}</p>
+                  )}
                 </div>
 
                 <div className="md:col-span-2">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Highlights</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Not Included *</label>
+                  {formData.notIncluded.map((notIncluded, index) => (
+                    <div key={index} className="flex items-center mb-2">
+                      <input
+                        type="text"
+                        value={notIncluded}
+                        onChange={(e) => {
+                          updateNotIncluded(index, e.target.value);
+                          if (errors.notIncluded) {
+                            setErrors({ ...errors, notIncluded: undefined });
+                          }
+                        }}
+                        className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                        placeholder="e.g., Personal expenses, Transportation"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeNotIncluded(index)}
+                        className="ml-2 p-2 text-red-600 hover:text-red-800"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addNotIncluded}
+                    className="text-indigo-600 hover:text-indigo-800 text-sm"
+                  >
+                    + Add Not Included Item
+                  </button>
+                  {errors.notIncluded && (
+                    <p className="mt-1 text-sm text-red-600">{errors.notIncluded}</p>
+                  )}
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Itinerary *</label>
+                  {formData.schedule.map((scheduleItem, index) => (
+                    <div key={index} className="flex items-center mb-2">
+                      <input
+                        type="text"
+                        value={scheduleItem}
+                        onChange={(e) => {
+                          updateSchedule(index, e.target.value);
+                          if (errors.schedule) {
+                            setErrors({ ...errors, schedule: undefined });
+                          }
+                        }}
+                        className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                        placeholder="e.g., 9:00 AM - Departure, 12:00 PM - Lunch break"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeSchedule(index)}
+                        className="ml-2 p-2 text-red-600 hover:text-red-800"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addSchedule}
+                    className="text-indigo-600 hover:text-indigo-800 text-sm"
+                  >
+                    + Add Itinerary
+                  </button>
+                  {errors.schedule && (
+                    <p className="mt-1 text-sm text-red-600">{errors.schedule}</p>
+                  )}
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Highlights *</label>
                   {formData.highlights.map((highlight, index) => (
                     <div key={index} className="flex items-center mb-2">
                       <input
                         type="text"
                         value={highlight}
-                        onChange={(e) => updateHighlight(index, e.target.value)}
+                        onChange={(e) => {
+                          updateHighlight(index, e.target.value);
+                          if (errors.highlights) {
+                            setErrors({ ...errors, highlights: undefined });
+                          }
+                        }}
                         className="flex-1 border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
                         placeholder="e.g., Breathtaking views, Adventure experience"
                       />
@@ -592,6 +1009,9 @@ export default function PackagesPage() {
                   >
                     + Add Highlight
                   </button>
+                  {errors.highlights && (
+                    <p className="mt-1 text-sm text-red-600">{errors.highlights}</p>
+                  )}
                 </div>
               </div>
 
@@ -620,4 +1040,6 @@ export default function PackagesPage() {
       )}
     </div>
   );
-} 
+}
+
+export default withHostOrAdminAuth(PackagesPage);

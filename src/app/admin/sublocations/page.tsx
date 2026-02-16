@@ -1,6 +1,8 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
+import withAuth, { withAdminAuth } from '@/components/withAuth';
+import { getAuthUser } from '@/lib/adminAuth';
 
 type Experience = any;
 
@@ -22,7 +24,12 @@ type Location = RawLocation & {
   countryId: string;
 };
 
-export default function SubLocationsPage() {
+interface Message {
+  type: 'success' | 'error';
+  text: string;
+}
+
+function SubLocationsPage() {
   const [locations, setLocations] = useState<(Location & { countryName: string })[]>([]);
   const [countries, setCountries] = useState<{ id: string; name: string }[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -39,7 +46,20 @@ export default function SubLocationsPage() {
   const [imagePreview, setImagePreview] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [submitLoading, setSubmitLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
+  // Current user (from cookie) to lock country for COUNTRY_HEAD
+  const [currentUser, setCurrentUser] = useState<{ role?: string; locationCountryId?: string } | null>(null);
+  const [errors, setErrors] = useState<{ name?: string; countryId?: string; description?: string }>({});
+
+  // Function to show a message
+  const showMessage = (type: 'success' | 'error', text: string) => {
+    setMessage({ type, text });
+    
+    // Auto-remove message after 4 seconds
+    setTimeout(() => {
+      setMessage(null);
+    }, 4000);
+  };
 
   const fetchLocations = async () => {
     setLoading(true);
@@ -58,6 +78,7 @@ export default function SubLocationsPage() {
       setCountries(allCountries);
     } catch (error) {
       console.error('Failed to fetch locations:', error);
+      showMessage('error', 'Failed to fetch locations');
     } finally {
       setLoading(false);
     }
@@ -67,28 +88,50 @@ export default function SubLocationsPage() {
     fetchLocations();
   }, []);
 
-  const filteredLocations = locations.filter((location) =>
-    location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    location.countryName.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  // Load user info from unified auth (supports both NextAuth and custom login)
+  useEffect(() => {
+    const user = getAuthUser();
+    if (user) {
+      setCurrentUser({ 
+        role: user.role, 
+        locationCountryId: user.locationCountryId 
+      });
+    }
+  }, []);
+
+const lockedCountryId =
+  currentUser?.role === 'COUNTRY_HEAD' && currentUser.locationCountryId
+    ? String(currentUser.locationCountryId)
+    : '';
+
+    const filteredLocations = locations
+    // If locked to a country (COUNTRY_HEAD), only include locations in that country
+    .filter((loc) => !lockedCountryId || loc.countryId === lockedCountryId)
+    // Apply search filter
+    .filter((location) =>
+      location.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      location.countryName.toLowerCase().includes(searchQuery.toLowerCase())
+    );
 
   const handleAdd = () => {
     setIsAddModalOpen(true);
-    setFormData({ name: '', countryId: countries[0]?.id || '', image: '', description: '' });
+    setFormData({ name: '', countryId: lockedCountryId || countries[0]?.id || '', image: '', description: '' });
     setImageFile(null);
     setImagePreview('');
+    setErrors({});
   };
 
   const handleEdit = (location: Location & { countryName: string }) => {
     setSelectedLocation(location);
     setFormData({
       name: location.name,
-      countryId: location.countryId,
+      countryId: lockedCountryId || location.countryId,
       image: location.image,
       description: location.description
     });
     setImageFile(null);
     setImagePreview(location.image || '');
+    setErrors({});
     setIsEditModalOpen(true);
   };
 
@@ -108,14 +151,14 @@ export default function SubLocationsPage() {
         
         if (res.ok) {
           fetchLocations(); // Refresh locations
+          showMessage('success', 'Location deleted successfully');
           console.log('Location deleted:', result);
-          // You could add a toast notification here
         } else {
-          alert(result.error || 'Failed to delete location');
+          showMessage('error', result.error || 'Failed to delete location');
         }
       } catch (error) {
         console.error('Error deleting location:', error);
-        alert('Failed to delete location');
+        showMessage('error', 'Failed to delete location');
       }
     }
   };
@@ -128,8 +171,37 @@ export default function SubLocationsPage() {
     }
   };
 
+  const validateForm = () => {
+    const newErrors: { name?: string; countryId?: string; description?: string } = {};
+
+    if (!formData.name.trim()) {
+      newErrors.name = 'Location name is required';
+    } else if (formData.name.trim().length < 2) {
+      newErrors.name = 'Location name must be at least 2 characters';
+    }
+
+    if (!formData.countryId) {
+      newErrors.countryId = 'Country is required';
+    }
+
+    if (!formData.description.trim()) {
+      newErrors.description = 'Description is required';
+    } else if (formData.description.trim().length < 10) {
+      newErrors.description = 'Description must be at least 10 characters';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // Validate form
+    if (!validateForm()) {
+      return;
+    }
+
     setSubmitLoading(true);
     setMessage(null);
     
@@ -144,63 +216,69 @@ export default function SubLocationsPage() {
         form.append('description', formData.description);
         form.append('image', imageFile);
         
-        const res = await fetch('/api/locations/upload', {
-          method: 'PUT',
-          body: form,
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch('/api/locations/upload', {
+            method: 'PUT',
+            body: form,
+          });
+          
+          let result: { error?: string; message?: string } = {};
+          try {
+            result = await res.json();
+          } catch (err) {
+            result = { error: 'No response body' };
+          }
+          
+          if (res.ok) {
+            fetchLocations(); // Refresh locations
+            showMessage('success', 'Location updated successfully');
+            setTimeout(() => {
+              setIsAddModalOpen(false);
+              setIsEditModalOpen(false);
+              setImageFile(null);
+              setImagePreview('');
+            }, 1500);
+          } else {
+            showMessage('error', result.error || 'Failed to update location');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchLocations(); // Refresh locations
-          setMessage({ type: 'success', text: 'Location updated successfully!' });
-          setTimeout(() => {
-            setIsAddModalOpen(false);
-            setIsEditModalOpen(false);
-            setImageFile(null);
-            setImagePreview('');
-            setMessage(null);
-          }, 1500);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to update location' });
+          showMessage('error', 'Failed to update location');
         }
       } else {
         // Use JSON endpoint for updates without new images
-        const res = await fetch(`/api/locations/${selectedLocation.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: formData.name,
-            countryId: formData.countryId,
-            description: formData.description,
-            imageUrl: formData.image || null
-          }),
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch(`/api/locations/${selectedLocation.id}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: formData.name,
+              countryId: formData.countryId,
+              description: formData.description,
+              imageUrl: formData.image || null
+            }),
+          });
+          
+          let result: { error?: string; message?: string } = {};
+          try {
+            result = await res.json();
+          } catch (err) {
+            result = { error: 'No response body' };
+          }
+          
+          if (res.ok) {
+            fetchLocations(); // Refresh locations
+            showMessage('success', 'Location updated successfully');
+            setTimeout(() => {
+              setIsAddModalOpen(false);
+              setIsEditModalOpen(false);
+              setImageFile(null);
+              setImagePreview('');
+            }, 1500);
+          } else {
+            showMessage('error', result.error || 'Failed to update location');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchLocations(); // Refresh locations
-          setMessage({ type: 'success', text: 'Location updated successfully!' });
-          setTimeout(() => {
-            setIsAddModalOpen(false);
-            setIsEditModalOpen(false);
-            setImageFile(null);
-            setImagePreview('');
-            setMessage(null);
-          }, 1500);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to update location' });
+          showMessage('error', 'Failed to update location');
         }
       }
     } else {
@@ -213,63 +291,69 @@ export default function SubLocationsPage() {
         form.append('description', formData.description);
         form.append('image', imageFile);
         
-        const res = await fetch('/api/locations/upload', {
-          method: 'POST',
-          body: form,
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch('/api/locations/upload', {
+            method: 'POST',
+            body: form,
+          });
+          
+          let result: { error?: string; message?: string } = {};
+          try {
+            result = await res.json();
+          } catch (err) {
+            result = { error: 'No response body' };
+          }
+          
+          if (res.ok) {
+            fetchLocations(); // Refresh locations
+            showMessage('success', 'Location created successfully');
+            setTimeout(() => {
+              setIsAddModalOpen(false);
+              setIsEditModalOpen(false);
+              setImageFile(null);
+              setImagePreview('');
+            }, 1500);
+          } else {
+            showMessage('error', result.error || 'Failed to create location');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchLocations(); // Refresh locations
-          setMessage({ type: 'success', text: 'Location created successfully!' });
-          setTimeout(() => {
-            setIsAddModalOpen(false);
-            setIsEditModalOpen(false);
-            setImageFile(null);
-            setImagePreview('');
-            setMessage(null);
-          }, 1500);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to create location' });
+          showMessage('error', 'Failed to create location');
         }
       } else {
         // Use JSON endpoint for creation without images
-        const res = await fetch('/api/locations', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            name: formData.name,
-            countryId: formData.countryId,
-            description: formData.description,
-            imageUrl: null
-          }),
-        });
-        
-        let result: { error?: string; message?: string } = {};
         try {
-          result = await res.json();
+          const res = await fetch('/api/locations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: formData.name,
+              countryId: formData.countryId,
+              description: formData.description,
+              imageUrl: null
+            }),
+          });
+          
+          let result: { error?: string; message?: string } = {};
+          try {
+            result = await res.json();
+          } catch (err) {
+            result = { error: 'No response body' };
+          }
+          
+          if (res.ok) {
+            fetchLocations(); // Refresh locations
+            showMessage('success', 'Location created successfully');
+            setTimeout(() => {
+              setIsAddModalOpen(false);
+              setIsEditModalOpen(false);
+              setImageFile(null);
+              setImagePreview('');
+            }, 1500);
+          } else {
+            showMessage('error', result.error || 'Failed to create location');
+          }
         } catch (err) {
-          result = { error: 'No response body' };
-        }
-        
-        if (res.ok) {
-          fetchLocations(); // Refresh locations
-          setMessage({ type: 'success', text: 'Location created successfully!' });
-          setTimeout(() => {
-            setIsAddModalOpen(false);
-            setIsEditModalOpen(false);
-            setImageFile(null);
-            setImagePreview('');
-            setMessage(null);
-          }, 1500);
-        } else {
-          setMessage({ type: 'error', text: result.error || 'Failed to create location' });
+          showMessage('error', 'Failed to create location');
         }
       }
     }
@@ -303,6 +387,29 @@ export default function SubLocationsPage() {
         />
       </div>
 
+      {/* Message Display - Above Table */}
+      {message && (
+        <div className={`p-4 rounded-md ${
+          message.type === 'success' 
+            ? 'bg-green-50 border border-green-200' 
+            : 'bg-red-50 border border-red-200'
+        }`}>
+          <span className={`text-sm font-medium ${
+            message.type === 'success' ? 'text-green-800' : 'text-red-800'
+          }`}>
+            {message.text}
+          </span>
+          <button
+            onClick={() => setMessage(null)}
+            className={`ml-4 text-sm ${
+              message.type === 'success' ? 'text-green-600 hover:text-green-800' : 'text-red-600 hover:text-red-800'
+            }`}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       <div className="bg-white shadow overflow-hidden sm:rounded-md">
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading locations...</div>
@@ -330,17 +437,8 @@ export default function SubLocationsPage() {
                   <tr key={location.id}>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
-                        <div className="h-10 w-10 flex-shrink-0">
-                          <img
-                            className="h-10 w-10 rounded-full object-cover"
-                            src={location.image}
-                            alt={location.name}
-                          />
-                        </div>
-                        <div className="ml-4">
                           <div className="text-sm font-medium text-gray-900">
-                            {location.name}
-                          </div>
+                            {location.name} 
                         </div>
                       </div>
                     </td>
@@ -383,84 +481,81 @@ export default function SubLocationsPage() {
               {isEditModalOpen ? 'Edit Location' : 'Add Location'}
             </h2>
             
-            {message && (
-              <div className={`mb-4 p-3 rounded-md ${
-                message.type === 'success' 
-                  ? 'bg-green-50 text-green-800 border border-green-200' 
-                  : 'bg-red-50 text-red-800 border border-red-200'
-              }`}>
-                {message.text}
-              </div>
-            )}
-            
             <form onSubmit={handleSubmit}>
               <div className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700">
-                    Name
+                    Name <span className="text-red-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={formData.name}
-                    onChange={(e) =>
-                      setFormData({ ...formData, name: e.target.value })
-                    }
-                    required
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    onChange={(e) => {
+                      setFormData({ ...formData, name: e.target.value });
+                      if (errors.name) {
+                        setErrors({ ...errors, name: undefined });
+                      }
+                    }}
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.name ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
+                    placeholder="e.g., Ubud, Seminyak"
                   />
+                  {errors.name && (
+                    <p className="mt-1 text-sm text-red-600">{errors.name}</p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700">
-                    Country
+                    Country <span className="text-red-500">*</span>
                   </label>
                   <select
-                    value={formData.countryId}
-                    onChange={(e) =>
-                      setFormData({ ...formData, countryId: e.target.value })
-                    }
-                    required
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                  >
-                    <option value="">Select a country</option>
-                    {countries.map((country) => (
-                      <option key={country.id} value={country.id}>
-                        {country.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Image (Optional)
-                  </label>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
-                  />
-                  {imagePreview && (
-                    <div className="mt-2">
-                      <img src={imagePreview} alt="Preview" className="h-16 w-16 object-cover rounded" />
-                    </div>
-                  )}
-                  {imageFile && (
-                    <div className="mt-2 text-xs text-gray-500">Selected: {imageFile.name}</div>
+  value={formData.countryId}
+  onChange={(e) => {
+    setFormData({ ...formData, countryId: e.target.value });
+    if (errors.countryId) {
+      setErrors({ ...errors, countryId: undefined });
+    }
+  }}
+  disabled={!!lockedCountryId}
+  className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+    lockedCountryId ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''
+  } ${
+    errors.countryId ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+  }`}
+>
+  <option value="">Select a country</option>
+  {(lockedCountryId ? countries.filter(c => c.id === lockedCountryId) : countries).map((country) => (
+    <option key={country.id} value={country.id}>
+      {country.name}
+    </option>
+  ))}
+</select>
+                  {errors.countryId && (
+                    <p className="mt-1 text-sm text-red-600">{errors.countryId}</p>
                   )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700">
-                    Description
+                    Description <span className="text-red-500">*</span>
                   </label>
                   <textarea
                     value={formData.description}
-                    onChange={(e) =>
-                      setFormData({ ...formData, description: e.target.value })
-                    }
+                    onChange={(e) => {
+                      setFormData({ ...formData, description: e.target.value });
+                      if (errors.description) {
+                        setErrors({ ...errors, description: undefined });
+                      }
+                    }}
                     rows={3}
-                    required
-                    className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                    className={`mt-1 block w-full border rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 sm:text-sm ${
+                      errors.description ? 'border-red-300 focus:border-red-500' : 'border-gray-300 focus:border-indigo-500'
+                    }`}
+                    placeholder="Describe the location..."
                   />
+                  {errors.description && (
+                    <p className="mt-1 text-sm text-red-600">{errors.description}</p>
+                  )}
                 </div>
               </div>
               <div className="mt-5 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-3">
@@ -491,3 +586,5 @@ export default function SubLocationsPage() {
     </div>
   );
 }
+
+export default withAdminAuth(SubLocationsPage);

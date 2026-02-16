@@ -1,9 +1,11 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { useEffect } from 'react';
+import { useSession } from 'next-auth/react';
 import Navigation from '@/components/Navigation';
 import { User, Calendar, Heart, Settings, LogOut } from 'lucide-react';
+import { useLogout } from '@/hooks/useLogout';
 
 export default function AccountLayout({
   children,
@@ -11,14 +13,23 @@ export default function AccountLayout({
   children: React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const logout = useLogout();
+  const { data: session, status } = useSession();
 
   useEffect(() => {
-    // Check if user is logged in
+    // Don't redirect while NextAuth is loading
+    if (status === "loading") return;
+
+    // Check for NextAuth session first
+    if (session?.user) return; // User is authenticated via NextAuth
+
+    // Fallback to legacy authentication check
     const auth = localStorage.getItem('auth');
     if (!auth) {
       router.push('/auth/login');
     }
-  }, [router]);
+  }, [router, session, status]);
 
   const userMenuItems = [
     {
@@ -40,11 +51,17 @@ export default function AccountLayout({
       description: 'Your saved experiences and wishlist'
     },
     {
-      name: 'Settings',
-      href: '/account/settings',
-      icon: Settings,
-      description: 'Account settings and preferences'
-    }
+      name: 'Saved Events',
+      href: '/account/saved-events',
+      icon: Calendar,
+      description: 'Your saved events and favorites'
+    },
+    // {
+    //   name: 'Settings',
+    //   href: '/account/settings',
+    //   icon: Settings,
+    //   description: 'Account settings and preferences'
+    // }
   ];
 
   return (
@@ -58,18 +75,31 @@ export default function AccountLayout({
               <nav className="space-y-1 bg-white rounded-lg shadow-sm p-4">
                 {userMenuItems.map((item) => {
                   const Icon = item.icon;
+                  const isActive = pathname === item.href;
                   return (
                     <a
                       key={item.name}
                       href={item.href}
-                      className="group flex items-center px-3 py-3 text-sm font-medium rounded-md hover:bg-blue-50 hover:text-blue-700 transition-colors duration-150"
+                      className={`group flex items-center px-3 py-3 text-sm font-medium rounded-md transition-colors duration-150 ${
+                        isActive
+                          ? 'bg-teal-50 text-teal-700 border-r-2 border-teal-500'
+                          : 'text-gray-900 hover:bg-teal-50 hover:text-teal-700'
+                      }`}
                     >
-                      <Icon className="flex-shrink-0 -ml-1 mr-3 h-5 w-5 text-gray-400 group-hover:text-blue-500" />
+                      <Icon className={`flex-shrink-0 -ml-1 mr-3 h-5 w-5 transition-colors duration-150 ${
+                        isActive 
+                          ? 'text-teal-500' 
+                          : 'text-gray-400 group-hover:text-teal-500'
+                      }`} />
                       <div>
-                        <span className="text-gray-900 group-hover:text-blue-700 font-medium">
+                        <span className={`font-medium ${
+                          isActive ? 'text-teal-700' : 'text-gray-900 group-hover:text-teal-700'
+                        }`}>
                           {item.name}
                         </span>
-                        <p className="text-xs text-gray-500 group-hover:text-blue-500 mt-0.5">
+                        <p className={`text-xs mt-0.5 ${
+                          isActive ? 'text-teal-600' : 'text-gray-500 group-hover:text-teal-600'
+                        }`}>
                           {item.description}
                         </p>
                       </div>
@@ -78,10 +108,7 @@ export default function AccountLayout({
                 })}
                 <div className="border-t border-gray-200 my-3"></div>
                 <button
-                  onClick={() => {
-                    localStorage.removeItem('auth');
-                    router.push('/');
-                  }}
+                  onClick={logout}
                   className="w-full flex items-center px-3 py-3 text-sm font-medium rounded-md text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors duration-150"
                 >
                   <LogOut className="flex-shrink-0 -ml-1 mr-3 h-5 w-5" />

@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
+import { getServerSession } from "next-auth/next";
+import { authOptions } from '@/lib/auth';
+import { cookies } from 'next/headers';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 
@@ -15,23 +20,149 @@ const createBookingSchema = z.object({
   guests: z.number().min(1),
 });
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    // Get the user ID from the session (you'll need to implement authentication)
-    // const userId = 'user-id'; // Replace with actual user ID from session
+    let userId: string | undefined = undefined;
+    let userRole: string | undefined = undefined;
+    let userCountryId: string | undefined = undefined;
+    let userLocationIds: string[] = [];
+
+    // First, try to get user from NextAuth session
+    const session = await getServerSession(authOptions);
+    if (session?.user?.id) {
+      userId = session.user.id;
+    } else {
+      // Fallback to legacy auth methods
+      // Try cookie auth
+      const cookieStore = cookies();
+      const userCookie = cookieStore.get('user');
+      if (userCookie) {
+        try {
+          const user = JSON.parse(decodeURIComponent(userCookie.value));
+          userId = user.id;
+        } catch { }
+      }
+
+      // Try JWT token auth if no cookie
+      if (!userId) {
+        try {
+          const cookieHeader = request.headers.get('cookie') || '';
+          const token = cookieHeader
+            .split(';')
+            .map((c) => c.trim())
+            .find((c) => c.startsWith('auth-token='))
+            ?.split('=')[1];
+          if (token) {
+            const jwt = await import('jsonwebtoken');
+            const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
+            userId = decoded?.userId;
+          }
+        } catch { }
+      }
+    }
+
+    if (userId) {
+      const user = await prisma.user.findUnique({
+        where: { id: userId },
+        include: { role: { select: { name: true } } },
+      });
+      userRole = user?.role?.name;
+      userCountryId = user?.locationCountryId || undefined;
+      userLocationIds = user?.locationIds || [];
+    }
+
+    // Ensure user is authenticated
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Build where clause based on role
+    let where: any = {};
+    const { searchParams } = new URL(request.url);
+    const view = searchParams.get('view');
+
+    if (view === 'my_bookings') {
+      // If asking for personal bookings, return bookings where the user is the customer
+      where = { userId };
+    } else if (userRole === 'HOST') {
+      // HOST: Only see bookings for their own experiences/events
+      const hostExperiences = await prisma.experience.findMany({
+        where: { hostId: userId },
+        select: { id: true }
+      });
+      const hostEvents = await prisma.event.findMany({
+        where: { hostId: userId },
+        select: { id: true }
+      });
+
+      where = {
+        OR: [
+          { experienceId: { in: hostExperiences.map(e => e.id) } },
+          { eventId: { in: hostEvents.map(e => e.id) } }
+        ]
+      };
+    } else if (userRole === 'SUBLOCATION_PARTNER' && userLocationIds.length > 0) {
+      // SUBLOCATION_PARTNER: See bookings for experiences/events in their locations
+      where = {
+        OR: [
+          {
+            experience: {
+              locationId: { in: userLocationIds }
+            }
+          },
+          {
+            event: {
+              locationId: { in: userLocationIds }
+            }
+          }
+        ]
+      };
+    } else if (userRole === 'COUNTRY_HEAD' && userCountryId) {
+      // COUNTRY_HEAD: See bookings for experiences/events in their country
+      where = {
+        OR: [
+          {
+            experience: {
+              countryId: userCountryId
+            }
+          },
+          {
+            event: {
+              location: {
+                countryId: userCountryId
+              }
+            }
+          }
+        ]
+      };
+    } else if (userRole === 'CUSTOMER' && userId) {
+      // CUSTOMER: Only see their own bookings
+      where = {
+        userId: userId
+      };
+    } else if (userId && !userRole) {
+      // Fallback: Users without specific role (default customers) see their own bookings
+      where = {
+        userId: userId
+      };
+    }
+    // ADMIN: See all bookings (where = {})
+
+    console.log('[bookings] User info:', { userId, userRole, userCountryId, userLocationIds });
+    console.log('[bookings] Query where clause:', where);
 
     const bookings = await prisma.booking.findMany({
-      where: {
-        // userId,
-      },
+      where,
       include: {
         experience: {
           select: {
             id: true,
             title: true,
             price: true,
+            countryId: true,
+            locationId: true,
             location: {
-              select: { name: true }
+              select: { name: true, countryId: true }
             },
             media: {
               where: { type: 'IMAGE' },
@@ -42,6 +173,19 @@ export async function GET() {
               select: { rating: true }
             },
           },
+        },
+        event: {
+          select: {
+            id: true,
+            title: true,
+            price: true,
+            imageUrl: true,
+            thumbnailUrl: true,
+            locationId: true,
+            location: {
+              select: { name: true, countryId: true }
+            }
+          }
         },
         user: {
           select: {
@@ -63,6 +207,8 @@ export async function GET() {
         date: 'desc',
       },
     });
+
+    console.log('[bookings] Found bookings:', bookings.length, bookings.map(b => ({ id: b.id, userId: b.userId, status: b.status, experienceTitle: b.experience?.title })));
 
     // Transform for frontend
     const formatted = bookings.map(b => ({

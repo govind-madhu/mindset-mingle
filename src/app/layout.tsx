@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Poppins } from 'next/font/google'
 import "./globals.css";
+import { ToastProvider } from "@/components/ToastContainer";
+import NextAuthProvider from "@/components/NextAuthProvider";
 
 const inter = Inter({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-inter",
 });
+
+const poppins = Poppins({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+})
 
 export const metadata: Metadata = {
   title: "Mindset Mingle - Connect Through Experiences",
@@ -22,9 +29,13 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} scroll-smooth`}>
       <body className="min-h-screen antialiased bg-white">
-        <main className="relative">
-          {children}
-        </main>
+        <NextAuthProvider>
+          <ToastProvider>
+            <main className="relative">
+              {children}
+            </main>
+          </ToastProvider>
+        </NextAuthProvider>
       </body>
     </html>
   );

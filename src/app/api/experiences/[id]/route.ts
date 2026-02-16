@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+export const dynamic = "force-dynamic";
+
 
 const prisma = new PrismaClient();
 
@@ -24,10 +26,13 @@ export async function GET(
         language: true,
         isFeatured: true,
         status: true,
+        isDeactivated: true,
         requirements: true,
         includes: true,
-        notIncluded: true, // Add notIncluded field
-        experienceDate: true, // Add experienceDate field
+        highlights: true,
+        paymentMethod: true,
+        // notIncluded: true,
+        // experienceDate: true, // Add experienceDate field
         createdAt: true,
         updatedAt: true,
         host: {
@@ -37,6 +42,7 @@ export async function GET(
             lastName: true,
             profilePicture: true,
             bio: true,
+            commissionPercentage: true,
           },
         },
         location: {
@@ -72,6 +78,8 @@ export async function GET(
             pricePerPerson: true,
             maxParticipants: true,
             inclusions: true,
+            notIncluded: true,
+            schedule: true,
             description: true,
             highlights: true,
           },
@@ -116,50 +124,56 @@ export async function GET(
     }
 
     // Calculate average rating
-    const avgRating = experience.reviews && experience.reviews.length > 0
-      ? experience.reviews.reduce((sum: number, review: any) => sum + review.rating, 0) / experience.reviews.length
+
+    const exp: any = experience;
+    const avgRating = exp.reviews && exp.reviews.length > 0
+      ? exp.reviews.reduce((sum: number, review: any) => sum + review.rating, 0) / exp.reviews.length
       : 0;
 
     // Get the lowest package price or use experience price
-    const lowestPrice = experience.packages && experience.packages.length > 0
-      ? Math.min(...experience.packages.map((pkg: any) => pkg.pricePerPerson))
-      : experience.price;
+    const lowestPrice = exp.packages && exp.packages.length > 0
+      ? Math.min(...exp.packages.map((pkg: any) => pkg.pricePerPerson))
+      : exp.price;
 
     const formattedExperience = {
-      id: experience.id,
-      title: experience.title,
-      description: experience.description,
-      shortDescription: experience.shortDescription,
+      id: exp.id,
+      title: exp.title,
+      description: exp.description,
+      shortDescription: exp.shortDescription,
       price: lowestPrice,
-      duration: experience.duration,
-      maxParticipants: experience.maxParticipants,
-      category: experience.category,
-      language: experience.language,
-      isFeatured: experience.isFeatured,
-      status: experience.status,
-      imageUrl: experience.media && experience.media[0]?.url,
-      images: experience.media?.map(m => m.url) || [], // Add all images array
-      experienceDate: experience.experienceDate, // Add experienceDate
-      locationName: `${experience.location?.name || 'Unknown'}, ${experience.country?.name || 'Unknown'}`,
-      host: {
-        id: experience.host?.id,
-        name: `${experience.host?.firstName || ''} ${experience.host?.lastName || ''}`.trim(),
-        profilePicture: experience.host?.profilePicture,
-        bio: experience.host?.bio,
-      },
-      country: experience.country,
-      location: experience.location,
-      media: experience.media,
-      requirements: experience.requirements,
-      includes: experience.includes,
-      notIncluded: experience.notIncluded, // Add notIncluded field
-      packages: experience.packages,
-      availability: experience.availability,
-      reviews: experience.reviews,
+      duration: exp.duration,
+      maxParticipants: exp.maxParticipants,
+      category: exp.category,
+      language: exp.language,
+      isFeatured: exp.isFeatured,
+      status: exp.status,
+      isDeactivated: exp.isDeactivated,
+      highlights: exp.highlights,
+      notIncluded: exp.notIncluded,
+      paymentMethod: exp.paymentMethod,
+      imageUrl: exp.media && exp.media[0]?.url,
+      images: exp.media?.map((m: any) => m.url) || [],
+      experienceDate: exp.experienceDate,
+      locationName: `${exp.location?.name || 'Unknown'}, ${exp.country?.name || 'Unknown'}`,
+      host: exp.host ? {
+        id: exp.host.id,
+        name: `${exp.host.firstName || ''} ${exp.host.lastName || ''}`.trim(),
+        profilePicture: exp.host.profilePicture,
+        bio: exp.host.bio,
+        commissionPercentage: exp.host.commissionPercentage,
+      } : null,
+      country: exp.country,
+      location: exp.location,
+      media: exp.media,
+      requirements: exp.requirements,
+      includes: exp.includes,
+      packages: exp.packages,
+      availability: exp.availability,
+      reviews: exp.reviews,
       avgRating,
-      reviewCount: experience.reviews ? experience.reviews.length : 0,
-      createdAt: experience.createdAt,
-      updatedAt: experience.updatedAt,
+      reviewCount: exp.reviews ? exp.reviews.length : 0,
+      createdAt: exp.createdAt,
+      updatedAt: exp.updatedAt,
     };
 
     return NextResponse.json(formattedExperience);
@@ -187,17 +201,20 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       maxParticipants,
       requirements,
       includes,
-      notIncluded, // Add notIncluded field
+      // notIncluded, // Add notIncluded field
       hostId,
       countryId,
       locationId,
       imageUrl,
-      experienceDate, // Add experienceDate field
+      // experienceDate, // Add experienceDate field
+      // experienceDate, // Add experienceDate field
+      status, // Add status field
+      isDeactivated,
     } = body;
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
-      return NextResponse.json({ 
-        error: 'Title, description, price, hostId, countryId, and locationId are required' 
+      return NextResponse.json({
+        error: 'Title, description, price, hostId, countryId, and locationId are required'
       }, { status: 400 });
     }
 
@@ -209,17 +226,25 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         description,
         shortDescription: shortDescription || description.substring(0, 100),
         price: parseFloat(price),
-        category: category || 'General',
+        category: typeof category === 'string'
+          ? [category]
+          : Array.isArray(category)
+            ? category
+            : [],
         language: language || 'English',
         duration: duration || '2 hours',
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
-        notIncluded: notIncluded || [], // Add notIncluded field
+        paymentMethod: body.paymentMethod || 'BOTH',
+        // notIncluded: notIncluded || [], // Add notIncluded field
         hostId,
         countryId,
         locationId,
-        experienceDate: experienceDate ? new Date(experienceDate) : null, // Add experienceDate handling
+        // experienceDate: experienceDate ? new Date(experienceDate) : null, // Add experienceDate handling
+        // experienceDate: experienceDate ? new Date(experienceDate) : null, // Add experienceDate handling
+        status, // Add status field
+        isDeactivated: isDeactivated !== undefined ? isDeactivated : undefined,
       },
     });
 
@@ -245,8 +270,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       }
     }
 
-    return NextResponse.json({ 
-      message: 'Experience updated successfully', 
+    return NextResponse.json({
+      message: 'Experience updated successfully',
       experience: {
         id: experience.id,
         title: experience.title,

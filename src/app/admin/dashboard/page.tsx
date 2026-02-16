@@ -2,6 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
+
 import {
   Users,
   Calendar,
@@ -15,7 +18,8 @@ import {
   RefreshCw
 } from 'lucide-react';
 
-export default function AdminDashboard() {
+function AdminDashboard() {
+  const { data: session, status } = useSession();
   const router = useRouter();
   const [stats, setStats] = useState({
     totalUsers: 0,
@@ -27,22 +31,32 @@ export default function AdminDashboard() {
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [currentRole, setCurrentRole] = useState<string | null>(null);
 
   const fetchStats = async () => {
     setRefreshing(true);
     try {
-      // Get user info from localStorage
-      const auth = localStorage.getItem('auth');
+      // Get user info from NextAuth session or localStorage
       let userId = '';
       let userRole = '';
-      
-      if (auth) {
-        try {
-          const userData = JSON.parse(auth);
-          userId = userData.id || '';
-          userRole = userData.role || '';
-        } catch (e) {
-          console.error('Error parsing auth data:', e);
+
+      // Method 1: Check NextAuth session
+      if (session?.user?.id && session?.user?.role) {
+        userId = session.user.id;
+        userRole = session.user.role;
+      } else {
+        // Method 2: Check localStorage for custom JWT auth
+        if (typeof window !== 'undefined') {
+          const authData = localStorage.getItem('auth');
+          if (authData) {
+            try {
+              const userData = JSON.parse(authData);
+              userId = userData.user?.id || '';
+              userRole = userData.role || '';
+            } catch (e) {
+              console.error('Error parsing auth data:', e);
+            }
+          }
         }
       }
 
@@ -51,14 +65,14 @@ export default function AdminDashboard() {
       if (userId) params.append('userId', userId);
       if (userRole) params.append('userRole', userRole);
 
-      const res = await fetch(`/api/admin/analytics?${params.toString()}`); 
+      const res = await fetch(`/api/admin/analytics?${params.toString()}`);
       const data = await res.json();
-      
+
       if (data.error) {
         console.error('Analytics API error:', data.error);
         return;
       }
-      
+
       setStats({
         totalUsers: data.overview?.totalUsers || 0,
         activeBookings: data.overview?.totalBookings || 0,
@@ -76,17 +90,53 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    // Check if user is admin
-    const auth = localStorage.getItem('auth');
-    if (!auth) {
+    // Wait for NextAuth session to load
+    if (status === 'loading') {
+      console.log('Session loading...');
+      return;
+    }
+
+    let userRole = null;
+
+    // Method 1: Check NextAuth session (for Google OAuth login)
+    if (session?.user?.role) {
+      console.log('Using NextAuth session, role:', session.user.role);
+      userRole = session.user.role;
+    }
+    // Method 2: Check localStorage (for custom email/password login)
+    else {
+      const authStr = localStorage.getItem('auth');
+      console.log('Auth check - localStorage auth:', authStr);
+
+      if (authStr) {
+        try {
+          const auth = JSON.parse(authStr);
+          console.log('Parsed auth data:', auth);
+          userRole = auth.role;
+          console.log('User role from localStorage:', userRole);
+        } catch (error) {
+          console.error('Error parsing auth data:', error);
+        }
+      }
+    }
+
+    // If no auth found anywhere, redirect to login
+    if (!userRole) {
+      console.log('No auth found, redirecting to login');
       router.push('/auth/login');
       return;
     }
-    const { role } = JSON.parse(auth);
-    console.log('User role:', role);
-    if (role === 'CUSTOMER') {
+
+    // Check if user has admin privileges
+    const allowedRoles = ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'];
+    if (!allowedRoles.includes(userRole)) {
+      console.log('Role not allowed, redirecting to home. Role:', userRole);
       router.push('/');
+      return;
     }
+
+    setCurrentRole(userRole);
+    console.log('Auth check passed, user is authorized');
 
     // Fetch analytics overview from API
     fetchStats();
@@ -95,7 +145,7 @@ export default function AdminDashboard() {
     const interval = setInterval(fetchStats, 30000);
 
     return () => clearInterval(interval);
-  }, [router]);
+  }, [router, session, status]);
 
   const handleRefresh = () => {
     fetchStats();
@@ -105,7 +155,9 @@ export default function AdminDashboard() {
     <div className="p-6">
       <div className="mb-8 flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Admin Dashboard</h1>
+          <h1 className="text-2xl font-bold text-gray-900">
+            {stats.growthRate === 0 && stats.totalUsers === 0 ? 'Dashboard' : 'Admin Dashboard'}
+          </h1>
           <p className="text-gray-600">Welcome back! Here's what's happening with your platform.</p>
         </div>
         <button
@@ -120,25 +172,27 @@ export default function AdminDashboard() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-        {/* Total Users */}
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Total Users</p>
-              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.totalUsers}</p> 
+        {/* Total Users - Hide for HOST */}
+        {!['HOST'].includes(currentRole as string) && (
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Total Users</p>
+                <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.totalUsers}</p>
+              </div>
+              <div className="p-3 bg-blue-100 rounded-full">
+                <Users className="h-6 w-6 text-blue-600" />
+              </div>
             </div>
-            <div className="p-3 bg-blue-100 rounded-full">
-              <Users className="h-6 w-6 text-blue-600" />
+            <div className="mt-4 flex items-center text-sm">
+              <span className="text-green-600 flex items-center">
+                <ArrowUpRight className="h-4 w-4 mr-1" />
+                12%
+              </span>
+              <span className="text-gray-600 ml-2">from last month</span>
             </div>
           </div>
-          <div className="mt-4 flex items-center text-sm">
-            <span className="text-green-600 flex items-center">
-              <ArrowUpRight className="h-4 w-4 mr-1" />
-              12%
-            </span>
-            <span className="text-gray-600 ml-2">from last month</span>
-          </div>
-        </div>
+        )}
 
         {/* Active Bookings */}
         <div className="bg-white rounded-lg shadow p-6">
@@ -160,25 +214,27 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Total Locations */}
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Total Locations</p>
-              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.totalLocations}</p>
+        {/* Total Locations - Hide for HOST */}
+        {!['HOST'].includes(currentRole as string) && (
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Total Locations</p>
+                <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.totalLocations}</p>
+              </div>
+              <div className="p-3 bg-purple-100 rounded-full">
+                <MapPin className="h-6 w-6 text-purple-600" />
+              </div>
             </div>
-            <div className="p-3 bg-purple-100 rounded-full">
-              <MapPin className="h-6 w-6 text-purple-600" />
+            <div className="mt-4 flex items-center text-sm">
+              <span className="text-green-600 flex items-center">
+                <ArrowUpRight className="h-4 w-4 mr-1" />
+                3 new
+              </span>
+              <span className="text-gray-600 ml-2">this month</span>
             </div>
           </div>
-          <div className="mt-4 flex items-center text-sm">
-            <span className="text-green-600 flex items-center">
-              <ArrowUpRight className="h-4 w-4 mr-1" />
-              3 new
-            </span>
-            <span className="text-gray-600 ml-2">this month</span>
-          </div>
-        </div>
+        )}
 
         {/* Revenue */}
         <div className="bg-white rounded-lg shadow p-6">
@@ -220,38 +276,42 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Platform Growth */}
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Platform Growth</p>
-              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : `${stats.growthRate}%`}</p>
+        {/* Platform Growth - Hide for HOST */}
+        {!['HOST'].includes(currentRole as string) && (
+          <div className="bg-white rounded-lg shadow p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Platform Growth</p>
+                <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : `${stats.growthRate}%`}</p>
+              </div>
+              <div className="p-3 bg-indigo-100 rounded-full">
+                <Activity className="h-6 w-6 text-indigo-600" />
+              </div>
             </div>
-            <div className="p-3 bg-indigo-100 rounded-full">
-              <Activity className="h-6 w-6 text-indigo-600" />
+            <div className="mt-4 flex items-center text-sm">
+              <span className="text-green-600 flex items-center">
+                <ArrowUpRight className="h-4 w-4 mr-1" />
+                5%
+              </span>
+              <span className="text-gray-600 ml-2">from last month</span>
             </div>
           </div>
-          <div className="mt-4 flex items-center text-sm">
-            <span className="text-green-600 flex items-center">
-              <ArrowUpRight className="h-4 w-4 mr-1" />
-              5%
-            </span>
-            <span className="text-gray-600 ml-2">from last month</span>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Quick Actions */}
       <div className="bg-white rounded-lg shadow p-6">
         <h2 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <button
-            onClick={() => router.push('/admin/users')}
-            className="flex items-center justify-center p-4 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors"
-          >
-            <Users className="h-5 w-5 mr-2" />
-            Manage Users
-          </button>
+          {!['HOST'].includes(currentRole as string) && (
+            <button
+              onClick={() => router.push('/admin/users')}
+              className="flex items-center justify-center p-4 bg-blue-50 text-blue-600 rounded-lg hover:bg-blue-100 transition-colors"
+            >
+              <Users className="h-5 w-5 mr-2" />
+              Manage Users
+            </button>
+          )}
           <button
             onClick={() => router.push('/admin/bookings')}
             className="flex items-center justify-center p-4 bg-green-50 text-green-600 rounded-lg hover:bg-green-100 transition-colors"
@@ -278,3 +338,5 @@ export default function AdminDashboard() {
     </div>
   );
 }
+
+export default withHostOrAdminAuth(AdminDashboard);

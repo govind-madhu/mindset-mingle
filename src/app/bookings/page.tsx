@@ -29,7 +29,7 @@ export default function BookingsPage() {
 
   const fetchBookings = async () => {
     try {
-      const response = await fetch('/api/bookings');
+      const response = await fetch('/api/bookings?view=my_bookings');
       if (!response.ok) {
         throw new Error('Failed to fetch bookings');
       }

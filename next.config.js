@@ -10,6 +10,7 @@ const nextConfig = {
       'images.unsplash.com',
       'via.placeholder.com',
       'sheencotraveldmc.com',
+      'res.cloudinary.com',
     ],
     remotePatterns: [
       {

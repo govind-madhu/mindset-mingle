@@ -1,7 +1,16 @@
+'use client';
+
 import Image from "next/image";
 import { Instagram, Facebook, Twitter, Mail, Phone, MapPin } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import PolicyModal from "./PolicyModal";
+import { PrivacyPolicyContent, TermsConditionsContent, CancellationPolicyContent } from "./PolicyContent";
 export default function Footer() {
+  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
+  const [isRefundModalOpen, setIsRefundModalOpen] = useState(false);
+  const [isCancellationModalOpen, setIsCancellationModalOpen] = useState(false);
+
   return (
     <footer className="bg-[#F1F1F1] border-t border-gray-200 text-gray-700 ">
       <div className="max-w-7xl mx-auto px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-10">
@@ -21,14 +30,11 @@ export default function Footer() {
           
           {/* Social Icons */}
           <div className="flex space-x-4">
-            <a href="#" className="text-gray-500 hover:text-[#0077b6] transition-colors">
+            <a href="https://www.instagram.com/mindset_mingle?igsh=eWdsZzRpbmNwbzlm" target="_blank" className="text-gray-500 hover:text-[#0077b6] transition-colors">
               <Instagram size={18} />
             </a>
-            <a href="#" className="text-gray-500 hover:text-[#0077b6] transition-colors">
+            <a href="https://www.facebook.com/share/17HmxVZ5PA/" className="text-gray-500 hover:text-[#0077b6] transition-colors">
               <Facebook size={18} />
-            </a>
-            <a href="#" className="text-gray-500 hover:text-[#0077b6] transition-colors">
-              <Twitter size={18} />
             </a>
           </div>
         </div>
@@ -84,12 +90,49 @@ export default function Footer() {
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center text-sm text-gray-500">
           <p>© 2025 Mindset Mingle. All rights reserved.</p>
           <div className="flex space-x-6 mt-3 md:mt-0">
-            <a href="#" className="hover:text-[#0077b6] transition-colors">Privacy</a>
-            <a href="#" className="hover:text-[#0077b6] transition-colors">Terms of Service</a>
-            <a href="#" className="hover:text-[#0077b6] transition-colors">Cookie Policy</a>
+            <button 
+              onClick={() => setIsPrivacyModalOpen(true)}
+              className="hover:text-[#0077b6] transition-colors"
+            >
+              Privacy Policy
+            </button>
+            <button 
+              onClick={() => setIsRefundModalOpen(true)}
+              className="hover:text-[#0077b6] transition-colors"
+            >
+              Terms & Conditions
+            </button>
+            <button 
+              onClick={() => setIsCancellationModalOpen(true)}
+              className="hover:text-[#0077b6] transition-colors"
+            >
+              Refund & Cancellation Policy
+            </button>
           </div>
         </div>
       </div>
+
+      {/* Policy Modals */}
+      <PolicyModal
+        isOpen={isPrivacyModalOpen}
+        onClose={() => setIsPrivacyModalOpen(false)}
+        title="Privacy Policy"
+        content={<PrivacyPolicyContent />}
+      />
+      
+      <PolicyModal
+        isOpen={isRefundModalOpen}
+        onClose={() => setIsRefundModalOpen(false)}
+        title="Terms & Conditions"
+        content={<TermsConditionsContent />}
+      />
+      
+      <PolicyModal
+        isOpen={isCancellationModalOpen}
+        onClose={() => setIsCancellationModalOpen(false)}
+        title="Cancellation Policy"
+        content={<CancellationPolicyContent />}
+      />
     </footer>
   );
 };

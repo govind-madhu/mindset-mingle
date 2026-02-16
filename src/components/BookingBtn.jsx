@@ -1,0 +1,342 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Script from "next/script";
+import { useRouter } from 'next/navigation';
+import { useToast } from '@/components/ToastContainer';
+import { useSession } from 'next-auth/react';
+
+export default function BookingBtn({
+  amount = 0,
+  currency = "INR",
+  isDisabled = false,
+  paymentOption: controlledPaymentOption,
+  advancePercent = 0.15,
+  onPaymentStart = null,
+  bookingData = {},
+  paymentMethod = 'BOTH', // FULL, ADVANCE, or BOTH
+}) {
+  const { data: session } = useSession();
+  const [loading, setLoading] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const [localPaymentOption, setLocalPaymentOption] = useState(null); // 'advance' | 'full'
+  const [scriptLoaded, setScriptLoaded] = useState(typeof window !== 'undefined' && !!window.Razorpay);
+  const [scriptRequested, setScriptRequested] = useState(false);
+  const [pendingRazorpay, setPendingRazorpay] = useState(null);
+  const router = useRouter();
+  const toast = useToast();
+
+  const openRazorpay = (ord, kId) => {
+    // Ensure we have user information in bookingData for verification
+    let enrichedBookingData = { ...bookingData };
+    
+    if (session?.user?.id) {
+      enrichedBookingData.userId = session.user.id;
+      enrichedBookingData.customerName = enrichedBookingData.customerName || `${session.user.firstName || ''} ${session.user.lastName || ''}`.trim() || session.user.name;
+      enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || session.user.email;
+    } else {
+      // Fallback to cookie-based auth
+      const user = getUserFromCookie();
+      if (user) {
+        enrichedBookingData.userId = user.id;
+        enrichedBookingData.customerName = enrichedBookingData.customerName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.name;
+        enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || user.email;
+      }
+    }
+
+    const options = {
+      key: kId,
+      amount: ord.amount,
+      currency: ord.currency,
+      name: enrichedBookingData?.experienceName || "Mindset Mingle",
+      description: enrichedBookingData?.packageName || "Experience booking",
+      order_id: ord.id,
+      handler: async function (response) {
+        try {
+          // verify payment server-side
+          const verifyRes = await fetch('/api/order/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+              bookingData: enrichedBookingData,
+            }),
+          });
+
+          if (!verifyRes.ok) {
+            const txt = await verifyRes.text();
+            console.error('Verification failed', verifyRes.status, txt);
+            toast.showError('Payment verification failed', 'Please contact support');
+            return;
+          }
+
+          const data = await verifyRes.json();
+          if (data.ok) {
+            toast.showSuccess('Payment successful', 'Your booking is confirmed');
+            // prefer server-created bookingId when available, otherwise fall back to razorpay order id
+            const target = data.bookingId ? `bookingId=${data.bookingId}` : `orderId=${ord.id}`;
+            router.push(`/booking/confirmation?${target}`);
+          } else {
+            toast.showError('Payment verification failed');
+          }
+        } catch (err) {
+          console.error(err);
+          toast.showError('Unexpected error during verification');
+        }
+      },
+      prefill: {
+        name: enrichedBookingData?.customerName || "",
+        email: enrichedBookingData?.customerEmail || "",
+        contact: enrichedBookingData?.customerPhone || "",
+      },
+      theme: { color: "#327d81" },
+    };
+
+    const rzp = new window.Razorpay(options);
+    rzp.open();
+  };
+
+  const getUserFromCookie = () => {
+    try {
+      const match = document.cookie.match(/(?:^|; )user=([^;]+)/);
+      if (!match) return null;
+      return JSON.parse(decodeURIComponent(match[1]));
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const ensureLoggedIn = () => {
+    // Check NextAuth session first
+    if (session?.user) {
+      return true;
+    }
+    
+    // Fallback to cookie check
+    const user = getUserFromCookie();
+    if (!user) {
+      // redirect to login with next param
+      const next = window.location.pathname + window.location.search;
+      router.push(`/auth/login?next=${encodeURIComponent(next)}`);
+      return false;
+    }
+    return true;
+  };
+
+  useEffect(() => {
+    // reset local selection if controlled prop changes
+    if (controlledPaymentOption) setLocalPaymentOption(controlledPaymentOption);
+  }, [controlledPaymentOption]);
+
+  const formatINR = (amt) => {
+    if (amt === undefined || amt === null) return "";
+    return `₹${Number(amt).toLocaleString("en-IN")}`;
+  };
+
+  const computePayNowAmount = (opt) => {
+    const total = Number(amount) || 0;
+    if (opt === "advance") {
+      // round up to nearest integer
+      return Math.ceil(total * Number(advancePercent || 0));
+    }
+    return Math.ceil(total);
+  };
+
+  const startPayment = (opt) => {
+    // ensure user is logged in before starting payment
+    if (typeof window !== 'undefined') {
+      if (!ensureLoggedIn()) return;
+    }
+    const optToUse = opt || localPaymentOption || controlledPaymentOption || "full";
+    const payNow = computePayNowAmount(optToUse);
+    setLoading(true);
+    const payload = {
+      paymentOption: optToUse,
+      payNowAmount: payNow,
+      totalAmount: amount,
+      currency,
+      bookingData,
+    };
+
+    const doCleanup = () => setTimeout(() => setLoading(false), 500);
+
+    if (typeof onPaymentStart === "function") {
+      try {
+        onPaymentStart(payload);
+      } finally {
+        doCleanup();
+      }
+      return;
+    }
+
+    // Default internal flow: create an order and redirect to checkout if URL returned
+    (async () => {
+      try {
+        // Ensure we have user information in bookingData
+        let enrichedBookingData = { ...bookingData };
+        
+        if (session?.user?.id) {
+          enrichedBookingData.userId = session.user.id;
+          enrichedBookingData.customerName = enrichedBookingData.customerName || `${session.user.firstName || ''} ${session.user.lastName || ''}`.trim() || session.user.name;
+          enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || session.user.email;
+        } else {
+          // Fallback to cookie-based auth
+          const user = getUserFromCookie();
+          if (user) {
+            enrichedBookingData.userId = user.id;
+            enrichedBookingData.customerName = enrichedBookingData.customerName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.name;
+            enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || user.email;
+          }
+        }
+
+        console.log('[booking] Sending order with enriched booking data:', enrichedBookingData);
+
+        // Call the existing Next.js API route which creates a Razorpay order
+        const res = await fetch("/api/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ amount: payNow, currency, bookingData: enrichedBookingData }),
+        });
+
+        if (!res.ok) {
+          const text = await res.text();
+          console.error("Order creation failed:", res.status, text);
+          toast.showError('Failed to create order', 'Please try again');
+          return;
+        }
+
+        const data = await res.json();
+        // Expected response: { order: { id, amount, currency, ... }, keyId }
+        const order = data?.order;
+        const keyId = data?.keyId;
+
+        if (!order || !keyId) {
+          console.error("Invalid order response", data);
+          toast.showError('Failed to create order', 'Please try again');
+          return;
+        }
+
+        // reuse top-level openRazorpay helper; if script isn't loaded, set pending and request script
+        if (scriptLoaded) {
+          openRazorpay(order, keyId);
+        } else {
+          setPendingRazorpay({ order, keyId });
+          setScriptRequested(true);
+        }
+      } catch (err) {
+        console.error(err);
+        toast.showError('Unexpected error creating order');
+      } finally {
+        doCleanup();
+      }
+    })();
+  };
+
+  const payNowAmount = computePayNowAmount(
+    paymentMethod === 'FULL' ? 'full' : 
+    paymentMethod === 'ADVANCE' ? 'advance' : 
+    (localPaymentOption || controlledPaymentOption || "full")
+  );
+
+  return (
+    <div className="relative">
+      {scriptRequested && !scriptLoaded && (
+        <Script
+          src="https://checkout.razorpay.com/v1/checkout.js"
+          onLoad={() => {
+            setScriptLoaded(true);
+            // if we have a pending order to open, open it now
+            if (pendingRazorpay && pendingRazorpay.order && pendingRazorpay.keyId) {
+              try {
+                const { order, keyId } = pendingRazorpay;
+                // use the same helper to open checkout which handles verification and toasts
+                openRazorpay(order, keyId);
+              } catch (e) {
+                console.error(e);
+                toast.showError('Failed to open checkout');
+              } finally {
+                setPendingRazorpay(null);
+              }
+            }
+          }}
+          onError={() => {
+            console.error("Razorpay SDK failed to load via next/script");
+            toast.showError('Failed to load payment SDK', 'Please try again later');
+            setScriptRequested(false);
+          }}
+        />
+      )}
+      {/* Primary button shows the selected immediate pay amount */}
+      <button
+        className="w-full bg-[#13294B] text-white py-3 rounded-full font-semibold 
+          hover:bg-[#1a3a5c] transition-colors disabled:opacity-50 disabled:cursor-not-allowed 
+          flex items-center justify-center gap-2"
+        disabled={isDisabled || loading}
+        onClick={() => {
+          // If a payment option is already selected (controlled or local), start payment
+            if (!ensureLoggedIn()) return;
+            
+            // If payment method is FULL or ADVANCE only, start directly with that option
+            if (paymentMethod === 'FULL') {
+              startPayment('full');
+            } else if (paymentMethod === 'ADVANCE') {
+              startPayment('advance');
+            } else if (controlledPaymentOption || localPaymentOption) {
+              // If BOTH is allowed and option already selected, start payment
+              startPayment();
+            } else {
+              // open inline chooser for BOTH option
+              setIsOpen((v) => !v);
+            }
+        }}
+      >
+        {loading ? "Processing…" : payNowAmount > 0 ? `Pay ${formatINR(payNowAmount)}` : "Book Now"}
+      </button>
+
+      {/* Inline chooser popup - only show if BOTH is allowed */}
+      {isOpen && !controlledPaymentOption && paymentMethod === 'BOTH' && (
+        <div className="absolute left-0 right-0 bottom-full mb-2 z-40 bg-white border 
+          border-[#b2e0ea] rounded-xl shadow-lg p-3 flex flex-col gap-2">
+          <div className="text-sm font-semibold text-gray-700">Select Payment Option</div>
+          <button
+            className={`w-full px-3 py-2 rounded-lg border text-left transition font-medium 
+                ${localPaymentOption === "advance" ? "bg-[#EDFBFB] border-[#327D81] text-[#327D81]" 
+                : "border-gray-200 hover:bg-gray-50"}`}
+            onClick={() => {
+              setLocalPaymentOption("advance");
+              setIsOpen(false);
+              // start immediately after selection
+              startPayment("advance");
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                Advance Payment <span className="text-xs text-gray-500">
+                  ({Math.round(Number(advancePercent) * 100)}%)</span>
+              </div>
+              <div className="font-semibold">{formatINR(computePayNowAmount("advance"))}</div>
+            </div>
+          </button>
+
+          <button
+            className={`w-full px-3 py-2 rounded-lg border text-left transition font-medium 
+              ${localPaymentOption === "full" ? "bg-[#EDFBFB] border-[#327D81] text-[#327D81]" 
+              : "border-gray-200 hover:bg-gray-50"}`}
+            onClick={() => {
+              setLocalPaymentOption("full");
+              setIsOpen(false);
+              startPayment("full");
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <div>Full Payment</div>
+              <div className="font-semibold">{formatINR(computePayNowAmount("full"))}</div>
+            </div>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

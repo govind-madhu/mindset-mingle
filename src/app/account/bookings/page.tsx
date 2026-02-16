@@ -1,37 +1,154 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Calendar, MapPin, Clock, Users } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Calendar, MapPin, Clock, Users, ChevronDown, ChevronUp } from 'lucide-react';
 
 export default function BookingsPage() {
   const [activeTab, setActiveTab] = useState('upcoming');
-  const [bookings, setBookings] = useState<{ upcoming: any[]; past: any[] }>({ upcoming: [], past: [] });
+  const [bookings, setBookings] = useState<{ upcoming: any[]; past: any[]; cancelled: any[] }>({ upcoming: [], past: [], cancelled: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [expandedBookings, setExpandedBookings] = useState<Set<string>>(new Set());
+
+  // Reschedule Modal State
+  const [rescheduleModalOpen, setRescheduleModalOpen] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState<any>(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [processing, setProcessing] = useState(false);
+
+  // Cancellation Modal State
+  const [cancellationModalOpen, setCancellationModalOpen] = useState(false);
+  const [selectedBookingForCancel, setSelectedBookingForCancel] = useState<any>(null);
+  const [cancellationReason, setCancellationReason] = useState('');
+
+  const toggleBookingExpansion = (bookingId: string) => {
+    const newExpanded = new Set(expandedBookings);
+    if (newExpanded.has(bookingId)) {
+      newExpanded.delete(bookingId);
+    } else {
+      newExpanded.add(bookingId);
+    }
+    setExpandedBookings(newExpanded);
+  };
+
+  const fetchBookings = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await fetch('/api/bookings?view=my_bookings');
+      if (!res.ok) throw new Error('Failed to fetch bookings');
+      const data = await res.json();
+
+      console.log('[bookings-page] Fetched bookings:', data);
+
+      // Split into upcoming, past and cancelled
+      const now = new Date();
+      now.setHours(0, 0, 0, 0); // Set to start of today for proper comparison
+
+      const cancelled = data.filter((b: any) => b.status === 'CANCELLED');
+
+      const upcoming = data.filter((b: any) => {
+        const bookingDate = new Date(b.date);
+        bookingDate.setHours(0, 0, 0, 0);
+        // Include CANCELLATION_REQUESTED in upcoming if date is future
+        return bookingDate >= now && b.status !== 'CANCELLED';
+      });
+
+      const past = data.filter((b: any) => {
+        const bookingDate = new Date(b.date);
+        bookingDate.setHours(0, 0, 0, 0);
+        return bookingDate < now && b.status !== 'CANCELLED';
+      });
+
+      console.log('[bookings-page] Processed bookings:', { upcoming: upcoming.length, past: past.length, cancelled: cancelled.length });
+      setBookings({ upcoming, past, cancelled });
+    } catch (err: any) {
+      console.error('[bookings-page] Error:', err);
+      setError(err.message || 'Error fetching bookings');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const fetchBookings = async () => {
-      try {
-        const res = await fetch('/api/bookings');
-        if (!res.ok) throw new Error('Failed to fetch bookings');
-        const data = await res.json();
-        console.log('Bookings fetched:', data);
-
-        // Split into upcoming and past
-        const now = new Date();
-        const upcoming = data.filter((b: any) => new Date(b.date) >= now);
-        const past = data.filter((b: any) => new Date(b.date) < now);
-
-        setBookings({ upcoming, past });
-      } catch (err: any) {
-        setError(err.message || 'Error fetching bookings');
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchBookings();
-  }, []);
+  }, [fetchBookings]);
+
+  const handleCancelBooking = (booking: any) => {
+    setSelectedBookingForCancel(booking);
+    setCancellationReason('');
+    setCancellationModalOpen(true);
+  };
+
+  const submitCancellation = async () => {
+    if (!selectedBookingForCancel) return;
+
+    try {
+      setProcessing(true);
+      const res = await fetch(`/api/bookings/${selectedBookingForCancel.id}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ cancellationReason }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Failed to cancel booking');
+      }
+
+      // Close modal and refresh bookings
+      setCancellationModalOpen(false);
+      setSelectedBookingForCancel(null);
+      await fetchBookings();
+    } catch (err: any) {
+      alert(err.message || 'Failed to cancel booking');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const openRescheduleModal = (booking: any) => {
+    setSelectedBooking(booking);
+    // Format date for input (YYYY-MM-DD)
+    const date = new Date(booking.date);
+    const formattedDate = date.toISOString().split('T')[0];
+    setRescheduleDate(formattedDate);
+    setRescheduleTime(booking.time);
+    setRescheduleModalOpen(true);
+  };
+
+  const submitReschedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedBooking) return;
+
+    try {
+      setProcessing(true);
+      const res = await fetch(`/api/bookings/${selectedBooking.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          date: rescheduleDate,
+          time: rescheduleTime,
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Failed to reschedule booking');
+      }
+
+      setRescheduleModalOpen(false);
+      await fetchBookings();
+    } catch (err: any) {
+      alert(err.message || 'Failed to reschedule booking');
+    } finally {
+      setProcessing(false);
+    }
+  };
 
   // const bookings = {
   //   upcoming: [
@@ -68,15 +185,20 @@ export default function BookingsPage() {
   // };
 
   const getStatusColor = (status: string) => {
-    switch (status) {
+    const normalizedStatus = status?.toUpperCase();
+    switch (normalizedStatus) {
       case 'CONFIRMED':
-        return 'bg-green-100 text-green-800';
+        return 'bg-green-100 text-green-800 border-green-200';
       case 'COMPLETED':
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-blue-100 text-blue-800 border-blue-200';
       case 'CANCELLED':
-        return 'bg-red-100 text-red-800';
+        return 'bg-red-100 text-red-800 border-red-200';
+      case 'PENDING':
+        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+      case 'CANCELLATION_REQUESTED':
+        return 'bg-orange-100 text-orange-800 border-orange-200';
       default:
-        return 'bg-gray-100 text-gray-800';
+        return 'bg-gray-100 text-gray-800 border-gray-200';
     }
   };
 
@@ -96,8 +218,8 @@ export default function BookingsPage() {
           <button
             onClick={() => setActiveTab('upcoming')}
             className={`${activeTab === 'upcoming'
-                ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              ? 'border-blue-500 text-blue-600'
+              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
               } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
           >
             Upcoming
@@ -105,17 +227,26 @@ export default function BookingsPage() {
           <button
             onClick={() => setActiveTab('past')}
             className={`${activeTab === 'past'
-                ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              ? 'border-blue-500 text-blue-600'
+              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
               } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
           >
             Past
+          </button>
+          <button
+            onClick={() => setActiveTab('cancelled')}
+            className={`${activeTab === 'cancelled'
+              ? 'border-blue-500 text-blue-600'
+              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+          >
+            Cancelled
           </button>
         </nav>
       </div>
 
       {/* Bookings List */}
-      <div className="mt-6">
+      <div className="mt-6 px-6 pb-8">
         {bookings[activeTab as keyof typeof bookings].length === 0 ? (
           <div className="text-center py-12">
             <Calendar className="mx-auto h-12 w-12 text-gray-400" />
@@ -123,85 +254,379 @@ export default function BookingsPage() {
             <p className="mt-1 text-sm text-gray-500">
               {activeTab === 'upcoming'
                 ? "You don't have any upcoming bookings."
-                : "You don't have any past bookings."}
+                : activeTab === 'past'
+                  ? "You don't have any past bookings."
+                  : "You don't have any cancelled bookings."}
             </p>
           </div>
         ) : (
-          <div className="space-y-6">
-            {bookings[activeTab as keyof typeof bookings].map((booking) => (
-              <div
-                key={booking.id}
-                className="bg-white shadow overflow-hidden sm:rounded-lg"
-              >
-                <div className="px-4 py-5 sm:px-6">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-lg leading-6 font-medium text-gray-900">
-                      {booking.experience.title}
-                    </h3>
-                    <span
-                      className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(
-                        booking.status
-                      )}`}
+          <div className="bg-white shadow-sm border border-gray-200 rounded-lg overflow-hidden">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Experience/Event
+                  </th>
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Date
+                  </th>
+                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th scope="col" className="px-6 py-4 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider w-16">
+                    {/* Expand */}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {bookings[activeTab as keyof typeof bookings].map((booking) => (
+                  <>
+                    <tr
+                      key={booking.id}
+                      className="hover:bg-blue-50 cursor-pointer transition-colors duration-150 ease-in-out border-b border-gray-100 last:border-b-0"
+                      onClick={() => toggleBookingExpansion(booking.id)}
                     >
-                      {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
-                    </span>
-                  </div>
-                </div>
-                <div className="border-t border-gray-200 px-4 py-5 sm:px-6">
-                  <dl className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2">
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                        <MapPin className="mr-1.5 h-4 w-4 text-gray-400" />
-                        Location
-                      </dt>
-                      <dd className="mt-1 text-sm text-gray-900">{booking.experience.location}</dd>
-                    </div>
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                        <Calendar className="mr-1.5 h-4 w-4 text-gray-400" />
-                        Date
-                      </dt>
-                      <dd className="mt-1 text-sm text-gray-900">{booking.date}</dd>
-                    </div>
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                        <Clock className="mr-1.5 h-4 w-4 text-gray-400" />
-                        Time
-                      </dt>
-                      <dd className="mt-1 text-sm text-gray-900">{booking.time}</dd>
-                    </div>
-                    <div className="sm:col-span-1">
-                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                        <Users className="mr-1.5 h-4 w-4 text-gray-400" />
-                        Participants
-                      </dt>
-                      <dd className="mt-1 text-sm text-gray-900">{booking.participants}</dd>
-                    </div>
-                  </dl>
-                </div>
-                {activeTab === 'upcoming' && (
-                  <div className="bg-gray-50 px-4 py-4 sm:px-6">
-                    <div className="flex justify-end space-x-3">
-                      <button
-                        type="button"
-                        className="inline-flex items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                      >
-                        Reschedule
-                      </button>
-                      <button
-                        type="button"
-                        className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
-                      >
-                        Cancel Booking
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
+                      <td className="px-6 py-5">
+                        <div className="text-sm font-medium text-gray-900 truncate max-w-xs">
+                          {booking.experience?.title || booking.event?.title || 'Experience/Event'}
+                        </div>
+                      </td>
+                      <td className="px-6 py-5 whitespace-nowrap">
+                        <div className="text-sm text-gray-700 font-medium">
+                          {new Date(booking.date).toLocaleDateString('en-US', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric'
+                          })}
+                        </div>
+                      </td>
+                      <td className="px-6 py-5 whitespace-nowrap">
+                        <span
+                          className={`inline-flex px-3 py-1 text-xs leading-5 font-semibold rounded-full ${booking.cancellationRequested ? 'bg-orange-100 text-orange-800 border-orange-200' : getStatusColor(
+                            booking.status
+                          )}`}
+                        >
+                          {(booking.cancellationRequested
+                            ? 'Cancellation Requested'
+                            : booking.status.charAt(0).toUpperCase() + booking.status.slice(1).toLowerCase()
+                          )}
+                        </span>
+                      </td>
+                      <td className="px-6 py-5 whitespace-nowrap text-center">
+                        <div className="flex justify-center">
+                          {expandedBookings.has(booking.id) ? (
+                            <ChevronUp className="h-5 w-5 text-gray-500" />
+                          ) : (
+                            <ChevronDown className="h-5 w-5 text-gray-500" />
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                    {expandedBookings.has(booking.id) && (
+                      <tr key={`${booking.id}-details`}>
+                        <td colSpan={4} className="px-0 py-0">
+                          <div className="bg-gradient-to-r from-blue-50 to-gray-50 border-t border-blue-100">
+                            <div className="px-6 py-6">
+                              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div className="space-y-4">
+                                  <div>
+                                    <dt className="text-sm font-medium text-gray-500 flex items-center">
+                                      <MapPin className="mr-1.5 h-4 w-4 text-gray-400" />
+                                      Location
+                                    </dt>
+                                    <dd className="mt-1 text-sm text-gray-900">
+                                      {booking.experience?.location || booking.event?.location?.name || 'Location not specified'}
+                                    </dd>
+                                  </div>
+                                  <div>
+                                    <dt className="text-sm font-medium text-gray-500 flex items-center">
+                                      <Clock className="mr-1.5 h-4 w-4 text-gray-400" />
+                                      Time
+                                    </dt>
+                                    <dd className="mt-1 text-sm text-gray-900">
+                                      {booking.time || 'Time not specified'}
+                                    </dd>
+                                  </div>
+                                </div>
+                                <div className="space-y-4">
+                                  <div>
+                                    <dt className="text-sm font-medium text-gray-500 flex items-center">
+                                      <Users className="mr-1.5 h-4 w-4 text-gray-400" />
+                                      Participants
+                                    </dt>
+                                    <dd className="mt-1 text-sm text-gray-900">
+                                      {booking.participants}
+                                    </dd>
+                                  </div>
+                                  {booking.totalPrice && (
+                                    <div>
+                                      <dt className="text-sm font-medium text-gray-500">
+                                        Total Price
+                                      </dt>
+                                      <dd className="mt-1 text-sm text-gray-900">
+                                        ₹{booking.totalPrice}
+                                      </dd>
+                                    </div>
+                                  )}
+
+                                  {(booking.userCancellationReason || booking.cancellationReason) && (
+                                    <>
+                                      {booking.userCancellationReason ? (
+                                        <div>
+                                          <dt className="text-sm font-medium text-red-600">
+                                            Cancellation Reason
+                                          </dt>
+                                          <dd className="mt-1 text-sm text-gray-900 bg-red-50 p-2 rounded border border-red-100 mb-2">
+                                            {booking.userCancellationReason}
+                                          </dd>
+                                          {booking.cancellationReason && (
+                                            <>
+                                              <dt className="text-sm font-medium text-gray-600">
+                                                Admin Note
+                                              </dt>
+                                              <dd className="mt-1 text-sm text-gray-600 bg-gray-50 p-2 rounded border border-gray-100">
+                                                {booking.cancellationReason}
+                                              </dd>
+                                            </>
+                                          )}
+                                        </div>
+                                      ) : (
+                                        <div>
+                                          <dt className="text-sm font-medium text-red-600">
+                                            Cancellation Reason
+                                          </dt>
+                                          <dd className="mt-1 text-sm text-gray-900 bg-red-50 p-2 rounded border border-red-100">
+                                            {booking.cancellationReason}
+                                          </dd>
+                                        </div>
+                                      )}
+                                    </>
+                                  )}
+                                </div>
+                                <div className="flex flex-col justify-center">
+                                  <div className="space-y-2">
+                                    {activeTab === 'upcoming' ? (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => openRescheduleModal(booking)}
+                                          disabled={processing || booking.cancellationRequested || booking.status === 'COMPLETED'}
+                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
+                                        >
+                                          Reschedule
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleCancelBooking(booking)}
+                                          disabled={processing || booking.cancellationRequested || booking.status === 'COMPLETED'}
+                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50"
+                                        >
+                                          {booking.cancellationRequested ? 'Cancellation Requested' : booking.status === 'COMPLETED' ? 'Completed' : 'Cancel Booking'}
+                                        </button>
+                                      </>
+                                    ) : activeTab === 'cancelled' ? (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                                        >
+                                          View Details
+                                        </button>
+                                        {/* Ideally add Book Again if needed */}
+                                      </>
+                                    ) : (
+                                      <>
+                                        <button
+                                          type="button"
+                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                                        >
+                                          View Details
+                                        </button>
+                                        <button
+                                          type="button"
+                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-blue-600 shadow-sm text-sm font-medium rounded-md text-blue-600 bg-white hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                                        >
+                                          Book Again
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
+
+      {/* Reschedule Modal */}
+      {rescheduleModalOpen && selectedBooking && (
+        <div className="fixed inset-0 z-50 overflow-y-auto">
+          <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+            <div className="fixed inset-0 transition-opacity" aria-hidden="true" onClick={() => setRescheduleModalOpen(false)}>
+              <div className="absolute inset-0 bg-gray-900 opacity-60 backdrop-blur-sm"></div>
+            </div>
+
+            <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+            <div className="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-gray-100">
+              <div className="bg-white px-8 pt-8 pb-6">
+                <div className="sm:flex sm:items-start">
+                  <div className="mt-3 text-center sm:mt-0 sm:text-left w-full">
+                    <h3 className="text-2xl font-bold text-gray-900" id="modal-title">
+                      Reschedule Booking
+                    </h3>
+                    <p className="mt-2 text-sm text-gray-500">
+                      Choose a new time for: <span className="font-semibold text-gray-700">{selectedBooking.experience?.title || selectedBooking.event?.title}</span>
+                    </p>
+
+                    <form onSubmit={submitReschedule} id="reschedule-form" className="mt-6 space-y-6">
+                      <div className="grid grid-cols-2 gap-6">
+                        <div className="col-span-2 sm:col-span-1">
+                          <label htmlFor="date" className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Date</label>
+                          <input
+                            type="date"
+                            id="date"
+                            required
+                            min={new Date().toISOString().split('T')[0]}
+                            value={rescheduleDate}
+                            onChange={(e) => setRescheduleDate(e.target.value)}
+                            className="block w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm py-3 px-4 bg-gray-50 transition-all focus:bg-white"
+                          />
+                        </div>
+                        <div className="col-span-2 sm:col-span-1">
+                          <label htmlFor="time" className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Time</label>
+                          <input
+                            type="time"
+                            id="time"
+                            required
+                            value={rescheduleTime}
+                            onChange={(e) => setRescheduleTime(e.target.value)}
+                            className="block w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm py-3 px-4 bg-gray-50 transition-all focus:bg-white"
+                          />
+                        </div>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              </div>
+              <div className="bg-gray-50 px-8 py-5 sm:flex sm:flex-row-reverse border-t border-gray-100">
+                <button
+                  type="submit"
+                  form="reschedule-form"
+                  disabled={processing}
+                  className="w-full inline-flex justify-center rounded-xl border border-transparent shadow-lg shadow-blue-200 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-base font-medium text-white hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50 transition-all transform hover:-translate-y-0.5"
+                >
+                  {processing ? (
+                    <span className="flex items-center">
+                      <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Saving...
+                    </span>
+                  ) : 'Confirm Change'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRescheduleModalOpen(false)}
+                  className="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-200 shadow-sm px-6 py-3 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm transition-all"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancellation Modal */}
+      {cancellationModalOpen && selectedBookingForCancel && (
+        <div className="fixed inset-0 z-50 overflow-y-auto">
+          <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+            <div className="fixed inset-0 transition-opacity" aria-hidden="true" onClick={() => setCancellationModalOpen(false)}>
+              <div className="absolute inset-0 bg-gray-900 opacity-60 backdrop-blur-sm"></div>
+            </div>
+
+            <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+
+            <div className="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-red-50">
+              <div className="relative bg-white px-8 pt-8 pb-6">
+                <div className="absolute top-0 right-0 pt-6 pr-6">
+                  <button onClick={() => setCancellationModalOpen(false)} className="bg-white rounded-full p-1 text-gray-400 hover:text-gray-500 focus:outline-none">
+                    <span className="sr-only">Close</span>
+                    <svg className="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div className="sm:flex sm:items-start">
+                  <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-red-100 sm:mx-0 sm:h-12 sm:w-12">
+                    <svg className="h-6 w-6 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                  </div>
+                  <div className="mt-3 text-center sm:mt-0 sm:ml-5 sm:text-left w-full">
+                    <h3 className="text-2xl font-bold text-gray-900" id="modal-title">
+                      Request Cancellation
+                    </h3>
+                    <p className="mt-2 text-sm text-gray-500">
+                      Are you sure you want to cancel your booking for <span className="font-semibold text-gray-800">{selectedBookingForCancel.experience?.title || selectedBookingForCancel.event?.title}</span>? This action cannot be undone immediately.
+                    </p>
+
+                    <div className="mt-6">
+                      <label htmlFor="cancellationReason" className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
+                        Reason for Cancellation (Optional)
+                      </label>
+                      <textarea
+                        id="cancellationReason"
+                        rows={3}
+                        className="block w-full rounded-xl border-gray-300 shadow-sm focus:border-red-500 focus:ring-red-500 sm:text-sm py-3 px-4 bg-gray-50 transition-all focus:bg-white resize-none"
+                        placeholder="Please tell us why you are cancelling..."
+                        value={cancellationReason}
+                        onChange={(e) => setCancellationReason(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="bg-gray-50 px-8 py-5 sm:flex sm:flex-row-reverse border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={submitCancellation}
+                  disabled={processing}
+                  className="w-full inline-flex justify-center rounded-xl border border-transparent shadow-lg shadow-red-200 px-6 py-3 bg-gradient-to-r from-red-600 to-red-700 text-base font-medium text-white hover:from-red-700 hover:to-red-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50 transition-all transform hover:-translate-y-0.5"
+                >
+                  {processing ? (
+                    <span className="flex items-center">
+                      <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Processing...
+                    </span>
+                  ) : 'Confirm Cancellation'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCancellationModalOpen(false)}
+                  className="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-200 shadow-sm px-6 py-3 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm transition-all"
+                >
+                  Keep Booking
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 } 

@@ -1,5 +1,6 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
 }
 
 datasource db {
@@ -8,32 +9,54 @@ datasource db {
 }
 
 model User {
-  id             String       @id @default(cuid())
-  roleId         String
-  firstName      String
-  lastName       String
-  email          String       @unique
-  phone          String?
-  dob            DateTime?
-  profilePicture String?
-  status         Status       @default(ACTIVE)
-  passwordHash   String
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  address        String?
-  bio            String?
-  affiliates     Affiliate[]
-  bookings       Booking[]
-  commissions    Commission[]
-  countryHeadOf  Country[]    @relation("CountryHeadAccess")
-  events         Event[]      @relation("EventHost")
-  experiences    Experience[] @relation("ExperienceHost")
-  locations      Location[]   @relation("LocationHead")
-  partner        Partner?     @relation("UserPartner")
-  reviews        Review[]
-  role           Role         @relation(fields: [roleId], references: [id])
-  countries      Country[]    @relation("CountryUserAccess")
-  savedExperiences SavedExperience[]
+  id                      String               @id @default(cuid())
+  roleId                  String?
+  firstName               String?
+  lastName                String?
+  email                   String               @unique
+  phone                   String?
+  dob                     DateTime?
+  profilePicture          String?
+  status                  Status               @default(ACTIVE)
+  passwordHash            String?
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+  address                 String?
+  bio                     String?
+  commissionPercentage    Float                @default(0)
+  verificationToken       String?              @unique
+  verificationTokenExpiry DateTime?
+  createdById             String?
+  locationCountryId       String?
+  locationIds             String[]             @default([])
+  updatedById             String?
+  image                   String?
+  name                    String?
+  emailVerified           DateTime?
+  accounts                Account[]
+  affiliates              Affiliate[]
+  bookings                Booking[]
+  commissions             Commission[]
+  countryHeadOf           Country[]            @relation("CountryHeadAccess")
+  createdEvents           Event[]              @relation("EventCreatedBy")
+  events                  Event[]              @relation("EventHost")
+  updatedEvents           Event[]              @relation("EventUpdatedBy")
+  createdExperiences      Experience[]         @relation("ExperienceCreatedBy")
+  experiences             Experience[]         @relation("ExperienceHost")
+  updatedExperiences      Experience[]         @relation("ExperienceUpdatedBy")
+  locations               Location[]           @relation("LocationHead")
+  partner                 Partner?             @relation("UserPartner")
+  PasswordResetToken      PasswordResetToken[]
+  reviews                 Review[]
+  savedEvents             SavedEvent[]
+  savedExperiences        SavedExperience[]
+  sessions                Session[]
+  createdBy               User?                @relation("UserCreatedBy", fields: [createdById], references: [id])
+  createdUsers            User[]               @relation("UserCreatedBy")
+  role                    Role?                @relation(fields: [roleId], references: [id])
+  updatedBy               User?                @relation("UserUpdatedBy", fields: [updatedById], references: [id])
+  updatedUsers            User[]               @relation("UserUpdatedBy")
+  countries               Country[]            @relation("CountryUserAccess")
 }
 
 model Role {
@@ -54,7 +77,7 @@ model Country {
   flagUrl       String?
   imageUrl      String?
   tagline       String?
-  countryHead   User?         @relation("CountryHeadAccess", fields: [countryHeadId], references: [id])
+  countryHead   User?        @relation("CountryHeadAccess", fields: [countryHeadId], references: [id])
   experiences   Experience[]
   locations     Location[]
   media         Media[]
@@ -65,27 +88,26 @@ model Location {
   id             String       @id @default(cuid())
   name           String
   countryId      String
-  locationHeadId String
+  locationHeadId String?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   description    String?
   events         Event[]
   experiences    Experience[]
-  highlights     Highlight[]  // 👈 Add this relation
+  highlights     Highlight[]
   country        Country      @relation(fields: [countryId], references: [id])
-  locationHead   User         @relation("LocationHead", fields: [locationHeadId], references: [id])
+  locationHead   User?        @relation("LocationHead", fields: [locationHeadId], references: [id])
   media          Media[]
 }
 
 model Highlight {
   id          String   @id @default(cuid())
   title       String
-  icon        String
   description String
+  icon        String
   locationId  String
-  location    Location @relation(fields: [locationId], references: [id]) // 👈 Now works
+  location    Location @relation(fields: [locationId], references: [id])
 }
-
 
 model Experience {
   id               String                   @id @default(cuid())
@@ -94,29 +116,34 @@ model Experience {
   shortDescription String
   price            Float
   status           Status                   @default(ACTIVE)
+  isDeactivated    Boolean                  @default(false)
   hostId           String
   countryId        String
   locationId       String
-  category         String
   language         String
   duration         String
   maxParticipants  Int
-  imageUrl         String?
-  thumbnailUrl     String?                 // For the thumbnail image
-  experienceDate   DateTime?                // Date when the experience will take place
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
-  requirements     Json                     @default("[]")
   isFeatured       Boolean                  @default(false)
+  imageUrl         String?
+  requirements     Json                     @default("[]")
   includes         Json                     @default("[]")
-  notIncluded      Json                     @default("[]")
+  highlights       Json                     @default("[]")
+  thumbnailUrl     String?
+  createdById      String?
+  paymentMethod    PaymentMethod            @default(BOTH)
+  updatedById      String?
+  category         String[]
   bookings         Booking[]
   country          Country                  @relation(fields: [countryId], references: [id])
+  createdBy        User?                    @relation("ExperienceCreatedBy", fields: [createdById], references: [id])
   host             User                     @relation("ExperienceHost", fields: [hostId], references: [id])
   location         Location                 @relation(fields: [locationId], references: [id])
+  updatedBy        User?                    @relation("ExperienceUpdatedBy", fields: [updatedById], references: [id])
   availability     ExperienceAvailability[]
   packages         ExperiencePackage[]
-  media            Media[]                  // For gallery images
+  media            Media[]
   reviews          Review[]
   savedBy          SavedExperience[]
 }
@@ -133,20 +160,32 @@ model ExperiencePackage {
   inclusions      String[]
   description     String
   highlights      String[]
+  notIncluded     String[]
+  schedule        String[]
   bookings        Booking[]
   experience      Experience @relation(fields: [experienceId], references: [id])
 }
 
 model Partner {
-  id             String        @id @default(cuid())
-  userId         String        @unique
-  businessName   String?
-  gstNumber      String?
-  website        String?
-  approvalStatus PartnerStatus @default(PENDING)
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  user           User          @relation("UserPartner", fields: [userId], references: [id])
+  id                   String        @id @default(cuid())
+  userId               String        @unique
+  businessName         String?
+  gstNumber            String?
+  website              String?
+  approvalStatus       PartnerStatus @default(PENDING)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  address              String?
+  availability         String?
+  category             String?
+  city                 String?
+  country              String?
+  description          String?
+  experienceBackground String?
+  locationName         String?
+  maxParticipants      Int?
+  pricing              String?
+  user                 User          @relation("UserPartner", fields: [userId], references: [id])
 }
 
 model ExperienceAvailability {
@@ -163,7 +202,6 @@ model ExperienceAvailability {
 }
 
 model Event {
-  id              String    @id @default(cuid())
   title           String
   description     String
   dateTime        DateTime
@@ -172,50 +210,71 @@ model Event {
   price           Float
   type            String
   maxParticipants Int
-  status          Status    @default(ACTIVE)
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  status          Status        @default(ACTIVE)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
   agenda          String[]
-  imageUrl        String?   // Cover image for the event
+  imageUrl        String?
+  ageLimit        Int?
+  createdById     String?
+  dateRanges      Json?
+  duration        String?
+  includes        String[]
+  locationLink    String[]
+  paymentMethod   PaymentMethod @default(BOTH)
+  thumbnailUrl    String?
+  updatedById     String?
+  venue           String?
+  id              Int           @id(map: "_temp_Event_pkey") @default(autoincrement())
   bookings        Booking[]
-  host            User      @relation("EventHost", fields: [hostId], references: [id])
-  location        Location  @relation(fields: [locationId], references: [id])
+  createdBy       User?         @relation("EventCreatedBy", fields: [createdById], references: [id])
+  host            User          @relation("EventHost", fields: [hostId], references: [id])
+  location        Location      @relation(fields: [locationId], references: [id])
+  updatedBy       User?         @relation("EventUpdatedBy", fields: [updatedById], references: [id])
   media           Media[]
   reviews         Review[]
+  savedBy         SavedEvent[]
 }
 
 model Booking {
-  id             String              @id @default(cuid())
-  userId         String
-  experienceId   String?
-  eventId        String?
-  packageId      String?
-  date           DateTime
-  time           String
-  participants   Int
-  status         BookingStatus       @default(PENDING)
-  createdAt      DateTime            @default(now())
-  updatedAt      DateTime            @updatedAt
-  totalPrice     Float?
-  affiliateTrack AffiliateTracking[]
-  event          Event?              @relation(fields: [eventId], references: [id])
-  experience     Experience?         @relation(fields: [experienceId], references: [id])
-  package        ExperiencePackage?  @relation(fields: [packageId], references: [id])
-  user           User                @relation(fields: [userId], references: [id])
-  commission     Commission?
-  payment        Payment?
+  id              String              @id @default(cuid())
+  userId          String
+  experienceId    String?
+  packageId       String?
+  date            DateTime
+  time            String
+  participants    Int
+  status          BookingStatus       @default(PENDING)
+  cancellationRequested Boolean       @default(false)
+  cancellationReason    String?
+  userCancellationReason String?
+  rejectionReason       String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  totalPrice      Float?
+  razorpayOrderId String?
+  eventId         Int?
+  affiliateTrack  AffiliateTracking[]
+  event           Event?              @relation(fields: [eventId], references: [id])
+  experience      Experience?         @relation(fields: [experienceId], references: [id])
+  package         ExperiencePackage?  @relation(fields: [packageId], references: [id])
+  user            User                @relation(fields: [userId], references: [id])
+  commission      Commission?
+  payment         Payment?
 }
 
 model Payment {
-  id            String   @id @default(cuid())
-  bookingId     String   @unique
-  amount        Float
-  paymentMethod String
-  status        String
-  refunded      Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  booking       Booking  @relation(fields: [bookingId], references: [id])
+  id                String   @id @default(cuid())
+  bookingId         String   @unique
+  amount            Float
+  paymentMethod     String
+  status            String
+  refunded          Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  razorpayOrderId   String?
+  razorpayPaymentId String?
+  booking           Booking  @relation(fields: [bookingId], references: [id])
 }
 
 model Commission {
@@ -261,13 +320,13 @@ model AffiliateTracking {
 model Media {
   id           String      @id @default(cuid())
   experienceId String?
-  eventId      String?
   url          String
   type         MediaType
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
   countryId    String?
   locationId   String?
+  eventId      Int?
   country      Country?    @relation(fields: [countryId], references: [id])
   event        Event?      @relation(fields: [eventId], references: [id])
   experience   Experience? @relation(fields: [experienceId], references: [id])
@@ -278,24 +337,79 @@ model Review {
   id           String      @id @default(cuid())
   userId       String
   experienceId String?
-  eventId      String?
   rating       Int
   comment      String?
   date         DateTime
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+  eventId      Int?
   event        Event?      @relation(fields: [eventId], references: [id])
   experience   Experience? @relation(fields: [experienceId], references: [id])
   user         User        @relation(fields: [userId], references: [id])
 }
 
 model SavedExperience {
-  id           String   @id @default(cuid())
+  id           String     @id @default(cuid())
   userId       String
   experienceId String
-  user         User     @relation(fields: [userId], references: [id])
+  createdAt    DateTime   @default(now())
   experience   Experience @relation(fields: [experienceId], references: [id])
-  createdAt    DateTime @default(now())
+  user         User       @relation(fields: [userId], references: [id])
+}
+
+model SavedEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  eventId   Int
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
 }
 
 enum PartnerStatus {
@@ -316,6 +430,8 @@ enum Status {
   ACTIVE
   INACTIVE
   DRAFT
+  PENDING
+  REJECTED
 }
 
 enum BookingStatus {
@@ -330,3 +446,8 @@ enum MediaType {
   VIDEO
 }
 
+enum PaymentMethod {
+  FULL
+  ADVANCE
+  BOTH
+}
