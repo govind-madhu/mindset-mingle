@@ -20,10 +20,13 @@ export async function GET(request: NextRequest) {
 
     const skip = (page - 1) * limit;
 
-    // Build where clause - be more flexible with status
+    // Build where clause - show events from 7 days ago to future
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+    
     const where: any = {
       dateTime: {
-        gte: new Date() // Only upcoming events
+        gte: sevenDaysAgo // Show events from 7 days ago onwards
       }
     };
     
