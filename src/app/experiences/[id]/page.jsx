@@ -373,7 +373,7 @@ export default function ExperienceDetailPage() {
                 {/* Left scroll button */}
                 <button
                   type="button"
-                  className="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-white/80 rounded-full shadow p-1.5 hidden sm:flex"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 z-[5] bg-white/80 rounded-full shadow p-1.5 hidden sm:flex"
                   style={{ pointerEvents: 'auto' }}
                   onClick={() => {
                     const container = document.getElementById('image-gallery-scroll');
@@ -405,7 +405,7 @@ export default function ExperienceDetailPage() {
                 {/* Right scroll button */}
                 <button
                   type="button"
-                  className="absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-white/80 rounded-full shadow p-1.5 hidden sm:flex"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 z-[5] bg-white/80 rounded-full shadow p-1.5 hidden sm:flex"
                   style={{ pointerEvents: 'auto' }}
                   onClick={() => {
                     const container = document.getElementById('image-gallery-scroll');
@@ -477,7 +477,7 @@ export default function ExperienceDetailPage() {
               {/* Packages Section */}
               <h3 className="font-semibold text-black text-base mb-2">Packages</h3>
               <div className="mb-6 flex gap-4 overflow-x-auto sm:block sm:space-y-4 sm:overflow-x-visible scrollbar-hide">
-                {(packages || []).map((pkg) => {
+                {(experience.packages || []).map((pkg) => {
                   const isSelected = selectedPackage?.id === pkg.id;
                   return (
                     <div
@@ -602,21 +602,26 @@ export default function ExperienceDetailPage() {
                     {/* Dropdown trigger */}
                     <button
                       type="button"
-                      className="w-full border-2 border-[#327D81] rounded-xl px-3 py-3 bg-[#EDFBFB] text-[#327d81] focus:outline-none text-left"
+                      disabled={(experience.packages || []).length === 0}
+                      className={`w-full border-2 border-[#327D81] rounded-xl px-3 py-3 bg-[#EDFBFB] text-[#327d81] focus:outline-none text-left ${(experience.packages || []).length === 0 ? 'opacity-50 cursor-not-allowed' : ''}`}
                       onClick={() => setIsDropdownOpen((open) => !open)}
                     >
                       {/* First row: name + price */}
                       <div className="flex items-center justify-between font-semibold">
                         <span>
-                          {selectedPackage?.name || "Select a package"}
+                          {(experience.packages || []).length === 0 
+                            ? "No packages available" 
+                            : selectedPackage?.name || "Select a package"}
                         </span>
 
                         <span className="flex items-center gap-1 font-bold text-[#327d81] text-base">
                           {selectedPackage ? formatINR(selectedPackage.pricePerPerson) : ""}
                           <span className="text-xs font-normal text-gray-500">/Person</span>
-                          <FaChevronDown
-                            className={`ml-1 transition-transform ${isDropdownOpen ? "rotate-180" : ""}`}
-                          />
+                          {(experience.packages || []).length > 0 && (
+                            <FaChevronDown
+                              className={`ml-1 transition-transform ${isDropdownOpen ? "rotate-180" : ""}`}
+                            />
+                          )}
                         </span>
                       </div>
 
@@ -631,15 +636,20 @@ export default function ExperienceDetailPage() {
                     {/* Dropdown menu */}
                     {isDropdownOpen && (
                       <div className="absolute left-0 right-0 mt-2 z-30 bg-white border border-[#b2e0ea] rounded-lg shadow-lg max-h-60 overflow-auto hide-scrollbar">
-                        {packages.map(pkg => (
-                          <div
-                            key={pkg.id}
-                            className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""}`}
-                            onClick={() => {
-                              setSelectedPackage(pkg);
-                              setIsDropdownOpen(false);
-                            }}
-                          >
+                        {(experience.packages || []).length === 0 ? (
+                          <div className="px-4 py-3 text-gray-500 text-center">
+                            No packages available
+                          </div>
+                        ) : (
+                          (experience.packages || []).map(pkg => (
+                            <div
+                              key={pkg.id}
+                              className={`px-4 py-3 cursor-pointer hover:bg-[#e6f7f7] ${selectedPackage?.id === pkg.id ? "bg-[#f0fafd] font-bold" : ""}`}
+                              onClick={() => {
+                                setSelectedPackage(pkg);
+                                setIsDropdownOpen(false);
+                              }}
+                            >
                             {/* First row: title + price */}
                             <div className="flex items-center justify-between">
                               <span className="text-[#327D81] font-semibold">
@@ -658,7 +668,8 @@ export default function ExperienceDetailPage() {
                               </div>
                             )}
                           </div>
-                        ))}
+                        ))
+                        )}
                         {/* Hide scrollbar style */}
                         <style jsx>{`
                           .hide-scrollbar::-webkit-scrollbar { display: none; }

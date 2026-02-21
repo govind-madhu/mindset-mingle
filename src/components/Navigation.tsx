@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
@@ -43,20 +43,50 @@ export default function Navigation() {
   const [user, setUser] = useState<any>(null);
   const [hasAnimated, setHasAnimated] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const logout = useLogout();
   const { session, status, isLoading } = useAuthSync(); // Use our auth sync hook
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setIsUserMenuOpen(false);
+      }
+    }
+
+    if (isUserMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [isUserMenuOpen]);
 
   useEffect(() => {
     // Check for user from multiple sources
     const checkUser = () => {
       // Priority: NextAuth session > localStorage > cookie
       if (session?.user) {
-        setUser(session.user);
+        setUser(prev => {
+          // Only update if user actually changed to prevent infinite loop
+          if (JSON.stringify(prev) !== JSON.stringify(session.user)) {
+            return session.user;
+          }
+          return prev;
+        });
       } else {
         const localStorageUser = getUserFromLocalStorage();
         const cookieUser = getUserFromCookie();
-        setUser(localStorageUser || cookieUser);
+        const newUser = localStorageUser || cookieUser;
+        setUser(prev => {
+          // Only update if user actually changed to prevent infinite loop
+          if (JSON.stringify(prev) !== JSON.stringify(newUser)) {
+            return newUser;
+          }
+          return prev;
+        });
       }
     };
 
@@ -69,8 +99,8 @@ export default function Navigation() {
       localStorage.setItem('logoAnimationPlayed', 'true');
     }
 
-    // Listen for auth changes
-    const interval = setInterval(checkUser, 1000);
+    // Listen for auth changes less frequently to prevent performance issues
+    const interval = setInterval(checkUser, 3000); // Changed from 1000ms to 3000ms
     return () => clearInterval(interval);
   }, [session]);
 
@@ -85,17 +115,23 @@ export default function Navigation() {
     setIsLoggingOut(true);
 
     try {
-      // Clear any additional cookies this component was using
-      document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-      document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-
       // Use our unified logout function (handles NextAuth signOut and localStorage)
       await logout();
+
+      // Force clear cookies manually
+      document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      
+      // Clear localStorage
+      localStorage.removeItem('auth');
 
       // Reset component state
       setUser(null);
       setIsUserMenuOpen(false);
       setIsOpen(false);
+      
+      // Force page reload to ensure clean state
+      window.location.href = '/';
     } catch (error) {
       console.error('Logout error:', error);
       // Fallback: clear everything manually
@@ -105,7 +141,7 @@ export default function Navigation() {
       setUser(null);
       setIsUserMenuOpen(false);
       setIsOpen(false);
-      router.push('/auth/login');
+      window.location.href = '/';
     } finally {
       setIsLoggingOut(false);
     }
@@ -166,7 +202,7 @@ export default function Navigation() {
             {user ? (
               <>
                 {/* User Dropdown */}
-                <div className="relative">
+                <div className="relative" ref={userMenuRef}>
                   <button
                     onClick={() => setIsUserMenuOpen((v) => !v)}
                     className="flex items-center gap-2 text-gray-700 text-sm font-medium focus:outline-none hover:text-[#327d81]"
@@ -179,14 +215,21 @@ export default function Navigation() {
                     <div className="absolute right-0 mt-2 w-60 bg-white border border-gray-200 rounded-xl shadow-2xl z-50 animate-fade-in overflow-hidden">
                       <div className="py-2">
                         {userMenuItems.map((item) => (
-                          <Link
+                          <button
                             key={item.name}
-                            href={item.href}
-                            className="flex items-center gap-3 px-5 py-3 text-gray-800 hover:bg-[#f0f7fa] transition-colors text-base font-medium group"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              console.log('[Navigation] Clicked menu item:', item.name, 'href:', item.href);
+                              setIsUserMenuOpen(false);
+                              console.log('[Navigation] Navigating to:', item.href);
+                              router.push(item.href);
+                            }}
+                            className="flex items-center gap-3 w-full text-left px-5 py-3 text-gray-800 hover:bg-[#f0f7fa] transition-colors text-base font-medium group"
                           >
                             <item.icon className="h-5 w-5 text-[#327d81] group-hover:scale-110 transition-transform" />
                             {item.name}
-                          </Link>
+                          </button>
                         ))}
                         {user.approvalStatus !== 'APPROVED' && (
                           <button
@@ -301,15 +344,17 @@ export default function Navigation() {
 
                 {/* User menu items */}
                 {userMenuItems.map((item) => (
-                  <Link
+                  <button
                     key={item.name}
-                    href={item.href}
-                    onClick={() => setIsOpen(false)}
-                    className="flex items-center px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100"
+                    onClick={() => {
+                      setIsOpen(false);
+                      router.push(item.href);
+                    }}
+                    className="flex items-center w-full px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100"
                   >
                     <item.icon className="h-5 w-5 mr-3 text-gray-500" />
                     {item.name}
-                  </Link>
+                  </button>
                 ))}
 
                 {/* Sign out */}

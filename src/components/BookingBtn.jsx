@@ -5,6 +5,7 @@ import Script from "next/script";
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ToastContainer';
 import { useSession } from 'next-auth/react';
+import BookingConfirmationModal from '@/components/BookingConfirmationModal';
 
 export default function BookingBtn({
   amount = 0,
@@ -23,6 +24,8 @@ export default function BookingBtn({
   const [scriptLoaded, setScriptLoaded] = useState(typeof window !== 'undefined' && !!window.Razorpay);
   const [scriptRequested, setScriptRequested] = useState(false);
   const [pendingRazorpay, setPendingRazorpay] = useState(null);
+  const [showConfirmationModal, setShowConfirmationModal] = useState(false);
+  const [confirmationData, setConfirmationData] = useState({ bookingId: null, orderId: null });
   const router = useRouter();
   const toast = useToast();
 
@@ -75,9 +78,12 @@ export default function BookingBtn({
           const data = await verifyRes.json();
           if (data.ok) {
             toast.showSuccess('Payment successful', 'Your booking is confirmed');
-            // prefer server-created bookingId when available, otherwise fall back to razorpay order id
-            const target = data.bookingId ? `bookingId=${data.bookingId}` : `orderId=${ord.id}`;
-            router.push(`/booking/confirmation?${target}`);
+            // Open modal instead of navigating to a new page
+            setConfirmationData({
+              bookingId: data.bookingId || null,
+              orderId: data.bookingId ? null : ord.id
+            });
+            setShowConfirmationModal(true);
           } else {
             toast.showError('Payment verification failed');
           }
@@ -337,6 +343,14 @@ export default function BookingBtn({
           </button>
         </div>
       )}
+
+      {/* Booking Confirmation Modal */}
+      <BookingConfirmationModal
+        isOpen={showConfirmationModal}
+        onClose={() => setShowConfirmationModal(false)}
+        bookingId={confirmationData.bookingId}
+        orderId={confirmationData.orderId}
+      />
     </div>
   );
 }
