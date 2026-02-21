@@ -3,6 +3,19 @@ import prisma from '@/lib/prisma';
 import Razorpay from 'razorpay';
 import ConfirmationActions from '@/components/ConfirmationActions';
 import BookingConfirmationClient from './BookingConfirmationClient';
+import {
+  CheckCircle2,
+  MapPin,
+  Calendar,
+  Clock,
+  Users,
+  CreditCard,
+  Receipt,
+  Fingerprint,
+  User,
+  Mail,
+  FileText
+} from 'lucide-react';
 
 const KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_RWmBtv1p2arUIw";
 const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "wBb61X44SeWPNqmGu3iAv2uC";
@@ -16,48 +29,39 @@ export default async function ConfirmationPage({ searchParams }) {
 
   let booking = null;
   let errorDetails = null;
-  
+
   try {
     if (bookingId) {
-      console.log('[confirmation] Searching by bookingId:', bookingId);
       booking = await prisma.booking.findUnique({
         where: { id: String(bookingId) },
         include: { payment: true, experience: true, package: true, user: true },
       });
-      console.log('[confirmation] Found booking:', booking ? `${booking.id} (status: ${booking.status})` : 'null');
     } else if (orderId) {
-      console.log('[confirmation] Searching by orderId:', orderId);
-      // try to fetch razorpay order and read receipt which we used to store booking id
       try {
         const rOrder = await razorpay.orders.fetch(orderId);
         const receipt = rOrder?.receipt;
-        console.log('[confirmation] Razorpay order receipt:', receipt);
         if (receipt) {
           booking = await prisma.booking.findUnique({
             where: { id: String(receipt) },
             include: { payment: true, experience: true, package: true, user: true },
           });
-          console.log('[confirmation] Found booking via receipt:', booking ? `${booking.id} (status: ${booking.status})` : 'null');
         }
       } catch (e) {
-        console.error('[confirmation] Failed to fetch razorpay order or associated booking', e);
         errorDetails = `Failed to fetch Razorpay order: ${e.message}`;
       }
     } else {
       errorDetails = 'No bookingId or orderId provided in URL parameters';
     }
   } catch (e) {
-    console.error('[confirmation] Error loading booking', e);
     errorDetails = `Database error: ${e.message}`;
   }
 
   if (!booking) {
-    // Pass the search params to client component for retry logic
     return (
-      <BookingConfirmationClient 
-        bookingId={bookingId} 
-        orderId={orderId} 
-        errorDetails={errorDetails} 
+      <BookingConfirmationClient
+        bookingId={bookingId}
+        orderId={orderId}
+        errorDetails={errorDetails}
       />
     );
   }
@@ -65,197 +69,173 @@ export default async function ConfirmationPage({ searchParams }) {
   const payment = booking.payment || null;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-teal-50 to-blue-50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto">
+    <main className="min-h-screen bg-[#fafbfc] py-12 px-4 sm:px-6 lg:px-8 mt-16 font-sans">
+      <div className="max-w-[1400px] mx-auto w-full space-y-8">
+
         {/* Success Header */}
-        <div className="text-center mb-8">
-          <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4">
-            <svg className="h-10 w-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
+        <div className="text-center bg-white rounded-3xl p-10 shadow-sm border border-gray-100 flex flex-col justify-center items-center">
+          <div className="flex items-center justify-center h-20 w-20 rounded-full bg-emerald-50 mb-5 ring-8 ring-emerald-50/50">
+            <CheckCircle2 className="h-10 w-10 text-emerald-500" />
           </div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Booking Confirmed!</h1>
-          <p className="text-lg text-gray-600">Your experience has been successfully booked</p>
+          <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 tracking-tight mb-2">Booking Confirmed!</h1>
+          <p className="text-lg text-gray-500 font-medium">Your experience has been successfully booked. An email confirmation is on its way.</p>
         </div>
 
-        {/* Main Content Cards */}
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Left Column - Experience Details */}
-          <div className="lg:col-span-2 space-y-6">
+        {/* Main Content Layout */}
+        <div className="grid gap-8 lg:grid-cols-12">
+
+          {/* Left Column - Experience & Payment Details */}
+          <div className="lg:col-span-8 space-y-8">
+
             {/* Experience Card */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="bg-gradient-to-r from-teal-500 to-teal-600 px-6 py-4">
-                <h2 className="text-xl font-semibold text-white">Experience Details</h2>
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-[#EDFBFB] rounded-bl-[100px] -z-10 opacity-60" />
+              <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
+                <div className="p-2 bg-gray-50 rounded-xl">
+                  <MapPin className="w-5 h-5 text-[#327D81]" />
+                </div>
+                Experience Details
+              </h2>
+
+              <div className="mb-6">
+                <h3 className="text-2xl font-black text-gray-900 tracking-tight mb-2">
+                  {booking.experience?.title || booking.experienceId || 'Experience'}
+                </h3>
+                {booking.package?.name && (
+                  <div className="inline-flex items-center px-3 py-1 bg-gray-100 rounded-lg text-sm font-bold text-gray-700 uppercase tracking-wide">
+                    {booking.package.name}
+                  </div>
+                )}
               </div>
-              <div className="p-6">
-                <div className="flex items-start gap-4">
-                  <div className="flex-shrink-0">
-                    <div className="w-16 h-16 bg-teal-100 rounded-lg flex items-center justify-center">
-                      <svg className="w-8 h-8 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                      </svg>
-                    </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-gray-100">
+                <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
+                  <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
+                    <Calendar className="w-4 h-4 text-[#327D81]" /> Date
                   </div>
-                  <div className="flex-grow">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-2">
-                      {booking.experience?.title || booking.experienceId || 'Experience'}
-                    </h3>
-                    {booking.package?.name && (
-                      <div className="inline-block bg-teal-100 text-teal-800 px-3 py-1 rounded-full text-sm font-medium mb-3">
-                        {booking.package.name}
-                      </div>
-                    )}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-                      <div className="flex items-center gap-2">
-                        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                        <span className="text-gray-600">Date:</span>
-                        <span className="font-medium">{booking.date ? new Date(booking.date).toLocaleDateString() : '—'}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
-                        <span className="text-gray-600">Time:</span>
-                        <span className="font-medium">{booking.date ? new Date(booking.date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '—'}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                        </svg>
-                        <span className="text-gray-600">Guests:</span>
-                        <span className="font-medium">{booking.participants} {booking.participants === 1 ? 'person' : 'people'}</span>
-                      </div>
-                    </div>
+                  <div className="font-bold text-gray-900">{booking.date ? new Date(booking.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</div>
+                </div>
+                <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
+                  <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
+                    <Clock className="w-4 h-4 text-[#327D81]" /> Time
                   </div>
+                  <div className="font-bold text-gray-900">{booking.date ? new Date(booking.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</div>
+                </div>
+                <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
+                  <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
+                    <Users className="w-4 h-4 text-[#327D81]" /> Guests
+                  </div>
+                  <div className="font-bold text-gray-900">{booking.participants} {booking.participants === 1 ? 'person' : 'people'}</div>
                 </div>
               </div>
             </div>
 
-            {/* Payment Details Card */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="bg-gradient-to-r from-green-500 to-green-600 px-6 py-4">
-                <h2 className="text-xl font-semibold text-white">Payment Information</h2>
-              </div>
-              <div className="p-6">
-                {payment ? (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between p-4 bg-green-50 rounded-lg border border-green-200">
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                          <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                          </svg>
-                        </div>
-                        <div>
-                          <p className="font-semibold text-green-800">Payment Successful</p>
-                          <p className="text-sm text-green-600">Transaction completed successfully</p>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-2xl font-bold text-green-800">₹{payment.amount}</p>
-                        <p className="text-sm text-green-600">{payment.paymentMethod}</p>
-                      </div>
-                    </div>
-                    
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                      <div className="space-y-2">
-                        <div className="flex justify-between">
-                          <span className="text-gray-600">Payment Method:</span>
-                          <span className="font-medium capitalize">{payment.paymentMethod}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-600">Transaction Date:</span>
-                          <span className="font-medium">{payment.createdAt ? new Date(payment.createdAt).toLocaleDateString() : '—'}</span>
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <div className="flex justify-between">
-                          <span className="text-gray-600">Status:</span>
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                            {payment.status}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-600">Transaction Time:</span>
-                          <span className="font-medium">{payment.createdAt ? new Date(payment.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '—'}</span>
-                        </div>
-                      </div>
-                    </div>
+            {/* Payment Information Card */}
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
+              <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-3">
+                <div className="p-2 bg-emerald-50 rounded-xl">
+                  <CreditCard className="w-5 h-5 text-emerald-600" />
+                </div>
+                Payment Information
+              </h2>
 
-                    {(payment.razorpayOrderId || payment.razorpayPaymentId) && (
-                      <div className="border-t pt-4 space-y-2">
-                        <p className="text-sm font-medium text-gray-700">Transaction IDs</p>
-                        {payment.razorpayOrderId && (
-                          <div className="flex items-center justify-between p-2 bg-gray-50 rounded text-xs">
-                            <span className="text-gray-600">Order ID:</span>
-                            <span className="font-mono">{payment.razorpayOrderId}</span>
-                          </div>
-                        )}
-                        {payment.razorpayPaymentId && (
-                          <div className="flex items-center justify-between p-2 bg-gray-50 rounded text-xs">
-                            <span className="text-gray-600">Payment ID:</span>
-                            <span className="font-mono">{payment.razorpayPaymentId}</span>
-                          </div>
-                        )}
+              {payment ? (
+                <div className="space-y-6">
+                  <div className="flex items-center justify-between p-5 bg-emerald-50 rounded-2xl border border-emerald-100">
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 bg-white shadow-sm rounded-full flex items-center justify-center">
+                        <CheckCircle2 className="w-6 h-6 text-emerald-500" />
                       </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-3 p-4 bg-yellow-50 rounded-lg border border-yellow-200">
-                    <div className="w-8 h-8 bg-yellow-100 rounded-full flex items-center justify-center">
-                      <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.854-.833-2.598 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                      </svg>
+                      <div>
+                        <p className="font-bold text-emerald-900">Payment Successful</p>
+                        <p className="text-sm font-medium text-emerald-700">Transaction completed via {payment.paymentMethod}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-semibold text-yellow-800">Payment Processing</p>
-                      <p className="text-sm text-yellow-600">Payment record is being processed</p>
+                    <div className="text-right">
+                      <p className="text-3xl font-black text-emerald-900">₹{payment.amount}</p>
                     </div>
                   </div>
-                )}
-              </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-8 text-sm pt-2">
+                    <div className="space-y-1">
+                      <div className="text-gray-500 font-medium">Transaction Date</div>
+                      <div className="font-bold text-gray-900 text-base">{payment.createdAt ? new Date(payment.createdAt).toLocaleDateString() : '—'}</div>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="text-gray-500 font-medium">Transaction Time</div>
+                      <div className="font-bold text-gray-900 text-base">{payment.createdAt ? new Date(payment.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</div>
+                    </div>
+                  </div>
+
+                  {(payment.razorpayOrderId || payment.razorpayPaymentId) && (
+                    <div className="bg-gray-50 rounded-2xl p-5 space-y-3 border border-gray-100">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Fingerprint className="w-4 h-4 text-gray-400" />
+                        <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Transaction IDs</p>
+                      </div>
+                      {payment.razorpayOrderId && (
+                        <div className="flex sm:items-center flex-col sm:flex-row justify-between text-sm gap-1">
+                          <span className="text-gray-500 font-medium">Order ID</span>
+                          <span className="font-mono bg-white px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 break-all">{payment.razorpayOrderId}</span>
+                        </div>
+                      )}
+                      {payment.razorpayPaymentId && (
+                        <div className="flex sm:items-center flex-col sm:flex-row justify-between text-sm gap-1">
+                          <span className="text-gray-500 font-medium">Payment ID</span>
+                          <span className="font-mono bg-white px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 break-all">{payment.razorpayPaymentId}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-4 p-5 bg-amber-50 rounded-2xl border border-amber-100">
+                  <div className="w-10 h-10 bg-white shadow-sm rounded-full flex items-center justify-center">
+                    <Clock className="w-5 h-5 text-amber-500" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-amber-900">Payment Processing</p>
+                    <p className="text-sm font-medium text-amber-700">Your payment record is currently processing.</p>
+                  </div>
+                </div>
+              )}
             </div>
+
           </div>
 
-          {/* Right Column - Summary & Actions */}
-          <div className="space-y-6">
+          {/* Right Column - Summary & Quick Actions */}
+          <div className="lg:col-span-4 space-y-8">
+
             {/* Booking Summary Card */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="bg-gradient-to-r from-blue-500 to-blue-600 px-6 py-4">
-                <h2 className="text-lg font-semibold text-white">Booking Summary</h2>
-              </div>
-              <div className="p-6 space-y-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-gray-600">Status:</span>
-                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-                    booking.status === 'CONFIRMED' ? 'bg-green-100 text-green-800' :
-                    booking.status === 'PENDING' ? 'bg-yellow-100 text-yellow-800' :
-                    'bg-gray-100 text-gray-800'
-                  }`}>
-                    {booking.status}
-                  </span>
-                </div>
-                
-                <div className="border-t pt-4">
-                  <p className="text-sm text-gray-600 mb-2">Booking Reference</p>
-                  <p className="font-mono text-sm bg-gray-50 p-2 rounded border break-all">{booking.id}</p>
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
+              <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2 border-b border-gray-100 pb-4">
+                <Receipt className="w-5 h-5 text-gray-400" />
+                Summary
+              </h2>
+
+              <div className="space-y-5">
+                <div className="flex flex-col gap-1">
+                  <span className="text-gray-500 text-sm font-medium">Booking Status</span>
+                  <div>
+                    <span className={`inline-flex items-center px-3 py-1 rounded-lg text-xs font-bold uppercase tracking-wide ${booking.status === 'CONFIRMED' ? 'bg-emerald-50 text-emerald-700' :
+                      booking.status === 'PENDING' ? 'bg-amber-50 text-amber-700' :
+                        'bg-gray-100 text-gray-700'
+                      }`}>
+                      {booking.status}
+                    </span>
+                  </div>
                 </div>
 
-                {booking.razorpayOrderId && (
-                  <div>
-                    <p className="text-sm text-gray-600 mb-2">Order Reference</p>
-                    <p className="font-mono text-sm bg-gray-50 p-2 rounded border break-all">{booking.razorpayOrderId}</p>
-                  </div>
-                )}
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-gray-500 text-sm font-medium">Booking Ref</span>
+                  <span className="font-mono text-xs bg-gray-50 p-2.5 rounded-lg border border-gray-100 text-gray-700 break-all">{booking.id}</span>
+                </div>
 
                 {booking.totalPrice && (
-                  <div className="border-t pt-4">
-                    <div className="flex justify-between items-center">
-                      <span className="text-lg font-semibold text-gray-900">Total Amount</span>
-                      <span className="text-2xl font-bold text-teal-600">₹{booking.totalPrice}</span>
+                  <div className="pt-5 border-t border-gray-100 mt-2">
+                    <div className="flex justify-between items-center bg-[#EDFBFB] p-4 rounded-xl">
+                      <span className="text-sm font-bold text-[#13294B]">Total</span>
+                      <span className="text-2xl font-black text-[#327D81]">₹{booking.totalPrice}</span>
                     </div>
                   </div>
                 )}
@@ -263,37 +243,40 @@ export default async function ConfirmationPage({ searchParams }) {
             </div>
 
             {/* Customer Info Card */}
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-              <div className="bg-gradient-to-r from-purple-500 to-purple-600 px-6 py-4">
-                <h2 className="text-lg font-semibold text-white">Customer Information</h2>
-              </div>
-              <div className="p-6">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                    <svg className="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                    </svg>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-gray-900">
-                      {booking.user ? `${booking.user.firstName} ${booking.user.lastName}` : 'Guest'}
-                    </p>
-                    <p className="text-sm text-gray-600">{booking.user?.email || ''}</p>
-                  </div>
+            <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8">
+              <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2 border-b border-gray-100 pb-4">
+                <User className="w-5 h-5 text-gray-400" />
+                Customer
+              </h2>
+
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-[#EDFBFB] rounded-full flex items-center justify-center font-bold text-[#327D81] text-lg">
+                  {booking.user ? booking.user.firstName?.charAt(0) : 'G'}
+                </div>
+                <div className="flex flex-col">
+                  <p className="font-bold text-gray-900 text-base">
+                    {booking.user ? `${booking.user.firstName} ${booking.user.lastName}` : 'Guest User'}
+                  </p>
+                  <p className="text-sm font-medium text-gray-500 flex items-center gap-1.5 mt-0.5">
+                    <Mail className="w-3.5 h-3.5" />
+                    {booking.user?.email || 'No email provided'}
+                  </p>
                 </div>
               </div>
             </div>
 
-            {/* Actions */}
+            {/* Actions Component */}
             <ConfirmationActions bookingId={booking.id} payment={payment} />
+
           </div>
         </div>
 
-        {/* Additional Info */}
-        <div className="mt-8 text-center text-sm text-gray-500">
-          <p>Need help? Contact our support team at support@mindsetmingle.com</p>
-          <p className="mt-1">Thank you for choosing Mindset Mingle!</p>
+        {/* Support Footer */}
+        <div className="text-center pt-8 pb-4">
+          <p className="text-sm font-medium text-gray-500">Need help with this booking? Contact us at <a href="mailto:support@mindsetmingle.com" className="text-[#327D81] font-bold hover:underline">support@mindsetmingle.com</a></p>
+          <p className="mt-2 text-xs font-bold text-gray-400 uppercase tracking-widest">Mindset Mingle</p>
         </div>
+
       </div>
     </main>
   );

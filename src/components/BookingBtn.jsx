@@ -19,7 +19,7 @@ export default function BookingBtn({
   const { data: session } = useSession();
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [localPaymentOption, setLocalPaymentOption] = useState(null); // 'advance' | 'full'
+  const [localPaymentOption, setLocalPaymentOption] = useState("advance"); // Default to 'advance'  
   const [scriptLoaded, setScriptLoaded] = useState(typeof window !== 'undefined' && !!window.Razorpay);
   const [scriptRequested, setScriptRequested] = useState(false);
   const [pendingRazorpay, setPendingRazorpay] = useState(null);
@@ -29,7 +29,7 @@ export default function BookingBtn({
   const openRazorpay = (ord, kId) => {
     // Ensure we have user information in bookingData for verification
     let enrichedBookingData = { ...bookingData };
-    
+
     if (session?.user?.id) {
       enrichedBookingData.userId = session.user.id;
       enrichedBookingData.customerName = enrichedBookingData.customerName || `${session.user.firstName || ''} ${session.user.lastName || ''}`.trim() || session.user.name;
@@ -113,7 +113,7 @@ export default function BookingBtn({
     if (session?.user) {
       return true;
     }
-    
+
     // Fallback to cookie check
     const user = getUserFromCookie();
     if (!user) {
@@ -176,7 +176,7 @@ export default function BookingBtn({
       try {
         // Ensure we have user information in bookingData
         let enrichedBookingData = { ...bookingData };
-        
+
         if (session?.user?.id) {
           enrichedBookingData.userId = session.user.id;
           enrichedBookingData.customerName = enrichedBookingData.customerName || `${session.user.firstName || ''} ${session.user.lastName || ''}`.trim() || session.user.name;
@@ -235,9 +235,9 @@ export default function BookingBtn({
   };
 
   const payNowAmount = computePayNowAmount(
-    paymentMethod === 'FULL' ? 'full' : 
-    paymentMethod === 'ADVANCE' ? 'advance' : 
-    (localPaymentOption || controlledPaymentOption || "full")
+    paymentMethod === 'FULL' ? 'full' :
+      paymentMethod === 'ADVANCE' ? 'advance' :
+        (localPaymentOption || controlledPaymentOption || "full")
   );
 
   return (
@@ -268,75 +268,68 @@ export default function BookingBtn({
           }}
         />
       )}
+      {/* Inline payment option explicitly shown if BOTH is allowed and not controlled externally */}
+      {!controlledPaymentOption && paymentMethod === 'BOTH' && !isDisabled && (
+        <div className="mb-6 border border-[#b2e0ea] rounded-2xl bg-white p-4 flex flex-col gap-3 shadow-[0_4px_20px_rgb(0,0,0,0.03)] z-10 relative">
+          <div className="text-base font-bold text-[#13294B] mb-1">Select Payment Option</div>
+
+          <button
+            type="button"
+            className={`w-full px-4 py-3.5 rounded-xl border text-left transition-all duration-200 flex items-center justify-between
+                ${localPaymentOption === "advance"
+                ? "bg-[#EDFBFB] border-[#327D81] ring-1 ring-[#327D81]"
+                : "border-gray-200 hover:border-gray-300 bg-white"}`}
+            onClick={() => setLocalPaymentOption("advance")}
+          >
+            <div className="flex items-center gap-3">
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${localPaymentOption === 'advance' ? 'border-[#327D81]' : 'border-gray-300'}`}>
+                {localPaymentOption === 'advance' && <div className="w-2.5 h-2.5 rounded-full bg-[#327D81]" />}
+              </div>
+              <span className={`font-semibold ${localPaymentOption === "advance" ? "text-gray-900" : "text-gray-600"}`}>
+                Advance Payment <span className="text-xs font-semibold text-gray-400">({Math.round(Number(advancePercent) * 100)}%)</span>
+              </span>
+            </div>
+            <div className="font-bold text-[#13294B] text-lg">{formatINR(computePayNowAmount("advance"))}</div>
+          </button>
+
+          <button
+            type="button"
+            className={`w-full px-4 py-3.5 rounded-xl border text-left transition-all duration-200 flex items-center justify-between
+              ${localPaymentOption === "full"
+                ? "bg-[#EDFBFB] border-[#327D81] ring-1 ring-[#327D81]"
+                : "border-gray-200 hover:border-gray-300 bg-white"}`}
+            onClick={() => setLocalPaymentOption("full")}
+          >
+            <div className="flex items-center gap-3">
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors ${localPaymentOption === 'full' ? 'border-[#327D81]' : 'border-gray-300'}`}>
+                {localPaymentOption === 'full' && <div className="w-2.5 h-2.5 rounded-full bg-[#327D81]" />}
+              </div>
+              <span className={`font-semibold ${localPaymentOption === "full" ? "text-gray-900" : "text-gray-600"}`}>
+                Full Payment
+              </span>
+            </div>
+            <div className="font-bold text-[#13294B] text-lg">{formatINR(computePayNowAmount("full"))}</div>
+          </button>
+        </div>
+      )}
+
       {/* Primary button shows the selected immediate pay amount */}
       <button
-        className="w-full bg-[#13294B] text-white py-3 rounded-full font-semibold 
-          hover:bg-[#1a3a5c] transition-colors disabled:opacity-50 disabled:cursor-not-allowed 
-          flex items-center justify-center gap-2"
+        className="w-full bg-[#13294B] text-white px-8 py-3.5 rounded-2xl font-bold shadow-lg shadow-[#13294B]/30 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 flex items-center justify-center gap-2 relative z-10"
         disabled={isDisabled || loading}
         onClick={() => {
-          // If a payment option is already selected (controlled or local), start payment
-            if (!ensureLoggedIn()) return;
-            
-            // If payment method is FULL or ADVANCE only, start directly with that option
-            if (paymentMethod === 'FULL') {
-              startPayment('full');
-            } else if (paymentMethod === 'ADVANCE') {
-              startPayment('advance');
-            } else if (controlledPaymentOption || localPaymentOption) {
-              // If BOTH is allowed and option already selected, start payment
-              startPayment();
-            } else {
-              // open inline chooser for BOTH option
-              setIsOpen((v) => !v);
-            }
+          if (!ensureLoggedIn()) return;
+          if (paymentMethod === 'FULL') {
+            startPayment('full');
+          } else if (paymentMethod === 'ADVANCE') {
+            startPayment('advance');
+          } else {
+            startPayment(localPaymentOption || 'full');
+          }
         }}
       >
         {loading ? "Processing…" : payNowAmount > 0 ? `Pay ${formatINR(payNowAmount)}` : "Book Now"}
       </button>
-
-      {/* Inline chooser popup - only show if BOTH is allowed */}
-      {isOpen && !controlledPaymentOption && paymentMethod === 'BOTH' && (
-        <div className="absolute left-0 right-0 bottom-full mb-2 z-40 bg-white border 
-          border-[#b2e0ea] rounded-xl shadow-lg p-3 flex flex-col gap-2">
-          <div className="text-sm font-semibold text-gray-700">Select Payment Option</div>
-          <button
-            className={`w-full px-3 py-2 rounded-lg border text-left transition font-medium 
-                ${localPaymentOption === "advance" ? "bg-[#EDFBFB] border-[#327D81] text-[#327D81]" 
-                : "border-gray-200 hover:bg-gray-50"}`}
-            onClick={() => {
-              setLocalPaymentOption("advance");
-              setIsOpen(false);
-              // start immediately after selection
-              startPayment("advance");
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <div>
-                Advance Payment <span className="text-xs text-gray-500">
-                  ({Math.round(Number(advancePercent) * 100)}%)</span>
-              </div>
-              <div className="font-semibold">{formatINR(computePayNowAmount("advance"))}</div>
-            </div>
-          </button>
-
-          <button
-            className={`w-full px-3 py-2 rounded-lg border text-left transition font-medium 
-              ${localPaymentOption === "full" ? "bg-[#EDFBFB] border-[#327D81] text-[#327D81]" 
-              : "border-gray-200 hover:bg-gray-50"}`}
-            onClick={() => {
-              setLocalPaymentOption("full");
-              setIsOpen(false);
-              startPayment("full");
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <div>Full Payment</div>
-              <div className="font-semibold">{formatINR(computePayNowAmount("full"))}</div>
-            </div>
-          </button>
-        </div>
-      )}
     </div>
   );
 }
