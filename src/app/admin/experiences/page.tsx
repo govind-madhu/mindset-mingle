@@ -706,6 +706,31 @@ function ExperiencesPage() {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const files = Array.from(e.target.files);
+      
+      // Validate file count (max 5 images total)
+      const MAX_IMAGES = 5;
+      const currentCount = imageFiles.length + imagePreviews.length;
+      if (currentCount + files.length > MAX_IMAGES) {
+        showError(
+          'Too many images',
+          `You're trying to upload ${files.length} file(s), but you can only have ${MAX_IMAGES} images total.`
+        );
+        e.target.value = ''; // Reset input
+        return;
+      }
+      
+      // Validate file sizes (max 2MB per file)
+      const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB in bytes
+      const invalidFiles = files.filter(file => file.size > MAX_FILE_SIZE);
+      if (invalidFiles.length > 0) {
+        showError(
+          'File size too large',
+          `Each image must be less than 2MB. ${invalidFiles.length} file(s) exceed this limit.`
+        );
+        e.target.value = ''; // Reset input
+        return;
+      }
+      
       setImageFiles(prev => [...prev, ...files]);
 
       const newPreviews = files.map(file => URL.createObjectURL(file));
@@ -727,6 +752,18 @@ function ExperiencesPage() {
   const handleThumbnailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      
+      // Validate file size (max 2MB)
+      const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB in bytes
+      if (file.size > MAX_FILE_SIZE) {
+        showError(
+          'File size too large',
+          'Thumbnail image must be less than 2MB'
+        );
+        e.target.value = ''; // Reset input
+        return;
+      }
+      
       setThumbnailFile(file);
 
       const previewUrl = URL.createObjectURL(file);
