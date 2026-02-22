@@ -709,11 +709,13 @@ function ExperiencesPage() {
       
       // Validate file count (max 5 images total)
       const MAX_IMAGES = 5;
-      const currentCount = imageFiles.length + imagePreviews.length;
-      if (currentCount + files.length > MAX_IMAGES) {
+      // Count only existing server images (not blob previews) + newly selected files
+      const existingServerImages = imagePreviews.filter(url => !url.startsWith('blob:')).length;
+      const totalCount = existingServerImages + imageFiles.length + files.length;
+      if (totalCount > MAX_IMAGES) {
         showError(
           'Too many images',
-          `You're trying to upload ${files.length} file(s), but you can only have ${MAX_IMAGES} images total.`
+          `Total images would be ${totalCount}, but you can only have ${MAX_IMAGES} images maximum.`
         );
         e.target.value = ''; // Reset input
         return;

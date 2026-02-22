@@ -5,6 +5,7 @@ import Script from "next/script";
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ToastContainer';
 import { useSession } from 'next-auth/react';
+import BookingConfirmationModal from '@/components/BookingConfirmationModal';
 
 export default function BookingBtn({
   amount = 0,
@@ -23,6 +24,8 @@ export default function BookingBtn({
   const [scriptLoaded, setScriptLoaded] = useState(typeof window !== 'undefined' && !!window.Razorpay);
   const [scriptRequested, setScriptRequested] = useState(false);
   const [pendingRazorpay, setPendingRazorpay] = useState(null);
+  const [showConfirmationModal, setShowConfirmationModal] = useState(false);
+  const [confirmationData, setConfirmationData] = useState({ bookingId: null, orderId: null });
   const router = useRouter();
   const toast = useToast();
 
@@ -75,9 +78,12 @@ export default function BookingBtn({
           const data = await verifyRes.json();
           if (data.ok) {
             toast.showSuccess('Payment successful', 'Your booking is confirmed');
-            // prefer server-created bookingId when available, otherwise fall back to razorpay order id
-            const target = data.bookingId ? `bookingId=${data.bookingId}` : `orderId=${ord.id}`;
-            router.push(`/booking/confirmation?${target}`);
+            // Open modal instead of navigating to a new page
+            setConfirmationData({
+              bookingId: data.bookingId || null,
+              orderId: data.bookingId ? null : ord.id
+            });
+            setShowConfirmationModal(true);
           } else {
             toast.showError('Payment verification failed');
           }
@@ -330,6 +336,57 @@ export default function BookingBtn({
       >
         {loading ? "Processing…" : payNowAmount > 0 ? `Pay ${formatINR(payNowAmount)}` : "Book Now"}
       </button>
+
+      {/* Inline chooser popup - only show if BOTH is allowed */}
+      {isOpen && !controlledPaymentOption && paymentMethod === 'BOTH' && (
+        <div className="absolute left-0 right-0 bottom-full mb-2 z-40 bg-white border 
+          border-[#b2e0ea] rounded-xl shadow-lg p-3 flex flex-col gap-2">
+          <div className="text-sm font-semibold text-gray-700">Select Payment Option</div>
+          <button
+            className={`w-full px-3 py-2 rounded-lg border text-left transition font-medium 
+                ${localPaymentOption === "advance" ? "bg-[#EDFBFB] border-[#327D81] text-[#327D81]" 
+                : "border-gray-200 hover:bg-gray-50"}`}
+            onClick={() => {
+              setLocalPaymentOption("advance");
+              setIsOpen(false);
+              // start immediately after selection
+              startPayment("advance");
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                Advance Payment <span className="text-xs text-gray-500">
+                  ({Math.round(Number(advancePercent) * 100)}%)</span>
+              </div>
+              <div className="font-semibold">{formatINR(computePayNowAmount("advance"))}</div>
+            </div>
+          </button>
+
+          <button
+            className={`w-full px-3 py-2 rounded-lg border text-left transition font-medium 
+              ${localPaymentOption === "full" ? "bg-[#EDFBFB] border-[#327D81] text-[#327D81]" 
+              : "border-gray-200 hover:bg-gray-50"}`}
+            onClick={() => {
+              setLocalPaymentOption("full");
+              setIsOpen(false);
+              startPayment("full");
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <div>Full Payment</div>
+              <div className="font-semibold">{formatINR(computePayNowAmount("full"))}</div>
+            </div>
+          </button>
+        </div>
+      )}
+
+      {/* Booking Confirmation Modal */}
+      <BookingConfirmationModal
+        isOpen={showConfirmationModal}
+        onClose={() => setShowConfirmationModal(false)}
+        bookingId={confirmationData.bookingId}
+        orderId={confirmationData.orderId}
+      />
     </div>
   );
 }
