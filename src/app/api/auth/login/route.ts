@@ -56,7 +56,10 @@ export async function POST(request: Request) {
     // Check if email is verified
     if (!user.emailVerified) {
       return NextResponse.json(
-        { message: 'Please verify your email before logging in. Check your inbox for the verification link.' },
+        {
+          message: 'Please verify your email before logging in. Check your inbox for the verification link.',
+          code: 'EMAIL_NOT_VERIFIED',
+        },
         { status: 403 }
       );
     }

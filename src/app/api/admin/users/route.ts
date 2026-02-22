@@ -240,12 +240,19 @@ export async function POST(request: Request) {
     const saltRounds = 12;
     const hashedPassword = await bcrypt.hash(validatedData.password, saltRounds);
 
+    // Generate email verification token for admin-created users
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
     const user = await prisma.user.create({
       data: {
         firstName: validatedData.firstName,
         lastName: validatedData.lastName,
         email: validatedData.email,
         passwordHash: hashedPassword,
+        verificationToken,
+        verificationTokenExpiry,
+        emailVerified: null,
         phone: validatedData.phone,
         commissionPercentage: validatedData.commissionPercentage ?? 0,
         profilePicture: validatedData.profilePicture,
@@ -294,6 +301,7 @@ export async function POST(request: Request) {
       console.log('[POST /api/admin/users] Password reset token created successfully');
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
       const resetLink = `${appUrl}/reset-password?token=${token}`;
+      const verificationLink = `${appUrl}/auth/verify-email?token=${verificationToken}`;
       console.log('[POST /api/admin/users] Reset link:', resetLink);
 
       // Send user addition completed email
@@ -341,11 +349,23 @@ export async function POST(request: Request) {
                         </div>
                         
                         <p style="margin: 20px 0; font-size: 16px; line-height: 24px; color: #333333;">
-                          To get started, please set your password by clicking the button below:
+                          To get started, please verify your email address and set your password.
                         </p>
+
+                        <!-- Verify Email Button -->
+                        <table role="presentation" style="margin: 20px auto 10px;">
+                          <tr>
+                            <td style="border-radius: 6px; background: linear-gradient(135deg, #14b8a6 0%, #0f766e 100%);">
+                              <a href="${verificationLink}" 
+                                 style="display: inline-block; padding: 14px 36px; font-size: 16px; color: #ffffff; text-decoration: none; font-weight: bold; border-radius: 6px;">
+                                Verify Email
+                              </a>
+                            </td>
+                          </tr>
+                        </table>
                         
                         <!-- Button -->
-                        <table role="presentation" style="margin: 30px auto;">
+                        <table role="presentation" style="margin: 20px auto;">
                           <tr>
                             <td style="border-radius: 6px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
                               <a href="${resetLink}" 
@@ -355,6 +375,14 @@ export async function POST(request: Request) {
                             </td>
                           </tr>
                         </table>
+
+                        <p style="margin: 10px 0 20px 0; font-size: 14px; line-height: 20px; color: #666666;">
+                          If the verify button doesn't work, copy and paste this link into your browser:
+                        </p>
+
+                        <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 20px; color: #14b8a6; word-break: break-all;">
+                          ${verificationLink}
+                        </p>
                         
                         <p style="margin: 30px 0 20px 0; font-size: 14px; line-height: 20px; color: #666666;">
                           If the button doesn't work, copy and paste this link into your browser:
@@ -365,7 +393,7 @@ export async function POST(request: Request) {
                         </p>
                         
                         <p style="margin: 20px 0 0 0; font-size: 14px; line-height: 20px; color: #999999;">
-                          <strong>Note:</strong> This link will expire in 24 hours for security reasons.
+                          <strong>Note:</strong> The verification and password links expire in 24 hours for security reasons.
                         </p>
                         
                         <hr style="border: none; border-top: 1px solid #eeeeee; margin: 30px 0;">

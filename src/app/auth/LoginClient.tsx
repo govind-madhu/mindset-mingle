@@ -18,6 +18,9 @@ export default function LoginClient() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [showResend, setShowResend] = useState(false);
+  const [resendStatus, setResendStatus] = useState('');
+  const [isResending, setIsResending] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
@@ -43,6 +46,8 @@ export default function LoginClient() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setShowResend(false);
+    setResendStatus('');
     setIsLoading(true);
 
     try {
@@ -54,6 +59,9 @@ export default function LoginClient() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.message || 'Invalid email or password');
+        if (res.status === 403 && data?.code === 'EMAIL_NOT_VERIFIED') {
+          setShowResend(true);
+        }
         setIsLoading(false);
         return;
       }
@@ -70,20 +78,34 @@ export default function LoginClient() {
         token: data.token
       };
       localStorage.setItem('auth', JSON.stringify(authData));
-      // If server returned a `next` target, redirect there first
-      if (data.next) {
-        router.push(data.next);
-        return;
-      }
+      const targetNext = (data.next || nextParam || '').toString();
+      const isAdminPath = (path: string) => path.startsWith('/admin');
+      const isPartnerPath = (path: string) => path.startsWith('/partner');
+      const adminRoles = ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'];
 
-      // If we have a nextParam (from callbackUrl or next), redirect there
-      if (nextParam) {
-        router.push(nextParam);
+      const canFollowNext = (() => {
+        if (!targetNext) return false;
+        if (authData.role === 'HOST' && authData.user.approvalStatus !== 'APPROVED') {
+          return false;
+        }
+        if (authData.role === 'CUSTOMER' && (isAdminPath(targetNext) || isPartnerPath(targetNext))) {
+          return false;
+        }
+        if (!adminRoles.includes(authData.role) && isAdminPath(targetNext)) {
+          return false;
+        }
+        return true;
+      })();
+
+      if (canFollowNext) {
+        router.push(targetNext);
         return;
       }
 
       // Redirect based on role
-      if (authData.role && authData.role !== 'CUSTOMER') {
+      if (authData.role === 'HOST' && authData.user.approvalStatus !== 'APPROVED') {
+        router.push('/partner');
+      } else if (adminRoles.includes(authData.role)) {
         router.push('/admin/dashboard');
       } else {
         router.push('/');
@@ -92,6 +114,32 @@ export default function LoginClient() {
       setError('An error occurred. Please try again.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!formData.email) {
+      setResendStatus('Please enter your email first.');
+      return;
+    }
+    setIsResending(true);
+    setResendStatus('');
+    try {
+      const res = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: formData.email }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setResendStatus(data.message || 'Failed to resend verification email.');
+        return;
+      }
+      setResendStatus(data.message || 'Verification email sent. Please check your inbox.');
+    } catch (err) {
+      setResendStatus('Failed to resend verification email. Please try again.');
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -163,6 +211,21 @@ export default function LoginClient() {
             {error && (
               <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg relative" role="alert">
                 <span className="block sm:inline">{error}</span>
+                {showResend && (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={handleResendVerification}
+                      disabled={isResending}
+                      className="inline-flex items-center justify-center rounded-md border border-teal-200 bg-white px-3 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-50 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isResending ? 'Sending...' : 'Resend verification email'}
+                    </button>
+                    {resendStatus && (
+                      <span className="text-sm text-slate-600">{resendStatus}</span>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
