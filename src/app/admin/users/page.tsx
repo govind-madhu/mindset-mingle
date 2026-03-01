@@ -1657,6 +1657,7 @@ function UsersPage() {
                         </>
                       )}
                     </select>
+                    {formErrors.role && <p className="mt-1 text-xs text-red-600">{formErrors.role}</p>}
                   </div>
 
                   {/* Status selector - only in edit mode */}
@@ -1744,11 +1745,10 @@ function UsersPage() {
                     </div>
                   )}
 
-                  {/* Locations multi-select for Location Head */}
                   {formData.role === 'SUBLOCATION_PARTNER' && selectedCountryId && (
                     <div>
                       <label className="block text-sm font-medium text-gray-700">Assign Locations *</label>
-                      <div className="mt-2 max-h-40 overflow-auto border border-gray-200 rounded-md divide-y">
+                      <div className={`mt-2 max-h-40 overflow-auto border ${formErrors.selectedLocationIds ? 'border-red-500' : 'border-gray-200'} rounded-md divide-y`}>
                         {locations.length === 0 ? (
                           <div className="p-3 text-sm text-gray-500">No locations found for selected country.</div>
                         ) : (
@@ -1761,11 +1761,14 @@ function UsersPage() {
                                   className="h-4 w-4 text-indigo-600 border-gray-300 rounded"
                                   checked={checked}
                                   onChange={(e) => {
+                                    let newSelected: string[] = [];
                                     if (e.target.checked) {
-                                      setSelectedLocationIds((prev) => [...prev, loc.id]);
+                                      newSelected = [...selectedLocationIds, loc.id];
                                     } else {
-                                      setSelectedLocationIds((prev) => prev.filter((id) => id !== loc.id));
+                                      newSelected = selectedLocationIds.filter((id) => id !== loc.id);
                                     }
+                                    setSelectedLocationIds(newSelected);
+                                    setFormErrors((prev) => ({ ...prev, selectedLocationIds: validateField('selectedLocationIds', newSelected, { role: formData.role }) }));
                                   }}
                                 />
                                 <span className="text-sm text-gray-700">{loc.name}</span>
@@ -1774,6 +1777,7 @@ function UsersPage() {
                           })
                         )}
                       </div>
+                      {formErrors.selectedLocationIds && <p className="mt-1 text-xs text-red-600">{formErrors.selectedLocationIds}</p>}
                       <p className="text-xs text-gray-500 mt-1">You can assign multiple locations to a Location Head.</p>
                     </div>
                   )}
@@ -1787,9 +1791,13 @@ function UsersPage() {
                         type="password"
                         value={formData.password}
                         onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                        className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                        onBlur={(e) =>
+                          setFormErrors((prev) => ({ ...prev, password: validateField('password', e.target.value) }))
+                        }
+                        className={`mt-1 block w-full border ${formErrors.password ? 'border-red-500' : 'border-gray-300'} rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm`}
                         required
                       />
+                      {formErrors.password && <p className="mt-1 text-xs text-red-600">{formErrors.password}</p>}
                     </div>
                   )}
                 </div>

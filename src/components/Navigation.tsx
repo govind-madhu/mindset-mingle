@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Menu, X, User, LogOut, Calendar, Heart } from 'lucide-react';
+import { Menu, X, User, LogOut, Calendar, Heart, Banknote } from 'lucide-react';
 import { useLogout } from '@/hooks/useLogout';
 import { useAuthSync } from '@/hooks/useAuthSync';
 import { createPortal } from 'react-dom';
@@ -69,7 +69,7 @@ export default function Navigation() {
     const checkUser = () => {
       // Priority: NextAuth session > localStorage > cookie
       if (session?.user) {
-        setUser(prev => {
+        setUser((prev: any) => {
           // Only update if user actually changed to prevent infinite loop
           if (JSON.stringify(prev) !== JSON.stringify(session.user)) {
             return session.user;
@@ -80,7 +80,7 @@ export default function Navigation() {
         const localStorageUser = getUserFromLocalStorage();
         const cookieUser = getUserFromCookie();
         const newUser = localStorageUser || cookieUser;
-        setUser(prev => {
+        setUser((prev: any) => {
           // Only update if user actually changed to prevent infinite loop
           if (JSON.stringify(prev) !== JSON.stringify(newUser)) {
             return newUser;
@@ -121,7 +121,7 @@ export default function Navigation() {
       // Force clear cookies manually
       document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
       document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-      
+
       // Clear localStorage
       localStorage.removeItem('auth');
 
@@ -129,7 +129,7 @@ export default function Navigation() {
       setUser(null);
       setIsUserMenuOpen(false);
       setIsOpen(false);
-      
+
       // Force page reload to ensure clean state
       window.location.href = '/';
     } catch (error) {
@@ -178,7 +178,7 @@ export default function Navigation() {
     { name: 'Profile', href: '/account/profile', icon: User },
     { name: 'My Bookings', href: '/account/bookings', icon: Calendar },
     { name: 'Saved Experiences', href: '/account/saved', icon: Heart },
-    // { name: 'Settings', href: '/account/settings', icon: Settings },
+    ...(!user || !['ADMIN', 'SUPER_ADMIN'].includes(user?.role) ? [{ name: 'Commissions', href: '/account/commissions', icon: Banknote }] : []),
   ];
 
   return (

@@ -1,76 +1,24 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import jwt from 'jsonwebtoken';
-export const dynamic = "force-dynamic";
-
+import { getApiUser } from '@/lib/apiAuth';
 
 const prisma = new PrismaClient();
 
 export async function GET(request: Request) {
   try {
-    // Decode requester from auth-token cookie for role-based filtering
-    let requesterId: string | undefined = undefined;
-    let requesterRole: string | undefined = undefined;
-    let requesterCountryId: string | undefined = undefined;
-    let requesterLocationIds: string[] = [];
+    // Use unified auth helper
+    const authUser = await getApiUser(request);
+    const requesterRole = authUser?.role;
+    // const requesterId = authUser?.userId;
+    // const requesterCountryId = authUser?.locationCountryId;
+    // const requesterLocationIds = authUser?.locationIds || [];
 
-    try {
-      const cookieHeader = request.headers.get('cookie') || '';
-      const token = cookieHeader
-        .split(';')
-        .map((c) => c.trim())
-        .find((c) => c.startsWith('auth-token='))
-        ?.split('=')[1];
-      if (token) {
-        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
-        requesterId = decoded?.userId;
-      }
-    } catch {}
-
-    if (requesterId) {
-      try {
-        const requester = await prisma.user.findUnique({
-          where: { id: requesterId },
-          include: { role: { select: { name: true } } },
-        });
-        requesterRole = requester?.role?.name;
-        requesterCountryId = requester?.locationCountryId || undefined;
-        requesterLocationIds = requester?.locationIds || [];
-      } catch {}
+    if (requesterRole !== 'ADMIN' && requesterRole !== 'SUPER_ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized: Admins only' }, { status: 403 });
     }
 
-    // Build where clause based on role
-    // ADMIN: View all commissions (no filter)
-    // COUNTRY_HEAD: View commissions for hosts in their country
-    // SUBLOCATION_PARTNER: View commissions for hosts in their locations
-    // HOST: View only their own commissions
+    // For ADMIN and SUPER_ADMIN, whereClause remains empty (no filter)
     let whereClause: any = {};
-
-    if (requesterRole === 'HOST') {
-      // Hosts can only see their own commissions
-      whereClause = { userId: requesterId };
-    } else if (requesterRole === 'SUBLOCATION_PARTNER' && requesterLocationIds.length > 0) {
-      // Sub Location Partners see commissions from bookings in their locations
-      whereClause = {
-        booking: {
-          OR: [
-            { experience: { locationId: { in: requesterLocationIds } } },
-            { event: { locationId: { in: requesterLocationIds } } }
-          ]
-        }
-      };
-    } else if (requesterRole === 'COUNTRY_HEAD' && requesterCountryId) {
-      // Country Heads see commissions from bookings in their country
-      whereClause = {
-        booking: {
-          OR: [
-            { experience: { location: { countryId: requesterCountryId } } },
-            { event: { location: { countryId: requesterCountryId } } }
-          ]
-        }
-      };
-    }
-    // For ADMIN, whereClause remains empty (no filter)
 
     const commissions = await prisma.commission.findMany({
       where: whereClause,
@@ -109,7 +57,8 @@ export async function GET(request: Request) {
       },
       commissionAmount: c.commissionAmount,
       status: c.status.toLowerCase(),
-      payoutDate: c.payoutDate ? c.payoutDate.toISOString().split('T')[0] : null
+      payoutDate: c.payoutDate ? c.payoutDate.toISOString().split('T')[0] : null,
+      roleLevel: c.roleLevel
     }));
 
     return NextResponse.json(formatted);
@@ -138,35 +87,12 @@ export async function PATCH(request: Request) {
       );
     }
 
-    // Check permissions - only ADMIN and COUNTRY_HEAD can update commission status
-    let requesterId: string | undefined = undefined;
-    let requesterRole: string | undefined = undefined;
+    // Check permissions - only ADMIN and SUPER_ADMIN can update commission status
+    const authUser = await getApiUser(request);
+    const requesterRole = authUser?.role;
 
-    try {
-      const cookieHeader = request.headers.get('cookie') || '';
-      const token = cookieHeader
-        .split(';')
-        .map((c) => c.trim())
-        .find((c) => c.startsWith('auth-token='))
-        ?.split('=')[1];
-      if (token) {
-        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
-        requesterId = decoded?.userId;
-      }
-    } catch {}
-
-    if (requesterId) {
-      try {
-        const requester = await prisma.user.findUnique({
-          where: { id: requesterId },
-          include: { role: { select: { name: true } } },
-        });
-        requesterRole = requester?.role?.name;
-      } catch {}
-    }
-
-    // Only ADMIN and COUNTRY_HEAD can update commission status
-    if (requesterRole !== 'ADMIN' && requesterRole !== 'COUNTRY_HEAD') {
+    // Only ADMIN and SUPER_ADMIN can update commission status
+    if (requesterRole !== 'ADMIN' && requesterRole !== 'SUPER_ADMIN') {
       return NextResponse.json(
         { error: 'You do not have permission to update commission status' },
         { status: 403 }
@@ -225,9 +151,10 @@ export async function PATCH(request: Request) {
       },
       commissionAmount: updatedCommission.commissionAmount,
       status: updatedCommission.status.toLowerCase(),
-      payoutDate: updatedCommission.payoutDate 
-        ? updatedCommission.payoutDate.toISOString().split('T')[0] 
-        : null
+      payoutDate: updatedCommission.payoutDate
+        ? updatedCommission.payoutDate.toISOString().split('T')[0]
+        : null,
+      roleLevel: updatedCommission.roleLevel
     };
 
     return NextResponse.json(formatted);

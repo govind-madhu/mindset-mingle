@@ -205,17 +205,16 @@ export default withAuth;
 
 // Convenience functions for different access levels
 export const withAdminAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
-  //   withAuth(WrappedComponent, { adminOnly: true });
   withAuth(WrappedComponent, { requiredRoles: ['SUBLOCATION_PARTNER', 'COUNTRY_HEAD', 'ADMIN'] });
 
 export const withSuperAdminAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
-  withAuth(WrappedComponent, { requiredRoles: ['ADMIN'] });
+  withAuth(WrappedComponent, { requiredRoles: ['ADMIN', 'SUPER_ADMIN'] });
 
 export const withCountryHeadAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
-  withAuth(WrappedComponent, { requiredRoles: ['COUNTRY_HEAD', 'ADMIN'] });
+  withAuth(WrappedComponent, { requiredRoles: ['COUNTRY_HEAD', 'ADMIN', 'SUPER_ADMIN'] });
 
 export const withPartnerAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>
-  withAuth(WrappedComponent, { requiredRoles: ['SUBLOCATION_PARTNER', 'COUNTRY_HEAD', 'ADMIN'] });
+  withAuth(WrappedComponent, { requiredRoles: ['SUBLOCATION_PARTNER', 'COUNTRY_HEAD', 'ADMIN', 'SUPER_ADMIN'] });
 
 // Allow HOSTs limited access (pages that opt-in to this wrapper) alongside admin roles
 export const withHostOrAdminAuth = <P extends object>(WrappedComponent: React.ComponentType<P>) =>

@@ -289,7 +289,10 @@ export async function POST(request: Request) {
     if (validatedData.role === 'COUNTRY_HEAD') {
       const { countryId } = validatedData as any;
       if (countryId) {
-        try { await prisma.user.update({ where: { id: user.id }, data: { countries: { set: [{ id: countryId }] } } }); } catch { }
+        try {
+          await prisma.user.update({ where: { id: user.id }, data: { countries: { set: [{ id: countryId }] } } });
+          await prisma.country.update({ where: { id: countryId }, data: { countryHeadId: user.id } });
+        } catch (e) { console.error("Could not update country with new Head", e); }
       }
     }
 

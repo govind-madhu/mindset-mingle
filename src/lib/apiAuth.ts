@@ -66,12 +66,20 @@ export async function getApiUser(request: Request): Promise<{
     if (token) {
       const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
       if (decoded?.userId) {
-        // If role is missing in JWT, ideally fetch from DB, but assuming JWT has it for now as per original code.
-        // If original code trusted the token, we do too, but let's be safe.
-        return {
-          userId: decoded.userId,
-          role: decoded.role || 'CUSTOMER',
-        };
+        // Look up user to ensure we have the latest role, as JWT might not contain it
+        const dbUser = await prisma.user.findUnique({
+          where: { id: decoded.userId },
+          include: { role: true }
+        });
+
+        if (dbUser) {
+          return {
+            userId: dbUser.id,
+            role: dbUser.role?.name || 'CUSTOMER',
+            locationCountryId: dbUser.locationCountryId || undefined,
+            locationIds: dbUser.locationIds || undefined,
+          };
+        }
       }
     }
   } catch (error) {
@@ -93,12 +101,19 @@ export async function getApiUser(request: Request): Promise<{
       const role = typeof roleVal === 'string' ? roleVal : roleVal?.name;
 
       if (decodedUser?.id) {
-        return {
-          userId: decodedUser.id,
-          role: role || 'CUSTOMER',
-          locationCountryId: decodedUser.locationCountryId,
-          locationIds: decodedUser.locationIds,
-        };
+        const dbUser = await prisma.user.findUnique({
+          where: { id: decodedUser.id },
+          include: { role: true }
+        });
+
+        if (dbUser) {
+          return {
+            userId: dbUser.id,
+            role: dbUser.role?.name || 'CUSTOMER',
+            locationCountryId: dbUser.locationCountryId || undefined,
+            locationIds: dbUser.locationIds || undefined,
+          };
+        }
       }
     }
   } catch (error) {
