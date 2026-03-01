@@ -53,6 +53,7 @@ export async function GET() {
             name: true,
           },
         },
+        commissionPercentage: true,
         partner: {
           select: {
             businessName: true,
@@ -193,6 +194,7 @@ export async function PATCH(request: Request) {
             name: true,
           },
         },
+        commissionPercentage: true,
         partner: {
           select: {
             businessName: true,

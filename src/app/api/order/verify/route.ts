@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import Razorpay from 'razorpay';
 import prisma from '@/lib/prisma';
+import { calculateAndDistributeCommissions } from '@/lib/commissionCalculation';
 export const dynamic = "force-dynamic";
 
 
@@ -52,15 +53,18 @@ export async function POST(request: NextRequest) {
         if (receipt) {
           // attempt to find a booking with id equal to receipt
           try {
-            const existingBooking = await prisma.booking.findUnique({ where: { id: String(receipt) } });
+            const existingBooking = await prisma.booking.findUnique({
+              where: { id: String(receipt) },
+              include: { experience: true, event: true }
+            });
             console.log('[verify] Found existing booking:', existingBooking ? `${existingBooking.id} (status: ${existingBooking.status})` : 'null');
-            
+
             if (existingBooking) {
               // update booking to confirmed
               console.log('[verify] Updating booking to CONFIRMED status');
-              await prisma.booking.update({ 
-                where: { id: existingBooking.id }, 
-                data: { status: 'CONFIRMED', razorpayOrderId: razorpay_order_id } as any 
+              await prisma.booking.update({
+                where: { id: existingBooking.id },
+                data: { status: 'CONFIRMED', razorpayOrderId: razorpay_order_id } as any
               });
 
               // create payment record
@@ -76,6 +80,17 @@ export async function POST(request: NextRequest) {
                   razorpayPaymentId: razorpay_payment_id,
                 } as any,
               });
+
+              // calculate commissions
+              const hostId = existingBooking.experience?.hostId || existingBooking.event?.hostId;
+              const totalAmount = existingBooking.totalPrice || (Number(rOrder.amount) / 100) || 0;
+              if (hostId && totalAmount > 0) {
+                console.log('[verify] Calculating commissions for booking', existingBooking.id);
+                // Background calculation so it doesn't block verification response
+                calculateAndDistributeCommissions(existingBooking.id, totalAmount, hostId).catch(err => {
+                  console.error('[verify] Commission calculation error:', err);
+                });
+              }
 
               console.log('[verify] Payment verification complete. Booking:', existingBooking.id, 'Payment:', paymentRecord.id);
               return NextResponse.json({ ok: true, bookingId: existingBooking.id });
@@ -116,6 +131,24 @@ export async function POST(request: NextRequest) {
                 razorpayPaymentId: razorpay_payment_id,
               } as any,
             });
+
+            // calculate commissions
+            let hostId: string | null = null;
+            if (bookingData.experienceId) {
+              const exp = await prisma.experience.findUnique({ where: { id: bookingData.experienceId } });
+              hostId = exp?.hostId || null;
+            } else if (bookingData.eventId) {
+              const evt = await prisma.event.findUnique({ where: { id: Number(bookingData.eventId) } });
+              hostId = evt?.hostId || null;
+            }
+            const totalAmount = bookingData.totalAmount ? Number(bookingData.totalAmount) : (Number(rOrder.amount) / 100 || 0);
+
+            if (hostId && totalAmount > 0) {
+              console.log('[verify] Calculating commissions for fallback booking', createdBooking.id);
+              calculateAndDistributeCommissions(createdBooking.id, totalAmount, hostId).catch(err => {
+                console.error('[verify] Commission calculation error (fallback):', err);
+              });
+            }
 
             console.log('[verify] Fallback booking created:', createdBooking.id);
             return NextResponse.json({ ok: true, bookingId: createdBooking.id });

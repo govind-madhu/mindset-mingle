@@ -22,6 +22,7 @@ interface UserData {
   gstNumber?: string;
   website?: string;
   hasPartner?: boolean;
+  commissionPercentage?: number;
   experienceBackground?: string;
   description?: string;
   category?: string;
@@ -111,6 +112,7 @@ export default function ProfilePage() {
           gstNumber: data.partner?.gstNumber || '',
           website: data.partner?.website || '',
           hasPartner: !!data.partner,
+          commissionPercentage: data.commissionPercentage || 0,
           experienceBackground: data.partner?.experienceBackground || '',
           description: data.partner?.description || '',
           category: data.partner?.category || '',
@@ -220,6 +222,7 @@ export default function ProfilePage() {
           gstNumber: updated.partner?.gstNumber || '',
           website: updated.partner?.website || '',
           hasPartner: !!updated.partner,
+          commissionPercentage: updated.commissionPercentage || 0,
           experienceBackground: updated.partner?.experienceBackground || '',
           description: updated.partner?.description || '',
           category: updated.partner?.category || '',
@@ -298,6 +301,11 @@ export default function ProfilePage() {
                 {isHost && (
                   <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 border border-teal-100">
                     <Award className="w-3 h-3 mr-1" /> Host
+                  </span>
+                )}
+                {userData?.commissionPercentage !== undefined && userData.commissionPercentage > 0 && (
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
+                    <DollarSign className="w-3 h-3 mr-1" /> {userData.commissionPercentage}% Commission
                   </span>
                 )}
               </div>

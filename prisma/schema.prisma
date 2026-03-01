@@ -259,7 +259,7 @@ model Booking {
   experience      Experience?         @relation(fields: [experienceId], references: [id])
   package         ExperiencePackage?  @relation(fields: [packageId], references: [id])
   user            User                @relation(fields: [userId], references: [id])
-  commission      Commission?
+  commission      Commission[]
   payment         Payment?
 }
 
@@ -280,7 +280,7 @@ model Payment {
 model Commission {
   id               String    @id @default(cuid())
   userId           String
-  bookingId        String    @unique
+  bookingId        String
   amount           Float
   roleLevel        String
   createdAt        DateTime  @default(now())
@@ -288,6 +288,7 @@ model Commission {
   commissionAmount Float
   payoutDate       DateTime?
   status           String
+  sourceUserId     String?
   booking          Booking   @relation(fields: [bookingId], references: [id])
   user             User      @relation(fields: [userId], references: [id])
 }
