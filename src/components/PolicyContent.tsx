@@ -67,7 +67,7 @@ export const TermsConditionsContent = () => (
     <div>
       <p className="mb-6 text-gray-600">
         Welcome to Mindset Mingle! By accessing or using our website (https://mindsetmingle.com) and 
-        related services ("Services"), you agree to these Terms & Conditions. Please read them carefully 
+        related services (&ldquo;Services&rdquo;), you agree to these Terms & Conditions. Please read them carefully 
         before using the website.
       </p>
     </div>

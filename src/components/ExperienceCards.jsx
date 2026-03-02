@@ -469,6 +469,7 @@ export default function ExperienceCards({ location = null }) {
     };
 
     fetchExperiences();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location, activeLocation, activeIncludes, currentPage]);
 
   // Reset page on filter change
@@ -614,6 +615,7 @@ export default function ExperienceCards({ location = null }) {
     });
     
     return sorted;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [experiences, sortBy]);
 
   const goToPage = (page) => {
