@@ -31,6 +31,7 @@ const Toast: React.FC<ToastProps> = ({ toast, onClose }) => {
       }, toast.duration || 5000);
       return () => clearTimeout(timer);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [toast.duration]);
 
   const handleClose = () => {

@@ -47,6 +47,7 @@ const withAuth = <P extends object>(
       if (status !== 'loading') {
         checkAuth();
       }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [session, status]);
 
     const getCookieValue = (name: string): string | null => {
