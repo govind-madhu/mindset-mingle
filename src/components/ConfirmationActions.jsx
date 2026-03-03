@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { CheckCircle2, Copy } from 'lucide-react';
 
 export default function ConfirmationActions({ bookingId, payment, isModal = false, onClose }) {
   const [copied, setCopied] = useState('');
