@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import Razorpay from 'razorpay';
 
+export const dynamic = 'force-dynamic';
+
 const KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_RWmBtv1p2arUIw";
 const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "wBb61X44SeWPNqmGu3iAv2uC";
 const razorpay = new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });

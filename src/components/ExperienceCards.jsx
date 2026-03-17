@@ -561,6 +561,7 @@ export default function ExperienceCards({ location = null }) {
     });
     
     return sorted;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [experiences, sortBy]);
 
   const goToPage = (page) => {

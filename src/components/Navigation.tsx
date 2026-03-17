@@ -481,8 +481,8 @@ export default function Navigation() {
                   </div>
                   <h3 className="text-2xl font-bold text-gray-900 mb-3 tracking-tight">Application Rejected</h3>
                   <p className="text-gray-500 mb-8 leading-relaxed text-base">
-                    We're sorry, but your host application was not approved at this time.
-                    Don't worry though - you can review your details and apply again!
+                    We&apos;re sorry, but your host application was not approved at this time.
+                    Don&apos;t worry though - you can review your details and apply again!
                   </p>
                   <div className="flex flex-col gap-3">
                     <button
