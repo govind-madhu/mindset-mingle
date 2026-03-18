@@ -14,6 +14,7 @@ export async function GET(req: NextRequest) {
     const location = searchParams.get('location'); // Primary location filter
     const sublocation = searchParams.get('sublocation'); // Secondary location filter
     const includes = searchParams.get('includes');
+    const category = searchParams.get('category');
 
     const where: any = {
       status: 'ACTIVE',
@@ -54,6 +55,20 @@ export async function GET(req: NextRequest) {
         }
       ];
       console.log('Filtering by includes:', includes);
+    }
+    
+    // Category filter (works with string array)
+    if (category && category !== 'All') {
+      const existingConditions = where.AND || [];
+      where.AND = [
+        ...existingConditions,
+        {
+          category: {
+            has: category, // ✅ match if category array contains this string
+          }
+        }
+      ];
+      console.log('Filtering by category:', category);
     }
 
     console.log('=== API FILTERING DEBUG ===');
