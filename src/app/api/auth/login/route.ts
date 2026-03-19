@@ -29,7 +29,12 @@ export async function POST(request: Request) {
             name: true,
           },
         },
-      },
+        partner: {
+          select: {
+            approvalStatus: true,
+          }
+        }
+      }
     });
 
     if (!user || !user.passwordHash) {
@@ -51,7 +56,10 @@ export async function POST(request: Request) {
     // Check if email is verified
     if (!user.emailVerified) {
       return NextResponse.json(
-        { message: 'Please verify your email before logging in. Check your inbox for the verification link.' },
+        {
+          message: 'Please verify your email before logging in. Check your inbox for the verification link.',
+          code: 'EMAIL_NOT_VERIFIED',
+        },
         { status: 403 }
       );
     }
@@ -63,6 +71,7 @@ export async function POST(request: Request) {
       email: user.email,
       name: fullName,
       role: user.role?.name || 'USER',
+      approvalStatus: user.partner?.approvalStatus,
     };
     // If the user is a COUNTRY_HEAD, include locationCountryId in cookie
     if (baseUserData.role === 'COUNTRY_HEAD') {

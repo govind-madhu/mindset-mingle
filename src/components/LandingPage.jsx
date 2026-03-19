@@ -81,6 +81,7 @@ export default function DiscoverPage({ onSearch }) {
       initialTransforms[imgIdx] = { ...cardPositions[slotIndex] };
     });
     setCardTransforms(initialTransforms);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMobile]);
 
   const easeInOutCubic = (t) =>
@@ -145,6 +146,7 @@ useEffect(() => {
   }, 400);
 
   return () => clearTimeout(delayDebounce);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
 }, [query]);
 
 
@@ -176,6 +178,7 @@ useEffect(() => {
 
     const interval = setInterval(rotateImages, 1000);
     return () => clearInterval(interval);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imagePositions, cardTransforms, isMobile]);
 
 const handleSubmit = (e) => {

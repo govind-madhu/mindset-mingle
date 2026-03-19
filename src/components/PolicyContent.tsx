@@ -67,7 +67,7 @@ export const TermsConditionsContent = () => (
     <div>
       <p className="mb-6 text-gray-600">
         Welcome to Mindset Mingle! By accessing or using our website (https://mindsetmingle.com) and 
-        related services ("Services"), you agree to these Terms & Conditions. Please read them carefully 
+        related services (&ldquo;Services&rdquo;), you agree to these Terms & Conditions. Please read them carefully 
         before using the website.
       </p>
     </div>
@@ -75,10 +75,10 @@ export const TermsConditionsContent = () => (
     <div>
       <h3 className="text-xl font-semibold text-[#13294B] mb-3">Definitions</h3>
       <ul className="list-disc pl-6 space-y-2">
-        <li><strong>"Experience"</strong> refers to any event, activity, or service listed on our website</li>
-        <li><strong>"Host"</strong> refers to individuals or organizations who provide Experiences</li>
-        <li><strong>"Customer"</strong> refers to users who book Experiences</li>
-        <li><strong>"Mindset Mingle", "we", "our", or "us"</strong> refers to the operators of this platform</li>
+        <li><strong>&ldquo;Experience&rdquo;</strong> refers to any event, activity, or service listed on our website</li>
+        <li><strong>&ldquo;Host&rdquo;</strong> refers to individuals or organizations who provide Experiences</li>
+        <li><strong>&ldquo;Customer&rdquo;</strong> refers to users who book Experiences</li>
+        <li><strong>&ldquo;Mindset Mingle&rdquo;, &ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;</strong> refers to the operators of this platform</li>
       </ul>
     </div>
 

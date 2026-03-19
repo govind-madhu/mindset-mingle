@@ -53,6 +53,41 @@ export async function POST(req: Request) {
     });
 
     if (existingPartner) {
+      if (existingPartner.approvalStatus === 'REJECTED') {
+        // If rejected, update the existing record and set to PENDING
+        const updatedPartner = await prisma.partner.update({
+          where: { userId: data.userId },
+          data: {
+            businessName: data.businessName,
+            gstNumber: data.gstNumber || null,
+            website: data.website || null,
+            experienceBackground: data.experienceBackground || null,
+            description: data.description || null,
+            category: data.category || null,
+            maxParticipants: data.maxParticipants ? parseInt(data.maxParticipants.toString()) : null,
+            pricing: data.pricing || null,
+            locationName: data.locationName || null,
+            address: data.address || null,
+            city: data.city || null,
+            country: data.country || null,
+            availability: data.availability || null,
+            approvalStatus: 'PENDING', // Reset status to PENDING for re-review
+          },
+          include: {
+            user: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true
+              }
+            }
+          }
+        });
+
+        return NextResponse.json(updatedPartner, { status: 200 });
+      }
+
       return NextResponse.json(
         { error: 'Partner already exists for this user' },
         { status: 409 }

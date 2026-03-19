@@ -96,10 +96,29 @@ const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | nu
     locationId?: string;
   }>({});
   
+  // Tab state for filtering events
+  const [activeTab, setActiveTab] = useState<'all' | 'upcoming' | 'completed'>('all');
+  
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
   const [isLoadingPage, setIsLoadingPage] = useState(false);
+  
+  // Filtered events based on active tab
+  const now = new Date();
+  const filteredEventsByTab = events.filter(event => {
+    const eventDate = new Date(event.dateTime);
+    if (activeTab === 'upcoming') {
+      return eventDate >= now;
+    } else if (activeTab === 'completed') {
+      return eventDate < now;
+    }
+    return true; // 'all' tab
+  });
+  
+  const upcomingEventsCount = events.filter(e => new Date(e.dateTime) >= now).length;
+  const completedEventsCount = events.filter(e => new Date(e.dateTime) < now).length;
+  
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -215,16 +234,50 @@ useEffect(() => {
   };
 
   useEffect(() => {
-    const authData = localStorage.getItem('auth');
-    if (authData) {
+    // Check authentication using the same methods as withAuth
+    let userData = null;
+
+    // Method 1: Check user cookie (primary for new auth)
+    const userCookie = document.cookie.split('; ').find(c => c.startsWith('user='));
+    if (userCookie) {
       try {
-        const userData = JSON.parse(authData);
-        const id = userData?.user?.id || userData?.id || '';
-        const role = userData?.role || userData?.user?.role || '';
-        setCurrentUser(id && role ? { id, role } : null);
-      } catch {
-        setCurrentUser(null);
+        const value = userCookie.split('=')[1];
+        userData = JSON.parse(decodeURIComponent(value));
+      } catch (error) {
+        console.error('Failed to parse user cookie:', error);
       }
+    }
+
+    // Method 2: Check localStorage as fallback
+    if (!userData) {
+      const authData = localStorage.getItem('auth');
+      if (authData) {
+        try {
+          const parsed = JSON.parse(authData);
+          // Handle the custom auth format: { isAuthenticated, role, user: {...}, token }
+          if (parsed.isAuthenticated && parsed.user) {
+            userData = {
+              id: parsed.user.id,
+              role: parsed.role
+            };
+          } else {
+            // Try legacy format
+            const id = parsed?.user?.id || parsed?.id || '';
+            const role = parsed?.role || parsed?.user?.role || '';
+            if (id && role) {
+              userData = { id, role };
+            }
+          }
+        } catch (error) {
+          console.error('Failed to parse auth data:', error);
+        }
+      }
+    }
+
+    if (userData && userData.id && userData.role) {
+      setCurrentUser({ id: userData.id, role: userData.role });
+    } else {
+      setCurrentUser(null);
     }
   }, []);
 
@@ -362,6 +415,17 @@ useEffect(() => {
   ? events
       // If locked to a country (COUNTRY_HEAD), only include events in that country
       .filter(ev => !lockedCountryId || ev.country?.id === lockedCountryId)
+      // Apply tab filter (upcoming/completed)
+      .filter(event => {
+        const eventDate = new Date(event.dateTime);
+        const now = new Date();
+        if (activeTab === 'upcoming') {
+          return eventDate >= now;
+        } else if (activeTab === 'completed') {
+          return eventDate < now;
+        }
+        return true; // 'all' tab
+      })
       // Then apply search filter
       .filter(event =>
         event.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -546,6 +610,18 @@ locationId: singlePartnerLocationId || event.location?.id || '',
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      
+      // Validate file size (max 2MB)
+      const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB in bytes
+      if (file.size > MAX_FILE_SIZE) {
+        showError(
+          'File size too large',
+          'Thumbnail image must be less than 2MB'
+        );
+        e.target.value = ''; // Reset input
+        return;
+      }
+      
       setImageFile(file);
       
       const previewUrl = URL.createObjectURL(file);
@@ -564,6 +640,31 @@ locationId: singlePartnerLocationId || event.location?.id || '',
   const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const files = Array.from(e.target.files);
+      
+      // Validate file count (max 5 gallery images total)
+      const MAX_IMAGES = 5;
+      const currentCount = galleryFiles.length + galleryPreviews.length;
+      if (currentCount + files.length > MAX_IMAGES) {
+        showError(
+          'Too many images',
+          `You're trying to upload ${files.length} file(s), but you can only have ${MAX_IMAGES} gallery images total.`
+        );
+        e.target.value = ''; // Reset input
+        return;
+      }
+      
+      // Validate file sizes (max 2MB per file)
+      const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB in bytes
+      const invalidFiles = files.filter(file => file.size > MAX_FILE_SIZE);
+      if (invalidFiles.length > 0) {
+        showError(
+          'File size too large',
+          `Each image must be less than 2MB. ${invalidFiles.length} file(s) exceed this limit.`
+        );
+        e.target.value = ''; // Reset input
+        return;
+      }
+      
       setGalleryFiles(prev => [...prev, ...files]);
       const newPreviews = files.map(file => URL.createObjectURL(file));
       setGalleryPreviews(prev => [...prev, ...newPreviews]);
@@ -919,6 +1020,61 @@ body: JSON.stringify({
           <Plus className="h-4 w-4 mr-2" />
           Add Event
         </button>
+      </div>
+
+      {/* Tabs */}
+      <div className="border-b border-gray-200 mb-6">
+        <nav className="-mb-px flex space-x-8">
+          <button
+            onClick={() => {
+              setActiveTab('all');
+              setCurrentPage(1);
+            }}
+            className={`${
+              activeTab === 'all'
+                ? 'border-indigo-500 text-indigo-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+          >
+            All Events
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('upcoming');
+              setCurrentPage(1);
+            }}
+            className={`${
+              activeTab === 'upcoming'
+                ? 'border-indigo-500 text-indigo-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+          >
+            Upcoming
+            {upcomingEventsCount > 0 && (
+              <span className="ml-2 bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs">
+                {upcomingEventsCount}
+              </span>
+            )}
+          </button>
+          <button
+            onClick={() => {
+              setActiveTab('completed');
+              setCurrentPage(1);
+            }}
+            className={`${
+              activeTab === 'completed'
+                ? 'border-indigo-500 text-indigo-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+          >
+            Completed
+            {completedEventsCount > 0 && (
+              <span className="ml-2 bg-gray-100 text-gray-600 py-0.5 px-2 rounded-full text-xs">
+                {completedEventsCount}
+              </span>
+            )}
+          </button>
+        </nav>
       </div>
 
       <div className="relative mb-6">

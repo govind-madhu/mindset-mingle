@@ -1,12 +1,13 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Menu, X, User, LogOut, Calendar, Heart } from 'lucide-react';
+import { Menu, X, User, LogOut, Calendar, Heart, Banknote } from 'lucide-react';
 import { useLogout } from '@/hooks/useLogout';
 import { useAuthSync } from '@/hooks/useAuthSync';
+import { createPortal } from 'react-dom';
 import Image from 'next/image';
 
 function getUserFromLocalStorage() {
@@ -42,20 +43,50 @@ export default function Navigation() {
   const [user, setUser] = useState<any>(null);
   const [hasAnimated, setHasAnimated] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const logout = useLogout();
   const { session, status, isLoading } = useAuthSync(); // Use our auth sync hook
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setIsUserMenuOpen(false);
+      }
+    }
+
+    if (isUserMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [isUserMenuOpen]);
 
   useEffect(() => {
     // Check for user from multiple sources
     const checkUser = () => {
       // Priority: NextAuth session > localStorage > cookie
       if (session?.user) {
-        setUser(session.user);
+        setUser((prev: any) => {
+          // Only update if user actually changed to prevent infinite loop
+          if (JSON.stringify(prev) !== JSON.stringify(session.user)) {
+            return session.user;
+          }
+          return prev;
+        });
       } else {
         const localStorageUser = getUserFromLocalStorage();
         const cookieUser = getUserFromCookie();
-        setUser(localStorageUser || cookieUser);
+        const newUser = localStorageUser || cookieUser;
+        setUser((prev: any) => {
+          // Only update if user actually changed to prevent infinite loop
+          if (JSON.stringify(prev) !== JSON.stringify(newUser)) {
+            return newUser;
+          }
+          return prev;
+        });
       }
     };
 
@@ -68,8 +99,8 @@ export default function Navigation() {
       localStorage.setItem('logoAnimationPlayed', 'true');
     }
 
-    // Listen for auth changes
-    const interval = setInterval(checkUser, 1000);
+    // Listen for auth changes less frequently to prevent performance issues
+    const interval = setInterval(checkUser, 3000); // Changed from 1000ms to 3000ms
     return () => clearInterval(interval);
   }, [session]);
 
@@ -84,17 +115,23 @@ export default function Navigation() {
     setIsLoggingOut(true);
 
     try {
-      // Clear any additional cookies this component was using
+      // Use our unified logout function (handles NextAuth signOut and localStorage)
+      await logout();
+
+      // Force clear cookies manually
       document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
       document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
 
-      // Use our unified logout function (handles NextAuth signOut and localStorage)
-      await logout();
+      // Clear localStorage
+      localStorage.removeItem('auth');
 
       // Reset component state
       setUser(null);
       setIsUserMenuOpen(false);
       setIsOpen(false);
+
+      // Force page reload to ensure clean state
+      window.location.href = '/';
     } catch (error) {
       console.error('Logout error:', error);
       // Fallback: clear everything manually
@@ -104,17 +141,44 @@ export default function Navigation() {
       setUser(null);
       setIsUserMenuOpen(false);
       setIsOpen(false);
-      router.push('/auth/login');
+      window.location.href = '/';
     } finally {
       setIsLoggingOut(false);
     }
+  };
+
+
+  const [statusModal, setStatusModal] = useState<{ isOpen: boolean; type: 'PENDING' | 'REJECTED' | null }>({
+    isOpen: false,
+    type: null
+  });
+
+  const handleBecomeHostClick = () => {
+    if (!user) {
+      router.push('/auth/login?callbackUrl=/partner');
+      return;
+    }
+
+    if (user.approvalStatus === 'PENDING') {
+      setStatusModal({ isOpen: true, type: 'PENDING' });
+    } else if (user.approvalStatus === 'REJECTED') {
+      setStatusModal({ isOpen: true, type: 'REJECTED' });
+    } else if (user.approvalStatus === 'APPROVED') {
+      // Should be hidden, but if clicked somehow, redirect to dashboard or do nothing
+      router.push('/admin/dashboard');
+    } else {
+      // No status or new user
+      router.push('/partner');
+    }
+    setIsOpen(false);
+    setIsUserMenuOpen(false);
   };
 
   const userMenuItems = [
     { name: 'Profile', href: '/account/profile', icon: User },
     { name: 'My Bookings', href: '/account/bookings', icon: Calendar },
     { name: 'Saved Experiences', href: '/account/saved', icon: Heart },
-    // { name: 'Settings', href: '/account/settings', icon: Settings },
+    ...(!user || !['ADMIN', 'SUPER_ADMIN'].includes(user?.role) ? [{ name: 'Commissions', href: '/account/commissions', icon: Banknote }] : []),
   ];
 
   return (
@@ -138,7 +202,7 @@ export default function Navigation() {
             {user ? (
               <>
                 {/* User Dropdown */}
-                <div className="relative">
+                <div className="relative" ref={userMenuRef}>
                   <button
                     onClick={() => setIsUserMenuOpen((v) => !v)}
                     className="flex items-center gap-2 text-gray-700 text-sm font-medium focus:outline-none hover:text-[#327d81]"
@@ -151,23 +215,32 @@ export default function Navigation() {
                     <div className="absolute right-0 mt-2 w-60 bg-white border border-gray-200 rounded-xl shadow-2xl z-50 animate-fade-in overflow-hidden">
                       <div className="py-2">
                         {userMenuItems.map((item) => (
-                          <Link
+                          <button
                             key={item.name}
-                            href={item.href}
-                            className="flex items-center gap-3 px-5 py-3 text-gray-800 hover:bg-[#f0f7fa] transition-colors text-base font-medium group"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              console.log('[Navigation] Clicked menu item:', item.name, 'href:', item.href);
+                              setIsUserMenuOpen(false);
+                              console.log('[Navigation] Navigating to:', item.href);
+                              router.push(item.href);
+                            }}
+                            className="flex items-center gap-3 w-full text-left px-5 py-3 text-gray-800 hover:bg-[#f0f7fa] transition-colors text-base font-medium group"
                           >
                             <item.icon className="h-5 w-5 text-[#327d81] group-hover:scale-110 transition-transform" />
                             {item.name}
-                          </Link>
+                          </button>
                         ))}
-                        <button
-                          className="flex items-center gap-3 w-full text-left px-5 py-3 text-[#327d81] hover:bg-[#e6f7f7] font-semibold transition-colors text-base"
-                          onClick={() => router.push('/partner')}
-                        >
-                          <User className="h-5 w-5 text-[#327d81]" />
-                          Become a Host
-                        </button>
-                        {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role) && (
+                        {user.approvalStatus !== 'APPROVED' && (
+                          <button
+                            className="flex items-center gap-3 w-full text-left px-5 py-3 text-[#327d81] hover:bg-[#e6f7f7] font-semibold transition-colors text-base"
+                            onClick={handleBecomeHostClick}
+                          >
+                            <User className="h-5 w-5 text-[#327d81]" />
+                            Become a Host
+                          </button>
+                        )}
+                        {(['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) || (user.role === 'HOST' && user.approvalStatus === 'APPROVED')) && (
                           <button
                             onClick={() => router.push('/admin/dashboard')}
                             className="flex items-center gap-3 w-full text-left px-5 py-3 text-gray-700 hover:bg-gray-100 font-semibold transition-colors text-base"
@@ -247,18 +320,17 @@ export default function Navigation() {
                 </div>
 
                 {/* Become a Host */}
-                <button
-                  className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
-                  onClick={() => {
-                    setIsOpen(false);
-                    router.push('/partner');
-                  }}
-                >
-                  Become a Host
-                </button>
+                {user.approvalStatus !== 'APPROVED' && (
+                  <button
+                    className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
+                    onClick={handleBecomeHostClick}
+                  >
+                    Become a Host
+                  </button>
+                )}
 
                 {/* Admin/Host Dashboard */}
-                {['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'].includes(user.role) && (
+                {(['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(user.role) || (user.role === 'HOST' && user.approvalStatus === 'APPROVED')) && (
                   <button
                     className="w-full text-center px-4 py-3 text-base font-medium bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors"
                     onClick={() => {
@@ -272,15 +344,17 @@ export default function Navigation() {
 
                 {/* User menu items */}
                 {userMenuItems.map((item) => (
-                  <Link
+                  <button
                     key={item.name}
-                    href={item.href}
-                    onClick={() => setIsOpen(false)}
-                    className="flex items-center px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100"
+                    onClick={() => {
+                      setIsOpen(false);
+                      router.push(item.href);
+                    }}
+                    className="flex items-center w-full px-4 py-2 rounded-md text-gray-700 hover:bg-gray-100"
                   >
                     <item.icon className="h-5 w-5 mr-3 text-gray-500" />
                     {item.name}
-                  </Link>
+                  </button>
                 ))}
 
                 {/* Sign out */}
@@ -337,17 +411,104 @@ export default function Navigation() {
         </div>
       )}
 
-      {/* Dropdown animation style */}
-      {isUserMenuOpen && (
+      {/* Dropdown and Modal animations */}
+      {/* We keep the style tag for keyframes, but use Tailwind for transitions where possible */}
+      {(isUserMenuOpen || statusModal.isOpen) && (
         <style jsx>{`
           .animate-fade-in {
-            animation: fadeIn 0.2s ease;
+            animation: fadeIn 0.2s ease-out forwards;
+          }
+          .animate-scale-in {
+            animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
           }
           @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          @keyframes scaleIn {
+            from { opacity: 0; transform: scale(0.95) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
           }
         `}</style>
+      )}
+
+      {/* Status Modal */}
+      {/* Status Modal - Rendered in Portal to escape Navigation stacking context */}
+      {statusModal.isOpen && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm animate-fade-in"
+            onClick={() => setStatusModal({ ...statusModal, isOpen: false })}
+          ></div>
+
+          {/* Modal Content */}
+          <div className="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full mx-auto relative z-10 animate-scale-in border border-gray-100">
+            <button
+              onClick={() => setStatusModal({ ...statusModal, isOpen: false })}
+              className="absolute top-4 right-4 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-all duration-200"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="text-center pt-2">
+              {statusModal.type === 'PENDING' ? (
+                <>
+                  <div className="mx-auto flex items-center justify-center h-20 w-20 rounded-full bg-yellow-50 mb-6 shadow-sm ring-8 ring-yellow-50/50">
+                    <svg className="h-10 w-10 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-900 mb-3 tracking-tight">Application Pending</h3>
+                  <p className="text-gray-500 mb-8 leading-relaxed text-base">
+                    Your application to become a host is currently under review by our team.
+                    We will notify you via email as soon as a decision has been made.
+                  </p>
+                  <button
+                    type="button"
+                    className="w-full inline-flex justify-center rounded-xl border border-transparent shadow-lg shadow-teal-500/20 px-6 py-3.5 bg-[#327d81] text-base font-semibold text-white hover:bg-[#2a6a6d] hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#327d81]"
+                    onClick={() => setStatusModal({ ...statusModal, isOpen: false })}
+                  >
+                    Okay, got it
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="mx-auto flex items-center justify-center h-20 w-20 rounded-full bg-red-50 mb-6 shadow-sm ring-8 ring-red-50/50">
+                    <svg className="h-10 w-10 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-900 mb-3 tracking-tight">Application Rejected</h3>
+                  <p className="text-gray-500 mb-8 leading-relaxed text-base">
+                    We&apos;re sorry, but your host application was not approved at this time.
+                    Don&apos;t worry though - you can review your details and apply again!
+                  </p>
+                  <div className="flex flex-col gap-3">
+                    <button
+                      type="button"
+                      className="w-full inline-flex justify-center rounded-xl border border-transparent shadow-lg shadow-teal-500/20 px-6 py-3.5 bg-[#327d81] text-base font-semibold text-white hover:bg-[#2a6a6d] hover:-translate-y-0.5 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#327d81]"
+                      onClick={() => {
+                        setStatusModal({ ...statusModal, isOpen: false });
+                        router.push('/partner');
+                      }}
+                    >
+                      Apply Again
+                    </button>
+                    <button
+                      type="button"
+                      className="w-full inline-flex justify-center rounded-xl border border-gray-200 px-6 py-3.5 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-200"
+                      onClick={() => setStatusModal({ ...statusModal, isOpen: false })}
+                    >
+                      Close
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </nav>
   );

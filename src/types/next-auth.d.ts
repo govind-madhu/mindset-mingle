@@ -12,6 +12,7 @@ declare module "next-auth" {
       lastName?: string | null;
       locationCountryId?: string | null;
       locationIds?: string[];
+      approvalStatus?: string;
     };
   }
 
@@ -25,6 +26,7 @@ declare module "next-auth" {
     lastName?: string | null;
     locationCountryId?: string | null;
     locationIds?: string[];
+    approvalStatus?: string;
   }
 }
 

@@ -95,40 +95,63 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 // DELETE /api/admin/packages/[id]
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   try {
+    console.log('[DELETE Package] Attempting to delete package:', params.id);
+    
     // Check if package exists
     const existingPackage = await prisma.experiencePackage.findUnique({
       where: { id: params.id },
     });
 
     if (!existingPackage) {
+      console.log('[DELETE Package] Package not found:', params.id);
       return NextResponse.json(
         { error: 'Package not found' },
         { status: 404 }
       );
     }
 
+    console.log('[DELETE Package] Package found:', existingPackage.name);
+
     // Check if package has any bookings
     const bookingsCount = await prisma.booking.count({
       where: { packageId: params.id },
     });
 
+    console.log('[DELETE Package] Bookings count:', bookingsCount);
+
     if (bookingsCount > 0) {
+      // Cannot delete package with bookings - return error with suggestion
+      console.log('[DELETE Package] Cannot delete - has bookings');
       return NextResponse.json(
-        { error: 'Cannot delete package with existing bookings' },
+        { 
+          error: 'Cannot delete package with existing bookings',
+          details: `This package has ${bookingsCount} booking(s). Please cancel all bookings first or contact support.`
+        },
         { status: 400 }
       );
     }
 
-    // Delete package
+    // Hard delete if no bookings
+    console.log('[DELETE Package] Deleting package...');
     await prisma.experiencePackage.delete({
       where: { id: params.id },
     });
 
+    console.log('[DELETE Package] Package deleted successfully');
     return NextResponse.json({ message: 'Package deleted successfully' });
   } catch (error) {
-    console.error('Error deleting package:', error);
+    console.error('[DELETE Package] Error deleting package:', error);
+    console.error('[DELETE Package] Error details:', {
+      name: error instanceof Error ? error.name : 'Unknown',
+      message: error instanceof Error ? error.message : String(error),
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    
     return NextResponse.json(
-      { error: 'Failed to delete package' },
+      { 
+        error: 'Failed to delete package',
+        details: error instanceof Error ? error.message : 'Unknown error'
+      },
       { status: 500 }
     );
   }

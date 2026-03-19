@@ -72,7 +72,7 @@ export const authOptions: NextAuthOptions = {
                 const newRole = await prisma.role.create({
                   data: { name: "CUSTOMER" },
                 });
-                
+
                 await prisma.user.update({
                   where: { email: user.email! },
                   data: {
@@ -115,7 +115,10 @@ export const authOptions: NextAuthOptions = {
         // Get user with role information
         const dbUser = await prisma.user.findUnique({
           where: { email: session.user.email! },
-          include: { role: true },
+          include: {
+            role: true,
+            partner: true
+          },
         });
 
         if (dbUser) {
@@ -123,7 +126,8 @@ export const authOptions: NextAuthOptions = {
           session.user.role = dbUser.role?.name || 'CUSTOMER';
           session.user.firstName = dbUser.firstName;
           session.user.lastName = dbUser.lastName;
-          
+          session.user.approvalStatus = dbUser.partner?.approvalStatus;
+
           // Add location info for specific roles
           if (dbUser.role?.name === 'COUNTRY_HEAD') {
             session.user.locationCountryId = dbUser.locationCountryId;
@@ -136,7 +140,7 @@ export const authOptions: NextAuthOptions = {
       } catch (error) {
         console.error("Error in session callback:", error);
       }
-      
+
       return session;
     },
   },
