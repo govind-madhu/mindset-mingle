@@ -4,7 +4,7 @@ import { useRouter, usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import Navigation from '@/components/Navigation';
-import { User, Calendar, Heart, Settings, LogOut } from 'lucide-react';
+import { User, Calendar, Heart, Settings, LogOut, Banknote } from 'lucide-react';
 import { useLogout } from '@/hooks/useLogout';
 
 export default function AccountLayout({
@@ -56,6 +56,12 @@ export default function AccountLayout({
       icon: Calendar,
       description: 'Your saved events and favorites'
     },
+    {
+      name: 'Commissions',
+      href: '/account/commissions',
+      icon: Banknote,
+      description: 'View your earnings'
+    },
     // {
     //   name: 'Settings',
     //   href: '/account/settings',
@@ -80,26 +86,22 @@ export default function AccountLayout({
                     <a
                       key={item.name}
                       href={item.href}
-                      className={`group flex items-center px-3 py-3 text-sm font-medium rounded-md transition-colors duration-150 ${
-                        isActive
-                          ? 'bg-teal-50 text-teal-700 border-r-2 border-teal-500'
-                          : 'text-gray-900 hover:bg-teal-50 hover:text-teal-700'
-                      }`}
+                      className={`group flex items-center px-3 py-3 text-sm font-medium rounded-md transition-colors duration-150 ${isActive
+                        ? 'bg-teal-50 text-teal-700 border-r-2 border-teal-500'
+                        : 'text-gray-900 hover:bg-teal-50 hover:text-teal-700'
+                        }`}
                     >
-                      <Icon className={`flex-shrink-0 -ml-1 mr-3 h-5 w-5 transition-colors duration-150 ${
-                        isActive 
-                          ? 'text-teal-500' 
-                          : 'text-gray-400 group-hover:text-teal-500'
-                      }`} />
+                      <Icon className={`flex-shrink-0 -ml-1 mr-3 h-5 w-5 transition-colors duration-150 ${isActive
+                        ? 'text-teal-500'
+                        : 'text-gray-400 group-hover:text-teal-500'
+                        }`} />
                       <div>
-                        <span className={`font-medium ${
-                          isActive ? 'text-teal-700' : 'text-gray-900 group-hover:text-teal-700'
-                        }`}>
+                        <span className={`font-medium ${isActive ? 'text-teal-700' : 'text-gray-900 group-hover:text-teal-700'
+                          }`}>
                           {item.name}
                         </span>
-                        <p className={`text-xs mt-0.5 ${
-                          isActive ? 'text-teal-600' : 'text-gray-500 group-hover:text-teal-600'
-                        }`}>
+                        <p className={`text-xs mt-0.5 ${isActive ? 'text-teal-600' : 'text-gray-500 group-hover:text-teal-600'
+                          }`}>
                           {item.description}
                         </p>
                       </div>

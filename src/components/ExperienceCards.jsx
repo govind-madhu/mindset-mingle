@@ -156,26 +156,22 @@ const LocationFilter = ({ experiences, activeLocation, setActiveLocation }) => {
   );
 };
 
-// Improved Includes Filter Component
-const IncludesFilter = ({ experiences, activeIncludes, setActiveIncludes }) => {
-  const [allIncludes, setAllIncludes] = useState(['All']);
+// Category Filter Component (Pills)
+const CategoryFilter = ({ activeCategory, setActiveCategory }) => {
+  const allCategories = [
+    'All', 
+    'General', 
+    'Food & Drink', 
+    'Culture & History', 
+    'Adventure', 
+    'Wellness', 
+    'Nature', 
+    'Art & Craft'
+  ];
+  
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const scrollContainerRef = useRef(null);
-
-  // Extract unique includes from experiences
-  useEffect(() => {
-    if (experiences && experiences.length > 0) {
-      const includesSet = new Set();
-      experiences.forEach(exp => {
-        if (exp.includes && Array.isArray(exp.includes)) {
-          exp.includes.forEach(include => includesSet.add(include));
-        }
-      });
-      const uniqueIncludes = Array.from(includesSet).filter(Boolean);
-      setAllIncludes(['All', ...uniqueIncludes]);
-    }
-  }, [experiences]);
 
   // Check scroll state
   const checkScrollState = () => {
@@ -217,56 +213,54 @@ const IncludesFilter = ({ experiences, activeIncludes, setActiveIncludes }) => {
         window.removeEventListener('resize', handleResize);
       };
     }
-  }, [allIncludes]);
-
-  if (allIncludes.length <= 1) return null;
+  }, []);
 
   return (
-    <div className="flex items-center justify-center mb-6 max-w-4xl mx-auto">
+    <div className="flex items-center justify-center mb-8 max-w-5xl mx-auto px-4">
       {/* Left Arrow */}
-      {canScrollLeft && (
+      <div className={`mr-3 transition-opacity duration-300 ${canScrollLeft ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
         <button
           onClick={() => scroll('left')}
-          className="mr-3 bg-white rounded-full shadow-lg p-2 hover:bg-gray-50 transition-all flex-shrink-0"
+          className="bg-white rounded-full shadow-md p-2 hover:bg-gray-50 transition-all border border-gray-100 flex-shrink-0"
           aria-label="Scroll left"
         >
-          <ChevronLeft size={20} className="text-gray-600" />
+          <ChevronLeft size={18} className="text-gray-600" />
         </button>
-      )}
+      </div>
 
       {/* Scrollable Filter Buttons Container */}
-      <div className="overflow-hidden flex-1 max-w-2xl">
+      <div className="overflow-hidden flex-1 relative">
         <div 
           ref={scrollContainerRef}
-          className="flex space-x-2 overflow-x-auto scrollbar-hide pb-2"
+          className="flex space-x-3 overflow-x-auto scrollbar-hide pb-2 pt-1 px-1"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
-          {allIncludes.map((include) => (
+          {allCategories.map((cat) => (
             <button
-              key={include}
-              onClick={() => setActiveIncludes(include)}
-              className={`px-4 py-2.5 rounded-full text-sm font-medium transition-all whitespace-nowrap flex-shrink-0 ${
-                activeIncludes === include
-                  ? 'bg-[#13294B] text-white shadow-md'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              key={cat}
+              onClick={() => setActiveCategory(cat)}
+              className={`px-6 py-2.5 rounded-full text-sm font-semibold transition-all duration-300 whitespace-nowrap flex-shrink-0 border-2 ${
+                activeCategory === cat
+                  ? 'bg-[#13294B] text-white border-[#13294B] shadow-md transform scale-105'
+                  : 'bg-gray-50/50 text-gray-600 border-transparent hover:bg-gray-100 hover:border-gray-200'
               }`}
             >
-              {include}
+              {cat}
             </button>
           ))}
         </div>
       </div>
 
       {/* Right Arrow */}
-      {canScrollRight && (
+      <div className={`ml-3 transition-opacity duration-300 ${canScrollRight ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
         <button
           onClick={() => scroll('right')}
-          className="ml-3 bg-white rounded-full shadow-lg p-2 hover:bg-gray-50 transition-all flex-shrink-0"
+          className="bg-white rounded-full shadow-md p-2 hover:bg-gray-50 transition-all border border-gray-100 flex-shrink-0"
           aria-label="Scroll right"
         >
-          <ChevronRight size={20} className="text-gray-600" />
+          <ChevronRight size={18} className="text-gray-600" />
         </button>
-      )}
+      </div>
     </div>
   );
 };
@@ -311,14 +305,13 @@ const SortFilter = ({ sortBy, setSortBy, location }) => {
 export default function ExperienceCards({ location = null }) {
   const { data: session, status } = useSession();
   const [experiences, setExperiences] = useState([]);
-  const [allExperiences, setAllExperiences] = useState([]); // Store all experiences for filtering
   const [loading, setLoading] = useState(true);
   const [paginationLoading, setPaginationLoading] = useState(false);
   const [error, setError] = useState(null);
   const [favorites, setFavorites] = useState({});
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [activeLocation, setActiveLocation] = useState('All Locations');
-  const [activeIncludes, setActiveIncludes] = useState('All');
+  const [activeCategory, setActiveCategory] = useState('All');
   const [sortBy, setSortBy] = useState(() => {
     // If location prop is provided, default to current-location sorting
     if (location) {
@@ -366,38 +359,6 @@ export default function ExperienceCards({ location = null }) {
     }
   }, [session, status]);
 
-  // Fetch all experiences initially for filtering
-  useEffect(() => {
-    const fetchAllExperiences = async () => {
-      try {
-        // Handle both string and object location props
-        let locationParam = '';
-        if (typeof location === 'string') {
-          locationParam = location;
-        } else if (location && location.name) {
-          locationParam = location.name;
-        }
-        console.log('=== FETCH ALL EXPERIENCES ===');
-        console.log('Location prop received:', location);
-        console.log('Location prop type:', typeof location);
-        console.log('Location prop length:', location?.length || 'N/A');
-        console.log('Location name extracted:', locationParam);
-        console.log('Location name length:', locationParam?.length || 'N/A');
-        console.log('Fetching all experiences for Location:', locationParam);
-        
-        const allExpUrl = `/api/experiences/cards?limit=1000&location=${encodeURIComponent(locationParam)}`;
-        console.log('Fetch all experiences URL:', allExpUrl);
-        const response = await fetch(allExpUrl); // Fetch all experiences for the specific location
-        if (!response.ok) throw new Error('Failed to fetch experiences');
-        const data = await response.json();
-        console.log('All experiences fetched:', data.experiences?.length || 0);
-        setAllExperiences(data.experiences || data);
-      } catch (err) {
-        console.error('Error fetching all experiences:', err);
-      }
-    };
-    fetchAllExperiences();
-  }, [location]);
 
   // Fetch experiences with pagination
   useEffect(() => {
@@ -425,23 +386,9 @@ export default function ExperienceCards({ location = null }) {
           console.log('Using active location filter:', locationParam);
         }
         
-        const includesParam = activeIncludes === 'All' ? '' : activeIncludes;
-        console.log('=== FRONTEND API CALL ===');
-        console.log('Location prop received:', location);
-        console.log('Location prop type:', typeof location);
-        console.log('Location prop length:', location?.length || 'N/A');
-        console.log('Location parameter being sent to API:', locationParam);
-        console.log('Location parameter length:', locationParam?.length || 'N/A');
-        console.log('Includes parameter:', includesParam);
-        console.log('Page:', currentPage);
+        const categoryParam = activeCategory === 'All' ? '' : activeCategory;
         
-        if (locationParam) {
-          console.log(`✅ FILTERING: Will show only "${locationParam}" experiences`);
-        } else {
-          console.log('✅ NO FILTER: Will show all experiences');
-        }
-        
-        const apiUrl = `/api/experiences/cards?page=${currentPage}&limit=${ITEMS_PER_PAGE}&location=${encodeURIComponent(locationParam)}&includes=${encodeURIComponent(includesParam)}`;
+        const apiUrl = `/api/experiences/cards?page=${currentPage}&limit=${ITEMS_PER_PAGE}&location=${encodeURIComponent(locationParam)}&category=${encodeURIComponent(categoryParam)}`;
         console.log('Full API URL:', apiUrl);
         
         const response = await fetch(apiUrl);
@@ -469,12 +416,12 @@ export default function ExperienceCards({ location = null }) {
     };
 
     fetchExperiences();
-  }, [location, activeLocation, activeIncludes, currentPage]);
+  }, [location, activeLocation, activeCategory, currentPage]);
 
   // Reset page on filter change
   useEffect(() => {
     setCurrentPage(1);
-  }, [location, activeLocation, activeIncludes, sortBy]);
+  }, [location, activeLocation, activeCategory, sortBy]);
 
   // Instant sorting - no loading state needed
   // Removed sorting state management for immediate response
@@ -614,6 +561,7 @@ export default function ExperienceCards({ location = null }) {
     });
     
     return sorted;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [experiences, sortBy]);
 
   const goToPage = (page) => {
@@ -628,11 +576,10 @@ export default function ExperienceCards({ location = null }) {
       <h3 className="text-lg sm:text-3xl font-bold text-[#13294B] mb-3 text-center">Features Tours & Experiences</h3>
       <p className='text-center text-[#13294B] text-gray-600 text-sm mb-4'>Handpicked experiences that showcase the best of what our city has to offer.</p>
 
-      {/* Includes Filter */}
-      <IncludesFilter 
-        experiences={allExperiences}
-        activeIncludes={activeIncludes}
-        setActiveIncludes={setActiveIncludes}
+      {/* Category Filter Pills */}
+      <CategoryFilter 
+        activeCategory={activeCategory}
+        setActiveCategory={setActiveCategory}
       />
 
       {/* Sort Filter */}
@@ -672,13 +619,10 @@ export default function ExperienceCards({ location = null }) {
                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
                         {/* Top-left tags */}
                         <div className="absolute top-3 left-3 flex gap-2">
-                          {(exp.includes && exp.includes.length > 0
-                            ? exp.includes.slice(0, 2)
-                            : [exp.category].filter(Boolean)
-                          ).map((tag) => (
+                          {(Array.isArray(exp.category) ? exp.category : [exp.category]).filter(Boolean).slice(0, 1).map((tag) => (
                             <span
                               key={tag}
-                              className="px-2 py-1 rounded-full text-[11px] font-medium text-white/95 bg-transparent border border-white "
+                              className="px-3 py-1 rounded-full text-[11px] font-bold text-white bg-black/40 backdrop-blur-sm border border-white/20 uppercase tracking-wider"
                             >
                               {tag}
                             </span>

@@ -1,9 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from '@/lib/prisma';
 
 /**
  * Get authenticated user info from API request
@@ -16,14 +12,17 @@ export async function getApiUser(request: Request): Promise<{
   locationIds?: string[];
 } | null> {
   // Method 1: Check NextAuth session via session token cookie
-  // For database sessions, we need to look up session from session token
   try {
     const cookieHeader = request.headers.get('cookie') || '';
-    const sessionToken = cookieHeader
-      .split(';')
-      .map((c) => c.trim())
-      .find((c) => c.startsWith('next-auth.session-token=') || c.startsWith('__Secure-next-auth.session-token='))
-      ?.split('=')[1];
+    const cookies = cookieHeader.split(';').reduce((acc, cookie) => {
+      const [key, ...rest] = cookie.trim().split('=');
+      if (key && rest) {
+        acc[key] = rest.join('=');
+      }
+      return acc;
+    }, {} as Record<string, string>);
+
+    const sessionToken = cookies['__Secure-next-auth.session-token'] || cookies['next-auth.session-token'];
 
     if (sessionToken) {
       // Look up session in database
@@ -36,10 +35,13 @@ export async function getApiUser(request: Request): Promise<{
         }
       });
 
-      if (session?.user?.role) {
+      if (session?.user) {
+        // Ensure role exists, default to CUSTOMER if not
+        const roleName = session.user.role?.name || 'CUSTOMER';
+
         return {
           userId: session.user.id,
-          role: session.user.role.name,
+          role: roleName,
           locationCountryId: session.user.locationCountryId || undefined,
           locationIds: session.user.locationIds || undefined,
         };
@@ -52,6 +54,9 @@ export async function getApiUser(request: Request): Promise<{
   // Method 2: Check custom JWT auth-token cookie
   try {
     const cookieHeader = request.headers.get('cookie') || '';
+    // Re-parse cookies if needed, or reuse the logic if I structured it better. 
+    // For minimal change, I'll do a quick parse here or use the same map if I hoist it.
+    // Let's use simple find for this one as it's a specific custom token.
     const token = cookieHeader
       .split(';')
       .map((c) => c.trim())
@@ -60,11 +65,21 @@ export async function getApiUser(request: Request): Promise<{
 
     if (token) {
       const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
-      if (decoded?.userId && decoded?.role) {
-        return {
-          userId: decoded.userId,
-          role: decoded.role,
-        };
+      if (decoded?.userId) {
+        // Look up user to ensure we have the latest role, as JWT might not contain it
+        const dbUser = await prisma.user.findUnique({
+          where: { id: decoded.userId },
+          include: { role: true }
+        });
+
+        if (dbUser) {
+          return {
+            userId: dbUser.id,
+            role: dbUser.role?.name || 'CUSTOMER',
+            locationCountryId: dbUser.locationCountryId || undefined,
+            locationIds: dbUser.locationIds || undefined,
+          };
+        }
       }
     }
   } catch (error) {
@@ -84,14 +99,21 @@ export async function getApiUser(request: Request): Promise<{
       const decodedUser = JSON.parse(decodeURIComponent(userCookie));
       const roleVal = decodedUser?.role;
       const role = typeof roleVal === 'string' ? roleVal : roleVal?.name;
-      
-      if (decodedUser?.id && role) {
-        return {
-          userId: decodedUser.id,
-          role: role,
-          locationCountryId: decodedUser.locationCountryId,
-          locationIds: decodedUser.locationIds,
-        };
+
+      if (decodedUser?.id) {
+        const dbUser = await prisma.user.findUnique({
+          where: { id: decodedUser.id },
+          include: { role: true }
+        });
+
+        if (dbUser) {
+          return {
+            userId: dbUser.id,
+            role: dbUser.role?.name || 'CUSTOMER',
+            locationCountryId: dbUser.locationCountryId || undefined,
+            locationIds: dbUser.locationIds || undefined,
+          };
+        }
       }
     }
   } catch (error) {
@@ -113,14 +135,14 @@ export function isAdmin(role: string): boolean {
  */
 export function canModifyUser(requesterRole: string, targetRole: string): boolean {
   if (isAdmin(requesterRole)) return true;
-  
+
   if (requesterRole === 'COUNTRY_HEAD') {
     return targetRole !== 'ADMIN' && targetRole !== 'SUPER_ADMIN' && targetRole !== 'COUNTRY_HEAD';
   }
-  
+
   if (requesterRole === 'SUBLOCATION_PARTNER') {
     return targetRole === 'HOST';
   }
-  
+
   return false;
 }

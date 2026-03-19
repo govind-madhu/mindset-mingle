@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import DatePicker from 'react-datepicker';
+import 'react-datepicker/dist/react-datepicker.css';
 import { Calendar, MapPin, Clock, Users, ChevronDown, ChevronUp } from 'lucide-react';
 
 export default function BookingsPage() {
@@ -13,8 +15,7 @@ export default function BookingsPage() {
   // Reschedule Modal State
   const [rescheduleModalOpen, setRescheduleModalOpen] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<any>(null);
-  const [rescheduleDate, setRescheduleDate] = useState('');
-  const [rescheduleTime, setRescheduleTime] = useState('');
+  const [rescheduleDate, setRescheduleDate] = useState<Date | null>(null);
   const [processing, setProcessing] = useState(false);
 
   // Cancellation Modal State
@@ -113,9 +114,7 @@ export default function BookingsPage() {
     setSelectedBooking(booking);
     // Format date for input (YYYY-MM-DD)
     const date = new Date(booking.date);
-    const formattedDate = date.toISOString().split('T')[0];
-    setRescheduleDate(formattedDate);
-    setRescheduleTime(booking.time);
+    setRescheduleDate(isNaN(date.getTime()) ? new Date() : date);
     setRescheduleModalOpen(true);
   };
 
@@ -125,14 +124,17 @@ export default function BookingsPage() {
 
     try {
       setProcessing(true);
+      if (!rescheduleDate) {
+        throw new Error('Please select a date');
+      }
+
       const res = await fetch(`/api/bookings/${selectedBooking.id}`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          date: rescheduleDate,
-          time: rescheduleTime,
+          date: rescheduleDate.toISOString().split('T')[0],
         }),
       });
 
@@ -488,29 +490,27 @@ export default function BookingsPage() {
                     </p>
 
                     <form onSubmit={submitReschedule} id="reschedule-form" className="mt-6 space-y-6">
-                      <div className="grid grid-cols-2 gap-6">
-                        <div className="col-span-2 sm:col-span-1">
+                      <div className="grid grid-cols-1 gap-6">
+                        <div className="col-span-1">
                           <label htmlFor="date" className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Date</label>
-                          <input
-                            type="date"
-                            id="date"
-                            required
-                            min={new Date().toISOString().split('T')[0]}
-                            value={rescheduleDate}
-                            onChange={(e) => setRescheduleDate(e.target.value)}
-                            className="block w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm py-3 px-4 bg-gray-50 transition-all focus:bg-white"
-                          />
-                        </div>
-                        <div className="col-span-2 sm:col-span-1">
-                          <label htmlFor="time" className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Time</label>
-                          <input
-                            type="time"
-                            id="time"
-                            required
-                            value={rescheduleTime}
-                            onChange={(e) => setRescheduleTime(e.target.value)}
-                            className="block w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm py-3 px-4 bg-gray-50 transition-all focus:bg-white"
-                          />
+                          <div className="relative">
+                            <DatePicker
+                              id="date"
+                              selected={rescheduleDate}
+                              onChange={(date) => setRescheduleDate(date)}
+                              minDate={new Date()}
+                              dateFormat="dd/MM/yyyy"
+                              placeholderText="Select a date"
+                              className="block w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm py-3 pl-10 pr-4 bg-gray-50 transition-all focus:bg-white"
+                              showPopperArrow={false}
+                              popperPlacement="bottom-start"
+                              popperClassName="reschedule-datepicker-popper"
+                              wrapperClassName="reschedule-datepicker-wrapper"
+                              calendarClassName="reschedule-datepicker-calendar"
+                              portalId="reschedule-datepicker-portal"
+                            />
+                            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                          </div>
                         </div>
                       </div>
                     </form>

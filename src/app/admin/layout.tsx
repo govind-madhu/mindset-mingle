@@ -31,12 +31,12 @@ import {
 const navigationItems = [
   { name: 'Users', href: '/admin/users', icon: Users, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
   { name: 'Countries', href: '/admin/countries', icon: Globe, roles: ['ADMIN'] },
-  { name: 'Sub-locations', href: '/admin/sublocations', icon: MapPin, roles: ['ADMIN', 'COUNTRY_HEAD'] },
+  { name: 'Sub-locations', href: '/admin/sublocations', icon: MapPin, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
   { name: 'Experiences', href: '/admin/experiences', icon: Star, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
   { name: 'Events', href: '/admin/events', icon: CalendarDays, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
   { name: 'Packages', href: '/admin/packages', icon: Package, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
   { name: 'Bookings', href: '/admin/bookings', icon: ShoppingCart, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
-  { name: 'Commissions', href: '/admin/commissions', icon: CreditCard, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
+  { name: 'Commissions', href: '/admin/commissions', icon: CreditCard, roles: ['ADMIN', 'SUPER_ADMIN'] },
   { name: 'Analytics', href: '/admin/analytics', icon: TrendingUp, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
 ];
 
@@ -104,7 +104,7 @@ function AdminLayout({
     }
   }, [session, status]);
 
-  const [pendingCounts, setPendingCounts] = useState<{ experiences: number }>({ experiences: 0 });
+  const [pendingCounts, setPendingCounts] = useState<{ experiences: number; hostApprovals: number }>({ experiences: 0, hostApprovals: 0 });
 
   const fetchPendingCounts = async (role: string) => {
     try {
@@ -112,12 +112,22 @@ function AdminLayout({
       // pending approvals are only for admins, not HOSTS
       if (!['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(role)) return;
 
-      const res = await fetch('/api/experiences');
-      if (res.ok) {
-        const data = await res.json();
+      // Fetch pending experiences count
+      const resExp = await fetch('/api/experiences');
+      if (resExp.ok) {
+        const data = await resExp.json();
         if (Array.isArray(data)) {
           const count = data.filter((exp: any) => exp.status === 'PENDING').length;
           setPendingCounts(prev => ({ ...prev, experiences: count }));
+        }
+      }
+
+      // Fetch pending host approvals count
+      const resHost = await fetch('/api/admin/host-approvals');
+      if (resHost.ok) {
+        const data = await resHost.json();
+        if (Array.isArray(data)) {
+          setPendingCounts(prev => ({ ...prev, hostApprovals: data.length }));
         }
       }
     } catch (error) {
@@ -197,6 +207,11 @@ function AdminLayout({
                     {item.name === 'Experiences' && pendingCounts.experiences > 0 && (
                       <span className="ml-auto bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs font-medium">
                         {pendingCounts.experiences}
+                      </span>
+                    )}
+                    {item.name === 'Users' && pendingCounts.hostApprovals > 0 && (
+                      <span className="ml-auto bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs font-medium">
+                        {pendingCounts.hostApprovals}
                       </span>
                     )}
                   </Link>

@@ -26,6 +26,7 @@ export async function GET(request: Request) {
     const limit = Math.max(1, Math.min(100, parseInt(url.searchParams.get('limit') || '10', 10)));
     const skip = (page - 1) * limit;
     const search = url.searchParams.get('search') || '';
+    const roleFilter = url.searchParams.get('role');
 
     // Build where clause based on role
     let where: any = undefined;
@@ -33,6 +34,9 @@ export async function GET(request: Request) {
     // ADMIN sees all users - skip expensive queries
     if (requesterRole === 'ADMIN' || requesterRole === 'SUPER_ADMIN') {
       // where remains undefined = all users
+      if (roleFilter) {
+        where = { role: { name: roleFilter } };
+      }
     } else if (requesterRole === 'COUNTRY_HEAD' && requesterCountryId) {
       // Get all host IDs from experiences in this country
       const experienceHosts = await prisma.experience.findMany({
@@ -43,8 +47,8 @@ export async function GET(request: Request) {
 
       // Get all host IDs from events in locations in this country
       const eventHosts = await prisma.event.findMany({
-        where: { 
-          location: { countryId: requesterCountryId } 
+        where: {
+          location: { countryId: requesterCountryId }
         },
         select: { hostId: true },
         distinct: ['hostId']
@@ -137,6 +141,7 @@ export async function GET(request: Request) {
               name: true,
             },
           },
+          partner: true,
         },
         orderBy: {
           createdAt: 'desc',
@@ -162,7 +167,7 @@ const createUserSchema = z.object({
   lastName: z.string().min(1),
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(['ADMIN','COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']),
+  role: z.enum(['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']),
   phone: z.string().optional(),
   commissionPercentage: z
     .number({ invalid_type_error: 'commissionPercentage must be a number' })
@@ -235,12 +240,19 @@ export async function POST(request: Request) {
     const saltRounds = 12;
     const hashedPassword = await bcrypt.hash(validatedData.password, saltRounds);
 
+    // Generate email verification token for admin-created users
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationTokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
     const user = await prisma.user.create({
       data: {
         firstName: validatedData.firstName,
         lastName: validatedData.lastName,
         email: validatedData.email,
         passwordHash: hashedPassword,
+        verificationToken,
+        verificationTokenExpiry,
+        emailVerified: null,
         phone: validatedData.phone,
         commissionPercentage: validatedData.commissionPercentage ?? 0,
         profilePicture: validatedData.profilePicture,
@@ -249,8 +261,8 @@ export async function POST(request: Request) {
         ...(validatedData.role === 'SUBLOCATION_PARTNER'
           ? { locationCountryId: validatedData.countryId ?? null, locationIds: Array.isArray(validatedData.locationIds) ? validatedData.locationIds : [] }
           : validatedData.role === 'COUNTRY_HEAD'
-          ? { locationCountryId: validatedData.countryId ?? null }
-          : {}),
+            ? { locationCountryId: validatedData.countryId ?? null }
+            : {}),
       },
       select: {
         id: true,
@@ -268,7 +280,7 @@ export async function POST(request: Request) {
     if (validatedData.role === 'SUBLOCATION_PARTNER') {
       const { countryId, locationIds } = validatedData as any;
       if (countryId) {
-        try { await prisma.user.update({ where: { id: user.id }, data: { countries: { set: [{ id: countryId }] } } }); } catch {}
+        try { await prisma.user.update({ where: { id: user.id }, data: { countries: { set: [{ id: countryId }] } } }); } catch { }
       }
       if (Array.isArray(locationIds) && locationIds.length > 0) {
         await prisma.location.updateMany({ where: { id: { in: locationIds } }, data: { locationHeadId: user.id } });
@@ -277,7 +289,10 @@ export async function POST(request: Request) {
     if (validatedData.role === 'COUNTRY_HEAD') {
       const { countryId } = validatedData as any;
       if (countryId) {
-        try { await prisma.user.update({ where: { id: user.id }, data: { countries: { set: [{ id: countryId }] } } }); } catch {}
+        try {
+          await prisma.user.update({ where: { id: user.id }, data: { countries: { set: [{ id: countryId }] } } });
+          await prisma.country.update({ where: { id: countryId }, data: { countryHeadId: user.id } });
+        } catch (e) { console.error("Could not update country with new Head", e); }
       }
     }
 
@@ -289,8 +304,9 @@ export async function POST(request: Request) {
       console.log('[POST /api/admin/users] Password reset token created successfully');
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
       const resetLink = `${appUrl}/reset-password?token=${token}`;
+      const verificationLink = `${appUrl}/auth/verify-email?token=${verificationToken}`;
       console.log('[POST /api/admin/users] Reset link:', resetLink);
-      
+
       // Send user addition completed email
       await sendMail({
         to: user.email,
@@ -336,11 +352,23 @@ export async function POST(request: Request) {
                         </div>
                         
                         <p style="margin: 20px 0; font-size: 16px; line-height: 24px; color: #333333;">
-                          To get started, please set your password by clicking the button below:
+                          To get started, please verify your email address and set your password.
                         </p>
+
+                        <!-- Verify Email Button -->
+                        <table role="presentation" style="margin: 20px auto 10px;">
+                          <tr>
+                            <td style="border-radius: 6px; background: linear-gradient(135deg, #14b8a6 0%, #0f766e 100%);">
+                              <a href="${verificationLink}" 
+                                 style="display: inline-block; padding: 14px 36px; font-size: 16px; color: #ffffff; text-decoration: none; font-weight: bold; border-radius: 6px;">
+                                Verify Email
+                              </a>
+                            </td>
+                          </tr>
+                        </table>
                         
                         <!-- Button -->
-                        <table role="presentation" style="margin: 30px auto;">
+                        <table role="presentation" style="margin: 20px auto;">
                           <tr>
                             <td style="border-radius: 6px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
                               <a href="${resetLink}" 
@@ -350,6 +378,14 @@ export async function POST(request: Request) {
                             </td>
                           </tr>
                         </table>
+
+                        <p style="margin: 10px 0 20px 0; font-size: 14px; line-height: 20px; color: #666666;">
+                          If the verify button doesn't work, copy and paste this link into your browser:
+                        </p>
+
+                        <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 20px; color: #14b8a6; word-break: break-all;">
+                          ${verificationLink}
+                        </p>
                         
                         <p style="margin: 30px 0 20px 0; font-size: 14px; line-height: 20px; color: #666666;">
                           If the button doesn't work, copy and paste this link into your browser:
@@ -360,7 +396,7 @@ export async function POST(request: Request) {
                         </p>
                         
                         <p style="margin: 20px 0 0 0; font-size: 14px; line-height: 20px; color: #999999;">
-                          <strong>Note:</strong> This link will expire in 24 hours for security reasons.
+                          <strong>Note:</strong> The verification and password links expire in 24 hours for security reasons.
                         </p>
                         
                         <hr style="border: none; border-top: 1px solid #eeeeee; margin: 30px 0;">

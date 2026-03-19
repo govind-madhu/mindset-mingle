@@ -211,30 +211,31 @@ function PackagesPage() {
     
     setSubmitLoading(true);
     
-    // Optimistic update - remove from UI immediately
-    const originalPackages = [...packages];
-    setPackages(prev => prev.filter(pkg => pkg.id !== packageToDelete.id));
-    setTotalPackages(prev => prev - 1);
-    setIsDeleteModalOpen(false);
-    setPackageToDelete(null);
-    showMessage('success', 'Package deleted successfully');
-    
     try {
       const res = await fetch(`/api/admin/packages/${packageToDelete.id}`, {
         method: 'DELETE',
       });
+      
+      const responseData = await res.json();
+      
       if (!res.ok) {
-        // Revert optimistic update on error
-        setPackages(originalPackages);
-        setTotalPackages(prev => prev + 1);
-        const errorData = await res.json();
-        showMessage('error', errorData.error || 'Failed to delete package');
+        // Show detailed error message
+        const errorMessage = responseData.details || responseData.error || 'Failed to delete package';
+        showMessage('error', errorMessage);
+        setIsDeleteModalOpen(false);
+        setPackageToDelete(null);
+      } else {
+        // Success - remove from UI
+        setPackages(prev => prev.filter(pkg => pkg.id !== packageToDelete.id));
+        setTotalPackages(prev => prev - 1);
+        showMessage('success', 'Package deleted successfully');
+        setIsDeleteModalOpen(false);
+        setPackageToDelete(null);
       }
     } catch (err) {
-      // Revert optimistic update on error
-      setPackages(originalPackages);
-      setTotalPackages(prev => prev + 1);
-      showMessage('error', 'Failed to delete package');
+      showMessage('error', 'Failed to delete package. Please try again.');
+      setIsDeleteModalOpen(false);
+      setPackageToDelete(null);
     } finally {
       setSubmitLoading(false);
     }

@@ -31,7 +31,7 @@ export function useAuthSync() {
       setIsReady(false);
       return;
     }
-    
+
     if (session?.user && typeof window !== "undefined") {
       const userData = {
         id: session.user.id,
@@ -40,8 +40,9 @@ export function useAuthSync() {
         role: session.user.role,
         locationCountryId: session.user.locationCountryId,
         locationIds: session.user.locationIds,
+        approvalStatus: session.user.approvalStatus,
       };
-      
+
       // Set user cookie for admin pages to read
       document.cookie = `user=${encodeURIComponent(JSON.stringify(userData))}; Path=/; Max-Age=604800; SameSite=Strict`;
       setIsReady(true);
