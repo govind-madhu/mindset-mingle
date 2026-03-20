@@ -10,3 +10,5 @@ yarn-error.log*
 .vscode
 .idea
 README.md
+# Don't ignore prisma folder
+!prisma

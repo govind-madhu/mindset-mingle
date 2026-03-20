@@ -6,8 +6,10 @@ FROM base AS deps
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
-# Copy package files
+# Copy package files AND prisma schema before npm ci
 COPY package.json package-lock.json* ./
+COPY prisma ./prisma
+
 RUN npm ci
 
 # Rebuild the source code only when needed
@@ -16,7 +18,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Generate Prisma Client
+# Generate Prisma Client (schema already copied)
 RUN npx prisma generate
 
 # Build Next.js app
