@@ -444,7 +444,7 @@ export default function ExperienceDetailPage() {
                     </div>
                   ))}
                 </div>
-              {galleryImages.length > 3 && (
+              {galleryImages.length > 1 && (
                 <div className="absolute inset-y-0 left-2 right-2 flex items-center justify-between pointer-events-none">
                   <button
                     type="button"

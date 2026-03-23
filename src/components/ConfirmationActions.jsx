@@ -19,7 +19,7 @@ export default function ConfirmationActions({ bookingId, payment, isModal = fals
   };
 
   return (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+    <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden print:hidden">
       <div className="bg-gradient-to-r from-gray-700 to-gray-800 px-6 py-4">
         <h2 className="text-lg font-semibold text-white">Quick Actions</h2>
       </div>
