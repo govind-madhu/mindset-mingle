@@ -65,21 +65,35 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
   const payment = booking?.payment || null;
 
   const modalContent = (
-    <div className="fixed inset-0 z-[9999] overflow-auto">
+    <div className="fixed inset-0 z-[9999] overflow-auto print:static print:h-auto print:w-full print:bg-white print-wrapper">
+      <style>{`
+        @media print {
+          body > *:not(.print-wrapper) {
+            display: none !important;
+          }
+          body {
+            background-color: white !important;
+            margin: 0 !important;
+            padding: 0 !important;
+          }
+          @page { margin: 10mm; }
+        }
+      `}</style>
+
       {/* Backdrop */}
       <div 
-        className="fixed inset-0 bg-black bg-opacity-50 transition-opacity"
+        className="fixed inset-0 bg-black bg-opacity-50 transition-opacity print:hidden"
         onClick={onClose}
         style={{ backdropFilter: 'blur(4px)' }}
       />
       
       {/* Modal Content */}
-      <div className="relative z-[10000] min-h-screen flex items-center justify-center p-4 py-8">
-        <div className="bg-gradient-to-br from-teal-50 to-blue-50 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col animate-slideUp overflow-hidden">
+      <div className="relative z-[10000] min-h-screen flex items-center justify-center p-4 py-8 print:block print:p-0 print:m-0 print:min-h-0">
+        <div className="bg-gradient-to-br from-teal-50 to-blue-50 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col animate-slideUp overflow-hidden print:max-h-none print:shadow-none print:border-none print:bg-none print:bg-white print:overflow-visible">
           {/* Close Button */}
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 z-10 bg-white rounded-full p-2 hover:bg-gray-100 transition-colors shadow-md"
+            className="absolute top-4 right-4 z-10 bg-white rounded-full p-2 hover:bg-gray-100 transition-colors shadow-md print:hidden"
             aria-label="Close"
           >
             <svg className="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -87,7 +101,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
             </svg>
           </button>
 
-          <div className="overflow-y-auto flex-1 px-6 sm:px-8 pt-6 sm:pt-8 pb-6 sm:pb-8 modal-scrollable">
+          <div className="overflow-y-auto flex-1 px-6 sm:px-8 pt-6 sm:pt-8 pb-6 sm:pb-8 modal-scrollable print:overflow-visible print:p-0 print:block">
             {loading ? (
               <div className="text-center py-12">
                 <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-teal-600"></div>
