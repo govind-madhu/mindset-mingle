@@ -167,6 +167,7 @@ export async function GET(
       media: exp.media,
       requirements: exp.requirements,
       includes: exp.includes,
+      schedule: exp.schedule,
       packages: exp.packages,
       availability: exp.availability,
       reviews: exp.reviews,

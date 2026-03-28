@@ -1196,22 +1196,10 @@ body: JSON.stringify({
                           const remaining = avail !== null ? avail : Math.max(0, maxP - (booked ?? 0));
                           const isFull = remaining <= 0;
                           return (
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center gap-2">
-                                <span className={`px-2 py-0.5 inline-flex text-xs leading-5 font-bold rounded-full border ${
-                                  isFull
-                                    ? 'bg-red-50 text-red-800 border-red-200'
-                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                }`}>
-                                  {isFull ? 'Booking Full' : `${remaining} left`}
-                                </span>
-                                <span className="text-xs text-gray-500 font-semibold">
-                                  / {maxP}
-                                </span>
-                              </div>
-                              <div className="text-[11px] text-gray-500 font-medium">
-                                Booked: {booked !== null ? booked : '—'}
-                              </div>
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-700 border-gray-200">
+                                {booked !== null ? booked : '0'} / {maxP}
+                              </span>
                             </div>
                           );
                         })()}
