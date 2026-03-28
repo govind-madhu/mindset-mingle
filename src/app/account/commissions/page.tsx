@@ -44,6 +44,11 @@ function CommissionsPage() {
             router.replace('/admin/commissions');
             return;
         }
+
+        if (userRole === 'CUSTOMER') {
+            router.replace('/account/profile');
+            return;
+        }
         const fetchCommissions = async () => {
             try {
                 const response = await fetch('/api/commissions');

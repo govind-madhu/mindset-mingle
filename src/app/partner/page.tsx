@@ -43,7 +43,7 @@ const steps = [
   {
     id: 4,
     title: 'Review',
-    description: 'Final Step',
+    description: 'Final Check',
     icon: FileText
   },
 ];
@@ -93,6 +93,7 @@ export default function PartnerPage() {
     experienceType: '',
     maxParticipants: '',
     price: '',
+    website: '',
     // Step 3
     location: '',
     address: '',
@@ -105,6 +106,7 @@ export default function PartnerPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState('');
+  const [isReapplying, setIsReapplying] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -113,7 +115,10 @@ export default function PartnerPage() {
         const res = await fetch('/api/account/profile');
         if (res.ok) {
           const userData = await res.json();
-          console.log('Fetched user profile:', userData);
+          console.log('Fetched user profile for registration:', userData);
+          
+          setIsReapplying(userData.partner?.approvalStatus === 'REJECTED');
+
           setFormData(prev => ({
             ...prev,
             firstName: userData.firstName || prev.firstName,
@@ -121,10 +126,20 @@ export default function PartnerPage() {
             email: userData.email || prev.email,
             phone: userData.phone || prev.phone,
             bio: userData.bio || prev.bio,
+            // Pre-fill existing partner data if any
+            experience: userData.partner?.experienceBackground || prev.experience,
+            experienceTitle: userData.partner?.businessName || prev.experienceTitle,
+            experienceDescription: userData.partner?.description || prev.experienceDescription,
+            experienceType: userData.partner?.category || prev.experienceType,
+            maxParticipants: userData.partner?.maxParticipants?.toString() || prev.maxParticipants,
+            price: userData.partner?.pricing?.toString() || prev.price,
+            website: userData.partner?.website || prev.website,
+            location: userData.partner?.locationName || prev.location,
+            address: userData.partner?.address || prev.address,
+            city: userData.partner?.city || prev.city,
+            country: userData.partner?.country || prev.country,
+            availability: userData.partner?.availability || prev.availability,
           }));
-
-          // Check if already a partner
-          // Check if already a partner - REMOVED as per user request (handled in Navigation)
         }
       } catch (error) {
         console.error('Failed to fetch user profile:', error);
@@ -177,7 +192,7 @@ export default function PartnerPage() {
           userId: userId,
           businessName: formData.experienceTitle,
           gstNumber: '', // Not collected in this form
-          website: '',   // Not collected in this form
+          website: formData.website,
           experienceBackground: formData.experience,
           description: formData.experienceDescription,
           category: formData.experienceType,
@@ -188,6 +203,8 @@ export default function PartnerPage() {
           city: formData.city,
           country: formData.country,
           availability: formData.availability,
+          phone: formData.phone,
+          bio: formData.bio,
         }),
       });
 
@@ -392,6 +409,18 @@ export default function PartnerPage() {
                 </div>
               </div>
             </div>
+
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-gray-700">Website (Optional)</label>
+              <input
+                type="url"
+                name="website"
+                value={formData.website}
+                onChange={handleInputChange}
+                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                placeholder="https://yourwebsite.com"
+              />
+            </div>
           </motion.div>
         );
       case 3:
@@ -562,9 +591,13 @@ export default function PartnerPage() {
         <div className="max-w-4xl mx-auto">
           {/* Header */}
           <div className="text-center mb-12">
-            <h1 className="text-4xl font-bold text-gray-900 mb-4">Become a Host</h1>
+            <h1 className="text-4xl font-bold text-gray-900 mb-4">
+              {isReapplying ? 'Re-apply as a Host' : 'Become a Host'}
+            </h1>
             <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-              Share your passion with the world. Create unique experiences and connect with travelers.
+              {isReapplying 
+                ? "Update your information and submit your application for review again. We're excited to have you back!"
+                : "Share your passion with the world. Create unique experiences and connect with travelers."}
             </p>
           </div>
 

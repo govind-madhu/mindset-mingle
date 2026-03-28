@@ -153,7 +153,7 @@ export async function PATCH(request: Request) {
             maxParticipants: maxParticipants ? parseInt(maxParticipants) : undefined,
             pricing: pricing || undefined,
             locationName: locationName || undefined,
-            address: locationAddress || undefined, // Mapping locationAddress to Partner.address
+            address: locationAddress || undefined,
             city: city || undefined,
             country: country || undefined,
             availability: availability || undefined,

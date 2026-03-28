@@ -1,11 +1,12 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   User, Mail, Phone, MapPin, Camera, Save, X,
   Briefcase, Globe, FileText, Check, Award,
   Users, DollarSign, Calendar, Map as MapIcon,
-  ChevronRight, Shield, Star
+  ChevronRight, Shield, Star, Clock, AlertCircle
 } from 'lucide-react';
 import { useToast } from '@/components/ToastContainer';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -33,7 +34,10 @@ interface UserData {
   city?: string;
   country?: string;
   availability?: string;
+  approvalStatus?: string;
 }
+
+const BIO_SECTION_ID = "profile-bio-section";
 
 // Moved outside Component to prevent re-creation on render
 const InputField = ({ label, value, onChange, isEditing, type = "text", placeholder = "", icon: Icon }: any) => {
@@ -64,6 +68,29 @@ const InputField = ({ label, value, onChange, isEditing, type = "text", placehol
   );
 };
 
+const StatusBadge = ({ status }: { status?: string }) => {
+  const s = status?.toUpperCase();
+  if (s === 'APPROVED') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 border border-teal-100">
+        <Check className="w-3 h-3 mr-1" /> Approved Host
+      </span>
+    );
+  }
+  if (s === 'REJECTED') {
+    return (
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-50 text-red-700 border border-red-100">
+        <AlertCircle className="w-3 h-3 mr-1" /> Application Rejected
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100">
+      <Clock className="w-3 h-3 mr-1" /> Application Pending
+    </span>
+  );
+};
+
 // Moved outside Component to prevent re-creation on render
 const TextAreaField = ({ label, value, onChange, isEditing, rows = 3 }: any) => (
   <div className="space-y-1.5">
@@ -84,7 +111,17 @@ const TextAreaField = ({ label, value, onChange, isEditing, rows = 3 }: any) => 
 );
 
 export default function ProfilePage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'personal' | 'host'>('personal');
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 100);
+    };
+    window.addEventListener('scroll', handleScroll);
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
   const [isEditing, setIsEditing] = useState(false);
   const [userData, setUserData] = useState<UserData | null>(null);
   const [editedData, setEditedData] = useState<UserData | null>(null);
@@ -123,6 +160,7 @@ export default function ProfilePage() {
           city: data.partner?.city || '',
           country: data.partner?.country || '',
           availability: data.partner?.availability || '',
+          approvalStatus: data.partner?.approvalStatus || '',
         };
         setUserData(info);
         setEditedData(info);
@@ -260,58 +298,66 @@ export default function ProfilePage() {
     );
   }
 
-  const isHost = userData?.role?.toUpperCase() === 'HOST' || userData?.hasPartner;
+  const isHost = userData?.hasPartner;
+  const isApprovedHost = isHost && userData?.approvalStatus === 'APPROVED';
 
   return (
     <div className="min-h-screen bg-gray-50/50">
 
       {/* Banner */}
       <div className="h-64 bg-gradient-to-r from-slate-900 via-[#1e4e50] to-[#327d81] relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://grainy-gradients.vercel.app/noise.svg')] opacity-20"></div>
+        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: `radial-gradient(#ffffff 0.5px, transparent 0.5px), radial-gradient(#ffffff 0.5px, #1e4e50 0.5px)`, backgroundSize: '20px 20px', backgroundPosition: '0 0, 10px 10px' }}></div>
         <div className="absolute inset-0 bg-black/10"></div>
       </div>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-24 pb-20">
 
         {/* Profile Header Card */}
-        <div className="bg-white rounded-2xl shadow-xl border border-gray-100 p-6 sm:p-8 mb-8 relative z-10">
-          <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6">
+        <div className={`bg-white rounded-2xl shadow-xl border border-gray-100 mb-8 sticky top-20 z-30 transition-all duration-300 ${scrolled ? 'p-4 sm:p-5' : 'p-6 sm:p-8'}`}>
+          <div className="flex flex-col sm:flex-row items-center sm:items-center gap-6">
 
             {/* Avatar */}
-            <div className="relative group">
-              <div className="h-32 w-32 sm:h-40 sm:w-40 rounded-full ring-4 ring-white shadow-lg overflow-hidden bg-gray-100">
+            <div className="relative group flex-shrink-0">
+              <div className={`rounded-full ring-4 ring-white shadow-lg overflow-hidden bg-gray-100 transition-all duration-300 ${scrolled ? 'h-16 w-16 sm:h-20 sm:w-20' : 'h-32 w-32 sm:h-40 sm:w-40'}`}>
                 <img src={userData?.avatar} alt="Profile" className={`h-full w-full object-cover transition duration-300 ${uploading ? 'opacity-50' : ''}`} />
               </div>
 
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="absolute bottom-2 right-2 p-2.5 bg-[#327d81] text-white rounded-full shadow-lg hover:bg-[#2a6a6d] transition-transform hover:scale-105"
-                title="Change Photo"
-              >
-                {uploading ? <div className="animate-spin h-5 w-5 border-2 border-white rounded-full border-t-transparent" /> : <Camera className="h-5 w-5" />}
-              </button>
+              {!scrolled && (
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="absolute bottom-1 right-1 p-2 bg-[#327d81] text-white rounded-full shadow-lg hover:bg-[#2a6a6d] transition-all hover:scale-105"
+                  title="Change Photo"
+                >
+                  {uploading ? <div className="animate-spin h-4 w-4 border-2 border-white rounded-full border-t-transparent" /> : <Camera className="h-4 w-4" />}
+                </button>
+              )}
               <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={handleProfilePictureUpload} />
             </div>
 
             {/* Main Info */}
-            <div className="flex-1 text-center sm:text-left mb-2">
-              <h1 className="text-3xl font-bold text-gray-900">{userData?.name}</h1>
-              <div className="flex items-center justify-center sm:justify-start gap-3 mt-2 text-gray-500">
-                <span className="flex items-center text-sm"><Mail className="h-3.5 w-3.5 mr-1" />{userData?.email}</span>
+            <div className="flex-1 text-center sm:text-left min-w-0">
+              <h1 className={`font-bold text-gray-900 transition-all duration-300 truncate ${scrolled ? 'text-xl sm:text-2xl' : 'text-3xl'}`}>{userData?.name}</h1>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-1 text-gray-500">
+                {!scrolled && (
+                  <>
+                    <span className="flex items-center text-sm truncate"><Mail className="h-3.5 w-3.5 mr-1" />{userData?.email}</span>
+                    {userData?.phone && (
+                      <span className="flex items-center text-sm truncate"><Phone className="h-3.5 w-3.5 mr-1" />{userData?.phone}</span>
+                    )}
+                  </>
+                )}
                 {isHost && (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-50 text-teal-700 border border-teal-100">
-                    <Award className="w-3 h-3 mr-1" /> Host
-                  </span>
+                  <StatusBadge status={userData?.approvalStatus} />
                 )}
               </div>
             </div>
 
             {/* Actions */}
-            <div className="flex gap-3 mt-4 sm:mt-0">
+            <div className="flex-shrink-0 flex gap-3">
               {!isEditing ? (
                 <button
                   onClick={() => setIsEditing(true)}
-                  className="flex items-center px-5 py-2.5 bg-[#327d81] text-white text-sm font-medium rounded-xl hover:bg-[#2a6a6d] transition-all shadow-md shadow-teal-900/10"
+                  className={`flex items-center bg-[#327d81] text-white font-medium rounded-xl hover:bg-[#2a6a6d] transition-all shadow-md shadow-teal-900/10 ${scrolled ? 'px-4 py-2 text-xs' : 'px-5 py-2.5 text-sm'}`}
                 >
                   Edit Profile
                 </button>
@@ -319,14 +365,14 @@ export default function ProfilePage() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => { setIsEditing(false); setEditedData(userData); }}
-                    className="flex items-center px-4 py-2 bg-white border border-gray-200 text-gray-700 text-sm font-medium rounded-xl hover:bg-gray-50 transition-all"
+                    className={`flex items-center bg-white border border-gray-200 text-gray-700 font-medium rounded-xl hover:bg-gray-50 transition-all ${scrolled ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'}`}
                   >
                     <X className="w-4 h-4 mr-2" /> Cancel
                   </button>
                   <button
                     onClick={handleSave}
                     disabled={loading}
-                    className="flex items-center px-5 py-2 bg-[#327d81] text-white text-sm font-medium rounded-xl hover:bg-[#2a6a6d] transition-all shadow-md"
+                    className={`flex items-center bg-[#327d81] text-white font-medium rounded-xl hover:bg-[#2a6a6d] transition-all shadow-md ${scrolled ? 'px-4 py-2 text-xs' : 'px-5 py-2.5 text-sm'}`}
                   >
                     {loading ? 'Saving...' : <><Save className="w-4 h-4 mr-2" /> Save Changes</>}
                   </button>
@@ -335,8 +381,16 @@ export default function ProfilePage() {
             </div>
           </div>
 
-          {/* Bio Section */}
-          <div className="mt-8 pt-8 border-t border-gray-100">
+          <motion.div 
+            animate={{ 
+              height: scrolled ? 0 : 'auto',
+              opacity: scrolled ? 0 : 1,
+              marginTop: scrolled ? 0 : '2rem',
+              paddingTop: scrolled ? 0 : '2rem'
+            }}
+            transition={{ duration: 0.3 }}
+            className="overflow-hidden border-t border-gray-100"
+          >
             <TextAreaField
               label="About"
               value={editedData?.bio}
@@ -344,28 +398,30 @@ export default function ProfilePage() {
               isEditing={isEditing}
               rows={isEditing ? 3 : 1}
             />
-          </div>
-        </div>
+          </motion.div>
 
-        {/* Navigation Tabs */}
-        {isHost && (
-          <div className="flex space-x-1 bg-gray-200/50 p-1 rounded-xl mb-8 w-fit mx-auto sm:mx-0">
-            <button
-              onClick={() => setActiveTab('personal')}
-              className={`px-6 py-2 rounded-lg text-sm font-medium transition-all duration-200 ${activeTab === 'personal' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-900'
-                }`}
-            >
-              Personal Details
-            </button>
-            <button
-              onClick={() => setActiveTab('host')}
-              className={`px-6 py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center ${activeTab === 'host' ? 'bg-white text-[#327d81] shadow-sm' : 'text-gray-500 hover:text-gray-900'
-                }`}
-            >
-              <Briefcase className="w-4 h-4 mr-2" /> Host Profile
-            </button>
-          </div>
-        )}
+          {/* Navigation Tabs - MOVED INSIDE HEADER CARD */}
+          {isHost && (
+            <div className="mt-4 sm:mt-6 pt-4 border-t border-gray-100 flex justify-center sm:justify-start">
+              <div className="flex space-x-1 bg-gray-50 border border-gray-100 p-1.5 rounded-2xl w-fit shadow-inner">
+                <button
+                  onClick={() => setActiveTab('personal')}
+                  className={`px-6 py-2 rounded-xl text-sm font-semibold transition-all duration-200 ${activeTab === 'personal' ? 'bg-[#327d81] text-white shadow-lg scale-[1.02]' : 'text-gray-500 hover:text-gray-900'
+                    }`}
+                >
+                  Personal Details
+                </button>
+                <button
+                  onClick={() => setActiveTab('host')}
+                  className={`px-6 py-2 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center ${activeTab === 'host' ? 'bg-[#327d81] text-white shadow-lg scale-[1.02]' : 'text-gray-500 hover:text-gray-900'
+                    }`}
+                >
+                  <Briefcase className="w-4 h-4 mr-2" /> Host Profile
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Tab Content */}
         <AnimatePresence mode="wait">
@@ -385,7 +441,9 @@ export default function ProfilePage() {
                   <InputField label="Full Name" value={editedData?.name} onChange={(v: any) => handleFieldChange('name', v)} isEditing={isEditing} />
                   <InputField label="Email Address" value={editedData?.email} onChange={(v: any) => handleFieldChange('email', v)} isEditing={isEditing} type="email" icon={Mail} />
                   <InputField label="Phone Number" value={editedData?.phone} onChange={(v: any) => handleFieldChange('phone', v)} isEditing={isEditing} type="tel" icon={Phone} />
-                  <InputField label="Location" value={editedData?.location} onChange={(v: any) => handleFieldChange('location', v)} isEditing={isEditing} icon={MapPin} />
+                  {!isHost && (
+                    <InputField label="Location" value={editedData?.location} onChange={(v: any) => handleFieldChange('location', v)} isEditing={isEditing} icon={MapPin} />
+                  )}
                 </div>
               </div>
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -481,6 +539,47 @@ export default function ProfilePage() {
 
               {/* Right Col: Stats & Compliance */}
               <div className="space-y-6">
+                {isHost && (
+                  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                    <h3 className="text-sm font-bold text-gray-900 mb-4 uppercase tracking-wider flex items-center">
+                      <Shield className="w-4 h-4 mr-2" /> Application Status
+                    </h3>
+                    {userData?.approvalStatus?.toUpperCase() === 'APPROVED' ? (
+                      <div className="p-4 bg-green-50 rounded-xl flex items-start border border-green-100">
+                        <Check className="w-5 h-5 text-green-600 mt-0.5 mr-3" />
+                        <div>
+                          <p className="text-sm font-bold text-green-800">Verified Host</p>
+                          <p className="text-xs text-green-600">Your profile is active and verified.</p>
+                        </div>
+                      </div>
+                    ) : userData?.approvalStatus?.toUpperCase() === 'REJECTED' ? (
+                      <div className="p-4 bg-red-50 rounded-xl flex flex-col items-start border border-red-100">
+                        <div className="flex items-start mb-4">
+                          <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 mr-3" />
+                          <div>
+                            <p className="text-sm font-bold text-red-800">Application Rejected</p>
+                            <p className="text-xs text-red-600">Please review your details and re-apply.</p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => router.push('/partner')}
+                          className="w-full py-2 bg-red-600 text-white text-xs font-bold rounded-lg hover:bg-red-700 transition-colors"
+                        >
+                          Edit & Re-apply
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="p-4 bg-amber-50 rounded-xl flex items-start border border-amber-100">
+                        <Clock className="w-5 h-5 text-amber-600 mt-0.5 mr-3" />
+                        <div>
+                          <p className="text-sm font-bold text-amber-800">Review Pending</p>
+                          <p className="text-xs text-amber-600">Admin is currently reviewing your registration.</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="bg-[#327d81] rounded-2xl shadow-lg p-6 text-white relative overflow-hidden">
                   <div className="absolute top-0 right-0 -mt-2 -mr-2 w-24 h-24 bg-white opacity-10 rounded-full blur-xl"></div>
                   <h3 className="text-lg font-bold mb-4 flex items-center relative z-10"><Star className="w-5 h-5 mr-2" /> Quick Stats</h3>
@@ -512,13 +611,6 @@ export default function ProfilePage() {
                   </h3>
                   <div className="space-y-4">
                     <InputField label="GST / VAT Number" value={editedData?.gstNumber} onChange={(v: any) => handleFieldChange('gstNumber', v)} isEditing={isEditing} icon={Award} />
-                    <div className="p-3 bg-green-50 rounded-lg flex items-start">
-                      <Check className="w-4 h-4 text-green-600 mt-0.5 mr-2" />
-                      <div>
-                        <p className="text-xs font-bold text-green-800">Verified Host</p>
-                        <p className="text-[10px] text-green-600">Your profile meets our community standards.</p>
-                      </div>
-                    </div>
                   </div>
                 </div>
               </div>
