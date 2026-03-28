@@ -534,6 +534,33 @@ function UsersPage() {
     return Object.keys(errors).length === 0;
   };
 
+  const applyApiValidationErrors = (errorData: any) => {
+    // Expected shape from API: { error: string, details?: Array<{ path: string[], message: string }> }
+    const details = Array.isArray(errorData?.details) ? errorData.details : [];
+    const fallbackMsg =
+      typeof errorData?.error === 'string' && errorData.error.trim()
+        ? errorData.error
+        : 'Failed to save user. Please try again.';
+
+    if (details.length === 0) {
+      setFormSubmitError(fallbackMsg);
+      showMessage('error', fallbackMsg);
+      return;
+    }
+
+    const nextErrors: any = {};
+    for (const d of details) {
+      const key = Array.isArray(d?.path) && d.path.length > 0 ? String(d.path[0]) : '';
+      const msg = typeof d?.message === 'string' && d.message.trim() ? d.message : 'Invalid value';
+      if (key) nextErrors[key] = msg;
+    }
+
+    // Merge server-side errors into formErrors so users see exact cause inline.
+    setFormErrors((prev) => ({ ...prev, ...nextErrors }));
+    setFormSubmitError(fallbackMsg);
+    showMessage('error', fallbackMsg);
+  };
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -622,8 +649,19 @@ function UsersPage() {
           body: JSON.stringify(payload),
         });
         if (!res.ok) {
-          const errorData = await res.json();
-          setFormSubmitError(errorData.error || 'Failed to update user');
+          let errorData: any = null;
+          try {
+            errorData = await res.json();
+          } catch {
+            // ignore; fallback below
+          }
+          if (errorData) {
+            applyApiValidationErrors(errorData);
+          } else {
+            const msg = 'Failed to update user. Please try again.';
+            setFormSubmitError(msg);
+            showMessage('error', msg);
+          }
         } else {
           // Refresh the users list to show updated data
           fetchUsers(currentPage, searchQuery, false);
@@ -658,8 +696,19 @@ function UsersPage() {
           body: JSON.stringify(payload),
         });
         if (!res.ok) {
-          const errorData = await res.json();
-          setFormSubmitError(errorData.error || 'Failed to create user');
+          let errorData: any = null;
+          try {
+            errorData = await res.json();
+          } catch {
+            // ignore; fallback below
+          }
+          if (errorData) {
+            applyApiValidationErrors(errorData);
+          } else {
+            const msg = 'Failed to create user. Please try again.';
+            setFormSubmitError(msg);
+            showMessage('error', msg);
+          }
         } else {
           // Refresh the users list to show new user
           fetchUsers(currentPage, searchQuery, false);

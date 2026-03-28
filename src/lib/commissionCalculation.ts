@@ -3,13 +3,20 @@ import { prisma } from "./prisma";
 interface CommissionEntry {
     userId: string;
     sourceUserId: string;
-    grossAmount: number;
     netAmount: number;
     roleLevel: string;
 }
 
 /**
- * Calculates and creates commission records for a booking recursively up the hierarchy (Location Head -> Country Head -> Admin).
+ * Calculates and creates commission records for a booking using a geo hierarchy:
+ * Host -> (Location Partner if present else Country Head else Admin).
+ *
+ * Cascading rule (child-driven):
+ * - Host.commissionPercentage decides the amount that moves upward from the booking total.
+ * - If Location Partner receives that amount, LocationPartner.commissionPercentage decides what portion
+ *   of their earned amount moves up to Country Head (or Admin if Country Head missing).
+ * - If Country Head receives any amount, CountryHead.commissionPercentage decides what portion
+ *   moves up to Admin.
  *
  * @param bookingId - The ID of the booking to calculate commissions for.
  * @param totalAmount - The total booking amount.
@@ -21,6 +28,8 @@ export async function calculateAndDistributeCommissions(
     hostId: string
 ) {
     try {
+        if (!bookingId || !hostId || !Number.isFinite(totalAmount) || totalAmount <= 0) return;
+
         const booking = await prisma.booking.findUnique({
             where: { id: bookingId },
             include: {
@@ -50,60 +59,105 @@ export async function calculateAndDistributeCommissions(
         const location = booking.experience?.location || booking.event?.location;
         const country = booking.experience?.country || booking.event?.location?.country;
 
-        let poolAmount = totalAmount; // Level 1 is calculated from total booking
+        const [host, adminUser] = await Promise.all([
+            prisma.user.findUnique({
+                where: { id: hostId },
+                select: { commissionPercentage: true },
+            }),
+            prisma.user.findFirst({
+                where: { role: { name: "ADMIN" } },
+                select: { id: true, commissionPercentage: true, role: { select: { name: true } } },
+            }),
+        ]);
 
-        const orderedBeneficiaryIds: string[] = [];
-
-        if (location?.locationHeadId) {
-            orderedBeneficiaryIds.push(location.locationHeadId);
-        }
-        if (country?.countryHeadId && !orderedBeneficiaryIds.includes(country.countryHeadId)) {
-            orderedBeneficiaryIds.push(country.countryHeadId);
-        }
-
-        // Find an admin user
-        const adminUser = await prisma.user.findFirst({
-            where: { role: { name: "ADMIN" } },
-            select: { id: true },
-        });
-
-        if (adminUser && !orderedBeneficiaryIds.includes(adminUser.id)) {
-            orderedBeneficiaryIds.push(adminUser.id);
+        const adminId = adminUser?.id || null;
+        if (!adminId) {
+            console.error("Admin user not found for commission calculation");
+            return;
         }
 
+        const hostPct = Number(host?.commissionPercentage || 0);
+        const hostUplinePot = (totalAmount * hostPct) / 100;
+        if (!Number.isFinite(hostUplinePot) || hostUplinePot <= 0) return;
+
+        const locationPartnerId = location?.locationHeadId || null;
+        const countryHeadId = country?.countryHeadId || null;
+
+        // Load involved users (if present)
+        const [locationPartner, countryHead] = await Promise.all([
+            locationPartnerId
+                ? prisma.user.findUnique({
+                      where: { id: locationPartnerId },
+                      select: { id: true, commissionPercentage: true, role: { select: { name: true } } },
+                  })
+                : Promise.resolve(null),
+            countryHeadId
+                ? prisma.user.findUnique({
+                      where: { id: countryHeadId },
+                      select: { id: true, commissionPercentage: true, role: { select: { name: true } } },
+                  })
+                : Promise.resolve(null),
+        ]);
+
+        // Helper to clamp percent to [0,100]
+        const pct = (v: unknown) => {
+            const n = Number(v);
+            if (!Number.isFinite(n)) return 0;
+            return Math.max(0, Math.min(100, n));
+        };
+
+        // Step A: decide who receives the host's upline pot
         const entries: CommissionEntry[] = [];
-        let currentSourceUserId = hostId;
-
-        for (const userId of orderedBeneficiaryIds) {
-            const user = await prisma.user.findUnique({
-                where: { id: userId },
-                select: { commissionPercentage: true, role: { select: { name: true } } },
+        const addNet = (userId: string, netAmount: number, roleLevel: string) => {
+            if (!userId) return;
+            if (!Number.isFinite(netAmount) || netAmount <= 0) return;
+            entries.push({
+                userId,
+                sourceUserId: hostId, // keep host as the consistent source driver
+                netAmount,
+                roleLevel: roleLevel || "UNKNOWN",
             });
+        };
 
-            if (user && user.commissionPercentage && user.commissionPercentage > 0) {
-                const grossCommission = (poolAmount * user.commissionPercentage) / 100;
+        // Allocate host pot to first available tier (LP -> CH -> Admin)
+        if (locationPartner?.id) {
+            // LP gross is hostUplinePot, but LP may owe % upward to CH/Admin
+            const lpGross = hostUplinePot;
+            const lpUpPct = pct(locationPartner.commissionPercentage);
+            const lpUpAmount = (lpGross * lpUpPct) / 100;
 
-                entries.push({
-                    userId: userId,
-                    sourceUserId: currentSourceUserId,
-                    grossAmount: grossCommission,
-                    netAmount: grossCommission, // Initialized to gross, will be adjusted
-                    roleLevel: user.role?.name || "UNKNOWN",
-                });
+            if (countryHead?.id) {
+                // LP pays CH (lpUpAmount), LP keeps the remainder
+                const chGross = lpUpAmount;
+                const lpNet = lpGross - chGross;
+                addNet(locationPartner.id, lpNet, locationPartner.role?.name || "UNKNOWN");
 
-                // The pool for the next level up is the gross commission we just calculated
-                poolAmount = grossCommission;
-                currentSourceUserId = userId; // The next tier's source is the current tier
+                // CH may owe % upward to Admin
+                const chUpPct = pct(countryHead.commissionPercentage);
+                const adminFromCh = (chGross * chUpPct) / 100;
+                const chNet = chGross - adminFromCh;
+                addNet(countryHead.id, chNet, countryHead.role?.name || "UNKNOWN");
+
+                // Admin gets the top slice
+                addNet(adminId, adminFromCh, "ADMIN");
             } else {
-                // If a user in the chain has 0% commission or no commission setup, 
-                // skip them so the calculation continues with the current pool for the next tier
-                continue;
+                // No CH: LP pays upward to Admin directly at LP percentage
+                const adminFromLp = lpUpAmount;
+                const lpNet = lpGross - adminFromLp;
+                addNet(locationPartner.id, lpNet, locationPartner.role?.name || "UNKNOWN");
+                addNet(adminId, adminFromLp, "ADMIN");
             }
-        }
-
-        // Adjust net amounts: each level pays the level above it from its gross commission
-        for (let i = 0; i < entries.length - 1; i++) {
-            entries[i].netAmount = entries[i].grossAmount - entries[i + 1].grossAmount;
+        } else if (countryHead?.id) {
+            // CH gross is hostUplinePot, then CH owes % upward to Admin
+            const chGross = hostUplinePot;
+            const chUpPct = pct(countryHead.commissionPercentage);
+            const adminFromCh = (chGross * chUpPct) / 100;
+            const chNet = chGross - adminFromCh;
+            addNet(countryHead.id, chNet, countryHead.role?.name || "UNKNOWN");
+            addNet(adminId, adminFromCh, "ADMIN");
+        } else {
+            // Neither LP nor CH: entire host upline pot goes to admin
+            addNet(adminId, hostUplinePot, "ADMIN");
         }
 
         // Write final net commissions to DB

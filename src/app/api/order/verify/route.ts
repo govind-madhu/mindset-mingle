@@ -44,6 +44,39 @@ export async function POST(request: NextRequest) {
     if (generatedSignature === razorpay_signature) {
       console.log('[verify] Payment signature verified for order', razorpay_order_id);
 
+      const ensureEventCapacity = async (
+        eventId: number,
+        requestedParticipants: number,
+        opts?: { excludeBookingId?: string }
+      ) => {
+        const evt = await prisma.event.findUnique({
+          where: { id: eventId },
+          select: { id: true, maxParticipants: true },
+        });
+        if (!evt) return { ok: false, status: 404, error: 'Event not found' };
+
+        const agg = await prisma.booking.aggregate({
+          where: {
+            eventId,
+            status: { in: ['PENDING', 'CONFIRMED', 'COMPLETED'] as any },
+            ...(opts?.excludeBookingId ? { id: { not: opts.excludeBookingId } } : {}),
+          } as any,
+          _sum: { participants: true },
+        });
+
+        const booked = Number(agg._sum.participants || 0);
+        const remaining = Math.max(0, Number(evt.maxParticipants || 0) - booked);
+        if (requestedParticipants > remaining) {
+          return {
+            ok: false,
+            status: 409,
+            error: remaining <= 0 ? 'Booking full' : `Only ${remaining} slot(s) remaining`,
+            remaining,
+          };
+        }
+        return { ok: true, remaining };
+      };
+
       // Try to fetch the Razorpay order to obtain the receipt (we stored bookingId in receipt when creating the order)
       try {
         const rOrder = await razorpay.orders.fetch(razorpay_order_id);
@@ -60,6 +93,21 @@ export async function POST(request: NextRequest) {
             console.log('[verify] Found existing booking:', existingBooking ? `${existingBooking.id} (status: ${existingBooking.status})` : 'null');
 
             if (existingBooking) {
+              // Capacity check before confirming (safety net; should usually be blocked at order creation)
+              if (existingBooking.eventId) {
+                const cap = await ensureEventCapacity(
+                  Number(existingBooking.eventId),
+                  Number(existingBooking.participants || 1),
+                  { excludeBookingId: existingBooking.id }
+                );
+                if (!cap.ok) {
+                  return NextResponse.json(
+                    { error: (cap as any).error || 'Booking full', remaining: (cap as any).remaining ?? 0 },
+                    { status: (cap as any).status || 409 }
+                  );
+                }
+              }
+
               // update booking to confirmed
               console.log('[verify] Updating booking to CONFIRMED status');
               await prisma.booking.update({
@@ -104,6 +152,19 @@ export async function POST(request: NextRequest) {
         console.log('[verify] Attempting fallback booking creation with bookingData');
         if (bookingData && bookingData.userId) {
           try {
+            // Capacity check for fallback creation
+            const eventId = bookingData.eventId ? Number(bookingData.eventId) : null;
+            if (eventId) {
+              const requested = Math.max(1, Number(bookingData.participants) || 1);
+              const cap = await ensureEventCapacity(eventId, requested);
+              if (!cap.ok) {
+                return NextResponse.json(
+                  { error: (cap as any).error || 'Booking full', remaining: (cap as any).remaining ?? 0 },
+                  { status: (cap as any).status || 409 }
+                );
+              }
+            }
+
             console.log('[verify] Creating new booking with data:', bookingData);
             const createdBooking = await prisma.booking.create({
               data: {

@@ -396,10 +396,30 @@ export default function EventsCarousel({ searchQuery }) {
                       "Location"}
                   </p>
                   <p className="text-black flex items-center gap-1">
-                    <Ticket size={14} /> Slot Remaining{" "}
-                    {(event.maxParticipants ?? 0) -
-                      (event.currentParticipants ?? 0)}
-                    /{event.maxParticipants ?? 0}
+                    <Ticket size={14} />{" "}
+                    {(() => {
+                      const maxP = Number(event.maxParticipants ?? 0);
+                      const current = Number(event.currentParticipants ?? 0);
+                      const remaining =
+                        typeof event.availableSpots === "number"
+                          ? Number(event.availableSpots)
+                          : Math.max(0, maxP - current);
+                      const isFull = remaining <= 0;
+                      return (
+                        <span className="flex items-center gap-2">
+                          <span className="text-black">Slot Remaining</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-xs font-bold border ${
+                              isFull
+                                ? "bg-red-50 text-red-800 border-red-200"
+                                : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            }`}
+                          >
+                            {isFull ? "Booking Full" : `${remaining}/${maxP}`}
+                          </span>
+                        </span>
+                      );
+                    })()}
                   </p>
                   <div className="flex items-center justify-between">
                     {event.dateTime && (
@@ -409,7 +429,13 @@ export default function EventsCarousel({ searchQuery }) {
                       </p>
                     )}
                     <span className="font-bold text-black">
-                      ₹{event.price ?? 0}
+                      {Number(event.price ?? 0) === 0 ? (
+                        <span className="px-2 py-0.5 rounded-full text-xs font-bold border bg-emerald-50 text-emerald-800 border-emerald-200">
+                          Free
+                        </span>
+                      ) : (
+                        <>₹{event.price ?? 0}</>
+                      )}
                     </span>
                   </div>
                 </div>

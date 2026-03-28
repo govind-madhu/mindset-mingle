@@ -214,6 +214,17 @@ export default function BookingBtn({
         }
 
         const data = await res.json();
+        
+        if (data.ok && data.freeBooking) {
+          toast.showSuccess('Booking confirmed!', 'Your free event has been booked.');
+          setConfirmationData({
+            bookingId: data.bookingId,
+            orderId: null
+          });
+          setShowConfirmationModal(true);
+          return;
+        }
+
         // Expected response: { order: { id, amount, currency, ... }, keyId }
         const order = data?.order;
         const keyId = data?.keyId;
