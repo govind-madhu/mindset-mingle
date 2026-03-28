@@ -5,6 +5,7 @@ import { Plus, Edit, Trash2, Search, RefreshCw, Package, Clock, Users, DollarSig
 import ExperienceDropdown from './ExperienceDropdown';
 import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import Pagination from '@/components/Pagination';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 interface Experience {
   id: string;
@@ -662,7 +663,7 @@ function PackagesPage() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center text-sm font-medium text-gray-900">
-                        ₹{pkg.pricePerPerson.toLocaleString()}
+                        {CURRENCY_SYMBOL}{pkg.pricePerPerson.toLocaleString()}
                       </div>
                       <div className="text-sm text-gray-500">per person</div>
                     </td>
@@ -802,7 +803,7 @@ function PackagesPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">Price per Person (₹) *</label>
+                  <label className="block text-sm font-medium text-gray-700">Price per Person ({CURRENCY_SYMBOL}) *</label>
                   <input
                     type="number"
                     value={formData.pricePerPerson}

@@ -17,9 +17,9 @@ import {
   Calendar,
   FileText,
   Briefcase,
-  DollarSign,
   Users
 } from 'lucide-react';
+import { CURRENCY_SYMBOL } from '@/lib/constants';
 
 const steps = [
   {
@@ -379,13 +379,13 @@ export default function PartnerPage() {
               <div className="space-y-2">
                 <label className="text-sm font-medium text-gray-700">Price per Person</label>
                 <div className="relative">
-                  <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">{CURRENCY_SYMBOL}</span>
                   <input
                     type="number"
                     name="price"
                     value={formData.price}
                     onChange={handleInputChange}
-                    className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                    className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
                     placeholder="0.00"
                     required
                   />
@@ -507,8 +507,8 @@ export default function PartnerPage() {
                       <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">
                         {formData.maxParticipants} Guests
                       </span>
-                      <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
-                        ${formData.price} / person
+                      <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full text-nowrap">
+                        {CURRENCY_SYMBOL}{formData.price} / person
                       </span>
                     </div>
                   </div>

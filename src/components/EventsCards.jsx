@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from 'next-auth/react';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export default function EventsCarousel({ searchQuery }) {
   const { data: session, status } = useSession();
@@ -362,7 +363,7 @@ export default function EventsCarousel({ searchQuery }) {
                       <div className="text-right text-white">
                         <div className="text-[10px] sm:text-xs opacity-90 leading-tight">Price</div>
                         <div className="text-sm sm:text-base font-semibold leading-tight">
-                          {Number(event.price ?? 0) === 0 ? "Free" : `₹${event.price ?? 0}`}
+                          {Number(event.price ?? 0) === 0 ? "Free" : `${CURRENCY_SYMBOL}${event.price ?? 0}`}
                         </div>
                       </div>
                     </div>

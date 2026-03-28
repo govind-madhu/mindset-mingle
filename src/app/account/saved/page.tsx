@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { MapPin, Clock, Users, Heart, Calendar } from 'lucide-react';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export default function SavedExperiencesPage() {
   const [savedExperiences, setSavedExperiences] = useState<any[]>([]);
@@ -128,7 +129,7 @@ export default function SavedExperiencesPage() {
               </div>
               <div className="mt-4 flex items-center justify-between">
                 <span className="text-lg font-medium text-gray-900">
-                ₹{experience.price}
+                {CURRENCY_SYMBOL}{experience.price}
                 </span>
                 <button
                   type="button"

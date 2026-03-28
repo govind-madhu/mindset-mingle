@@ -7,6 +7,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 interface Event {
   locationLink: string | string[];
@@ -1180,7 +1181,7 @@ body: JSON.stringify({
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        ₹{event.price}
+                        {CURRENCY_SYMBOL}{event.price}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         {(() => {

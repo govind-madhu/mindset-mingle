@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { MapPin, Clock, Users, Heart, Calendar, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export default function SavedEventsPage() {
   const [savedEvents, setSavedEvents] = useState<any[]>([]);
@@ -151,7 +152,7 @@ export default function SavedEventsPage() {
                 </div>
                 
                 <div className="mt-4 flex items-center justify-between">
-                  <span className="font-bold text-lg">₹{event.price}</span>
+                  <span className="font-bold text-lg">{CURRENCY_SYMBOL}{event.price}</span>
                   <a
                     href={`/event/${event.id}`}
                     className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition-colors"

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ToastContainer';
 import { useSession } from 'next-auth/react';
 import BookingConfirmationModal from '@/components/BookingConfirmationModal';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export default function BookingBtn({
   amount = 0,
@@ -138,7 +139,7 @@ export default function BookingBtn({
 
   const formatINR = (amt) => {
     if (amt === undefined || amt === null) return "";
-    return `₹${Number(amt).toLocaleString("en-IN")}`;
+    return `${CURRENCY_SYMBOL}${Number(amt).toLocaleString("en-IN")}`;
   };
 
   const computePayNowAmount = (opt) => {

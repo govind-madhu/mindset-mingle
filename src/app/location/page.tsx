@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 // Define the Location type (matches your API response)
 interface Location {
@@ -200,7 +201,7 @@ export default function LocationPage() {
               <div className="p-4">
                 <p className="text-gray-600 text-sm mb-4 line-clamp-2">{event.description}</p>
                 <div className="flex justify-between items-center">
-                  <div className="text-[#327d81] font-semibold">$25</div>
+                  <div className="text-[#327d81] font-semibold">{CURRENCY_SYMBOL}25</div>
                   <Link
                     href={`/events/${event.id}`}
                     className="text-[#327d81] hover:text-[#2a6a6d] font-medium"

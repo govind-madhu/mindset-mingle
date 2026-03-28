@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react';
 import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 interface Experience {
   id: string;
@@ -1249,7 +1250,7 @@ function ExperiencesPage() {
                           {formatExperienceDate(experience.experienceDate)}
                         </td> */}
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                            ₹{experience.price}
+                            {CURRENCY_SYMBOL}{experience.price}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${experience.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
@@ -1321,7 +1322,7 @@ function ExperiencesPage() {
                       className="w-full h-full object-cover grayscale"
                     />
                     <div className="absolute top-4 right-4 bg-gray-100/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-semibold text-gray-600">
-                      ₹{experience.price}
+                      {CURRENCY_SYMBOL}{experience.price}
                     </div>
                     <div className="absolute inset-0 bg-gray-900/10 flex items-center justify-center">
                       <span className="bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-sm">
@@ -1387,7 +1388,7 @@ function ExperiencesPage() {
                       className="w-full h-full object-cover"
                     />
                     <div className="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-semibold text-gray-900">
-                      ₹{experience.price}
+                      {CURRENCY_SYMBOL}{experience.price}
                     </div>
                   </div>
 
@@ -1475,7 +1476,7 @@ function ExperiencesPage() {
                     </p>
                   </div>
                   <div className="text-xl font-bold text-gray-900">
-                    ₹{viewingPendingExperience.price}
+                    {CURRENCY_SYMBOL}{viewingPendingExperience.price}
                   </div>
                 </div>
 

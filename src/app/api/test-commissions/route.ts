@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { calculateAndDistributeCommissions } from '@/lib/commissionCalculation';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export async function GET() {
     try {

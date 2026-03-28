@@ -8,6 +8,7 @@ import { useLogout } from '@/hooks/useLogout';
 import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
 
 import {
+import { CURRENCY_SYMBOL } from "@/lib/constants";
   Users,
   Globe,
   MapPin,

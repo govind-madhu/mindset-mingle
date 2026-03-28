@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { Calendar, MapPin, Clock, Users, ChevronDown, ChevronUp } from 'lucide-react';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export default function BookingsPage() {
   const [activeTab, setActiveTab] = useState('upcoming');
@@ -366,7 +367,7 @@ export default function BookingsPage() {
                                         Total Price
                                       </dt>
                                       <dd className="mt-1 text-sm text-gray-900">
-                                        ₹{booking.totalPrice}
+                                        {CURRENCY_SYMBOL}{booking.totalPrice}
                                       </dd>
                                     </div>
                                   )}
