@@ -136,12 +136,15 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
     }
 
-    // Calculate available spots
+    // Calculate available spots.
+    // Count both CONFIRMED and PENDING to prevent overselling when multiple users are mid-checkout.
     const bookedSpots = event.bookings.reduce((total: number, booking) => {
-      return total + (booking.status === 'CONFIRMED' ? booking.participants : 0);
+      const st = String(booking.status || '').toUpperCase();
+      const countsAgainstCapacity = st === 'CONFIRMED' || st === 'PENDING' || st === 'COMPLETED';
+      return total + (countsAgainstCapacity ? Number(booking.participants || 0) : 0);
     }, 0);
-    
-    const availableSpots = event.maxParticipants - bookedSpots;
+
+    const availableSpots = Math.max(0, Number(event.maxParticipants || 0) - bookedSpots);
 
     // Format the response
     const formattedEvent = {

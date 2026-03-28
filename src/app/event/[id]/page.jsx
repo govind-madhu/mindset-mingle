@@ -128,6 +128,27 @@ function formatINR(amount) {
   return `₹${Number(amount).toLocaleString("en-IN")}`;
 }
 
+function PricePill({ amount, suffix = "/Person" }) {
+  const isFree = Number(amount) === 0;
+  if (isFree) {
+    return (
+      <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-2">
+        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] font-black leading-none">
+          ✓
+        </span>
+        <span className="text-emerald-800 text-sm font-black tracking-wide">Free Event</span>
+        <span className="text-emerald-700/70 text-xs font-semibold">No payment required</span>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center justify-start max-w-full bg-white">
+      <span className="text-[#327D81] text-[28px] font-black leading-none">{formatINR(amount)}</span>
+      <span className="text-[#327D81]/70 font-semibold text-[15px] ml-1 mt-1">{suffix}</span>
+    </div>
+  );
+}
+
 export default function EventDetailPage() {
   const { id } = useParams();
   const [event, setEvent] = useState(null);
@@ -146,6 +167,10 @@ export default function EventDetailPage() {
   // Derived data
   // packages removed
   const price = event?.price || 0;
+  const remainingSpots = typeof event?.availableSpots === 'number'
+    ? event.availableSpots
+    : (typeof event?.maxParticipants === 'number' ? event.maxParticipants : 0);
+  const isSoldOut = Number(remainingSpots) <= 0;
   const totalPrice = participants ? price * Number(participants) : 0;
   
   const getAllImages = () => {
@@ -478,9 +503,8 @@ export default function EventDetailPage() {
                       ))}
                     </ul>
                     {/* Price Box */}
-                    <div className="border border-[#327D81]/40 rounded-xl p-4 flex items-center justify-start max-w-full bg-white">
-                      <span className="text-[#327D81] text-[28px] font-black leading-none">{formatINR(event.price)}</span>
-                      <span className="text-[#327D81]/70 font-semibold text-[15px] ml-1 mt-1">/Person</span>
+                    <div className="border border-[#327D81]/40 rounded-xl p-4 max-w-full bg-white">
+                      <PricePill amount={event.price} suffix="/Person" />
                     </div>
                   </section>
                 )}
@@ -557,10 +581,7 @@ export default function EventDetailPage() {
                 
                 <div className="mb-5">
                   <p className="text-[11px] font-black text-gray-900 mb-1 tracking-wide">Price Starting From</p>
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-[28px] font-black text-[#327D81] tracking-tight">{formatINR(event.price)}</span>
-                    <span className="text-[#327D81]/70 font-semibold text-[15px]">/Person</span>
-                  </div>
+                  <PricePill amount={event.price} suffix="/Person" />
                 </div>
 
                 <div className="h-px bg-gray-100 w-full mb-5"></div>
@@ -568,6 +589,23 @@ export default function EventDetailPage() {
                 <h3 className="text-[13px] font-black text-gray-900 leading-snug mb-5 pr-4">
                   {event.title}
                 </h3>
+
+                {/* Capacity badge */}
+                <div className="mb-4">
+                  {isSoldOut ? (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5">
+                      <span className="w-2 h-2 rounded-full bg-red-500" />
+                      <span className="text-xs font-black text-red-800 tracking-wide">Booking Full</span>
+                    </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      <span className="text-xs font-black text-gray-800 tracking-wide">
+                        {remainingSpots} slot{Number(remainingSpots) === 1 ? '' : 's'} left
+                      </span>
+                    </div>
+                  )}
+                </div>
 
                 <div className="space-y-4 mb-6">
                   {/* Date Time */}
@@ -611,16 +649,17 @@ export default function EventDetailPage() {
                       <input
                         type="number"
                         min={1}
-                        max={event?.availableSpots || event?.maxParticipants || 50}
+                        max={Math.max(1, Number(remainingSpots || 1))}
                         value={participants}
                         onChange={e => {
                           const val = e.target.value;
                           setParticipants(val);
-                          const maxParts = event?.availableSpots || event?.maxParticipants || 50;
+                          const maxParts = Math.max(1, Number(remainingSpots || 1));
                           if (Number(val) > maxParts) setParticipantsError(`Max ${maxParts} tickets`);
                           else if (Number(val) < 1 && val !== "") setParticipantsError("Min 1 ticket");
                           else setParticipantsError("");
                         }}
+                        disabled={isSoldOut}
                         className={`w-full h-11 pl-11 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-[#111827] outline-none transition-all focus:border-[#13294B] ${participantsError ? "border-red-400 bg-red-50" : ""}`}
                       />
                     </div>
@@ -646,7 +685,7 @@ export default function EventDetailPage() {
                       }
                     `}</style>
                     <BookingBtn
-                      isDisabled={!!participantsError || !participants || !user}
+                      isDisabled={isSoldOut || !!participantsError || !participants || !user}
                       amount={totalPrice}
                       advancePercent={advancePercent}
                       paymentMethod={paymentMethod}
@@ -675,15 +714,27 @@ export default function EventDetailPage() {
             <div>
               <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-0.5">Starting From</p>
               <p className="text-xl font-black text-[#111827]">
-                {formatINR(event.price ?? event.price)}
-                <span className="text-xs font-medium text-gray-500 ml-1 uppercase">/person</span>
+                {Number(event.price || 0) === 0 ? (
+                  <span className="inline-flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-black tracking-wide">
+                      Free Event
+                    </span>
+                    <span className="text-xs font-semibold text-gray-500">/person</span>
+                  </span>
+                ) : (
+                  <>
+                    {formatINR(event.price)}
+                    <span className="text-xs font-medium text-gray-500 ml-1 uppercase">/person</span>
+                  </>
+                )}
               </p>
             </div>
             <button
               onClick={() => setShowBooking(true)}
-              className="bg-[#13294B] hover:bg-[#0f213d] text-white px-8 py-3.5 rounded-2xl font-bold shadow-lg shadow-[#13294B]/30 transition-all active:scale-95"
+              disabled={isSoldOut}
+              className="bg-[#13294B] hover:bg-[#0f213d] text-white px-8 py-3.5 rounded-2xl font-bold shadow-lg shadow-[#13294B]/30 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#13294B] disabled:active:scale-100"
             >
-              Book Now
+              {isSoldOut ? 'Booking Full' : 'Book Now'}
             </button>
           </div>
         </motion.main>

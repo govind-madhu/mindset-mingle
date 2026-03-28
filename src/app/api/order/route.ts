@@ -25,15 +25,58 @@ export type OrderRequestBody = {
 export async function POST(request: NextRequest) {
     try {
         const { amount, currency, bookingData }: OrderRequestBody = await request.json();
-        if (!amount || !currency) {
+        if (amount === undefined || amount === null || !currency) {
             return NextResponse.json({ error: "Amount and currency are required" }, { status: 400 });
         }
 
         let bookingId: string | null = null;
 
+        const ensureEventCapacity = async (eventId: number, requestedParticipants: number) => {
+            const evt = await prisma.event.findUnique({
+                where: { id: eventId },
+                select: { id: true, maxParticipants: true },
+            });
+            if (!evt) {
+                return { ok: false, status: 404, error: "Event not found" };
+            }
+
+            const agg = await prisma.booking.aggregate({
+                where: {
+                    eventId,
+                    status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] as any },
+                },
+                _sum: { participants: true },
+            });
+
+            const booked = Number(agg._sum.participants || 0);
+            const remaining = Math.max(0, Number(evt.maxParticipants || 0) - booked);
+            if (requestedParticipants > remaining) {
+                return {
+                    ok: false,
+                    status: 409,
+                    error: remaining <= 0 ? "Booking full" : `Only ${remaining} slot(s) remaining`,
+                    remaining,
+                };
+            }
+            return { ok: true, remaining };
+        };
+
         // If bookingData contains userId, create a pending booking record first so we can link it to the Razorpay order via the receipt
         if (bookingData && bookingData.userId) {
             try {
+                // Capacity guard for events (prevents paying for sold-out events)
+                const eventId = bookingData.eventId ? Number(bookingData.eventId) : null;
+                if (eventId) {
+                    const requested = Math.max(1, Number(bookingData.participants) || 1);
+                    const cap = await ensureEventCapacity(eventId, requested);
+                    if (!cap.ok) {
+                        return NextResponse.json(
+                            { error: (cap as any).error || "Booking full", remaining: (cap as any).remaining ?? 0 },
+                            { status: (cap as any).status || 409 }
+                        );
+                    }
+                }
+
                 console.log('[order] Creating pending booking with data:', bookingData);
                 const created = await prisma.booking.create({
                     data: {
@@ -44,8 +87,8 @@ export async function POST(request: NextRequest) {
                         date: bookingData.date ? new Date(bookingData.date) : new Date(),
                         time: bookingData.time || '',
                         participants: Number(bookingData.participants) || 1,
-                        status: 'PENDING',
-                        totalPrice: bookingData.totalAmount ? Number(bookingData.totalAmount) : undefined,
+                        status: amount === 0 ? 'CONFIRMED' : 'PENDING',
+                        totalPrice: bookingData.totalAmount ? Number(bookingData.totalAmount) : (amount === 0 ? 0 : undefined),
                     },
                 });
                 bookingId = created.id;
@@ -54,6 +97,15 @@ export async function POST(request: NextRequest) {
                 console.error('[order] Failed to create pending booking', e);
                 // proceed without booking mapping
                 bookingId = null;
+            }
+        }
+
+        if (amount === 0) {
+            if (bookingId) {
+                console.log('[order] Processed free booking successfully:', bookingId);
+                return NextResponse.json({ ok: true, bookingId, freeBooking: true });
+            } else {
+                return NextResponse.json({ error: "Booking data missing or free booking creation failed" }, { status: 400 });
             }
         }
 

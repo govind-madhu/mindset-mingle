@@ -9,23 +9,31 @@ export const dynamic = "force-dynamic";
 
 const prisma = new PrismaClient();
 
+const emptyToUndefined = (v: unknown) => {
+  if (typeof v !== 'string') return v;
+  const t = v.trim();
+  return t.length === 0 ? undefined : t;
+};
+
 const updateUserSchema = z.object({
-  firstName: z.string().min(2).optional(),
-  lastName: z.string().min(2).optional(),
-  email: z.string().email().optional(),
+  // Treat empty strings as "not provided" to avoid spurious 400s from UI forms.
+  firstName: z.preprocess(emptyToUndefined, z.string().min(2)).optional(),
+  // Some existing users may have 1-character last names; allow min 1 when provided.
+  lastName: z.preprocess(emptyToUndefined, z.string().min(1)).optional(),
+  email: z.preprocess(emptyToUndefined, z.string().email()).optional(),
   role: z.enum(['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST', 'CUSTOMER']).optional(),
-  phone: z.string().optional(),
-  password: z.string().min(8).optional(),
+  phone: z.preprocess(emptyToUndefined, z.string()).optional(),
+  password: z.preprocess(emptyToUndefined, z.string().min(8)).optional(),
   commissionPercentage: z
     .number({ invalid_type_error: 'commissionPercentage must be a number' })
     .min(0, 'Commission must be at least 0%')
     .max(100, 'Commission cannot exceed 100%')
     .optional(),
-  countryId: z.string().optional(),
+  countryId: z.preprocess(emptyToUndefined, z.string()).optional(),
   locationIds: z.array(z.string()).optional(),
-  profilePicture: z.string().url().optional(),
+  profilePicture: z.preprocess(emptyToUndefined, z.string().url()).optional(),
   status: z.enum(['ACTIVE', 'INACTIVE', 'DRAFT']).optional(),
-  requesterRole: z.string().optional(),
+  requesterRole: z.preprocess(emptyToUndefined, z.string()).optional(),
 });
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {

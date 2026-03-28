@@ -3,7 +3,6 @@
 import { useState, useEffect } from 'react';
 import { Search, CreditCard, Calendar, CheckCircle, Clock, Eye, DollarSign, AlertCircle } from 'lucide-react';
 import withAuth, { withSuperAdminAuth } from '@/components/withAuth';
-import CommissionTree from '@/components/admin/CommissionTree';
 
 // 💡 Types
 type CommissionStatus = 'pending' | 'paid' | 'due';
@@ -77,7 +76,8 @@ function CommissionsPage() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'others' | 'admin' | 'tree'>('others');
+  // Note: "tree" tab intentionally hidden for now
+  const [activeTab, setActiveTab] = useState<'others' | 'admin'>('others');
 
   useEffect(() => {
     // Get current user from cookie
@@ -263,19 +263,10 @@ function CommissionsPage() {
           >
             Admin Payouts
           </button>
-          <button
-            onClick={() => setActiveTab('tree')}
-            className={`${activeTab === 'tree' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
-          >
-            Commission Flowchart
-          </button>
         </nav>
       </div>
 
-      {activeTab === 'tree' ? (
-        <CommissionTree />
-      ) : (
-        <div className="space-y-6">
+      <div className="space-y-6">
 
           {/* Success/Error Message */}
           {message && (
@@ -422,7 +413,10 @@ function CommissionsPage() {
                         BOOKING DATE
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        AMOUNT
+                        BOOKING AMOUNT
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        COMMISSION
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         STATUS
@@ -468,7 +462,12 @@ function CommissionsPage() {
                         </td>
                         <td className="px-6 py-4">
                           <div className="text-sm font-medium text-gray-900">
-                            ${commission.commissionAmount}
+                            ₹{Number(commission.booking.amount || 0).toFixed(0)}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm font-medium text-gray-900">
+                            ₹{Number(commission.commissionAmount || 0).toFixed(2)}
                           </div>
                         </td>
                         <td className="px-6 py-4">
@@ -649,8 +648,7 @@ function CommissionsPage() {
             </div>
           )}
 
-        </div>
-      )}
+      </div>
     </div>
   );
 }

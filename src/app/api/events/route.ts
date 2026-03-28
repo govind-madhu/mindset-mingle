@@ -139,7 +139,8 @@ export async function GET(request: NextRequest) {
         bookings: {
           select: {
             id: true,
-            status: true
+            status: true,
+            participants: true,
           }
         },
         media: {
@@ -159,6 +160,13 @@ export async function GET(request: NextRequest) {
     // Transform the data to match the admin events page interface
     const transformedEvents = events.map(event => {
       const hasDateRanges = Array.isArray((event as any)["dateRanges"]) && (event as any)["dateRanges"].length > 0;
+      const bookedSpots = (event.bookings || []).reduce((sum: number, b: any) => {
+        const st = String(b?.status || '').toUpperCase();
+        const countsAgainstCapacity = st === 'PENDING' || st === 'CONFIRMED' || st === 'COMPLETED';
+        return sum + (countsAgainstCapacity ? Number(b?.participants || 0) : 0);
+      }, 0);
+      const maxParticipants = Number(event.maxParticipants || 0);
+      const availableSpots = Math.max(0, maxParticipants - bookedSpots);
       return {
         id: event.id,
         title: event.title,
@@ -172,7 +180,9 @@ export async function GET(request: NextRequest) {
         status: event.status,
         venue: event.venue,
         duration: event.duration,
-        maxParticipants: event.maxParticipants,
+        maxParticipants: maxParticipants,
+        bookedSpots,
+        availableSpots,
         ageLimit: event.ageLimit,
         agenda: event.agenda || [],
         includes: event.includes || [],

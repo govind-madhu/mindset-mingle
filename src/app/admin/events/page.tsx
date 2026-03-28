@@ -19,6 +19,8 @@ interface Event {
   price: number;
   type: string;
   maxParticipants: number;
+  bookedSpots?: number;
+  availableSpots?: number;
   status: string;
   agenda: string[];
   imageUrl?: string; // legacy
@@ -288,6 +290,15 @@ useEffect(() => {
       fetchHosts();
     }
   }, [currentUser]);
+
+  // Keep capacity counts fresh (bookings can change outside this page)
+  useEffect(() => {
+    if (!currentUser) return;
+    const interval = setInterval(() => {
+      fetchEvents(currentPage, false);
+    }, 30000);
+    return () => clearInterval(interval);
+  }, [currentUser, currentPage]);
 
   useEffect(() => {
     if (currentUser) {
@@ -1111,6 +1122,9 @@ body: JSON.stringify({
                     Price
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Capacity
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Status
                   </th>
                   {/* <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -1124,13 +1138,13 @@ body: JSON.stringify({
               <tbody className="bg-white divide-y divide-gray-200">
                 {isLoadingPage ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
+                    <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
                       Loading...
                     </td>
                   </tr>
                 ) : filteredEvents.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-6 py-4 text-center text-gray-500">
+                    <td colSpan={7} className="px-6 py-4 text-center text-gray-500">
                       No events found
                     </td>
                   </tr>
@@ -1167,6 +1181,39 @@ body: JSON.stringify({
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         ₹{event.price}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {(() => {
+                          const maxP = Number(event.maxParticipants || 0);
+                          const avail = typeof (event as any).availableSpots === 'number'
+                            ? Number((event as any).availableSpots)
+                            : null;
+                          const booked = typeof (event as any).bookedSpots === 'number'
+                            ? Number((event as any).bookedSpots)
+                            : null;
+
+                          const remaining = avail !== null ? avail : Math.max(0, maxP - (booked ?? 0));
+                          const isFull = remaining <= 0;
+                          return (
+                            <div className="flex flex-col gap-1">
+                              <div className="flex items-center gap-2">
+                                <span className={`px-2 py-0.5 inline-flex text-xs leading-5 font-bold rounded-full border ${
+                                  isFull
+                                    ? 'bg-red-50 text-red-800 border-red-200'
+                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                }`}>
+                                  {isFull ? 'Booking Full' : `${remaining} left`}
+                                </span>
+                                <span className="text-xs text-gray-500 font-semibold">
+                                  / {maxP}
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-gray-500 font-medium">
+                                Booked: {booked !== null ? booked : '—'}
+                              </div>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
