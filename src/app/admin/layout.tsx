@@ -7,8 +7,8 @@ import { useSession } from 'next-auth/react';
 import { useLogout } from '@/hooks/useLogout';
 import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
 
-import {
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import {
   Users,
   Globe,
   MapPin,
@@ -30,6 +30,7 @@ import { CURRENCY_SYMBOL } from "@/lib/constants";
 // ADMIN, COUNTRY_HEAD, SUBLOCATION_PARTNER: see all items
 // HOST: only Experiences, Events, Packages, Bookings
 const navigationItems = [
+  { name: 'Dashboard', href: '/admin/dashboard', icon: TrendingUp, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
   { name: 'Users', href: '/admin/users', icon: Users, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
   { name: 'Countries', href: '/admin/countries', icon: Globe, roles: ['ADMIN'] },
   { name: 'Sub-locations', href: '/admin/sublocations', icon: MapPin, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },

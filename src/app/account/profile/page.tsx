@@ -303,11 +303,6 @@ export default function ProfilePage() {
                     <Award className="w-3 h-3 mr-1" /> Host
                   </span>
                 )}
-                {userData?.commissionPercentage !== undefined && userData.commissionPercentage > 0 && (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100">
-                    <DollarSign className="w-3 h-3 mr-1" /> {userData.commissionPercentage}% Commission
-                  </span>
-                )}
               </div>
             </div>
 
