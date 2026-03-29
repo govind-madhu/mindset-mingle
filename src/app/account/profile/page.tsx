@@ -580,6 +580,8 @@ export default function ProfilePage() {
                   </div>
                 )}
 
+                {/* Hide Quick Stats as requested */}
+                {/* 
                 <div className="bg-[#327d81] rounded-2xl shadow-lg p-6 text-white relative overflow-hidden">
                   <div className="absolute top-0 right-0 -mt-2 -mr-2 w-24 h-24 bg-white opacity-10 rounded-full blur-xl"></div>
                   <h3 className="text-lg font-bold mb-4 flex items-center relative z-10"><Star className="w-5 h-5 mr-2" /> Quick Stats</h3>
@@ -594,6 +596,7 @@ export default function ProfilePage() {
                     </div>
                   </div>
                 </div>
+                */}
 
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                   <h3 className="text-sm font-bold text-gray-900 mb-4 uppercase tracking-wider flex items-center">
