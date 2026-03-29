@@ -7,6 +7,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 interface Event {
   locationLink: string | string[];
@@ -64,6 +65,19 @@ interface Host {
   firstName: string;
   lastName: string;
 }
+
+const EVENT_TYPES = [
+  'Music',
+  'Workshop',
+  'Conference',
+  'Meetup',
+  'Sports',
+  'Festival',
+  'Exhibition',
+  'Food & Drink',
+  'Wellness',
+  'Party'
+];
 
 function EventsPage() {
   const [newInclude, setNewInclude] = useState('');
@@ -128,7 +142,7 @@ const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | nu
     startDate: '',
     endDate: '',
     price: '',
-    type: 'WORKSHOP',
+    types: ['Workshop'], // default primary
     maxParticipants: '',
     agenda: [] as string[],
     hostId: '',
@@ -475,7 +489,7 @@ useEffect(() => {
       startDate: '',
       endDate: '',
       price: '',
-      type: 'WORKSHOP',
+      types: ['Workshop'],
       maxParticipants: '',
       agenda: [],
       hostId: defaultHostId,
@@ -523,7 +537,7 @@ useEffect(() => {
       startDate,
       endDate,
       price: event.price?.toString() ?? '',
-      type: event.type,
+      types: event.type ? event.type.split(',').map(t => t.trim()) : ['Workshop'],
       maxParticipants: event.maxParticipants?.toString() ?? '',
       agenda: Array.isArray(event.agenda) ? event.agenda : [],
       hostId: (currentUser?.role === 'HOST')
@@ -788,7 +802,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
         form.append('description', formData.description);
         form.append('dateTime', formData.dateTime);
         form.append('price', formData.price);
-        form.append('type', formData.type);
+        form.append('type', formData.types.join(', '));
         form.append('maxParticipants', formData.maxParticipants);
         form.append('agenda', JSON.stringify(formData.agenda));
         form.append('hostId', formData.hostId);
@@ -877,7 +891,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
           form.append('description', formData.description);
           form.append('dateTime', formData.dateTime);
           form.append('price', formData.price);
-          form.append('type', formData.type);
+          form.append('type', formData.types.join(', '));
           form.append('maxParticipants', formData.maxParticipants);
           form.append('agenda', JSON.stringify(formData.agenda));
           form.append('hostId', formData.hostId);
@@ -946,7 +960,7 @@ body: JSON.stringify({
   description: formData.description,
   dateTime: formData.dateTime,
   price: formData.isPaid ? parseFloat(formData.price) : 0,
-  type: formData.type,
+  type: formData.types.join(', '),
   maxParticipants: parseInt(formData.maxParticipants),
   agenda: formData.agenda,
   hostId: formData.hostId,
@@ -1175,12 +1189,20 @@ body: JSON.stringify({
                         <div className="text-sm text-gray-500">{event.country.name}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                          {event.type}
-                        </span>
+                        <div className="flex flex-wrap gap-1">
+                          {event.type ? event.type.split(',').map((t, i) => (
+                            <span key={i} className={`px-2 inline-flex text-[10px] leading-4 font-semibold rounded-full ${i === 0 ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}`}>
+                              {t.trim()}
+                            </span>
+                          )) : (
+                            <span className="px-2 inline-flex text-[10px] leading-4 font-semibold rounded-full bg-gray-100 text-gray-800">
+                              N/A
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        ₹{event.price}
+                        {CURRENCY_SYMBOL}{event.price}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         {(() => {
@@ -1195,22 +1217,10 @@ body: JSON.stringify({
                           const remaining = avail !== null ? avail : Math.max(0, maxP - (booked ?? 0));
                           const isFull = remaining <= 0;
                           return (
-                            <div className="flex flex-col gap-1">
-                              <div className="flex items-center gap-2">
-                                <span className={`px-2 py-0.5 inline-flex text-xs leading-5 font-bold rounded-full border ${
-                                  isFull
-                                    ? 'bg-red-50 text-red-800 border-red-200'
-                                    : 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                }`}>
-                                  {isFull ? 'Booking Full' : `${remaining} left`}
-                                </span>
-                                <span className="text-xs text-gray-500 font-semibold">
-                                  / {maxP}
-                                </span>
-                              </div>
-                              <div className="text-[11px] text-gray-500 font-medium">
-                                Booked: {booked !== null ? booked : '—'}
-                              </div>
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 inline-flex text-xs leading-5 font-bold rounded-full border bg-gray-50 text-gray-700 border-gray-200">
+                                {booked !== null ? booked : '0'} / {maxP}
+                              </span>
                             </div>
                           );
                         })()}
@@ -1326,7 +1336,7 @@ body: JSON.stringify({
             
             {/* Modal Body */}
             <div className="flex-1 overflow-y-auto p-6">
-              <form id="event-form" onSubmit={handleSubmit} noValidate className="space-y-6">
+              <div className="space-y-6">
                 {/* Form Grid */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Left Column */}
@@ -1534,9 +1544,9 @@ body: JSON.stringify({
                           placeholder="Enter duration (e.g. 2 hours)"
                         />
                       </div>
-                                           <div className="flex-1">
+                      <div className="flex-1">
                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Venu Link
+                          Venue Link
                         </label>
                         <input
                           type="text"
@@ -1546,7 +1556,58 @@ body: JSON.stringify({
                           placeholder="Enter venue link"
                         />
                       </div>
+                      </div>
+                    
+                    {/* Event Types Section */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Primary Type *
+                        </label>
+                        <select
+                          value={formData.types[0] || ''}
+                          onChange={(e) => {
+                            const newTypes = [...formData.types];
+                            newTypes[0] = e.target.value;
+                            setFormData({ ...formData, types: newTypes });
+                          }}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                          required
+                        >
+                          <option value="">Select Primary Type</option>
+                          {EVENT_TYPES.map(type => (
+                            <option key={type} value={type} disabled={formData.types.includes(type) && formData.types[0] !== type}>
+                              {type}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          Secondary Type (Optional)
+                        </label>
+                        <select
+                          value={formData.types[1] || ''}
+                          onChange={(e) => {
+                            const newTypes = [formData.types[0]];
+                            if (e.target.value) {
+                              newTypes.push(e.target.value);
+                            }
+                            setFormData({ ...formData, types: newTypes });
+                          }}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                        >
+                          <option value="">None</option>
+                          {EVENT_TYPES.map(type => (
+                            <option key={type} value={type} disabled={formData.types[0] === type}>
+                              {type}
+                            </option>
+                          ))}
+                        </select>
+                        <p className="mt-1 text-xs text-gray-500">Pick a second category to help people find your event</p>
+                      </div>
                     </div>
+
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Event Pricing
@@ -1900,7 +1961,7 @@ body: JSON.stringify({
                     </div>
                   </div>
                 </div>
-              </form>
+              </div>
             </div>
             {/* Modal Footer */}
             <div className="flex items-center justify-end gap-3 p-6 border-t border-gray-200 bg-gray-50">
@@ -1915,8 +1976,6 @@ body: JSON.stringify({
                 Cancel
               </button>
               <button
-                type="submit"
-                form="event-form"
                 onClick={handleSubmit}
                 disabled={submitLoading}
                 className="px-4 py-2 text-sm font-medium text-white bg-indigo-600 border border-transparent rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"

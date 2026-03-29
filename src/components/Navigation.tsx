@@ -174,11 +174,12 @@ export default function Navigation() {
     setIsUserMenuOpen(false);
   };
 
+  // Filter menu items based on user role
   const userMenuItems = [
     { name: 'Profile', href: '/account/profile', icon: User },
     { name: 'My Bookings', href: '/account/bookings', icon: Calendar },
     { name: 'Saved Experiences', href: '/account/saved', icon: Heart },
-    ...(!user || !['ADMIN', 'SUPER_ADMIN'].includes(user?.role) ? [{ name: 'Commissions', href: '/account/commissions', icon: Banknote }] : []),
+    ...(user && user.role !== 'CUSTOMER' && !['ADMIN', 'SUPER_ADMIN'].includes(user.role) ? [{ name: 'Commissions', href: '/account/commissions', icon: Banknote }] : []),
   ];
 
   return (
@@ -190,10 +191,12 @@ export default function Navigation() {
             <Image
               src="/images/logo/mindset-mingle.webp"
               alt="MindsetMingle"
-              width={150}
-              height={150}
+              width={160}
+              height={40}
+              style={{ height: 'auto' }}
               className={`transition-all duration-1000 ${hasAnimated ? 'animate-pulse scale-110' : ''
                 }`}
+              priority
             />
           </Link>
 

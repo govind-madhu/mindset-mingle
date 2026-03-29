@@ -9,6 +9,7 @@ import { Heart, MapPin, Star, CheckCircle2, X, Clock, Info, Check, Calendar } fr
 import Footer from "@/components/Footer";
 import BookingBtn from "@/components/BookingBtn";
 import { motion, AnimatePresence } from "framer-motion";
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 // Skeleton Loading Component
 const EventDetailSkeleton = () => {
@@ -125,7 +126,7 @@ const EventDetailSkeleton = () => {
 // Helper for INR formatting
 function formatINR(amount) {
   if (amount === undefined || amount === null) return "";
-  return `₹${Number(amount).toLocaleString("en-IN")}`;
+  return `${CURRENCY_SYMBOL}${Number(amount).toLocaleString("en-IN")}`;
 }
 
 function PricePill({ amount, suffix = "/Person" }) {

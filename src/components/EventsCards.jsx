@@ -9,15 +9,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from 'next-auth/react';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export default function EventsCarousel({ searchQuery }) {
   const { data: session, status } = useSession();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState("");
-  const [isDragging, setIsDragging] = useState(false);
-  const [startX, setStartX] = useState(0);
-  const [scrollLeft, setScrollLeft] = useState(0);
   // Save functionality states
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [savedEvents, setSavedEvents] = useState({});
@@ -147,56 +145,6 @@ export default function EventsCarousel({ searchQuery }) {
     }
   };
 
-  const scroll = (direction) => {
-    if (!carouselRef.current) return;
-    const container = carouselRef.current;
-    const cardWidth = container.firstChild?.offsetWidth || 220;
-    const scrollAmount = cardWidth * 7 + 24;
-    container.scrollBy({
-      left: direction === "left" ? -scrollAmount : scrollAmount,
-      behavior: "smooth",
-    });
-  };
-
-  // Drag handlers (mouse + touch)
-  const handleMouseDown = (e) => {
-    setIsDragging(true);
-    setStartX(e.pageX - carouselRef.current.offsetLeft);
-    setScrollLeft(carouselRef.current.scrollLeft);
-    carouselRef.current.style.cursor = "grabbing";
-    carouselRef.current.style.userSelect = "none";
-  };
-  const handleMouseMove = (e) => {
-    if (!isDragging) return;
-    e.preventDefault();
-    const x = e.pageX - carouselRef.current.offsetLeft;
-    const walk = (x - startX) * 2;
-    carouselRef.current.scrollLeft = scrollLeft - walk;
-  };
-  const handleMouseUp = () => {
-    setIsDragging(false);
-    if (carouselRef.current) {
-      carouselRef.current.style.cursor = "grab";
-      carouselRef.current.style.userSelect = "auto";
-    }
-  };
-  const handleMouseLeave = () => {
-    if (isDragging) handleMouseUp();
-  };
-
-  const handleTouchStart = (e) => {
-    setIsDragging(true);
-    setStartX(e.touches[0].pageX - carouselRef.current.offsetLeft);
-    setScrollLeft(carouselRef.current.scrollLeft);
-  };
-  const handleTouchMove = (e) => {
-    if (!isDragging) return;
-    const x = e.touches[0].pageX - carouselRef.current.offsetLeft;
-    const walk = (x - startX) * 2;
-    carouselRef.current.scrollLeft = scrollLeft - walk;
-  };
-  const handleTouchEnd = () => setIsDragging(false);
-
   const openDatePicker = () => {
     if (dateInputRef.current) {
       if (typeof dateInputRef.current.showPicker === "function") {
@@ -250,8 +198,19 @@ export default function EventsCarousel({ searchQuery }) {
     return true;
   }) : [];
 
+  const animations = `
+    .card-hover {
+      transition: all 0.3s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+    }
+  `;
+
   return (
-    <div className="px-6 py-8 mb-2 bg-white">
+    <div className="relative w-full bg-white px-3 md:px-6 py-6 overflow-hidden">
+      <style dangerouslySetInnerHTML={{ __html: animations }} />
       {/* Title row */}
       <div className="flex flex-col mb-5 items-center">
         <h2 className="text-lg sm:text-3xl font-bold text-[#13294B] mb-3 text-center">
@@ -290,7 +249,7 @@ export default function EventsCarousel({ searchQuery }) {
           <div className="relative inline-block">
             <button
               onClick={openDatePicker}
-              className="flex items-center gap-2 px-4 py-2 bg-gray-100 rounded-full text-sm text-[#13294B] font-medium hover:bg-gray-200"
+              className="flex items-center gap-2 px-4 py-2 bg-gray-100 rounded-full text-sm text-[#13294B] font-medium hover:bg-gray-200 shadow-sm"
             >
               <Calendar size={16} /> {formatDateLabel(selectedDate)}
             </button>
@@ -308,138 +267,109 @@ export default function EventsCarousel({ searchQuery }) {
           {selectedDate && (
             <button
               onClick={() => setSelectedDate("")}
-              className="text-sm text-blue-600 hover:underline"
+              className="text-sm text-blue-600 hover:underline px-2"
             >
               Clear
             </button>
           )}
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => scroll("left")}
-            className="bg-gray-100 rounded-full p-2 hover:bg-gray-200"
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <button
-            onClick={() => scroll("right")}
-            className="bg-gray-100 rounded-full p-2 hover:bg-gray-200"
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
       </div>
 
-      {/* Cards Carousel */}
-      <div
-        ref={carouselRef}
-        className="flex gap-4 overflow-x-auto scroll-smooth cursor-grab active:cursor-grabbing no-scrollbar"
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseLeave}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
-      >
+      {/* Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-6 mb-8 justify-center">
         {loading ? (
-          Array.from({ length: 7 }).map((_, i) => (
+          Array.from({ length: 8 }).map((_, i) => (
             <div
               key={i}
-              className="w-[220px] h-72 bg-gray-200 rounded-t-2xl animate-pulse"
+              className="relative overflow-hidden rounded-2xl shadow-md h-[22rem] bg-gray-200 animate-pulse"
             />
           ))
         ) : filteredEvents.length === 0 ? (
-          <div className="w-full flex justify-center items-center py-10">
+          <div className="col-span-full w-full flex justify-center items-center py-10">
             <p className="text-gray-500 text-lg font-medium">
               No events available
             </p>
           </div>
         ) : (
           filteredEvents.map((event) => (
-            <Link key={event.id} href={`/event/${event.id}`} passHref>
-              <div className="min-w-[220px] max-w-[220px] bg-white rounded-t-2xl hover:shadow-lg transition duration-300 flex-shrink-0">
-                <div className="relative rounded-2xl overflow-hidden">
+            <Link key={event.id} href={`/event/${event.id}`} passHref legacyBehavior>
+              <a className="relative block overflow-hidden rounded-2xl shadow-md card-hover border border-transparent hover:border-[#0C8CE9]/30">
+                <div className="relative h-64 sm:h-[18rem]">
                   <img
                     src={event.imageUrl || event.thumbnailUrl || "https://via.placeholder.com/300x200"}
                     alt={event.title}
-                    className="w-full h-[12rem] object-cover"
+                    className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-                  {/* Save button - only show for authenticated users */}
-                  {isAuthenticated && (
-                    <button
-                      onClick={(e) => toggleSave(event.id, e)}
-                      className="absolute top-3 right-3 rounded-full p-1.5 bg-transparent text-white hover:bg-black/20 transition-colors"
-                    >
-                      <Heart
-                        size={20}
-                        className="drop-shadow"
-                        fill={savedEvents[event.id] ? '#e53e3e' : 'none'}
-                        strokeWidth={2}
-                        color={savedEvents[event.id] ? '#e53e3e' : '#ffffff'}
-                      />
-                    </button>
-                  )}
-                  <div className="absolute bottom-3 left-3 text-white font-semibold text-sm">
-                    {event.title}
-                  </div>
-                </div>
-
-                <div className="p-3 space-y-1 text-sm">
-                  <p className="flex items-center gap-1 font-semibold text-black">
-                    <MapPin size={14} />{" "}
-                    {event.location?.name ||
-                      event.locationName ||
-                      "Location"}
-                  </p>
-                  <p className="text-black flex items-center gap-1">
-                    <Ticket size={14} />{" "}
+                  
+                  {/* Top-left slot tags */}
+                  <div className="absolute top-3 left-3 flex gap-2">
                     {(() => {
                       const maxP = Number(event.maxParticipants ?? 0);
                       const current = Number(event.currentParticipants ?? 0);
-                      const remaining =
-                        typeof event.availableSpots === "number"
+                      const remaining = typeof event.availableSpots === "number"
                           ? Number(event.availableSpots)
                           : Math.max(0, maxP - current);
                       const isFull = remaining <= 0;
                       return (
-                        <span className="flex items-center gap-2">
-                          <span className="text-black">Slot Remaining</span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-xs font-bold border ${
-                              isFull
-                                ? "bg-red-50 text-red-800 border-red-200"
-                                : "bg-emerald-50 text-emerald-800 border-emerald-200"
-                            }`}
-                          >
-                            {isFull ? "Booking Full" : `${remaining}/${maxP}`}
-                          </span>
+                        <span
+                          className={`px-3 py-1 rounded-full text-[11px] font-bold border uppercase tracking-wider backdrop-blur-sm ${
+                            isFull 
+                              ? "bg-red-500/80 text-white border-red-500/50" 
+                              : "bg-emerald-500/80 text-white border-emerald-500/50"
+                          }`}
+                        >
+                          {isFull ? "Booking Full" : `${remaining} Slots Left`}
                         </span>
                       );
                     })()}
-                  </p>
-                  <div className="flex items-center justify-between">
+                  </div>
+
+                  {/* Save button - only show for authenticated users */}
+                  {isAuthenticated && (
+                    <button
+                      onClick={(e) => toggleSave(event.id, e)}
+                      className="absolute top-3 right-3 rounded-full p-1.5 bg-transparent text-white"
+                    >
+                      <Heart
+                        size={28}
+                        className="drop-shadow"
+                        fill={savedEvents[event.id] ? '#e53e3e' : 'none'}
+                        strokeWidth={3}
+                        color={savedEvents[event.id] ? '#e53e3e' : '#ffffff'}
+                      />
+                    </button>
+                  )}
+                  
+                  <div className="absolute inset-x-0 bottom-0 p-4">
+                    <h3 className="text-white text-base sm:text-lg font-semibold mb-1 line-clamp-1">
+                      {event.title}
+                    </h3>
+                    
                     {event.dateTime && (
-                      <p className="text-black flex items-center gap-1">
+                      <p className="text-white/85 text-xs sm:text-sm line-clamp-1 mb-3 flex items-center gap-1.5">
                         <Calendar size={14} />{" "}
                         {formatEventDateTime(event.dateTime)}
                       </p>
                     )}
-                    <span className="font-bold text-black">
-                      {Number(event.price ?? 0) === 0 ? (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-bold border bg-emerald-50 text-emerald-800 border-emerald-200">
-                          Free
+                    
+                    <div className="mt-2 flex items-end justify-between">
+                      <div className="flex items-center text-white text-xs sm:text-sm truncate max-w-[65%]">
+                        <MapPin size={14} className="mr-1.5 opacity-90" />
+                        <span className="truncate">
+                          {event.location?.name || event.locationName || "Location"}
                         </span>
-                      ) : (
-                        <>₹{event.price ?? 0}</>
-                      )}
-                    </span>
+                      </div>
+                      <div className="text-right text-white">
+                        <div className="text-[10px] sm:text-xs opacity-90 leading-tight">Price</div>
+                        <div className="text-sm sm:text-base font-semibold leading-tight">
+                          {Number(event.price ?? 0) === 0 ? "Free" : `${CURRENCY_SYMBOL}${event.price ?? 0}`}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </a>
             </Link>
           ))
         )}

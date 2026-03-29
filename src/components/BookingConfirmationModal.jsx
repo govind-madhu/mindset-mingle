@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ConfirmationActions from '@/components/ConfirmationActions';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export default function BookingConfirmationModal({ isOpen, onClose, bookingId, orderId }) {
   const [booking, setBooking] = useState(null);
@@ -213,7 +214,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                                 </div>
                               </div>
                               <div className="text-right">
-                                <p className="text-2xl font-bold text-green-800">₹{payment.amount}</p>
+                                <p className="text-2xl font-bold text-green-800">{CURRENCY_SYMBOL}{payment.amount}</p>
                                 <p className="text-sm text-green-600">{payment.paymentMethod}</p>
                               </div>
                             </div>
@@ -325,7 +326,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                           <div className="border-t pt-4">
                             <div className="flex justify-between items-center">
                               <span className="text-lg font-semibold text-gray-900">Total Amount</span>
-                              <span className="text-2xl font-bold text-teal-600">₹{booking.totalPrice}</span>
+                              <span className="text-2xl font-bold text-teal-600">{CURRENCY_SYMBOL}{booking.totalPrice}</span>
                             </div>
                           </div>
                         )}

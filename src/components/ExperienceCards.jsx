@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Heart, MapPin, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
 import { useSession } from 'next-auth/react';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 // Simple hover effects CSS
 const animations = `
@@ -660,7 +661,7 @@ export default function ExperienceCards({ location = null }) {
                             </div>
                             <div className="text-right text-white">
                               <div className="text-[10px] sm:text-xs opacity-90 leading-tight">Starts at</div>
-                              <div className="text-sm sm:text-base font-semibold leading-tight">₹{exp.price}</div>
+                              <div className="text-sm sm:text-base font-semibold leading-tight">{CURRENCY_SYMBOL}{exp.price}</div>
                             </div>
                           </div>
                         </div>

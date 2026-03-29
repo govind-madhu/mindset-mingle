@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import Razorpay from 'razorpay';
 import ConfirmationActions from '@/components/ConfirmationActions';
 import BookingConfirmationClient from './BookingConfirmationClient';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 import {
   CheckCircle2,
   MapPin,
@@ -152,7 +153,7 @@ export default async function ConfirmationPage({ searchParams }) {
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-3xl font-black text-emerald-900">₹{payment.amount}</p>
+                      <p className="text-3xl font-black text-emerald-900">{CURRENCY_SYMBOL}{payment.amount}</p>
                     </div>
                   </div>
 
@@ -235,7 +236,7 @@ export default async function ConfirmationPage({ searchParams }) {
                   <div className="pt-5 border-t border-gray-100 mt-2">
                     <div className="flex justify-between items-center bg-[#EDFBFB] p-4 rounded-xl">
                       <span className="text-sm font-bold text-[#13294B]">Total</span>
-                      <span className="text-2xl font-black text-[#327D81]">₹{booking.totalPrice}</span>
+                      <span className="text-2xl font-black text-[#327D81]">{CURRENCY_SYMBOL}{booking.totalPrice}</span>
                     </div>
                   </div>
                 )}
