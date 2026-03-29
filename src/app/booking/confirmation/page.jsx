@@ -3,8 +3,8 @@ import prisma from '@/lib/prisma';
 import Razorpay from 'razorpay';
 import ConfirmationActions from '@/components/ConfirmationActions';
 import BookingConfirmationClient from './BookingConfirmationClient';
-import {
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import {
   CheckCircle2,
   MapPin,
   Calendar,

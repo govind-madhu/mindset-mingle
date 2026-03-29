@@ -228,17 +228,17 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         description,
         shortDescription: shortDescription || description.substring(0, 100),
         price: parseFloat(price),
-        category: typeof category === 'string'
+        category: category !== undefined ? (typeof category === 'string'
           ? [category]
           : Array.isArray(category)
             ? category
-            : [],
-        language: language || 'English',
-        duration: duration || '2 hours',
-        maxParticipants: maxParticipants || 10,
-        requirements: requirements || [],
-        includes: includes || [],
-        highlights: highlights || [],
+            : []) : undefined,
+        language: language || undefined,
+        duration: duration || undefined,
+        maxParticipants: maxParticipants !== undefined ? parseInt(maxParticipants) : undefined,
+        // requirements: requirements || [],
+        includes: includes !== undefined ? includes : undefined,
+        highlights: highlights !== undefined ? highlights : undefined,
         paymentMethod: body.paymentMethod || 'BOTH',
         // notIncluded: notIncluded || [], // Add notIncluded field
         hostId,
