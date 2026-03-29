@@ -211,6 +211,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       // experienceDate, // Add experienceDate field
       status, // Add status field
       isDeactivated,
+      highlights,
     } = body;
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
@@ -237,6 +238,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
+        highlights: highlights || [],
         paymentMethod: body.paymentMethod || 'BOTH',
         // notIncluded: notIncluded || [], // Add notIncluded field
         hostId,

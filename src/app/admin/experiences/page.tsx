@@ -189,6 +189,15 @@ function ExperiencesPage() {
       form.append('countryId', expToUpdate.country.id);
       form.append('locationId', expToUpdate.location.id);
 
+      // CRITICAL: Preserve these fields to prevent wiped data on approval
+      form.append('category', JSON.stringify(expToUpdate.category || []));
+      form.append('includes', JSON.stringify(expToUpdate.includes || []));
+      form.append('highlights', JSON.stringify(expToUpdate.highlights || []));
+      
+      // Filter out empty entries and the thumbnail to get gallery images to preserve
+      const galleryImages = (expToUpdate.images || []).filter(url => url && url !== expToUpdate.image);
+      form.append('existingImages', JSON.stringify(galleryImages));
+
       const res = await fetch('/api/experiences/upload', {
         method: 'PUT',
         body: form,
