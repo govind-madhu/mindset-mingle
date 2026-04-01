@@ -11,7 +11,8 @@ const nextConfig = {
       'images.unsplash.com',
       'via.placeholder.com',
       'sheencotraveldmc.com',
-      'res.cloudinary.com',
+      'storage.googleapis.com', // Google Cloud Storage
+      'res.cloudinary.com', // Keep for backward compatibility with existing images
     ],
     remotePatterns: [
       {
@@ -22,6 +23,11 @@ const nextConfig = {
       {
         protocol: 'https',
         hostname: 'images.unsplash.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'storage.googleapis.com',
         pathname: '/**',
       },
     ],

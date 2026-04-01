@@ -225,43 +225,7 @@ function ExperiencesPage() {
 
 
 
-  // Client-direct Cloudinary signed upload helpers (best-effort; preserve file-based behavior)
-  const getCloudinarySignature = async () => {
-    try {
-      const res = await fetch('/api/cloudinary/sign');
-      if (!res.ok) return null;
-      const data = await res.json();
-      return data as {
-        cloudName: string;
-        apiKey: string;
-        folder: string;
-        timestamp: string;
-        signature: string;
-        endpoint: string;
-      };
-    } catch {
-      return null;
-    }
-  };
 
-  const uploadFileToCloudinary = async (file: File) => {
-    const sig = await getCloudinarySignature();
-    if (!sig) return null;
-    const form = new FormData();
-    form.append('file', file);
-    form.append('folder', sig.folder);
-    form.append('timestamp', sig.timestamp);
-    form.append('api_key', sig.apiKey);
-    form.append('signature', sig.signature);
-    try {
-      const res = await fetch(sig.endpoint, { method: 'POST', body: form });
-      const data = await res.json();
-      if (!res.ok) return null;
-      return typeof data?.secure_url === 'string' ? (data.secure_url as string) : null;
-    } catch {
-      return null;
-    }
-  };
 
   const validateForm = () => {
     const newErrors: {
@@ -645,6 +609,7 @@ function ExperiencesPage() {
     // Do not show Thumbnail inside Additional Experience Images
     const galleryImages = Array.isArray(experience.images) ? experience.images.filter(Boolean) : [];
     const filteredGallery = experience.image ? galleryImages.filter(img => img !== experience.image) : galleryImages;
+    
     setImagePreviews(filteredGallery);
     setThumbnailFile(null);
     setThumbnailPreview(experience.image || '');
@@ -716,34 +681,25 @@ function ExperiencesPage() {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const files = Array.from(e.target.files);
+      console.log('[DEBUG] Files selected:', files.length, files);
       
-      // Validate file count (max 5 images total)
-      const MAX_IMAGES = 5;
-      // Count only existing server images (not blob previews) + newly selected files
-      const existingServerImages = imagePreviews.filter(url => !url.startsWith('blob:')).length;
-      const totalCount = existingServerImages + imageFiles.length + files.length;
-      if (totalCount > MAX_IMAGES) {
-        showError(
-          'Too many images',
-          `Total images would be ${totalCount}, but you can only have ${MAX_IMAGES} images maximum.`
-        );
-        e.target.value = ''; // Reset input
-        return;
-      }
-      
-      // Validate file sizes (max 2MB per file)
-      const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB in bytes
+      // Validate file sizes (max 10MB per file)
+      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
       const invalidFiles = files.filter(file => file.size > MAX_FILE_SIZE);
       if (invalidFiles.length > 0) {
         showError(
           'File size too large',
-          `Each image must be less than 2MB. ${invalidFiles.length} file(s) exceed this limit.`
+          `Each image must be less than 10MB. ${invalidFiles.length} file(s) exceed this limit.`
         );
         e.target.value = ''; // Reset input
         return;
       }
       
-      setImageFiles(prev => [...prev, ...files]);
+      setImageFiles(prev => {
+        const newFiles = [...prev, ...files];
+        console.log('[DEBUG] Updated imageFiles:', newFiles.length, newFiles);
+        return newFiles;
+      });
 
       const newPreviews = files.map(file => URL.createObjectURL(file));
       setImagePreviews(prev => [...prev, ...newPreviews]);
@@ -764,19 +720,21 @@ function ExperiencesPage() {
   const handleThumbnailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      console.log('[DEBUG] Thumbnail selected:', file.name, file.size, file);
       
-      // Validate file size (max 2MB)
-      const MAX_FILE_SIZE = 2 * 1024 * 1024; // 2MB in bytes
+      // Validate file size (max 10MB)
+      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
       if (file.size > MAX_FILE_SIZE) {
         showError(
           'File size too large',
-          'Thumbnail image must be less than 2MB'
+          'Thumbnail image must be less than 10MB'
         );
         e.target.value = ''; // Reset input
         return;
       }
       
       setThumbnailFile(file);
+      console.log('[DEBUG] Thumbnail file state updated');
 
       const previewUrl = URL.createObjectURL(file);
       setThumbnailPreview(previewUrl);
@@ -833,7 +791,6 @@ function ExperiencesPage() {
       const originalExperiences = [...experiences];
       setExperiences(prev => prev.map(exp => exp.id === selectedExperience.id ? updatedExperience as Experience : exp));
       setIsEditModalOpen(false);
-      showSuccess('Experience updated successfully');
 
       // Determine if any gallery deletions occurred (excluding thumbnail)
       const originalGallery = Array.isArray(selectedExperience.images)
@@ -843,6 +800,7 @@ function ExperiencesPage() {
       const hadDeletions = originalGallery.some((url) => !existingServerImages.includes(url));
 
       if (thumbnailFile || imageFiles.length > 0 || hadDeletions) {
+        console.log('[DEBUG] Before FormData:', { thumbnailFile: !!thumbnailFile, imageFilesLength: imageFiles.length, imageFiles });
         const form = new FormData();
         form.append('id', selectedExperience.id);
         form.append('title', formData.title);
@@ -861,31 +819,14 @@ function ExperiencesPage() {
         // Provide the list of images to retain on the server (only gallery images, not thumbnail)
         form.append('existingImages', JSON.stringify(existingServerImages));
 
-        // Pre-upload to Cloudinary (best-effort). Keep files attached to preserve current behavior.
-        let uploadedThumbUrl: string | null = null;
-        let uploadedGalleryUrls: string[] = [];
-        try {
-          if (thumbnailFile) {
-            uploadedThumbUrl = await uploadFileToCloudinary(thumbnailFile);
-          }
-          if (imageFiles.length > 0) {
-            const results = await Promise.all(imageFiles.map((f) => uploadFileToCloudinary(f)));
-            uploadedGalleryUrls = results.filter((u): u is string => typeof u === 'string');
-          }
-        } catch { }
-        if (uploadedThumbUrl) {
-          form.append('thumbnailUrl', uploadedThumbUrl);
-        }
-        if (uploadedGalleryUrls.length > 0) {
-          form.append('imageUrls', JSON.stringify(uploadedGalleryUrls));
-        }
-
+        // Backend will handle GCS uploads
         if (thumbnailFile) {
           form.append('thumbnail', thumbnailFile);
         }
-        imageFiles.forEach((file) => {
+        imageFiles.forEach((file, index) => {
           form.append('images', file);
         });
+        
         try {
           const res = await fetch('/api/experiences/upload', {
             method: 'PUT',
@@ -897,6 +838,7 @@ function ExperiencesPage() {
             showError(errorData.error || 'Failed to update experience');
           } else {
             await fetchExperiences(false);
+            showSuccess('Experience updated successfully');
             // Clear local image inputs after successful update
             setImageFiles([]);
             setImagePreviews([]);
@@ -994,25 +936,7 @@ function ExperiencesPage() {
           form.append('userRole', currentUser.role);
         }
 
-        // Pre-upload to Cloudinary (best-effort). Keep files attached to preserve current behavior.
-        let uploadedThumbUrl2: string | null = null;
-        let uploadedGalleryUrls2: string[] = [];
-        try {
-          if (thumbnailFile) {
-            uploadedThumbUrl2 = await uploadFileToCloudinary(thumbnailFile);
-          }
-          if (imageFiles.length > 0) {
-            const results = await Promise.all(imageFiles.map((f) => uploadFileToCloudinary(f)));
-            uploadedGalleryUrls2 = results.filter((u): u is string => typeof u === 'string');
-          }
-        } catch { }
-        if (uploadedThumbUrl2) {
-          form.append('thumbnailUrl', uploadedThumbUrl2);
-        }
-        if (uploadedGalleryUrls2.length > 0) {
-          form.append('imageUrls', JSON.stringify(uploadedGalleryUrls2));
-        }
-
+        // Backend will handle GCS uploads
         if (thumbnailFile) {
           form.append('thumbnail', thumbnailFile);
         }
