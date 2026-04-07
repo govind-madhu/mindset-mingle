@@ -172,6 +172,10 @@ export default function EventDetailPage() {
     ? event.availableSpots
     : (typeof event?.maxParticipants === 'number' ? event.maxParticipants : 0);
   const isSoldOut = Number(remainingSpots) <= 0;
+  
+  // Check if event date is in the past
+  const isPastDate = event?.dateTime ? new Date(event.dateTime) < new Date() : false;
+  
   const totalPrice = participants ? price * Number(participants) : 0;
   
   const getAllImages = () => {
@@ -593,7 +597,12 @@ export default function EventDetailPage() {
 
                 {/* Capacity badge */}
                 <div className="mb-4">
-                  {isSoldOut ? (
+                  {isPastDate ? (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-100 px-3 py-1.5">
+                      <Clock className="w-3.5 h-3.5 text-gray-500" />
+                      <span className="text-xs font-black text-gray-700 tracking-wide uppercase">Date Passed</span>
+                    </div>
+                  ) : isSoldOut ? (
                     <div className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5">
                       <span className="w-2 h-2 rounded-full bg-red-500" />
                       <span className="text-xs font-black text-red-800 tracking-wide">Booking Full</span>
@@ -686,7 +695,7 @@ export default function EventDetailPage() {
                       }
                     `}</style>
                     <BookingBtn
-                      isDisabled={isSoldOut || !!participantsError || !participants || !user}
+                      isDisabled={isPastDate || isSoldOut || !!participantsError || !participants || !user}
                       amount={totalPrice}
                       advancePercent={advancePercent}
                       paymentMethod={paymentMethod}
@@ -732,10 +741,10 @@ export default function EventDetailPage() {
             </div>
             <button
               onClick={() => setShowBooking(true)}
-              disabled={isSoldOut}
+              disabled={isPastDate || isSoldOut}
               className="bg-[#13294B] hover:bg-[#0f213d] text-white px-8 py-3.5 rounded-2xl font-bold shadow-lg shadow-[#13294B]/30 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#13294B] disabled:active:scale-100"
             >
-              {isSoldOut ? 'Booking Full' : 'Book Now'}
+              {isPastDate ? 'Date Passed' : isSoldOut ? 'Booking Full' : 'Book Now'}
             </button>
           </div>
         </motion.main>

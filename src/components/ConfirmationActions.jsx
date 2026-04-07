@@ -60,39 +60,6 @@ export default function ConfirmationActions({ bookingId, payment, isModal = fals
             Print / Save PDF
           </button>
 
-          {(payment?.razorpayOrderId || payment?.razorpayPaymentId) && (
-            <div className="border-t pt-3 mt-3">
-              <p className="text-sm font-medium text-gray-700 mb-2">Copy Transaction IDs</p>
-              <div className="space-y-2">
-                {payment?.razorpayOrderId && (
-                  <button
-                    className={`flex items-center justify-between w-full p-2 text-sm rounded border transition-colors ${copied === 'order'
-                        ? 'bg-green-50 border-green-200 text-green-700'
-                        : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
-                      }`}
-                    onClick={() => handleCopy(payment.razorpayOrderId, 'order')}
-                  >
-                    <span className="truncate pr-2">Order: {payment.razorpayOrderId}</span>
-                    {copied === 'order' ? <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" /> : <Copy className="w-4 h-4 text-gray-400 flex-shrink-0 group-hover:text-[#327D81]" />}
-                  </button>
-                )}
-
-                {payment?.razorpayPaymentId && (
-                  <button
-                    className={`flex items-center justify-between w-full px-4 py-3 rounded-xl border-2 transition-all font-mono text-xs hover:border-[#327D81]/50 ${copied === 'payment'
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
-                      : 'bg-[#fafbfc] border-transparent text-gray-700'
-                      }`}
-                    onClick={() => handleCopy(payment.razorpayPaymentId, 'payment')}
-                  >
-                    <span className="truncate pr-2">Payment: {payment.razorpayPaymentId}</span>
-                    {copied === 'payment' ? <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" /> : <Copy className="w-4 h-4 text-gray-400 flex-shrink-0 group-hover:text-[#327D81]" />}
-                  </button>
-                )}
-              </div>
-
-            </div>
-          )}
         </div>
       </div>
     </div>

@@ -35,7 +35,7 @@ export default async function ConfirmationPage({ searchParams }) {
     if (bookingId) {
       booking = await prisma.booking.findUnique({
         where: { id: String(bookingId) },
-        include: { payment: true, experience: true, package: true, user: true },
+        include: { payment: true, experience: true, event: true, package: true, user: true },
       });
     } else if (orderId) {
       try {
@@ -44,7 +44,7 @@ export default async function ConfirmationPage({ searchParams }) {
         if (receipt) {
           booking = await prisma.booking.findUnique({
             where: { id: String(receipt) },
-            include: { payment: true, experience: true, package: true, user: true },
+            include: { payment: true, experience: true, event: true, package: true, user: true },
           });
         }
       } catch (e) {
@@ -110,18 +110,16 @@ export default async function ConfirmationPage({ searchParams }) {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-gray-100">
-                <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
-                  <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
-                    <Calendar className="w-4 h-4 text-[#327D81]" /> Date
+                {(booking.date || booking.experience?.dateTime || booking.event?.dateTime) && (
+                  <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
+                    <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
+                      <Calendar className="w-4 h-4 text-[#327D81]" /> Booking Date
+                    </div>
+                    <div className="font-bold text-gray-900">
+                      {new Date(booking.date || booking.experience?.dateTime || booking.event?.dateTime).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                    </div>
                   </div>
-                  <div className="font-bold text-gray-900">{booking.date ? new Date(booking.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</div>
-                </div>
-                <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
-                  <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
-                    <Clock className="w-4 h-4 text-[#327D81]" /> Time
-                  </div>
-                  <div className="font-bold text-gray-900">{booking.date ? new Date(booking.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</div>
-                </div>
+                )}
                 <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
                   <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
                     <Users className="w-4 h-4 text-[#327D81]" /> Guests
@@ -168,26 +166,7 @@ export default async function ConfirmationPage({ searchParams }) {
                     </div>
                   </div>
 
-                  {(payment.razorpayOrderId || payment.razorpayPaymentId) && (
-                    <div className="bg-gray-50 rounded-2xl p-5 space-y-3 border border-gray-100">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Fingerprint className="w-4 h-4 text-gray-400" />
-                        <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Transaction IDs</p>
-                      </div>
-                      {payment.razorpayOrderId && (
-                        <div className="flex sm:items-center flex-col sm:flex-row justify-between text-sm gap-1">
-                          <span className="text-gray-500 font-medium">Order ID</span>
-                          <span className="font-mono bg-white px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 break-all">{payment.razorpayOrderId}</span>
-                        </div>
-                      )}
-                      {payment.razorpayPaymentId && (
-                        <div className="flex sm:items-center flex-col sm:flex-row justify-between text-sm gap-1">
-                          <span className="text-gray-500 font-medium">Payment ID</span>
-                          <span className="font-mono bg-white px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 break-all">{payment.razorpayPaymentId}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
+
                 </div>
               ) : (
                 <div className="flex items-center gap-4 p-5 bg-amber-50 rounded-2xl border border-amber-100">

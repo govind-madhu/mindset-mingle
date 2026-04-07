@@ -22,7 +22,7 @@ export async function GET(request: Request) {
       console.log('[confirmation API] Searching by bookingId:', bookingId);
       booking = await prisma.booking.findUnique({
         where: { id: String(bookingId) },
-        include: { payment: true, experience: true, package: true, user: true },
+        include: { payment: true, experience: true, event: true, package: true, user: true },
       });
       console.log('[confirmation API] Found booking:', booking ? `${booking.id} (status: ${booking.status})` : 'null');
     } else if (orderId) {
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
         if (receipt) {
           booking = await prisma.booking.findUnique({
             where: { id: String(receipt) },
-            include: { payment: true, experience: true, package: true, user: true },
+            include: { payment: true, experience: true, event: true, package: true, user: true },
           });
           console.log('[confirmation API] Found booking via receipt:', booking ? `${booking.id} (status: ${booking.status})` : 'null');
         }
