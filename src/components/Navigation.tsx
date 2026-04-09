@@ -16,7 +16,11 @@ function getUserFromLocalStorage() {
     const authData = localStorage.getItem('auth');
     if (authData) {
       const parsed = JSON.parse(authData);
-      return parsed.isAuthenticated ? parsed.user : null;
+      if (!parsed.isAuthenticated || !parsed.user) return null;
+      return {
+        ...parsed.user,
+        role: parsed.role ?? parsed.user.role,
+      };
     }
   } catch {
     return null;

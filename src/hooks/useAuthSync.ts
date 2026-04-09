@@ -62,6 +62,7 @@ export function useAuthSync() {
       email: legacyAuth.user.email,
       name: legacyAuth.user.name,
       role: legacyAuth.role,
+      approvalStatus: legacyAuth.user.approvalStatus,
       firstName: legacyAuth.user.name?.split(' ')[0],
       lastName: legacyAuth.user.name?.split(' ').slice(1).join(' '),
     }
