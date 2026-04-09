@@ -106,11 +106,11 @@ export default function CommissionTree() {
 
                     <FlowNode
                         tone="calc"
-                        title="Compute Host Upline Pot"
-                        subtitle="Uₕ = TotalAmount × (Host.commissionPercentage / 100)"
+                        title="Host share & upline pot"
+                        subtitle="Host = Total × (Host% ÷ 100). Upline pot = Total − Host (split below)."
                     />
 
-                    <ArrowDown label="Allocate Uₕ to the first configured tier" />
+                    <ArrowDown label="Allocate upline pot to the first configured tier" />
 
                     <div className="w-full flex justify-between gap-6 max-w-[980px]">
                         <FlowNode
@@ -131,9 +131,9 @@ export default function CommissionTree() {
                     </div>
 
                     <SplitArrows
-                        leftLabel="If Location Partner exists → they receive Uₕ"
-                        midLabel="Else if Country Head exists → they receive Uₕ"
-                        rightLabel="Else → Admin receives Uₕ"
+                        leftLabel="If Location Partner exists → they receive the upline pot"
+                        midLabel="Else if Country Head exists → they receive the upline pot"
+                        rightLabel="Else → Admin receives the upline pot"
                     />
 
                     <div className="w-full flex justify-between gap-6 max-w-[980px]">
@@ -141,13 +141,13 @@ export default function CommissionTree() {
                             <FlowNode
                                 tone="lp"
                                 title="Location Partner keeps net"
-                                subtitle="LP net = Uₕ − (Uₕ × LP% / 100)"
+                                subtitle="LP net = pot − (pot × LP% / 100)"
                             />
                             <ArrowDown label="LP% moves upward" />
                             <FlowNode
                                 tone="ch"
                                 title="Country Head receives from LP (if present)"
-                                subtitle="CH gross = Uₕ × (LP% / 100)"
+                                subtitle="CH gross = pot × (LP% / 100)"
                             />
                         </div>
 
@@ -155,13 +155,13 @@ export default function CommissionTree() {
                             <FlowNode
                                 tone="ch"
                                 title="Country Head keeps net"
-                                subtitle="CH net = Uₕ − (Uₕ × CH% / 100)"
+                                subtitle="CH net = pot − (pot × CH% / 100)"
                             />
                             <ArrowDown label="CH% moves upward" />
                             <FlowNode
                                 tone="admin"
                                 title="Admin receives from Country Head"
-                                subtitle="Admin = Uₕ × (CH% / 100)"
+                                subtitle="Admin = pot × (CH% / 100)"
                             />
                         </div>
 
@@ -169,7 +169,7 @@ export default function CommissionTree() {
                             <FlowNode
                                 tone="admin"
                                 title="Admin receives (no LP / no CH)"
-                                subtitle="Admin = Uₕ"
+                                subtitle="Admin = full upline pot"
                             />
                             <div className="h-6" />
                             <FlowNode
@@ -185,7 +185,7 @@ export default function CommissionTree() {
                             <div className="text-sm font-semibold text-gray-900">Connections & percentages</div>
                             <ul className="mt-2 text-sm text-gray-700 list-disc pl-5 space-y-1">
                                 <li>
-                                    <b>Host %</b> decides how much of the booking total moves upward (the “upline pot”).
+                                    <b>Host %</b> is the host’s share of gross booking; the rest is the upline pot for Location Partner / Country Head / Admin.
                                 </li>
                                 <li>
                                     <b>Location Partner %</b> decides what portion of the Location Partner’s earned amount moves upward to Country Head (or Admin if Country Head is missing).

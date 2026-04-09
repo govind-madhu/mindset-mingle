@@ -9,14 +9,16 @@ interface CommissionEntry {
 
 /**
  * Calculates and creates commission records for a booking using a geo hierarchy:
- * Host -> (Location Partner if present else Country Head else Admin).
+ * Host (net retention) -> (Location Partner if present else Country Head else Admin) for the upline pot.
  *
  * Cascading rule (child-driven):
- * - Host.commissionPercentage decides the amount that moves upward from the booking total.
+ * - Host.commissionPercentage is the host’s share of gross booking revenue (e.g. 20% of ₹1000 = ₹200).
+ * - The upline pot is (booking total − host share); that remainder is split among LP → CH → Admin.
  * - If Location Partner receives that amount, LocationPartner.commissionPercentage decides what portion
  *   of their earned amount moves up to Country Head (or Admin if Country Head missing).
  * - If Country Head receives any amount, CountryHead.commissionPercentage decides what portion
  *   moves up to Admin.
+ * - The host receives a HOST row for their share (Total × Host% / 100).
  *
  * @param bookingId - The ID of the booking to calculate commissions for.
  * @param totalAmount - The total booking amount.
@@ -56,6 +58,12 @@ export async function calculateAndDistributeCommissions(
             return;
         }
 
+        // Avoid duplicate rows if payment verification runs more than once (admin backfill only targets bookings with no commissions).
+        const existingForBooking = await prisma.commission.count({ where: { bookingId } });
+        if (existingForBooking > 0) {
+            return;
+        }
+
         const location = booking.experience?.location || booking.event?.location;
         const country = booking.experience?.country || booking.event?.location?.country;
 
@@ -71,14 +79,13 @@ export async function calculateAndDistributeCommissions(
         ]);
 
         const adminId = adminUser?.id || null;
-        if (!adminId) {
-            console.error("Admin user not found for commission calculation");
-            return;
-        }
 
-        const hostPct = Number(host?.commissionPercentage || 0);
-        const hostUplinePot = (totalAmount * hostPct) / 100;
-        if (!Number.isFinite(hostUplinePot) || hostUplinePot <= 0) return;
+        const hostPctRaw = Number(host?.commissionPercentage || 0);
+        const hostPct = Number.isFinite(hostPctRaw)
+            ? Math.max(0, Math.min(100, hostPctRaw))
+            : 0;
+        const hostNet = (totalAmount * hostPct) / 100;
+        const hostUplinePot = Math.max(0, totalAmount - hostNet);
 
         const locationPartnerId = location?.locationHeadId || null;
         const countryHeadId = country?.countryHeadId || null;
@@ -119,8 +126,15 @@ export async function calculateAndDistributeCommissions(
             });
         };
 
-        // Allocate host pot to first available tier (LP -> CH -> Admin)
-        if (locationPartner?.id) {
+        // Host keeps everything except the upline pot (when % is 0, host keeps full booking total)
+        addNet(hostId, hostNet, "HOST");
+
+        // Allocate upline pot to first available tier (LP -> CH -> Admin)
+        if (hostUplinePot <= 0) {
+            // nothing more to split
+        } else if (!adminId) {
+            console.error("Admin user not found for commission calculation (upline pot requires admin)");
+        } else if (locationPartner?.id) {
             // LP gross is hostUplinePot, but LP may owe % upward to CH/Admin
             const lpGross = hostUplinePot;
             const lpUpPct = pct(locationPartner.commissionPercentage);
