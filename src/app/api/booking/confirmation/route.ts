@@ -4,9 +4,9 @@ import Razorpay from 'razorpay';
 
 export const dynamic = 'force-dynamic';
 
-const KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_RWmBtv1p2arUIw";
-const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "wBb61X44SeWPNqmGu3iAv2uC";
-const razorpay = new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
+const KEY_ID = process.env.RAZORPAY_KEY_ID;
+const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
+const razorpay = KEY_ID && KEY_SECRET ? new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET }) : null;
 
 export async function GET(request: Request) {
   try {
@@ -29,6 +29,12 @@ export async function GET(request: Request) {
       console.log('[confirmation API] Searching by orderId:', orderId);
       // try to fetch razorpay order and read receipt which we used to store booking id
       try {
+        if (!razorpay) {
+          return NextResponse.json(
+            { error: 'Razorpay is not configured for order lookup' },
+            { status: 400 }
+          );
+        }
         const rOrder = await razorpay.orders.fetch(orderId);
         const receipt = rOrder?.receipt;
         console.log('[confirmation API] Razorpay order receipt:', receipt);

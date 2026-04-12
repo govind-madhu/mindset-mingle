@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { getHdfcClient, getRazorpayClient } from '@/lib/paymentGateway';
 export const dynamic = "force-dynamic";
 
 
@@ -17,7 +18,7 @@ export async function PATCH(
 ) {
   try {
     const body = await request.json();
-    const { status } = body;
+    const { status, refundAmount } = body;
 
     // Validate status
     if (!['pending', 'paid', 'refunded', 'PENDING', 'PAID', 'REFUNDED'].includes(status)) {
@@ -132,6 +133,55 @@ export async function PATCH(
 
     // Normalize status to lowercase for database
     const normalizedStatus = status.toLowerCase();
+
+    if (normalizedStatus === 'refunded') {
+      const amountToRefund = refundAmount ? Number(refundAmount) : Number(existingPayment.amount || 0);
+
+      if (!Number.isFinite(amountToRefund) || amountToRefund <= 0) {
+        return NextResponse.json(
+          { error: 'Invalid refund amount' },
+          { status: 400 }
+        );
+      }
+
+      if (amountToRefund > Number(existingPayment.amount || 0)) {
+        return NextResponse.json(
+          { error: 'Refund amount cannot exceed paid amount' },
+          { status: 400 }
+        );
+      }
+
+      const method = String(existingPayment.paymentMethod || '').toLowerCase();
+      const externalOrderId = existingPayment.razorpayOrderId || existingPayment.booking?.razorpayOrderId;
+
+      if (method.includes('razorpay')) {
+        if (!existingPayment.razorpayPaymentId) {
+          return NextResponse.json(
+            { error: 'Missing Razorpay payment id for refund' },
+            { status: 400 }
+          );
+        }
+
+        const { client: razorpay } = getRazorpayClient();
+        await razorpay.payments.refund(existingPayment.razorpayPaymentId, {
+          amount: Math.round(amountToRefund * 100),
+        });
+      } else if (method.includes('hdfc')) {
+        if (!externalOrderId) {
+          return NextResponse.json(
+            { error: 'Missing HDFC order id for refund' },
+            { status: 400 }
+          );
+        }
+
+        const { client: juspay } = getHdfcClient();
+        await juspay.order.refund(externalOrderId, {
+          unique_request_id: `rf_${Date.now()}`,
+          order_id: externalOrderId,
+          amount: amountToRefund,
+        });
+      }
+    }
 
     // Update the payment status
     const updatedPayment = await prisma.payment.update({

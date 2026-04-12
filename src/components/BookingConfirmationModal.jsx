@@ -5,7 +5,39 @@ import { createPortal } from 'react-dom';
 import ConfirmationActions from '@/components/ConfirmationActions';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
-export default function BookingConfirmationModal({ isOpen, onClose, bookingId, orderId }) {
+function getConfirmationState(booking, payment, result) {
+  const normalizedPaymentStatus = String(payment?.status || '').toUpperCase();
+  const normalizedBookingStatus = String(booking?.status || '').toUpperCase();
+
+  if (
+    result === 'cancelled' ||
+    normalizedPaymentStatus === 'CANCELLED' ||
+    normalizedPaymentStatus === 'FAILED' ||
+    normalizedBookingStatus === 'CANCELLED'
+  ) {
+    return {
+      title: 'Payment Cancelled',
+      description: 'Your payment was not completed and this booking was cancelled.',
+      tone: 'cancelled',
+    };
+  }
+
+  if (result === 'success' || booking?.status === 'CONFIRMED' || payment?.status === 'PAID') {
+    return {
+      title: 'Booking Confirmed!',
+      description: 'Your experience has been successfully booked.',
+      tone: 'success',
+    };
+  }
+
+  return {
+    title: 'Booking Pending',
+    description: 'Your booking is created, but the payment is still pending.',
+    tone: 'pending',
+  };
+}
+
+export default function BookingConfirmationModal({ isOpen, onClose, bookingId, orderId, result = 'success' }) {
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -64,6 +96,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
   if (!isOpen || !mounted) return null;
 
   const payment = booking?.payment || null;
+  const confirmationState = getConfirmationState(booking, payment, result);
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] overflow-auto print:static print:h-auto print:w-full print:bg-white print-wrapper">
@@ -126,15 +159,26 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
               </div>
             ) : booking ? (
               <>
-                {/* Success Header */}
+                {/* Status Header */}
                 <div className="text-center mb-8">
-                  <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4 animate-scaleIn">
-                    <svg className="h-10 w-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
+                  <div className={`mx-auto flex items-center justify-center h-16 w-16 rounded-full mb-4 animate-scaleIn ${confirmationState.tone === 'success' ? 'bg-green-100' : confirmationState.tone === 'cancelled' ? 'bg-red-100' : 'bg-yellow-100'}`}>
+                    {confirmationState.tone === 'success' ? (
+                      <svg className="h-10 w-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                    ) : confirmationState.tone === 'cancelled' ? (
+                      <svg className="h-10 w-10 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    ) : (
+                      <svg className="h-10 w-10 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3" />
+                        <circle cx="12" cy="12" r="9" strokeWidth="2" />
+                      </svg>
+                    )}
                   </div>
-                  <h1 className="text-3xl font-bold text-gray-900 mb-2">Booking Confirmed!</h1>
-                  <p className="text-lg text-gray-600">Your experience has been successfully booked</p>
+                  <h1 className="text-3xl font-bold text-gray-900 mb-2">{confirmationState.title}</h1>
+                  <p className="text-lg text-gray-600">{confirmationState.description}</p>
                 </div>
 
                 {/* Main Content Cards */}
@@ -198,21 +242,36 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                       <div className="p-6">
                         {payment ? (
                           <div className="space-y-4">
-                            <div className="flex items-center justify-between p-4 bg-green-50 rounded-lg border border-green-200">
+                            <div className={`flex items-center justify-between p-4 rounded-lg border ${confirmationState.tone === 'success' ? 'bg-green-50 border-green-200' : confirmationState.tone === 'cancelled' ? 'bg-red-50 border-red-200' : 'bg-yellow-50 border-yellow-200'}`}>
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                                  <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                  </svg>
+                                <div className={`w-8 h-8 rounded-full flex items-center justify-center ${confirmationState.tone === 'success' ? 'bg-green-100' : confirmationState.tone === 'cancelled' ? 'bg-red-100' : 'bg-yellow-100'}`}>
+                                  {confirmationState.tone === 'success' ? (
+                                    <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                    </svg>
+                                  ) : confirmationState.tone === 'cancelled' ? (
+                                    <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                  ) : (
+                                    <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3" />
+                                      <circle cx="12" cy="12" r="9" strokeWidth="2" />
+                                    </svg>
+                                  )}
                                 </div>
                                 <div>
-                                  <p className="font-semibold text-green-800">Payment Successful</p>
-                                  <p className="text-sm text-green-600">Transaction completed successfully</p>
+                                  <p className={`font-semibold ${confirmationState.tone === 'success' ? 'text-green-800' : confirmationState.tone === 'cancelled' ? 'text-red-800' : 'text-yellow-800'}`}>
+                                    {confirmationState.tone === 'success' ? 'Payment Successful' : confirmationState.tone === 'cancelled' ? 'Payment Cancelled' : 'Payment Pending'}
+                                  </p>
+                                  <p className={`text-sm ${confirmationState.tone === 'success' ? 'text-green-600' : confirmationState.tone === 'cancelled' ? 'text-red-600' : 'text-yellow-700'}`}>
+                                    {confirmationState.tone === 'success' ? 'Transaction completed successfully' : confirmationState.tone === 'cancelled' ? 'No payment was captured for this booking' : 'We are still waiting for the payment result'}
+                                  </p>
                                 </div>
                               </div>
                               <div className="text-right">
-                                <p className="text-2xl font-bold text-green-800">{CURRENCY_SYMBOL}{payment.amount}</p>
-                                <p className="text-sm text-green-600">{payment.paymentMethod}</p>
+                                <p className={`text-2xl font-bold ${confirmationState.tone === 'success' ? 'text-green-800' : confirmationState.tone === 'cancelled' ? 'text-red-800' : 'text-yellow-800'}`}>{CURRENCY_SYMBOL}{payment.amount}</p>
+                                <p className={`text-sm ${confirmationState.tone === 'success' ? 'text-green-600' : confirmationState.tone === 'cancelled' ? 'text-red-600' : 'text-yellow-700'}`}>{payment.paymentMethod}</p>
                               </div>
                             </div>
                             
