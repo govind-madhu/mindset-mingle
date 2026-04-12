@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 import {
   Users,
   Globe,
@@ -108,7 +109,7 @@ function AdminDashboard() {
     },
     {
       title: 'Commissions',
-      value: '$2,500',
+      value: `${CURRENCY_SYMBOL}2,500`,
       icon: CreditCard,
       color: 'bg-indigo-500',
       href: '/admin/commissions',

@@ -1,20 +1,7 @@
-import Razorpay from "razorpay";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from '@/lib/prisma';
+import { getAppBaseUrl, getHdfcClient, getRazorpayClient, getSelectedPaymentGateway } from '@/lib/paymentGateway';
 export const dynamic = "force-dynamic";
-
-
-const KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_RWmBtv1p2arUIw";
-const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "wBb61X44SeWPNqmGu3iAv2uC";
-
-if (!KEY_ID || !KEY_SECRET) {
-    console.warn("Razorpay keys are not set in environment; falling back to test keys.");
-}
-
-const razorpay = new Razorpay({
-    key_id: KEY_ID,
-    key_secret: KEY_SECRET,
-});
 
 export type OrderRequestBody = {
     amount: number;
@@ -25,15 +12,70 @@ export type OrderRequestBody = {
 export async function POST(request: NextRequest) {
     try {
         const { amount, currency, bookingData }: OrderRequestBody = await request.json();
-        if (!amount || !currency) {
+        if (amount === undefined || amount === null || !currency) {
             return NextResponse.json({ error: "Amount and currency are required" }, { status: 400 });
         }
 
         let bookingId: string | null = null;
+        const selectedGateway = getSelectedPaymentGateway();
+        let hdfcCtx: ReturnType<typeof getHdfcClient> | null = null;
+        let razorpayCtx: ReturnType<typeof getRazorpayClient> | null = null;
+
+        // Validate gateway configuration upfront for paid bookings
+        if (Number(amount) > 0) {
+            if (selectedGateway === 'HDFC') {
+                hdfcCtx = getHdfcClient();
+            } else {
+                razorpayCtx = getRazorpayClient();
+            }
+        }
+
+        const ensureEventCapacity = async (eventId: number, requestedParticipants: number) => {
+            const evt = await prisma.event.findUnique({
+                where: { id: eventId },
+                select: { id: true, maxParticipants: true },
+            });
+            if (!evt) {
+                return { ok: false, status: 404, error: "Event not found" };
+            }
+
+            const agg = await prisma.booking.aggregate({
+                where: {
+                    eventId,
+                    status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] as any },
+                },
+                _sum: { participants: true },
+            });
+
+            const booked = Number(agg._sum.participants || 0);
+            const remaining = Math.max(0, Number(evt.maxParticipants || 0) - booked);
+            if (requestedParticipants > remaining) {
+                return {
+                    ok: false,
+                    status: 409,
+                    error: remaining <= 0 ? "Booking full" : `Only ${remaining} slot(s) remaining`,
+                    remaining,
+                };
+            }
+            return { ok: true, remaining };
+        };
 
         // If bookingData contains userId, create a pending booking record first so we can link it to the Razorpay order via the receipt
         if (bookingData && bookingData.userId) {
             try {
+                // Capacity guard for events (prevents paying for sold-out events)
+                const eventId = bookingData.eventId ? Number(bookingData.eventId) : null;
+                if (eventId) {
+                    const requested = Math.max(1, Number(bookingData.participants) || 1);
+                    const cap = await ensureEventCapacity(eventId, requested);
+                    if (!cap.ok) {
+                        return NextResponse.json(
+                            { error: (cap as any).error || "Booking full", remaining: (cap as any).remaining ?? 0 },
+                            { status: (cap as any).status || 409 }
+                        );
+                    }
+                }
+
                 console.log('[order] Creating pending booking with data:', bookingData);
                 const created = await prisma.booking.create({
                     data: {
@@ -44,12 +86,29 @@ export async function POST(request: NextRequest) {
                         date: bookingData.date ? new Date(bookingData.date) : new Date(),
                         time: bookingData.time || '',
                         participants: Number(bookingData.participants) || 1,
-                        status: 'PENDING',
-                        totalPrice: bookingData.totalAmount ? Number(bookingData.totalAmount) : undefined,
+                        status: amount === 0 ? 'CONFIRMED' : 'PENDING',
+                        totalPrice: bookingData.totalAmount ? Number(bookingData.totalAmount) : (amount === 0 ? 0 : undefined),
                     },
                 });
                 bookingId = created.id;
                 console.log('[order] Created pending booking:', bookingId);
+
+                await prisma.payment.upsert({
+                    where: { bookingId },
+                    update: {
+                        amount: Number(amount) || 0,
+                        paymentMethod: selectedGateway === 'HDFC' ? 'hdfc' : 'razorpay',
+                        status: amount === 0 ? 'PAID' : 'PENDING',
+                        refunded: false,
+                    } as any,
+                    create: {
+                        bookingId,
+                        amount: Number(amount) || 0,
+                        paymentMethod: selectedGateway === 'HDFC' ? 'hdfc' : 'razorpay',
+                        status: amount === 0 ? 'PAID' : 'PENDING',
+                        refunded: false,
+                    } as any,
+                });
             } catch (e) {
                 console.error('[order] Failed to create pending booking', e);
                 // proceed without booking mapping
@@ -57,8 +116,66 @@ export async function POST(request: NextRequest) {
             }
         }
 
+        if (amount === 0) {
+            if (bookingId) {
+                console.log('[order] Processed free booking successfully:', bookingId);
+                return NextResponse.json({ ok: true, bookingId, freeBooking: true, gateway: selectedGateway });
+            } else {
+                return NextResponse.json({ error: "Booking data missing or free booking creation failed" }, { status: 400 });
+            }
+        }
+
+        if (selectedGateway === 'HDFC') {
+            const { client: juspay, paymentPageClientId } = hdfcCtx || getHdfcClient();
+            const orderId = `MM${Date.now()}`;
+            const returnTo = typeof bookingData?.returnTo === 'string' ? bookingData.returnTo : '';
+            const returnUrl = new URL('/api/order/hdfc/return', getAppBaseUrl());
+
+            if (returnTo) {
+                returnUrl.searchParams.set('returnTo', returnTo);
+            }
+
+            const sessionResponse = await juspay.orderSession.create({
+                order_id: orderId,
+                amount: Number(amount),
+                payment_page_client_id: paymentPageClientId,
+                customer_id: bookingData?.userId ? String(bookingData.userId) : `guest_${Date.now()}`,
+                customer_email: bookingData?.customerEmail || undefined,
+                customer_phone: bookingData?.customerPhone || undefined,
+                action: 'paymentPage',
+                return_url: returnUrl.toString(),
+                currency: currency || 'INR',
+            });
+
+            if (bookingId) {
+                await prisma.booking.update({
+                    where: { id: bookingId },
+                    data: { razorpayOrderId: orderId } as any,
+                });
+
+                await prisma.payment.update({
+                    where: { bookingId },
+                    data: { razorpayOrderId: orderId } as any,
+                });
+            }
+
+            const redirectUrl = sessionResponse?.payment_links?.web;
+            if (!redirectUrl) {
+                return NextResponse.json({ error: 'HDFC payment session created but no redirect URL returned' }, { status: 502 });
+            }
+
+            return NextResponse.json({
+                ok: true,
+                gateway: 'HDFC',
+                orderId,
+                bookingId,
+                redirectUrl,
+            });
+        }
+
+        const { client: razorpay, keyId } = razorpayCtx || getRazorpayClient();
         const options = {
-            amount: amount * 100, // amount in the smallest currency unit
+            amount: amount * 100,
             currency: currency || 'INR',
             receipt: bookingId ? String(bookingId) : `receipt#${Math.random() * 1000000}`,
         };
@@ -67,21 +184,28 @@ export async function POST(request: NextRequest) {
         const order = await razorpay.orders.create(options);
         console.log('[order] Created Razorpay order:', order.id, 'with receipt:', order.receipt);
 
-        // If we created a booking, update it with the razorpay order id
         if (bookingId) {
             try {
                 await prisma.booking.update({ where: { id: bookingId }, data: { razorpayOrderId: order.id } as any });
-                console.log('[order] Updated booking', bookingId, 'with razorpayOrderId:', order.id);
+                await prisma.payment.update({ where: { bookingId }, data: { razorpayOrderId: order.id } as any });
+                console.log('[order] Updated booking', bookingId, 'with gateway orderId:', order.id);
             } catch (e) {
                 console.error('[order] Failed to update booking after order creation', e);
             }
         }
 
-        // return the order along with the public key id for client-side checkout and bookingId when present
-        console.log('[order] Returning order details with bookingId:', bookingId);
-        return NextResponse.json({ order, keyId: KEY_ID, bookingId });
+        return NextResponse.json({ order, keyId, bookingId, gateway: 'RAZORPAY' });
     } catch (error) {
         console.error(error);
+        const message = error instanceof Error ? error.message : 'Something went wrong';
+
+        if (
+            message.includes('Missing HDFC gateway env vars') ||
+            message.includes('RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET')
+        ) {
+            return NextResponse.json({ error: message }, { status: 400 });
+        }
+
         return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
     }
 }

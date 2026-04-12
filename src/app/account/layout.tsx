@@ -1,11 +1,12 @@
 'use client';
 
 import { useRouter, usePathname } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import Navigation from '@/components/Navigation';
 import { User, Calendar, Heart, Settings, LogOut, Banknote } from 'lucide-react';
 import { useLogout } from '@/hooks/useLogout';
+import Link from 'next/link';
 
 export default function AccountLayout({
   children,
@@ -16,6 +17,12 @@ export default function AccountLayout({
   const pathname = usePathname();
   const logout = useLogout();
   const { data: session, status } = useSession();
+
+  const [isClient, setIsClient] = useState(false);
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
 
   useEffect(() => {
     // Don't redirect while NextAuth is loading
@@ -30,6 +37,8 @@ export default function AccountLayout({
       router.push('/auth/login');
     }
   }, [router, session, status]);
+
+  if (!isClient) return null;
 
   const userMenuItems = [
     {
@@ -70,6 +79,27 @@ export default function AccountLayout({
     // }
   ];
 
+  // Filter menu items based on user role
+  const filteredMenuItems = userMenuItems.filter((item) => {
+    // Determine user role from session or localStorage
+    let userRole = session?.user?.role;
+    if (!userRole && typeof window !== 'undefined') {
+      const authStr = localStorage.getItem('auth');
+      if (authStr) {
+        try {
+          const auth = JSON.parse(authStr);
+          userRole = auth.role;
+        } catch (e) {}
+      }
+    }
+
+    // Hide 'Commissions' for customers
+    if (item.name === 'Commissions' && userRole === 'CUSTOMER') {
+      return false;
+    }
+    return true;
+  });
+
   return (
     <div className="min-h-screen bg-gray-50">
       <Navigation />
@@ -78,12 +108,12 @@ export default function AccountLayout({
           <div className="lg:grid lg:grid-cols-12 lg:gap-8">
             {/* Sidebar */}
             <div className="lg:col-span-3">
-              <nav className="space-y-1 bg-white rounded-lg shadow-sm p-4">
-                {userMenuItems.map((item) => {
+              <nav className="space-y-1 bg-white rounded-lg shadow-sm p-4 sticky top-24 h-fit">
+                {filteredMenuItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = pathname === item.href;
                   return (
-                    <a
+                    <Link
                       key={item.name}
                       href={item.href}
                       className={`group flex items-center px-3 py-3 text-sm font-medium rounded-md transition-colors duration-150 ${isActive
@@ -105,7 +135,7 @@ export default function AccountLayout({
                           {item.description}
                         </p>
                       </div>
-                    </a>
+                    </Link>
                   );
                 })}
                 <div className="border-t border-gray-200 my-3"></div>

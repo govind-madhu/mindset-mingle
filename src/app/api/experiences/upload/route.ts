@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { uploadToCloudinary, CLOUDINARY_FOLDERS } from '@/lib/cloudinary';
 import { mkdir, writeFile } from 'fs/promises';
@@ -260,19 +260,18 @@ export async function PUT(request: NextRequest) {
     const description = formData.get('description') as string;
     const shortDescription = formData.get('shortDescription') as string;
     const price = formData.get('price') as string;
-    const category = (() => {
+    const categoryRaw = formData.get('category');
+    const category = categoryRaw !== null ? (() => {
       try {
-        const raw = formData.get('category');
-        if (!raw) return [];
-        if (typeof raw === 'string') {
-          const parsed = JSON.parse(raw);
-          return Array.isArray(parsed) ? parsed : [raw];
+        if (typeof categoryRaw === 'string') {
+          const parsed = JSON.parse(categoryRaw);
+          return Array.isArray(parsed) ? parsed : [categoryRaw];
         }
         return [];
       } catch {
         return [];
       }
-    })();
+    })() : undefined;
     // const language = formData.get('language') as string;
     // const duration = formData.get('duration') as string;
     const maxParticipants = formData.get('maxParticipants') as string;
@@ -288,8 +287,12 @@ export async function PUT(request: NextRequest) {
 
     // Parse JSON fields
     // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
-    const includes = JSON.parse(formData.get('includes') as string || '[]');
-    const highlights = JSON.parse(formData.get('highlights') as string || '[]');
+    const includesRaw = formData.get('includes');
+    const includes = includesRaw !== null ? JSON.parse(includesRaw as string) : undefined;
+
+    const highlightsRaw = formData.get('highlights');
+    const highlights = highlightsRaw !== null ? JSON.parse(highlightsRaw as string) : undefined;
+
 
     // Will hold the current thumbnail (oldest media)
     let currentThumbnailId: string | null = null;
@@ -304,15 +307,15 @@ export async function PUT(request: NextRequest) {
     }
 
     // List of existing gallery image URLs sent by client that should be preserved
-    const existingImages: string[] = (() => {
+    const existingImagesRaw = formData.get('existingImages');
+    const existingImages: string[] | null = existingImagesRaw !== null ? (() => {
       try {
-        const raw = formData.get('existingImages') as string | null;
-        const arr = raw ? JSON.parse(raw) : [];
+        const arr = JSON.parse(existingImagesRaw as string);
         return Array.isArray(arr) ? arr : [];
       } catch {
         return [];
       }
-    })();
+    })() : null;
 
     console.log('Updating experience with upload data:', {
       id,
@@ -329,22 +332,24 @@ export async function PUT(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Delete removed gallery images only. Preserve the current thumbnail (oldest media).
-    try {
-      const existingMedia = await prisma.media.findMany({
-        where: { experienceId: id, type: 'IMAGE' },
-        select: { id: true, url: true, createdAt: true },
-        orderBy: { createdAt: 'asc' },
-      });
-      if (existingMedia.length > 0) {
-        currentThumbnailId = existingMedia[0].id;
+    // Delete removed gallery images only if existingImages is provided. Preserve the current thumbnail (oldest media).
+    if (existingImages !== null) {
+      try {
+        const existingMedia = await prisma.media.findMany({
+          where: { experienceId: id, type: 'IMAGE' },
+          select: { id: true, url: true, createdAt: true },
+          orderBy: { createdAt: 'asc' },
+        });
+        if (existingMedia.length > 0) {
+          currentThumbnailId = existingMedia[0].id;
+        }
+        const toDelete = existingMedia.filter((m) => m.id !== currentThumbnailId && !existingImages.includes(m.url));
+        for (const media of toDelete) {
+          await prisma.media.delete({ where: { id: media.id } });
+        }
+      } catch (err) {
+        console.error('Error deleting removed images:', err);
       }
-      const toDelete = existingMedia.filter((m) => m.id !== currentThumbnailId && !existingImages.includes(m.url));
-      for (const media of toDelete) {
-        await prisma.media.delete({ where: { id: media.id } });
-      }
-    } catch (err) {
-      console.error('Error deleting removed images:', err);
     }
     // Update experience
     const experience = await prisma.experience.update({
@@ -354,13 +359,13 @@ export async function PUT(request: NextRequest) {
         description,
         shortDescription: shortDescription || description.substring(0, 100),
         price: parseFloat(price),
-        category: Array.isArray(category) ? category : (typeof category === 'string' ? [category] : []),
+        category,
         // language: language || 'English',
         // duration: duration || '2 hours',
-        maxParticipants: parseInt(maxParticipants) || 10,
+        maxParticipants: maxParticipants ? parseInt(maxParticipants) : undefined,
         // requirements,
         includes,
-        highlights: highlights,
+        highlights,
         hostId,
         countryId,
         locationId,

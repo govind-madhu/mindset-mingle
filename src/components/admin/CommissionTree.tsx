@@ -1,239 +1,203 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { RefreshCw } from 'lucide-react';
+import React from 'react';
 
-interface HierarchyUser {
-    id: string;
-    firstName: string;
-    lastName: string | null;
-    email: string;
-    profilePicture: string | null;
-    commissionPercentage: number;
-    createdById: string | null;
-    role: { name: string };
-    children?: HierarchyUser[];
-}
+type NodeTone = 'root' | 'host' | 'lp' | 'ch' | 'admin' | 'calc' | 'note';
 
-const RoleColors: Record<string, string> = {
-    SUPER_ADMIN: 'bg-purple-100 text-purple-800 border-purple-200',
-    ADMIN: 'bg-red-100 text-red-800 border-red-200',
-    COUNTRY_HEAD: 'bg-orange-100 text-orange-800 border-orange-200',
-    SUBLOCATION_PARTNER: 'bg-blue-100 text-blue-800 border-blue-200',
-    HOST: 'bg-green-100 text-green-800 border-green-200',
-    CUSTOMER: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+const toneClasses: Record<NodeTone, string> = {
+    root: 'bg-gray-900 text-white border-gray-800',
+    host: 'bg-green-50 text-green-900 border-green-200',
+    lp: 'bg-blue-50 text-blue-900 border-blue-200',
+    ch: 'bg-orange-50 text-orange-900 border-orange-200',
+    admin: 'bg-red-50 text-red-900 border-red-200',
+    calc: 'bg-indigo-50 text-indigo-900 border-indigo-200',
+    note: 'bg-gray-50 text-gray-700 border-gray-200',
 };
 
-const TreeNode = ({ node }: { node: HierarchyUser }) => {
-    const hasChildren = node.children && node.children.length > 0;
-
+function FlowNode({
+    title,
+    subtitle,
+    tone = 'note',
+}: {
+    title: string;
+    subtitle?: string;
+    tone?: NodeTone;
+}) {
     return (
-        <li>
-            {node.commissionPercentage > 0 && (
-                <div className="absolute top-[10px] left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-20">
-                    <span className="bg-white border border-indigo-300 text-indigo-700 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm whitespace-nowrap">
-                        {node.commissionPercentage}% Cut
-                    </span>
+        <div className={`border rounded-xl shadow-sm px-4 py-3 w-[260px] ${toneClasses[tone]}`}>
+            <div className="text-sm font-bold leading-5">{title}</div>
+            {subtitle && <div className="text-xs mt-1 leading-4 opacity-90">{subtitle}</div>}
+        </div>
+    );
+}
+
+function ArrowDown({ label }: { label?: string }) {
+    return (
+        <div className="flex flex-col items-center">
+            {label && (
+                <div className="text-[11px] text-gray-600 font-semibold bg-white border border-gray-200 rounded-full px-2 py-0.5 shadow-sm mb-2">
+                    {label}
                 </div>
             )}
-            <div className="flex flex-col items-center">
-                <div className="flex flex-col items-center justify-center bg-white border border-gray-200 shadow-sm rounded-xl p-4 w-48 hover:border-indigo-400 hover:shadow-md transition-all relative z-10">
-                    <div className="h-12 w-12 rounded-full mb-2 bg-gray-100 border border-gray-200 flex items-center justify-center overflow-hidden">
-                        {node.profilePicture ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={node.profilePicture} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                            <span className="text-gray-500 font-bold text-lg">
-                                {node.firstName?.charAt(0) || 'U'}
-                            </span>
-                        )}
+            <div className="w-px h-6 bg-gray-300" />
+            <div className="w-2.5 h-2.5 rotate-45 border-r-2 border-b-2 border-gray-300 -mt-1" />
+        </div>
+    );
+}
+
+function SplitArrows({
+    leftLabel,
+    midLabel,
+    rightLabel,
+}: {
+    leftLabel: string;
+    midLabel: string;
+    rightLabel: string;
+}) {
+    return (
+        <div className="w-full flex flex-col items-center">
+            <div className="w-px h-5 bg-gray-300" />
+            <div className="w-full max-w-[980px] flex items-center justify-between px-8">
+                <div className="flex flex-col items-center">
+                    <div className="w-24 h-px bg-gray-300" />
+                    <div className="w-px h-5 bg-gray-300" />
+                    <div className="text-[11px] text-gray-600 font-semibold bg-white border border-gray-200 rounded-full px-2 py-0.5 shadow-sm -mt-1 mb-2">
+                        {leftLabel}
                     </div>
-                    <div className="text-center w-full min-w-0">
-                        <h3 className="text-sm font-bold text-gray-900 truncate">
-                            {node.firstName} {node.lastName || ''}
-                        </h3>
-                        <p className="text-[11px] text-gray-500 truncate mb-1">{node.email}</p>
-                        <span className={`inline-flex text-[10px] leading-4 font-bold rounded-full px-2 py-0.5 border uppercase tracking-wide ${RoleColors[node.role.name] || 'bg-gray-100 text-gray-800 border-gray-200'}`}>
-                            {node.role.name.replace('_', ' ')}
-                        </span>
+                </div>
+                <div className="flex flex-col items-center">
+                    <div className="w-24 h-px bg-gray-300" />
+                    <div className="w-px h-5 bg-gray-300" />
+                    <div className="text-[11px] text-gray-600 font-semibold bg-white border border-gray-200 rounded-full px-2 py-0.5 shadow-sm -mt-1 mb-2">
+                        {midLabel}
+                    </div>
+                </div>
+                <div className="flex flex-col items-center">
+                    <div className="w-24 h-px bg-gray-300" />
+                    <div className="w-px h-5 bg-gray-300" />
+                    <div className="text-[11px] text-gray-600 font-semibold bg-white border border-gray-200 rounded-full px-2 py-0.5 shadow-sm -mt-1 mb-2">
+                        {rightLabel}
                     </div>
                 </div>
             </div>
-
-            {hasChildren && (
-                <ul>
-                    {node.children!.map((child) => (
-                        <TreeNode key={child.id} node={child} />
-                    ))}
-                </ul>
-            )}
-        </li>
+        </div>
     );
-};
+}
 
 export default function CommissionTree() {
-    const [loading, setLoading] = useState(true);
-    const [users, setUsers] = useState<HierarchyUser[]>([]);
-    const [tree, setTree] = useState<HierarchyUser[]>([]);
-
-    const fetchHierarchy = async () => {
-        setLoading(true);
-        try {
-            const res = await fetch('/api/admin/hierarchy');
-            const data = await res.json();
-            setUsers(data);
-
-            // Build Tree
-            const userMap = new Map<string, HierarchyUser>();
-            data.forEach((u: HierarchyUser) => {
-                userMap.set(u.id, { ...u, children: [] });
-            });
-
-            const roots: HierarchyUser[] = [];
-            data.forEach((u: HierarchyUser) => {
-                const node = userMap.get(u.id)!;
-                if (u.createdById && userMap.has(u.createdById)) {
-                    userMap.get(u.createdById)!.children!.push(node);
-                } else {
-                    roots.push(node);
-                }
-            });
-
-            // Sort roots (Admins first)
-            roots.sort((a, b) => a.role.name === 'ADMIN' ? -1 : 1);
-
-            setTree(roots);
-        } catch (e) {
-            console.error(e);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchHierarchy();
-    }, []);
-
     return (
         <div className="bg-white shadow sm:rounded-lg overflow-hidden border border-gray-200">
-            <style>{`
-        .org-chart {
-           display: flex;
-           justify-content: center;
-           overflow-x: auto;
-           padding: 2rem 0;
-           background-color: #f8fafc;
-           min-height: 500px;
-        }
-        .org-chart ul {
-          padding-top: 20px;
-          position: relative;
-          display: flex;
-          justify-content: center;
-          margin: 0;
-          padding-left: 0;
-        }
-        .org-chart li {
-          text-align: center;
-          list-style-type: none;
-          position: relative;
-          padding: 20px 10px 0 10px;
-        }
-        .org-chart li::before, .org-chart li::after {
-          content: '';
-          position: absolute;
-          top: 0;
-          right: 50%;
-          border-top: 2px solid #cbd5e1;
-          width: 50%;
-          height: 20px;
-          z-index: 0;
-        }
-        .org-chart li::after {
-          right: auto;
-          left: 50%;
-          border-left: 2px solid #cbd5e1;
-          transform: translateX(-1px);
-        }
-        .org-chart li:first-child::before {
-          border: 0 none;
-        }
-        .org-chart li:last-child::after {
-          border: 0 none;
-        }
-        .org-chart li:last-child::before {
-           border-right: 2px solid #cbd5e1;
-           border-radius: 0 6px 0 0;
-           transform: translateX(1px);
-        }
-        .org-chart li:first-child::after {
-           border-radius: 6px 0 0 0;
-        }
-        .org-chart li:only-child::before {
-           display: none;
-        }
-        .org-chart li:only-child::after {
-           border-top: 0 none;
-           border-radius: 0;
-           width: 0;
-           border-left: 2px solid #cbd5e1;
-        }
-        
-        .org-chart ul ul::before {
-           content: '';
-           position: absolute;
-           top: 0;
-           left: 50%;
-           border-left: 2px solid #cbd5e1;
-           width: 0;
-           height: 20px;
-           transform: translateX(-1px);
-           z-index: 0;
-        }
-        /* Top node has no lines above it */
-        .org-chart > ul {
-           padding-top: 0;
-        }
-        .org-chart > ul > li::before, .org-chart > ul > li::after {
-           display: none;
-        }
-      `}</style>
+            <div className="p-6 border-b border-gray-100">
+                <div className="text-lg font-bold text-gray-900">Commission Flowchart</div>
+                <div className="text-sm text-gray-600 mt-1">
+                    Geo-based cascade (child-driven percentages): Host → Location Partner → Country Head → Admin.
+                </div>
+            </div>
 
-            {loading ? (
-                <div className="flex flex-col items-center justify-center py-20 text-gray-400 bg-gray-50 min-h-[500px]">
-                    <RefreshCw className="w-8 h-8 animate-spin mb-4 text-indigo-500" />
-                    <p>Loading hierarchy data...</p>
-                </div>
-            ) : tree.length === 0 ? (
-                <div className="text-center py-20 text-gray-500 bg-gray-50 rounded-lg min-h-[500px] flex items-center justify-center">
-                    No hierarchy data found.
-                </div>
-            ) : (
-                <div className="org-chart">
-                    <ul>
-                        <li>
-                            <div className="flex flex-col items-center">
-                                <div className="flex flex-col items-center justify-center bg-gray-900 border border-gray-800 shadow-md rounded-xl p-4 w-48 relative z-10 transition-transform hover:scale-[1.02]">
-                                    <div className="h-12 w-12 rounded-full mb-2 bg-white flex items-center justify-center font-bold text-indigo-600 text-xl shadow-inner leading-none">
-                                        MM
-                                    </div>
-                                    <div className="text-center min-w-0">
-                                        <h3 className="text-sm font-bold text-white tracking-wide truncate">Mindset Mingle</h3>
-                                        <span className="text-[10px] text-gray-400 uppercase font-medium mt-1 inline-block border border-gray-700 rounded-full px-2 py-0.5">Platform Root</span>
-                                    </div>
-                                </div>
-                            </div>
+            <div className="bg-slate-50 p-6 overflow-x-auto">
+                <div className="min-w-[1060px] flex flex-col items-center gap-6">
+                    <FlowNode
+                        tone="root"
+                        title="Booking Confirmed"
+                        subtitle="A booking is confirmed (after payment verification)."
+                    />
 
-                            {/* Children of Mindset Mingle */}
-                            {tree.length > 0 && (
-                                <ul>
-                                    {tree.map(node => <TreeNode key={node.id} node={node} />)}
-                                </ul>
-                            )}
-                        </li>
-                    </ul>
+                    <ArrowDown label="Start commission calculation" />
+
+                    <FlowNode
+                        tone="calc"
+                        title="Host share & upline pot"
+                        subtitle="Host = Total × (Host% ÷ 100). Upline pot = Total − Host (split below)."
+                    />
+
+                    <ArrowDown label="Allocate upline pot to the first configured tier" />
+
+                    <div className="w-full flex justify-between gap-6 max-w-[980px]">
+                        <FlowNode
+                            tone="lp"
+                            title="Location Partner (if present)"
+                            subtitle="Resolved from Location.locationHeadId"
+                        />
+                        <FlowNode
+                            tone="ch"
+                            title="Country Head (fallback)"
+                            subtitle="Resolved from Country.countryHeadId"
+                        />
+                        <FlowNode
+                            tone="admin"
+                            title="Admin (fallback)"
+                            subtitle='First user where role.name = "ADMIN"'
+                        />
+                    </div>
+
+                    <SplitArrows
+                        leftLabel="If Location Partner exists → they receive the upline pot"
+                        midLabel="Else if Country Head exists → they receive the upline pot"
+                        rightLabel="Else → Admin receives the upline pot"
+                    />
+
+                    <div className="w-full flex justify-between gap-6 max-w-[980px]">
+                        <div className="flex flex-col items-center gap-4">
+                            <FlowNode
+                                tone="lp"
+                                title="Location Partner keeps net"
+                                subtitle="LP net = pot − (pot × LP% / 100)"
+                            />
+                            <ArrowDown label="LP% moves upward" />
+                            <FlowNode
+                                tone="ch"
+                                title="Country Head receives from LP (if present)"
+                                subtitle="CH gross = pot × (LP% / 100)"
+                            />
+                        </div>
+
+                        <div className="flex flex-col items-center gap-4">
+                            <FlowNode
+                                tone="ch"
+                                title="Country Head keeps net"
+                                subtitle="CH net = pot − (pot × CH% / 100)"
+                            />
+                            <ArrowDown label="CH% moves upward" />
+                            <FlowNode
+                                tone="admin"
+                                title="Admin receives from Country Head"
+                                subtitle="Admin = pot × (CH% / 100)"
+                            />
+                        </div>
+
+                        <div className="flex flex-col items-center gap-4">
+                            <FlowNode
+                                tone="admin"
+                                title="Admin receives (no LP / no CH)"
+                                subtitle="Admin = full upline pot"
+                            />
+                            <div className="h-6" />
+                            <FlowNode
+                                tone="note"
+                                title="Ledger entries"
+                                subtitle="A Commission row is created per recipient with netAmount > 0."
+                            />
+                        </div>
+                    </div>
+
+                    <div className="w-full max-w-[980px]">
+                        <div className="mt-2 border border-gray-200 bg-white rounded-xl p-4">
+                            <div className="text-sm font-semibold text-gray-900">Connections & percentages</div>
+                            <ul className="mt-2 text-sm text-gray-700 list-disc pl-5 space-y-1">
+                                <li>
+                                    <b>Host %</b> is the host’s share of gross booking; the rest is the upline pot for Location Partner / Country Head / Admin.
+                                </li>
+                                <li>
+                                    <b>Location Partner %</b> decides what portion of the Location Partner’s earned amount moves upward to Country Head (or Admin if Country Head is missing).
+                                </li>
+                                <li>
+                                    <b>Country Head %</b> decides what portion of the Country Head’s earned amount moves upward to Admin.
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
-            )}
+            </div>
         </div>
     );
 }

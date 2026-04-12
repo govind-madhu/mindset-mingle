@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { MapPin, Clock, Users, Heart, Calendar, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export default function SavedEventsPage() {
   const [savedEvents, setSavedEvents] = useState<any[]>([]);
@@ -84,84 +85,118 @@ export default function SavedEventsPage() {
   }
 
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-          <Heart className="h-6 w-6 text-red-500" />
-          Saved Events
+    <div className='p-6'>
+      <style dangerouslySetInnerHTML={{ __html: `
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-4px); shadow: 0 10px 20px rgba(0,0,0,0.1); }
+      ` }} />
+      
+      <div className="mb-8">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+           Saved Events
         </h1>
-        <p className="text-gray-600 mt-2">Events you've saved for later</p>
+        <p className="text-gray-500 mt-1">Events you've favorited for later</p>
       </div>
 
       {loading ? (
-        <div className="text-center py-8">Loading saved events...</div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="relative h-64 sm:h-[18rem] rounded-2xl bg-gray-200 animate-pulse overflow-hidden shadow-md" />
+          ))}
+        </div>
       ) : savedEvents.length === 0 ? (
-        <div className="text-center py-12">
-          <Heart className="mx-auto h-12 w-12 text-gray-400" />
-          <h3 className="mt-2 text-sm font-medium text-gray-900">No saved events</h3>
-          <p className="mt-1 text-sm text-gray-500">Start browsing to save events you're interested in!</p>
-          <div className="mt-6">
-            <a href="/events" className="text-blue-600 hover:text-blue-500">Browse events →</a>
+        <div className="text-center py-20 bg-white rounded-2xl border border-dashed border-gray-200">
+          <Heart className="mx-auto h-12 w-12 text-red-100 fill-red-500" />
+          <h3 className="mt-4 text-lg font-semibold text-gray-900">No saved events</h3>
+          <p className="mt-2 text-gray-500">Explore our upcoming events to find your next adventure.</p>
+          <div className="mt-8">
+            <a href="/events" className="inline-flex items-center text-blue-600 font-medium hover:text-blue-500">Browse events →</a>
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {savedEvents.map((event) => (
-            <div key={event.id} className="bg-white rounded-lg shadow-md overflow-hidden hover:shadow-lg transition-shadow">
-              <div className="relative">
+          {savedEvents.map((event) => {
+            const displayLocation = typeof event.location === 'string' 
+              ? event.location 
+              : event.location?.name || 'Location TBA';
+            
+            const cardImage = 
+              event.image || 
+              (event.media && event.media[0]?.url) || 
+              event.imageUrl || 
+              event.thumbnailUrl || 
+              '/images/placeholder-event.jpg';
+
+            return (
+              <div 
+                key={event.id} 
+                className="group relative h-64 sm:h-[18rem] overflow-hidden rounded-2xl shadow-md card-hover cursor-pointer"
+                onClick={() => window.location.href = `/event/${event.id}`}
+              >
+                {/* Background Image */}
                 <img
-                  src={event.imageUrl || event.thumbnailUrl || '/images/placeholder-event.jpg'}
+                  src={cardImage}
                   alt={event.title}
-                  className="w-full h-48 object-cover"
+                  className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
+                
+                {/* Gradient Overlay */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+
+                {/* Top Action (Remove) */}
                 <button
-                  onClick={() => removeSavedEvent(event.id)}
-                  className="absolute top-2 right-2 p-2 bg-white/80 rounded-full hover:bg-white"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeSavedEvent(event.id);
+                  }}
+                  className="absolute top-3 right-3 p-2 bg-black/20 backdrop-blur-md rounded-full text-white hover:bg-red-500 transition-colors z-10"
                   title="Remove from saved"
                 >
-                  <Heart className="h-5 w-5 fill-current" />
+                  <Heart className="h-5 w-5 fill-red-500 text-red-500" />
                 </button>
-              </div>
-              
-              <div className="p-6">
-                <h3 className="font-semibold text-gray-900 mb-2">{event.title}</h3>
-                <p className="text-sm text-gray-600 mb-4 line-clamp-2">{event.description}</p>
-                
-                <div className="space-y-2 text-sm text-gray-500">
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4" />
-                    <span>{event.location?.name || 'Location TBA'}</span>
+
+                {/* Bottom Content Overlay */}
+                <div className="absolute inset-x-0 bottom-0 p-5">
+                  <h3 className="text-white text-lg font-bold mb-1 line-clamp-1">{event.title}</h3>
+                  
+                  <div className="flex items-center text-white/90 text-sm mb-3">
+                    <MapPin className="h-3.5 w-3.5 mr-1" />
+                    <span className="truncate">{displayLocation}</span>
                   </div>
                   
-                  <div className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4" />
-                    <span>
-                      {new Date(event.dateTime).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </span>
+                  <div className="flex items-end justify-between">
+                    <div className="space-y-1.5 font-medium">
+                      <div className="flex items-center text-white/80 text-xs py-1 px-2 bg-white/10 rounded-md backdrop-blur-sm border border-white/10">
+                        <Calendar className="h-3 w-3 mr-1" />
+                        <span>
+                          {new Date(event.dateTime).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        </span>
+                      </div>
+                      
+                      {event.isFull ? (
+                         <div className="flex items-center text-white text-[10px] font-bold py-1 px-2 bg-red-500 rounded-md uppercase tracking-wider shadow-lg shadow-red-500/20 w-fit">
+                          Booking Full
+                        </div>
+                      ) : (
+                        <div className="flex items-center text-white/80 text-xs py-1 px-2 bg-white/10 rounded-md backdrop-blur-sm border border-white/10 w-fit">
+                          <Users className="h-3 w-3 mr-1" />
+                          <span>{event.slotsLeft} slots left</span>
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="text-right text-white">
+                      <p className="text-[10px] opacity-80 leading-none">Registration fee</p>
+                      <p className="text-xl font-bold leading-none mt-1">{CURRENCY_SYMBOL}{event.price}</p>
+                    </div>
                   </div>
-                  
-                  <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4" />
-                    <span>Max {event.maxParticipants} participants</span>
-                  </div>
-                </div>
-                
-                <div className="mt-4 flex items-center justify-between">
-                  <span className="font-bold text-lg">₹{event.price}</span>
-                  <a
-                    href={`/event/${event.id}`}
-                    className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-blue-700 transition-colors"
-                  >
-                    View Details
-                  </a>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

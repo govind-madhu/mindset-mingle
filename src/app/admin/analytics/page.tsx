@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import withAuth, { withAdminAuth } from '@/components/withAuth';
 import { getAuthUser } from '@/lib/adminAuth';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 import { 
   Users, 
   Calendar, 
@@ -139,7 +140,7 @@ function AnalyticsPage() {
                   </dt>
                   <dd className="flex items-baseline">
                     <div className="text-2xl font-semibold text-gray-900">
-                       ₹{analytics.overview.totalRevenue}
+                       {CURRENCY_SYMBOL}{analytics.overview.totalRevenue}
                     </div>
                   </dd>
                 </dl>
@@ -273,7 +274,7 @@ function AnalyticsPage() {
                     {booking.date}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  ₹{booking.amount}
+                  {CURRENCY_SYMBOL}{booking.amount}
                   </td>
                 </tr>
               ))}
@@ -337,7 +338,7 @@ function AnalyticsPage() {
                     {experience.bookings}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                  ₹{experience.revenue}
+                  {CURRENCY_SYMBOL}{experience.revenue}
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                     {experience.rating}
