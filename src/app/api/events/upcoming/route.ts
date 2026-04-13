@@ -20,15 +20,30 @@ export async function GET(request: NextRequest) {
 
     const skip = (page - 1) * limit;
 
-    // Build where clause - show events from 7 days ago to future
+    // Build where clause - search for recent and future events
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     
-    const where: any = {
-      dateTime: {
-        gte: sevenDaysAgo // Show events from 7 days ago onwards
+    // Check if there are ANY upcoming events (>= 7 days ago)
+    const upcomingCount = await prisma.event.count({
+      where: {
+        dateTime: {
+          gte: sevenDaysAgo
+        }
       }
-    };
+    });
+
+    const where: any = {};
+    
+    // If we have upcoming events, filter by them. 
+    // Otherwise, show all events (possibly past ones) so the UI isn't empty.
+    if (upcomingCount > 0) {
+      where.dateTime = {
+        gte: sevenDaysAgo
+      };
+    }
+    
+    console.log(`Filtering for ${upcomingCount > 0 ? 'Upcoming' : 'All'} events. Count in range: ${upcomingCount}`);
     
     // Only add status filter if we're sure events have ACTIVE status
     // For now, let's be more permissive to see if we have any events at all

@@ -27,8 +27,44 @@ export default function BookingBtn({
   const [pendingRazorpay, setPendingRazorpay] = useState(null);
   const [showConfirmationModal, setShowConfirmationModal] = useState(false);
   const [confirmationData, setConfirmationData] = useState({ bookingId: null, orderId: null });
+  const [confirmationResult, setConfirmationResult] = useState('success');
   const router = useRouter();
   const toast = useToast();
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const params = new URLSearchParams(window.location.search);
+    const paymentGateway = params.get('paymentGateway');
+    const bookingId = params.get('bookingId');
+    const orderId = params.get('orderId');
+    const paymentResult = params.get('paymentResult');
+
+    if (paymentGateway !== 'HDFC' || (!bookingId && !orderId) || !paymentResult) {
+      return;
+    }
+
+    setConfirmationData({
+      bookingId: bookingId || null,
+      orderId: orderId || null,
+    });
+    setConfirmationResult(paymentResult);
+    setShowConfirmationModal(true);
+
+    const cleanedParams = new URLSearchParams(window.location.search);
+    ['bookingId', 'orderId', 'paymentGateway', 'paymentResult', 'paymentStatus'].forEach((key) => {
+      cleanedParams.delete(key);
+    });
+
+    const nextUrl = `${window.location.pathname}${cleanedParams.toString() ? `?${cleanedParams.toString()}` : ''}${window.location.hash || ''}`;
+    window.history.replaceState({}, '', nextUrl);
+
+    if (paymentResult === 'success') {
+      toast.showSuccess('Payment successful', 'Your booking is confirmed');
+    } else if (paymentResult === 'cancelled') {
+      toast.showError('Payment cancelled', 'Your booking is cancelled');
+    }
+  }, [toast]);
 
   const openRazorpay = (ord, kId) => {
     // Ensure we have user information in bookingData for verification
@@ -84,6 +120,7 @@ export default function BookingBtn({
               bookingId: data.bookingId || null,
               orderId: data.bookingId ? null : ord.id
             });
+            setConfirmationResult('success');
             setShowConfirmationModal(true);
           } else {
             toast.showError('Payment verification failed');
@@ -183,6 +220,7 @@ export default function BookingBtn({
       try {
         // Ensure we have user information in bookingData
         let enrichedBookingData = { ...bookingData };
+        enrichedBookingData.returnTo = `${window.location.pathname}${window.location.search}`;
 
         if (session?.user?.id) {
           enrichedBookingData.userId = session.user.id;
@@ -222,7 +260,14 @@ export default function BookingBtn({
             bookingId: data.bookingId,
             orderId: null
           });
+          setConfirmationResult('success');
           setShowConfirmationModal(true);
+          return;
+        }
+
+        // HDFC/Juspay redirect flow
+        if (data?.gateway === 'HDFC' && data?.redirectUrl) {
+          window.location.href = data.redirectUrl;
           return;
         }
 
@@ -398,6 +443,7 @@ export default function BookingBtn({
         onClose={() => setShowConfirmationModal(false)}
         bookingId={confirmationData.bookingId}
         orderId={confirmationData.orderId}
+        result={confirmationResult}
       />
     </div>
   );

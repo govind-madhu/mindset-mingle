@@ -1,20 +1,7 @@
-import Razorpay from "razorpay";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from '@/lib/prisma';
+import { getAppBaseUrl, getHdfcClient, getRazorpayClient, getSelectedPaymentGateway } from '@/lib/paymentGateway';
 export const dynamic = "force-dynamic";
-
-
-const KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_RWmBtv1p2arUIw";
-const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "wBb61X44SeWPNqmGu3iAv2uC";
-
-if (!KEY_ID || !KEY_SECRET) {
-    console.warn("Razorpay keys are not set in environment; falling back to test keys.");
-}
-
-const razorpay = new Razorpay({
-    key_id: KEY_ID,
-    key_secret: KEY_SECRET,
-});
 
 export type OrderRequestBody = {
     amount: number;
@@ -30,6 +17,18 @@ export async function POST(request: NextRequest) {
         }
 
         let bookingId: string | null = null;
+        const selectedGateway = getSelectedPaymentGateway();
+        let hdfcCtx: ReturnType<typeof getHdfcClient> | null = null;
+        let razorpayCtx: ReturnType<typeof getRazorpayClient> | null = null;
+
+        // Validate gateway configuration upfront for paid bookings
+        if (Number(amount) > 0) {
+            if (selectedGateway === 'HDFC') {
+                hdfcCtx = getHdfcClient();
+            } else {
+                razorpayCtx = getRazorpayClient();
+            }
+        }
 
         const ensureEventCapacity = async (eventId: number, requestedParticipants: number) => {
             const evt = await prisma.event.findUnique({
@@ -93,6 +92,23 @@ export async function POST(request: NextRequest) {
                 });
                 bookingId = created.id;
                 console.log('[order] Created pending booking:', bookingId);
+
+                await prisma.payment.upsert({
+                    where: { bookingId },
+                    update: {
+                        amount: Number(amount) || 0,
+                        paymentMethod: selectedGateway === 'HDFC' ? 'hdfc' : 'razorpay',
+                        status: amount === 0 ? 'PAID' : 'PENDING',
+                        refunded: false,
+                    } as any,
+                    create: {
+                        bookingId,
+                        amount: Number(amount) || 0,
+                        paymentMethod: selectedGateway === 'HDFC' ? 'hdfc' : 'razorpay',
+                        status: amount === 0 ? 'PAID' : 'PENDING',
+                        refunded: false,
+                    } as any,
+                });
             } catch (e) {
                 console.error('[order] Failed to create pending booking', e);
                 // proceed without booking mapping
@@ -103,14 +119,63 @@ export async function POST(request: NextRequest) {
         if (amount === 0) {
             if (bookingId) {
                 console.log('[order] Processed free booking successfully:', bookingId);
-                return NextResponse.json({ ok: true, bookingId, freeBooking: true });
+                return NextResponse.json({ ok: true, bookingId, freeBooking: true, gateway: selectedGateway });
             } else {
                 return NextResponse.json({ error: "Booking data missing or free booking creation failed" }, { status: 400 });
             }
         }
 
+        if (selectedGateway === 'HDFC') {
+            const { client: juspay, paymentPageClientId } = hdfcCtx || getHdfcClient();
+            const orderId = `MM${Date.now()}`;
+            const returnTo = typeof bookingData?.returnTo === 'string' ? bookingData.returnTo : '';
+            const returnUrl = new URL('/api/order/hdfc/return', getAppBaseUrl());
+
+            if (returnTo) {
+                returnUrl.searchParams.set('returnTo', returnTo);
+            }
+
+            const sessionResponse = await juspay.orderSession.create({
+                order_id: orderId,
+                amount: Number(amount),
+                payment_page_client_id: paymentPageClientId,
+                customer_id: bookingData?.userId ? String(bookingData.userId) : `guest_${Date.now()}`,
+                customer_email: bookingData?.customerEmail || undefined,
+                customer_phone: bookingData?.customerPhone || undefined,
+                action: 'paymentPage',
+                return_url: returnUrl.toString(),
+                currency: currency || 'INR',
+            });
+
+            if (bookingId) {
+                await prisma.booking.update({
+                    where: { id: bookingId },
+                    data: { razorpayOrderId: orderId } as any,
+                });
+
+                await prisma.payment.update({
+                    where: { bookingId },
+                    data: { razorpayOrderId: orderId } as any,
+                });
+            }
+
+            const redirectUrl = sessionResponse?.payment_links?.web;
+            if (!redirectUrl) {
+                return NextResponse.json({ error: 'HDFC payment session created but no redirect URL returned' }, { status: 502 });
+            }
+
+            return NextResponse.json({
+                ok: true,
+                gateway: 'HDFC',
+                orderId,
+                bookingId,
+                redirectUrl,
+            });
+        }
+
+        const { client: razorpay, keyId } = razorpayCtx || getRazorpayClient();
         const options = {
-            amount: amount * 100, // amount in the smallest currency unit
+            amount: amount * 100,
             currency: currency || 'INR',
             receipt: bookingId ? String(bookingId) : `receipt#${Math.random() * 1000000}`,
         };
@@ -119,21 +184,28 @@ export async function POST(request: NextRequest) {
         const order = await razorpay.orders.create(options);
         console.log('[order] Created Razorpay order:', order.id, 'with receipt:', order.receipt);
 
-        // If we created a booking, update it with the razorpay order id
         if (bookingId) {
             try {
                 await prisma.booking.update({ where: { id: bookingId }, data: { razorpayOrderId: order.id } as any });
-                console.log('[order] Updated booking', bookingId, 'with razorpayOrderId:', order.id);
+                await prisma.payment.update({ where: { bookingId }, data: { razorpayOrderId: order.id } as any });
+                console.log('[order] Updated booking', bookingId, 'with gateway orderId:', order.id);
             } catch (e) {
                 console.error('[order] Failed to update booking after order creation', e);
             }
         }
 
-        // return the order along with the public key id for client-side checkout and bookingId when present
-        console.log('[order] Returning order details with bookingId:', bookingId);
-        return NextResponse.json({ order, keyId: KEY_ID, bookingId });
+        return NextResponse.json({ order, keyId, bookingId, gateway: 'RAZORPAY' });
     } catch (error) {
         console.error(error);
+        const message = error instanceof Error ? error.message : 'Something went wrong';
+
+        if (
+            message.includes('Missing HDFC gateway env vars') ||
+            message.includes('RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET')
+        ) {
+            return NextResponse.json({ error: message }, { status: 400 });
+        }
+
         return NextResponse.json({ error: "Something went wrong" }, { status: 500 });
     }
 }

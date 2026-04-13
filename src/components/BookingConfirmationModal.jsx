@@ -5,7 +5,39 @@ import { createPortal } from 'react-dom';
 import ConfirmationActions from '@/components/ConfirmationActions';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
-export default function BookingConfirmationModal({ isOpen, onClose, bookingId, orderId }) {
+function getConfirmationState(booking, payment, result) {
+  const normalizedPaymentStatus = String(payment?.status || '').toUpperCase();
+  const normalizedBookingStatus = String(booking?.status || '').toUpperCase();
+
+  if (
+    result === 'cancelled' ||
+    normalizedPaymentStatus === 'CANCELLED' ||
+    normalizedPaymentStatus === 'FAILED' ||
+    normalizedBookingStatus === 'CANCELLED'
+  ) {
+    return {
+      title: 'Payment Cancelled',
+      description: 'Your payment was not completed and this booking was cancelled.',
+      tone: 'cancelled',
+    };
+  }
+
+  if (result === 'success' || booking?.status === 'CONFIRMED' || payment?.status === 'PAID') {
+    return {
+      title: 'Booking Confirmed!',
+      description: 'Your experience has been successfully booked.',
+      tone: 'success',
+    };
+  }
+
+  return {
+    title: 'Booking Pending',
+    description: 'Your booking is created, but the payment is still pending.',
+    tone: 'pending',
+  };
+}
+
+export default function BookingConfirmationModal({ isOpen, onClose, bookingId, orderId, result = 'success' }) {
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -64,6 +96,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
   if (!isOpen || !mounted) return null;
 
   const payment = booking?.payment || null;
+  const confirmationState = getConfirmationState(booking, payment, result);
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] overflow-auto print:static print:h-auto print:w-full print:bg-white print-wrapper">
@@ -126,15 +159,26 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
               </div>
             ) : booking ? (
               <>
-                {/* Success Header */}
+                {/* Status Header */}
                 <div className="text-center mb-8">
-                  <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4 animate-scaleIn">
-                    <svg className="h-10 w-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                    </svg>
+                  <div className={`mx-auto flex items-center justify-center h-16 w-16 rounded-full mb-4 animate-scaleIn ${confirmationState.tone === 'success' ? 'bg-green-100' : confirmationState.tone === 'cancelled' ? 'bg-red-100' : 'bg-yellow-100'}`}>
+                    {confirmationState.tone === 'success' ? (
+                      <svg className="h-10 w-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                      </svg>
+                    ) : confirmationState.tone === 'cancelled' ? (
+                      <svg className="h-10 w-10 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    ) : (
+                      <svg className="h-10 w-10 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3" />
+                        <circle cx="12" cy="12" r="9" strokeWidth="2" />
+                      </svg>
+                    )}
                   </div>
-                  <h1 className="text-3xl font-bold text-gray-900 mb-2">Booking Confirmed!</h1>
-                  <p className="text-lg text-gray-600">Your experience has been successfully booked</p>
+                  <h1 className="text-3xl font-bold text-gray-900 mb-2">{confirmationState.title}</h1>
+                  <p className="text-lg text-gray-600">{confirmationState.description}</p>
                 </div>
 
                 {/* Main Content Cards */}
@@ -165,27 +209,24 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                                 {booking.package.name}
                               </div>
                             )}
-                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
-                              <div className="flex items-center gap-2">
-                                <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                </svg>
-                                <span className="text-gray-600">Date:</span>
-                                <span className="font-medium">{booking.date ? new Date(booking.date).toLocaleDateString() : '—'}</span>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                                <span className="text-gray-600">Time:</span>
-                                <span className="font-medium">{booking.date ? new Date(booking.date).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '—'}</span>
-                              </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm mt-4 pt-4 border-t border-gray-50">
+                              {(booking.date || booking.experience?.dateTime || booking.event?.dateTime) && (
+                                <div className="flex items-center gap-2">
+                                  <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                  </svg>
+                                  <span className="text-gray-600">Booking Date:</span>
+                                  <span className="font-medium">
+                                    {new Date(booking.date || booking.experience?.dateTime || booking.event?.dateTime).toLocaleDateString()}
+                                  </span>
+                                </div>
+                              )}
                               <div className="flex items-center gap-2">
                                 <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                                 </svg>
                                 <span className="text-gray-600">Guests:</span>
-                                <span className="font-medium">{booking.participants} {booking.participants === 1 ? 'person' : 'people'}</span>
+                                <span className="font-medium whitespace-nowrap">{booking.participants} {booking.participants === 1 ? 'person' : 'people'}</span>
                               </div>
                             </div>
                           </div>
@@ -201,21 +242,36 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                       <div className="p-6">
                         {payment ? (
                           <div className="space-y-4">
-                            <div className="flex items-center justify-between p-4 bg-green-50 rounded-lg border border-green-200">
+                            <div className={`flex items-center justify-between p-4 rounded-lg border ${confirmationState.tone === 'success' ? 'bg-green-50 border-green-200' : confirmationState.tone === 'cancelled' ? 'bg-red-50 border-red-200' : 'bg-yellow-50 border-yellow-200'}`}>
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                                  <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                                  </svg>
+                                <div className={`w-8 h-8 rounded-full flex items-center justify-center ${confirmationState.tone === 'success' ? 'bg-green-100' : confirmationState.tone === 'cancelled' ? 'bg-red-100' : 'bg-yellow-100'}`}>
+                                  {confirmationState.tone === 'success' ? (
+                                    <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                    </svg>
+                                  ) : confirmationState.tone === 'cancelled' ? (
+                                    <svg className="w-4 h-4 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                    </svg>
+                                  ) : (
+                                    <svg className="w-4 h-4 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3" />
+                                      <circle cx="12" cy="12" r="9" strokeWidth="2" />
+                                    </svg>
+                                  )}
                                 </div>
                                 <div>
-                                  <p className="font-semibold text-green-800">Payment Successful</p>
-                                  <p className="text-sm text-green-600">Transaction completed successfully</p>
+                                  <p className={`font-semibold ${confirmationState.tone === 'success' ? 'text-green-800' : confirmationState.tone === 'cancelled' ? 'text-red-800' : 'text-yellow-800'}`}>
+                                    {confirmationState.tone === 'success' ? 'Payment Successful' : confirmationState.tone === 'cancelled' ? 'Payment Cancelled' : 'Payment Pending'}
+                                  </p>
+                                  <p className={`text-sm ${confirmationState.tone === 'success' ? 'text-green-600' : confirmationState.tone === 'cancelled' ? 'text-red-600' : 'text-yellow-700'}`}>
+                                    {confirmationState.tone === 'success' ? 'Transaction completed successfully' : confirmationState.tone === 'cancelled' ? 'No payment was captured for this booking' : 'We are still waiting for the payment result'}
+                                  </p>
                                 </div>
                               </div>
                               <div className="text-right">
-                                <p className="text-2xl font-bold text-green-800">{CURRENCY_SYMBOL}{payment.amount}</p>
-                                <p className="text-sm text-green-600">{payment.paymentMethod}</p>
+                                <p className={`text-2xl font-bold ${confirmationState.tone === 'success' ? 'text-green-800' : confirmationState.tone === 'cancelled' ? 'text-red-800' : 'text-yellow-800'}`}>{CURRENCY_SYMBOL}{payment.amount}</p>
+                                <p className={`text-sm ${confirmationState.tone === 'success' ? 'text-green-600' : confirmationState.tone === 'cancelled' ? 'text-red-600' : 'text-yellow-700'}`}>{payment.paymentMethod}</p>
                               </div>
                             </div>
                             
@@ -244,23 +300,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                               </div>
                             </div>
 
-                            {(payment.razorpayOrderId || payment.razorpayPaymentId) && (
-                              <div className="border-t pt-4 space-y-2">
-                                <p className="text-sm font-medium text-gray-700">Transaction IDs</p>
-                                {payment.razorpayOrderId && (
-                                  <div className="flex items-center justify-between p-2 bg-gray-50 rounded text-xs">
-                                    <span className="text-gray-600">Order ID:</span>
-                                    <span className="font-mono">{payment.razorpayOrderId}</span>
-                                  </div>
-                                )}
-                                {payment.razorpayPaymentId && (
-                                  <div className="flex items-center justify-between p-2 bg-gray-50 rounded text-xs">
-                                    <span className="text-gray-600">Payment ID:</span>
-                                    <span className="font-mono">{payment.razorpayPaymentId}</span>
-                                  </div>
-                                )}
-                              </div>
-                            )}
+
                           </div>
                         ) : booking?.totalPrice === 0 ? (
                           <div className="flex items-center gap-3 p-4 bg-teal-50 rounded-lg border border-teal-200">
@@ -315,12 +355,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                           <p className="font-mono text-sm bg-gray-50 p-2 rounded border break-all">{booking.id}</p>
                         </div>
 
-                        {booking.razorpayOrderId && (
-                          <div>
-                            <p className="text-sm text-gray-600 mb-2">Order Reference</p>
-                            <p className="font-mono text-sm bg-gray-50 p-2 rounded border break-all">{booking.razorpayOrderId}</p>
-                          </div>
-                        )}
+
 
                         {booking.totalPrice && (
                           <div className="border-t pt-4">

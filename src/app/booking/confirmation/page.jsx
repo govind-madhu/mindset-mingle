@@ -15,16 +15,50 @@ import {
   Fingerprint,
   User,
   Mail,
-  FileText
+  FileText,
+  XCircle
 } from 'lucide-react';
 
-const KEY_ID = process.env.RAZORPAY_KEY_ID || "rzp_test_RWmBtv1p2arUIw";
-const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET || "wBb61X44SeWPNqmGu3iAv2uC";
-const razorpay = new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
+const KEY_ID = process.env.RAZORPAY_KEY_ID;
+const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
+const razorpay = KEY_ID && KEY_SECRET ? new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET }) : null;
+
+function getConfirmationState(booking, payment, paymentResult) {
+  const normalizedPaymentStatus = String(payment?.status || '').toUpperCase();
+  const normalizedBookingStatus = String(booking?.status || '').toUpperCase();
+
+  if (
+    paymentResult === 'cancelled' ||
+    normalizedPaymentStatus === 'CANCELLED' ||
+    normalizedPaymentStatus === 'FAILED' ||
+    normalizedBookingStatus === 'CANCELLED'
+  ) {
+    return {
+      title: 'Payment Cancelled',
+      description: 'Your payment was not completed and this booking was cancelled.',
+      tone: 'cancelled',
+    };
+  }
+
+  if (paymentResult === 'success' || booking?.status === 'CONFIRMED' || payment?.status === 'PAID') {
+    return {
+      title: 'Booking Confirmed!',
+      description: 'Your experience has been successfully booked. An email confirmation is on its way.',
+      tone: 'success',
+    };
+  }
+
+  return {
+    title: 'Booking Pending',
+    description: 'Your booking was created, but the payment is still pending.',
+    tone: 'pending',
+  };
+}
 
 export default async function ConfirmationPage({ searchParams }) {
   const bookingId = searchParams?.bookingId || null;
   const orderId = searchParams?.orderId || null;
+  const paymentResult = searchParams?.paymentResult || null;
 
   console.log('[confirmation] Looking for booking with:', { bookingId, orderId });
 
@@ -35,16 +69,19 @@ export default async function ConfirmationPage({ searchParams }) {
     if (bookingId) {
       booking = await prisma.booking.findUnique({
         where: { id: String(bookingId) },
-        include: { payment: true, experience: true, package: true, user: true },
+        include: { payment: true, experience: true, event: true, package: true, user: true },
       });
     } else if (orderId) {
       try {
+        if (!razorpay) {
+          throw new Error('Razorpay is not configured for order lookup');
+        }
         const rOrder = await razorpay.orders.fetch(orderId);
         const receipt = rOrder?.receipt;
         if (receipt) {
           booking = await prisma.booking.findUnique({
             where: { id: String(receipt) },
-            include: { payment: true, experience: true, package: true, user: true },
+            include: { payment: true, experience: true, event: true, package: true, user: true },
           });
         }
       } catch (e) {
@@ -68,18 +105,25 @@ export default async function ConfirmationPage({ searchParams }) {
   }
 
   const payment = booking.payment || null;
+  const confirmationState = getConfirmationState(booking, payment, paymentResult);
 
   return (
     <main className="min-h-screen bg-[#fafbfc] py-12 px-4 sm:px-6 lg:px-8 mt-16 font-sans">
       <div className="max-w-[1400px] mx-auto w-full space-y-8">
 
-        {/* Success Header */}
+        {/* Status Header */}
         <div className="text-center bg-white rounded-3xl p-10 shadow-sm border border-gray-100 flex flex-col justify-center items-center">
-          <div className="flex items-center justify-center h-20 w-20 rounded-full bg-emerald-50 mb-5 ring-8 ring-emerald-50/50">
-            <CheckCircle2 className="h-10 w-10 text-emerald-500" />
+          <div className={`flex items-center justify-center h-20 w-20 rounded-full mb-5 ring-8 ${confirmationState.tone === 'success' ? 'bg-emerald-50 ring-emerald-50/50' : confirmationState.tone === 'cancelled' ? 'bg-red-50 ring-red-50/50' : 'bg-amber-50 ring-amber-50/50'}`}>
+            {confirmationState.tone === 'success' ? (
+              <CheckCircle2 className="h-10 w-10 text-emerald-500" />
+            ) : confirmationState.tone === 'cancelled' ? (
+              <XCircle className="h-10 w-10 text-red-500" />
+            ) : (
+              <Clock className="h-10 w-10 text-amber-500" />
+            )}
           </div>
-          <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 tracking-tight mb-2">Booking Confirmed!</h1>
-          <p className="text-lg text-gray-500 font-medium">Your experience has been successfully booked. An email confirmation is on its way.</p>
+          <h1 className="text-3xl md:text-4xl font-extrabold text-gray-900 tracking-tight mb-2">{confirmationState.title}</h1>
+          <p className="text-lg text-gray-500 font-medium">{confirmationState.description}</p>
         </div>
 
         {/* Main Content Layout */}
@@ -110,18 +154,16 @@ export default async function ConfirmationPage({ searchParams }) {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-gray-100">
-                <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
-                  <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
-                    <Calendar className="w-4 h-4 text-[#327D81]" /> Date
+                {(booking.date || booking.experience?.dateTime || booking.event?.dateTime) && (
+                  <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
+                    <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
+                      <Calendar className="w-4 h-4 text-[#327D81]" /> Booking Date
+                    </div>
+                    <div className="font-bold text-gray-900">
+                      {new Date(booking.date || booking.experience?.dateTime || booking.event?.dateTime).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                    </div>
                   </div>
-                  <div className="font-bold text-gray-900">{booking.date ? new Date(booking.date).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : '—'}</div>
-                </div>
-                <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
-                  <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
-                    <Clock className="w-4 h-4 text-[#327D81]" /> Time
-                  </div>
-                  <div className="font-bold text-gray-900">{booking.date ? new Date(booking.date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</div>
-                </div>
+                )}
                 <div className="p-4 bg-gray-50 rounded-2xl flex flex-col gap-1">
                   <div className="flex items-center gap-2 text-gray-500 font-semibold text-xs uppercase tracking-wider mb-1">
                     <Users className="w-4 h-4 text-[#327D81]" /> Guests
@@ -142,18 +184,28 @@ export default async function ConfirmationPage({ searchParams }) {
 
               {payment ? (
                 <div className="space-y-6">
-                  <div className="flex items-center justify-between p-5 bg-emerald-50 rounded-2xl border border-emerald-100">
+                  <div className={`flex items-center justify-between p-5 rounded-2xl border ${confirmationState.tone === 'success' ? 'bg-emerald-50 border-emerald-100' : confirmationState.tone === 'cancelled' ? 'bg-red-50 border-red-100' : 'bg-amber-50 border-amber-100'}`}>
                     <div className="flex items-center gap-4">
                       <div className="w-10 h-10 bg-white shadow-sm rounded-full flex items-center justify-center">
-                        <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+                        {confirmationState.tone === 'success' ? (
+                          <CheckCircle2 className="w-6 h-6 text-emerald-500" />
+                        ) : confirmationState.tone === 'cancelled' ? (
+                          <XCircle className="w-6 h-6 text-red-500" />
+                        ) : (
+                          <Clock className="w-6 h-6 text-amber-500" />
+                        )}
                       </div>
                       <div>
-                        <p className="font-bold text-emerald-900">Payment Successful</p>
-                        <p className="text-sm font-medium text-emerald-700">Transaction completed via {payment.paymentMethod}</p>
+                        <p className={`font-bold ${confirmationState.tone === 'success' ? 'text-emerald-900' : confirmationState.tone === 'cancelled' ? 'text-red-900' : 'text-amber-900'}`}>
+                          {confirmationState.tone === 'success' ? 'Payment Successful' : confirmationState.tone === 'cancelled' ? 'Payment Cancelled' : 'Payment Pending'}
+                        </p>
+                        <p className={`text-sm font-medium ${confirmationState.tone === 'success' ? 'text-emerald-700' : confirmationState.tone === 'cancelled' ? 'text-red-700' : 'text-amber-700'}`}>
+                          {confirmationState.tone === 'success' ? `Transaction completed via ${payment.paymentMethod}` : confirmationState.tone === 'cancelled' ? 'No amount was captured for this booking' : `Awaiting final status from ${payment.paymentMethod}`}
+                        </p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-3xl font-black text-emerald-900">{CURRENCY_SYMBOL}{payment.amount}</p>
+                      <p className={`text-3xl font-black ${confirmationState.tone === 'success' ? 'text-emerald-900' : confirmationState.tone === 'cancelled' ? 'text-red-900' : 'text-amber-900'}`}>{CURRENCY_SYMBOL}{payment.amount}</p>
                     </div>
                   </div>
 
@@ -168,26 +220,7 @@ export default async function ConfirmationPage({ searchParams }) {
                     </div>
                   </div>
 
-                  {(payment.razorpayOrderId || payment.razorpayPaymentId) && (
-                    <div className="bg-gray-50 rounded-2xl p-5 space-y-3 border border-gray-100">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Fingerprint className="w-4 h-4 text-gray-400" />
-                        <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Transaction IDs</p>
-                      </div>
-                      {payment.razorpayOrderId && (
-                        <div className="flex sm:items-center flex-col sm:flex-row justify-between text-sm gap-1">
-                          <span className="text-gray-500 font-medium">Order ID</span>
-                          <span className="font-mono bg-white px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 break-all">{payment.razorpayOrderId}</span>
-                        </div>
-                      )}
-                      {payment.razorpayPaymentId && (
-                        <div className="flex sm:items-center flex-col sm:flex-row justify-between text-sm gap-1">
-                          <span className="text-gray-500 font-medium">Payment ID</span>
-                          <span className="font-mono bg-white px-3 py-1.5 rounded-lg border border-gray-200 text-gray-700 break-all">{payment.razorpayPaymentId}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
+
                 </div>
               ) : (
                 <div className="flex items-center gap-4 p-5 bg-amber-50 rounded-2xl border border-amber-100">

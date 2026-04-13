@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
       attempted: bookings.length,
       errors,
       note:
-        "If processed remains 0, ensure Host.commissionPercentage > 0 and geo heads are configured.",
+        "If processed remains 0, check bookings have a host, totalPrice > 0, and an ADMIN user exists when the upline pot is > 0. Host share uses Host.commissionPercentage as % of gross booking.",
     });
   } catch (e: any) {
     console.error("Commission backfill error:", e);
