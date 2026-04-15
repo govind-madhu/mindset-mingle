@@ -88,8 +88,14 @@ export function getHdfcClient() {
   }
 
   const { Juspay } = require('expresscheckout-nodejs') as {
-    Juspay: new (config: Record<string, unknown>) => any;
+    Juspay: any;
   };
+
+  // Serverless runtimes (like Vercel) do not allow creating local log directories.
+  // SDK defaults to a file logger at logs/juspay-sdk.log, so force silent logger.
+  if (Juspay?.silentLogger) {
+    Juspay.customLogger = () => Juspay.silentLogger;
+  }
 
   const client = new Juspay({
     merchantId,
