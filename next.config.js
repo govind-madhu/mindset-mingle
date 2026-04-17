@@ -12,6 +12,7 @@ const nextConfig = {
       'via.placeholder.com',
       'sheencotraveldmc.com',
       'res.cloudinary.com',
+      'storage.googleapis.com',
     ],
     remotePatterns: [
       {
@@ -23,6 +24,11 @@ const nextConfig = {
         protocol: 'https',
         hostname: 'images.unsplash.com',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'storage.googleapis.com',
+        pathname: '/mindset-mingle-uploads/**',
       },
     ],
   },
