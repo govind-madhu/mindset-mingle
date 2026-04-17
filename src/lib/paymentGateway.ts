@@ -99,6 +99,8 @@ export function getHdfcClient() {
       publicKey,
       privateKey,
     },
+    loggingLevel: 'NONE', // Disable logging to avoid filesystem writes in Cloud Run
+    loggingDirectory: '/tmp', // Use /tmp for logs if needed (writable in Cloud Run)
   });
 
   return {
