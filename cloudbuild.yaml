@@ -4,7 +4,8 @@ steps:
     secretEnv: [
       'NETLIFY_DATABASE_URL_UNPOOLED',
       'JWT_SECRET',
-      'GCS_BUCKET_NAME',
+      'NEXT_PUBLIC_CLOUDINARY_CLOUD',
+      'CLOUDINARY_UPLOAD_PRESET',
       'SMTP_HOST',
       'SMTP_PORT',
       'SMTP_SECURE',
@@ -18,14 +19,7 @@ steps:
       'NEXTAUTH_SECRET',
       'GOOGLE_CLIENT_ID',
       'GOOGLE_CLIENT_SECRET',
-      'NEXT_PUBLIC_APP_URL',
-      'PAYMENT_GATEWAY_PROVIDER',
-      'HDFC_MERCHANT_ID',
-      'HDFC_KEY_UUID',
-      'HDFC_PAYMENT_PAGE_CLIENT_ID',
-      'HDFC_PUBLIC_KEY',
-      'HDFC_PRIVATE_KEY',
-      'HDFC_BASE_URL'
+      'NEXT_PUBLIC_APP_URL'
     ]
     args:
       - 'build'
@@ -34,7 +28,9 @@ steps:
       - '--build-arg'
       - 'JWT_SECRET=$$JWT_SECRET'
       - '--build-arg'
-      - 'GCS_BUCKET_NAME=$$GCS_BUCKET_NAME'
+      - 'NEXT_PUBLIC_CLOUDINARY_CLOUD=$$NEXT_PUBLIC_CLOUDINARY_CLOUD'
+      - '--build-arg'
+      - 'CLOUDINARY_UPLOAD_PRESET=$$CLOUDINARY_UPLOAD_PRESET'
       - '--build-arg'
       - 'NEXTAUTH_URL=$$NEXTAUTH_URL'
       - '--build-arg'
@@ -63,20 +59,6 @@ steps:
       - 'RAZORPAY_KEY_SECRET=$$RAZORPAY_KEY_SECRET'
       - '--build-arg'
       - 'NEXT_PUBLIC_APP_URL=$$NEXT_PUBLIC_APP_URL'
-      - '--build-arg'
-      - 'PAYMENT_GATEWAY_PROVIDER=$$PAYMENT_GATEWAY_PROVIDER'
-      - '--build-arg'
-      - 'HDFC_MERCHANT_ID=$$HDFC_MERCHANT_ID'
-      - '--build-arg'
-      - 'HDFC_KEY_UUID=$$HDFC_KEY_UUID'
-      - '--build-arg'
-      - 'HDFC_PAYMENT_PAGE_CLIENT_ID=$$HDFC_PAYMENT_PAGE_CLIENT_ID'
-      - '--build-arg'
-      - 'HDFC_PUBLIC_KEY=$$HDFC_PUBLIC_KEY'
-      - '--build-arg'
-      - 'HDFC_PRIVATE_KEY=$$HDFC_PRIVATE_KEY'
-      - '--build-arg'
-      - 'HDFC_BASE_URL=$$HDFC_BASE_URL'
       - '-t'
       - 'gcr.io/$PROJECT_ID/mindset-mingle:$COMMIT_SHA'
       - '-t'
@@ -104,7 +86,7 @@ steps:
       - 'managed'
       - '--allow-unauthenticated'
       - '--update-secrets'
-      - 'NETLIFY_DATABASE_URL_UNPOOLED=NETLIFY_DATABASE_URL_UNPOOLED:latest,JWT_SECRET=JWT_SECRET:latest,GCS_BUCKET_NAME=GCS_BUCKET_NAME:latest,SMTP_HOST=SMTP_HOST:latest,SMTP_PORT=SMTP_PORT:latest,SMTP_SECURE=SMTP_SECURE:latest,SMTP_USER=SMTP_USER:latest,SMTP_PASS=SMTP_PASS:latest,SMTP_FROM_EMAIL=SMTP_FROM_EMAIL:latest,SMTP_FROM_NAME=SMTP_FROM_NAME:latest,RAZORPAY_KEY_ID=RAZORPAY_KEY_ID:latest,RAZORPAY_KEY_SECRET=RAZORPAY_KEY_SECRET:latest,NEXTAUTH_URL=NEXTAUTH_URL:latest,NEXTAUTH_SECRET=NEXTAUTH_SECRET:latest,GOOGLE_CLIENT_ID=GOOGLE_CLIENT_ID:latest,GOOGLE_CLIENT_SECRET=GOOGLE_CLIENT_SECRET:latest,NEXT_PUBLIC_APP_URL=NEXT_PUBLIC_APP_URL:latest,PAYMENT_GATEWAY_PROVIDER=PAYMENT_GATEWAY_PROVIDER:latest,HDFC_MERCHANT_ID=HDFC_MERCHANT_ID:latest,HDFC_KEY_UUID=HDFC_KEY_UUID:latest,HDFC_PAYMENT_PAGE_CLIENT_ID=HDFC_PAYMENT_PAGE_CLIENT_ID:latest,HDFC_PUBLIC_KEY=HDFC_PUBLIC_KEY:latest,HDFC_PRIVATE_KEY=HDFC_PRIVATE_KEY:latest,HDFC_BASE_URL=HDFC_BASE_URL:latest'
+      - 'NETLIFY_DATABASE_URL_UNPOOLED=NETLIFY_DATABASE_URL_UNPOOLED:latest,JWT_SECRET=JWT_SECRET:latest,NEXT_PUBLIC_CLOUDINARY_CLOUD=NEXT_PUBLIC_CLOUDINARY_CLOUD:latest,CLOUDINARY_UPLOAD_PRESET=CLOUDINARY_UPLOAD_PRESET:latest,SMTP_HOST=SMTP_HOST:latest,SMTP_PORT=SMTP_PORT:latest,SMTP_SECURE=SMTP_SECURE:latest,SMTP_USER=SMTP_USER:latest,SMTP_PASS=SMTP_PASS:latest,SMTP_FROM_EMAIL=SMTP_FROM_EMAIL:latest,SMTP_FROM_NAME=SMTP_FROM_NAME:latest,RAZORPAY_KEY_ID=RAZORPAY_KEY_ID:latest,RAZORPAY_KEY_SECRET=RAZORPAY_KEY_SECRET:latest,NEXTAUTH_URL=NEXTAUTH_URL:latest,NEXTAUTH_SECRET=NEXTAUTH_SECRET:latest,GOOGLE_CLIENT_ID=GOOGLE_CLIENT_ID:latest,GOOGLE_CLIENT_SECRET=GOOGLE_CLIENT_SECRET:latest,NEXT_PUBLIC_APP_URL=NEXT_PUBLIC_APP_URL:latest'
 
 # Define secrets from Secret Manager
 availableSecrets:
@@ -113,8 +95,10 @@ availableSecrets:
       env: 'NETLIFY_DATABASE_URL_UNPOOLED'
     - versionName: projects/$PROJECT_ID/secrets/JWT_SECRET/versions/latest
       env: 'JWT_SECRET'
-    - versionName: projects/$PROJECT_ID/secrets/GCS_BUCKET_NAME/versions/latest
-      env: 'GCS_BUCKET_NAME'
+    - versionName: projects/$PROJECT_ID/secrets/NEXT_PUBLIC_CLOUDINARY_CLOUD/versions/latest
+      env: 'NEXT_PUBLIC_CLOUDINARY_CLOUD'
+    - versionName: projects/$PROJECT_ID/secrets/CLOUDINARY_UPLOAD_PRESET/versions/latest
+      env: 'CLOUDINARY_UPLOAD_PRESET'
     - versionName: projects/$PROJECT_ID/secrets/SMTP_HOST/versions/latest
       env: 'SMTP_HOST'
     - versionName: projects/$PROJECT_ID/secrets/SMTP_PORT/versions/latest
@@ -143,20 +127,6 @@ availableSecrets:
       env: 'GOOGLE_CLIENT_SECRET'
     - versionName: projects/$PROJECT_ID/secrets/NEXT_PUBLIC_APP_URL/versions/latest
       env: 'NEXT_PUBLIC_APP_URL'
-    - versionName: projects/$PROJECT_ID/secrets/PAYMENT_GATEWAY_PROVIDER/versions/latest
-      env: 'PAYMENT_GATEWAY_PROVIDER'
-    - versionName: projects/$PROJECT_ID/secrets/HDFC_MERCHANT_ID/versions/latest
-      env: 'HDFC_MERCHANT_ID'
-    - versionName: projects/$PROJECT_ID/secrets/HDFC_KEY_UUID/versions/latest
-      env: 'HDFC_KEY_UUID'
-    - versionName: projects/$PROJECT_ID/secrets/HDFC_PAYMENT_PAGE_CLIENT_ID/versions/latest
-      env: 'HDFC_PAYMENT_PAGE_CLIENT_ID'
-    - versionName: projects/$PROJECT_ID/secrets/HDFC_PUBLIC_KEY/versions/latest
-      env: 'HDFC_PUBLIC_KEY'
-    - versionName: projects/$PROJECT_ID/secrets/HDFC_PRIVATE_KEY/versions/latest
-      env: 'HDFC_PRIVATE_KEY'
-    - versionName: projects/$PROJECT_ID/secrets/HDFC_BASE_URL/versions/latest
-      env: 'HDFC_BASE_URL'
 
 images:
   - 'gcr.io/$PROJECT_ID/mindset-mingle:$COMMIT_SHA'
