@@ -129,7 +129,13 @@ export async function POST(request: NextRequest) {
             const { client: juspay, paymentPageClientId } = hdfcCtx || getHdfcClient();
             const orderId = `MM${Date.now()}`;
             const returnTo = typeof bookingData?.returnTo === 'string' ? bookingData.returnTo : '';
-            const returnUrl = new URL('/api/order/hdfc/return', getAppBaseUrl());
+            
+            // Construct base URL from request headers (more reliable in Cloud Run)
+            const host = request.headers.get('host') || '';
+            const protocol = request.headers.get('x-forwarded-proto') || 'https';
+            const baseUrl = host ? `${protocol}://${host}` : getAppBaseUrl();
+            
+            const returnUrl = new URL('/api/order/hdfc/return', baseUrl);
 
             if (returnTo) {
                 returnUrl.searchParams.set('returnTo', returnTo);
