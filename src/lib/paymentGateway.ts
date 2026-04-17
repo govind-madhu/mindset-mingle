@@ -134,16 +134,23 @@ export async function createHdfcSession(
     throw new Error(`HDFC session creation failed: ${response.status} - ${errorText.slice(0, 200)}`);
   }
 
-  const client = new Juspay({
-    merchantId,
-    baseUrl,
-    jweAuth: {
-      keyId,
-      publicKey,
-      privateKey,
-    },
-    loggingLevel: 'NONE', // Disable logging to avoid filesystem writes in Cloud Run
-    loggingDirectory: '/tmp', // Use /tmp for logs if needed (writable in Cloud Run)
+  const data = await response.json();
+  console.log('[HDFC] Session created:', data.order_id);
+  return data;
+}
+
+export async function getHdfcOrderStatus(
+  config: HdfcConfig,
+  orderId: string
+): Promise<HdfcOrderStatusResponse> {
+  const url = `${config.baseUrl}/orders/${orderId}`;
+  const headers = getHdfcAuthHeaders(config);
+
+  console.log('[HDFC] Fetching order status:', { url, orderId });
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers,
   });
 
   if (!response.ok) {
