@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import { uploadToCloudinary, CLOUDINARY_FOLDERS } from '@/lib/cloudinary';
+import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
 export const dynamic = "force-dynamic";
 
 
@@ -48,10 +48,10 @@ export async function POST(request: Request) {
 
     let imageUrl = null;
     
-    // Save image to Cloudinary if provided
+    // Save image to GCS if provided
     if (file && (file as File).size > 0) {
       try {
-        imageUrl = await uploadToCloudinary(file as File, CLOUDINARY_FOLDERS.LOCATIONS);
+        imageUrl = await uploadToGCS(file as File, STORAGE_FOLDERS.LOCATIONS);
       } catch (error) {
         console.error('Failed to upload location image:', error);
         return NextResponse.json({ error: 'Failed to upload image' }, { status: 500 });
@@ -105,10 +105,10 @@ export async function PUT(request: Request) {
 
     let imageUrl = null;
     
-    // Save image to Cloudinary if provided
+    // Save image to GCS if provided
     if (file && (file as File).size > 0) {
       try {
-        imageUrl = await uploadToCloudinary(file as File, CLOUDINARY_FOLDERS.LOCATIONS);
+        imageUrl = await uploadToGCS(file as File, STORAGE_FOLDERS.LOCATIONS);
       } catch (error) {
         console.error('Failed to upload location image:', error);
         return NextResponse.json({ error: 'Failed to upload image' }, { status: 500 });

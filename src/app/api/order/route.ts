@@ -140,6 +140,28 @@ export async function POST(request: NextRequest) {
             if (returnTo) {
                 returnUrl.searchParams.set('returnTo', returnTo);
             }
+
+            let sessionResponse;
+            try {
+                sessionResponse = await juspay.orderSession.create({
+                    order_id: orderId,
+                    amount: Number(amount),
+                    payment_page_client_id: paymentPageClientId,
+                    customer_id: bookingData?.userId ? String(bookingData.userId) : `guest_${Date.now()}`,
+                    customer_email: bookingData?.customerEmail || undefined,
+                    customer_phone: bookingData?.customerPhone || undefined,
+                    action: 'paymentPage',
+                    return_url: returnUrl.toString(),
+                    currency: currency || 'INR',
+                });
+            } catch (hdfcError: any) {
+                console.error('[order] HDFC API error:', hdfcError);
+                const errorMsg = hdfcError?.raw?.includes('Cloudflare') || hdfcError?.raw?.includes('blocked')
+                    ? 'HDFC payment gateway temporarily unavailable. Our team has been notified. Please try again later or contact support.'
+                    : 'HDFC payment gateway error. Please try again.';
+                return NextResponse.json({ error: errorMsg }, { status: 502 });
+            }
+
             if (bookingId) {
                 returnUrl.searchParams.set('bookingId', bookingId);
             }
