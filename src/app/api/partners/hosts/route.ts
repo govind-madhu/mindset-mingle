@@ -25,6 +25,8 @@ export async function POST(req: Request) {
       city?: string;
       country?: string;
       availability?: string;
+      phone?: string;
+      bio?: string;
     };
 
     // Validate required fields
@@ -84,6 +86,17 @@ export async function POST(req: Request) {
             }
           }
         });
+        
+        // Update user phone and bio if provided
+        if (data.phone || data.bio) {
+          await prisma.user.update({
+            where: { id: data.userId },
+            data: {
+              ...(data.phone && { phone: data.phone }),
+              ...(data.bio && { bio: data.bio }),
+            }
+          });
+        }
 
         return NextResponse.json(updatedPartner, { status: 200 });
       }
@@ -124,6 +137,17 @@ export async function POST(req: Request) {
         }
       }
     });
+
+    // Update user phone and bio if provided
+    if (data.phone || data.bio) {
+      await prisma.user.update({
+        where: { id: data.userId },
+        data: {
+          ...(data.phone && { phone: data.phone }),
+          ...(data.bio && { bio: data.bio }),
+        }
+      });
+    }
 
     return NextResponse.json(partner, { status: 201 });
 

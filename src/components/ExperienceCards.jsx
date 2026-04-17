@@ -4,6 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Heart, MapPin, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
 import { useSession } from 'next-auth/react';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 // Simple hover effects CSS
 const animations = `
@@ -216,7 +217,7 @@ const CategoryFilter = ({ activeCategory, setActiveCategory }) => {
   }, []);
 
   return (
-    <div className="flex items-center justify-center mb-8 max-w-5xl mx-auto px-4">
+    <div className="flex items-center justify-center mb-8 px-4">
       {/* Left Arrow */}
       <div className={`mr-3 transition-opacity duration-300 ${canScrollLeft ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
         <button
@@ -569,7 +570,7 @@ export default function ExperienceCards({ location = null }) {
   };
 
   return (
-    <div className="relative w-full bg-white px-3 md:px-6 py-6 overflow-hidden">
+    <div className="relative w-full bg-white px-4 md:px-12 py-8 overflow-hidden">
       <style dangerouslySetInnerHTML={{ __html: animations }} />
       
       {/* Heading */}
@@ -618,15 +619,24 @@ export default function ExperienceCards({ location = null }) {
                         {/* Gradient overlay */}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
                         {/* Top-left tags */}
-                        <div className="absolute top-3 left-3 flex gap-2">
-                          {(Array.isArray(exp.category) ? exp.category : [exp.category]).filter(Boolean).slice(0, 1).map((tag) => (
-                            <span
-                              key={tag}
-                              className="px-3 py-1 rounded-full text-[11px] font-bold text-white bg-black/40 backdrop-blur-sm border border-white/20 uppercase tracking-wider"
-                            >
-                              {tag}
-                            </span>
-                          ))}
+                        <div className="absolute top-3 left-3 flex flex-wrap gap-2 max-w-[80%]">
+                          {(() => {
+                            const cats = (Array.isArray(exp.category) ? exp.category : [exp.category]).filter(Boolean);
+                            // Sort categories to put the active one first if it matches
+                            const sortedCats = activeCategory !== 'All' 
+                              ? cats.sort((a, b) => (a === activeCategory ? -1 : b === activeCategory ? 1 : 0))
+                              : cats;
+                            
+                            // Show only the first pill
+                            return sortedCats.slice(0, 1).map((tag) => (
+                              <span
+                                key={tag}
+                                className="px-3 py-1 rounded-full text-[10px] font-bold text-white bg-black/40 backdrop-blur-sm border border-white/20 uppercase tracking-wider"
+                              >
+                                {tag}
+                              </span>
+                            ));
+                          })()}
                         </div>
                         {/* Favorite heart - only show for authenticated users */}
                         {isAuthenticated && (
@@ -660,7 +670,7 @@ export default function ExperienceCards({ location = null }) {
                             </div>
                             <div className="text-right text-white">
                               <div className="text-[10px] sm:text-xs opacity-90 leading-tight">Starts at</div>
-                              <div className="text-sm sm:text-base font-semibold leading-tight">₹{exp.price}</div>
+                              <div className="text-sm sm:text-base font-semibold leading-tight">{CURRENCY_SYMBOL}{exp.price}</div>
                             </div>
                           </div>
                         </div>

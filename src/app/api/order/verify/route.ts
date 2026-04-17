@@ -1,19 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
-import Razorpay from 'razorpay';
 import prisma from '@/lib/prisma';
 import { calculateAndDistributeCommissions } from '@/lib/commissionCalculation';
+import { getRazorpayClient } from '@/lib/paymentGateway';
 export const dynamic = "force-dynamic";
-
-
-const KEY_ID = process.env.RAZORPAY_KEY_ID;
-const KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
-
-if (!KEY_ID || !KEY_SECRET) {
-  throw new Error('Razorpay credentials not configured');
-}
-
-const razorpay = new Razorpay({ key_id: KEY_ID, key_secret: KEY_SECRET });
 
 type VerifyRequestBody = {
   razorpay_order_id: string;
@@ -24,17 +14,14 @@ type VerifyRequestBody = {
 
 export async function POST(request: NextRequest) {
   try {
+    const { client: razorpay } = getRazorpayClient();
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingData }: VerifyRequestBody = await request.json();
 
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const keySecret = process.env.RAZORPAY_KEY_SECRET;
-    if (!keySecret) {
-      console.error('RAZORPAY_KEY_SECRET not set in env');
-      return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
-    }
+    const keySecret = process.env.RAZORPAY_KEY_SECRET!;
 
     const generatedSignature = crypto
       .createHmac('sha256', keySecret)
@@ -43,6 +30,39 @@ export async function POST(request: NextRequest) {
 
     if (generatedSignature === razorpay_signature) {
       console.log('[verify] Payment signature verified for order', razorpay_order_id);
+
+      const ensureEventCapacity = async (
+        eventId: number,
+        requestedParticipants: number,
+        opts?: { excludeBookingId?: string }
+      ) => {
+        const evt = await prisma.event.findUnique({
+          where: { id: eventId },
+          select: { id: true, maxParticipants: true },
+        });
+        if (!evt) return { ok: false, status: 404, error: 'Event not found' };
+
+        const agg = await prisma.booking.aggregate({
+          where: {
+            eventId,
+            status: { in: ['PENDING', 'CONFIRMED', 'COMPLETED'] as any },
+            ...(opts?.excludeBookingId ? { id: { not: opts.excludeBookingId } } : {}),
+          } as any,
+          _sum: { participants: true },
+        });
+
+        const booked = Number(agg._sum.participants || 0);
+        const remaining = Math.max(0, Number(evt.maxParticipants || 0) - booked);
+        if (requestedParticipants > remaining) {
+          return {
+            ok: false,
+            status: 409,
+            error: remaining <= 0 ? 'Booking full' : `Only ${remaining} slot(s) remaining`,
+            remaining,
+          };
+        }
+        return { ok: true, remaining };
+      };
 
       // Try to fetch the Razorpay order to obtain the receipt (we stored bookingId in receipt when creating the order)
       try {
@@ -60,6 +80,21 @@ export async function POST(request: NextRequest) {
             console.log('[verify] Found existing booking:', existingBooking ? `${existingBooking.id} (status: ${existingBooking.status})` : 'null');
 
             if (existingBooking) {
+              // Capacity check before confirming (safety net; should usually be blocked at order creation)
+              if (existingBooking.eventId) {
+                const cap = await ensureEventCapacity(
+                  Number(existingBooking.eventId),
+                  Number(existingBooking.participants || 1),
+                  { excludeBookingId: existingBooking.id }
+                );
+                if (!cap.ok) {
+                  return NextResponse.json(
+                    { error: (cap as any).error || 'Booking full', remaining: (cap as any).remaining ?? 0 },
+                    { status: (cap as any).status || 409 }
+                  );
+                }
+              }
+
               // update booking to confirmed
               console.log('[verify] Updating booking to CONFIRMED status');
               await prisma.booking.update({
@@ -67,14 +102,22 @@ export async function POST(request: NextRequest) {
                 data: { status: 'CONFIRMED', razorpayOrderId: razorpay_order_id } as any
               });
 
-              // create payment record
-              console.log('[verify] Creating payment record');
-              const paymentRecord = await prisma.payment.create({
-                data: {
+              console.log('[verify] Upserting payment record');
+              const paymentRecord = await prisma.payment.upsert({
+                where: { bookingId: existingBooking.id },
+                update: {
+                  amount: Number(rOrder.amount) / 100 || 0,
+                  paymentMethod: 'razorpay',
+                  status: 'PAID',
+                  refunded: false,
+                  razorpayOrderId: razorpay_order_id,
+                  razorpayPaymentId: razorpay_payment_id,
+                } as any,
+                create: {
                   bookingId: existingBooking.id,
                   amount: Number(rOrder.amount) / 100 || 0,
                   paymentMethod: 'razorpay',
-                  status: 'SUCCESS',
+                  status: 'PAID',
                   refunded: false,
                   razorpayOrderId: razorpay_order_id,
                   razorpayPaymentId: razorpay_payment_id,
@@ -104,6 +147,19 @@ export async function POST(request: NextRequest) {
         console.log('[verify] Attempting fallback booking creation with bookingData');
         if (bookingData && bookingData.userId) {
           try {
+            // Capacity check for fallback creation
+            const eventId = bookingData.eventId ? Number(bookingData.eventId) : null;
+            if (eventId) {
+              const requested = Math.max(1, Number(bookingData.participants) || 1);
+              const cap = await ensureEventCapacity(eventId, requested);
+              if (!cap.ok) {
+                return NextResponse.json(
+                  { error: (cap as any).error || 'Booking full', remaining: (cap as any).remaining ?? 0 },
+                  { status: (cap as any).status || 409 }
+                );
+              }
+            }
+
             console.log('[verify] Creating new booking with data:', bookingData);
             const createdBooking = await prisma.booking.create({
               data: {
@@ -120,12 +176,21 @@ export async function POST(request: NextRequest) {
               } as any,
             });
 
-            await prisma.payment.create({
-              data: {
+            await prisma.payment.upsert({
+              where: { bookingId: createdBooking.id },
+              update: {
+                amount: bookingData.payNowAmount ? Number(bookingData.payNowAmount) : 0,
+                paymentMethod: 'razorpay',
+                status: 'PAID',
+                refunded: false,
+                razorpayOrderId: razorpay_order_id,
+                razorpayPaymentId: razorpay_payment_id,
+              } as any,
+              create: {
                 bookingId: createdBooking.id,
                 amount: bookingData.payNowAmount ? Number(bookingData.payNowAmount) : 0,
                 paymentMethod: 'razorpay',
-                status: 'SUCCESS',
+                status: 'PAID',
                 refunded: false,
                 razorpayOrderId: razorpay_order_id,
                 razorpayPaymentId: razorpay_payment_id,
@@ -172,6 +237,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
   } catch (err) {
     console.error(err);
-    return NextResponse.json({ error: 'Server error' }, { status: 500 });
+    const message = err instanceof Error ? err.message : 'Server error';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

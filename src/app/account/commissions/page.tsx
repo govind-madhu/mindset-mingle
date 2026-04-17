@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Loader2, Banknote } from 'lucide-react';
 
 import withAuth from '@/components/withAuth';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 interface Commission {
     id: string;
@@ -41,6 +42,11 @@ function CommissionsPage() {
 
         if (userRole && ['ADMIN', 'SUPER_ADMIN'].includes(userRole)) {
             router.replace('/admin/commissions');
+            return;
+        }
+
+        if (userRole === 'CUSTOMER') {
+            router.replace('/account/profile');
             return;
         }
         const fetchCommissions = async () => {
@@ -90,7 +96,7 @@ function CommissionsPage() {
                     </div>
                     <div>
                         <p className="text-sm text-teal-50 font-medium">Total Earnings</p>
-                        <p className="text-3xl font-bold text-white">₹{totalEarnings.toFixed(2)}</p>
+                        <p className="text-3xl font-bold text-white">{CURRENCY_SYMBOL}{totalEarnings.toFixed(2)}</p>
                     </div>
                 </div>
             </div>
@@ -136,11 +142,11 @@ function CommissionsPage() {
                                             <span className="capitalize">{c.roleLevel.toLowerCase().replace('_', ' ')}</span>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                            ₹{c.amount.toFixed(2)}
+                                            {CURRENCY_SYMBOL}{c.amount.toFixed(2)}
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap">
                                             <span className="text-sm font-bold text-teal-600">
-                                                ₹{c.commissionAmount.toFixed(2)}
+                                                {CURRENCY_SYMBOL}{c.commissionAmount.toFixed(2)}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 whitespace-nowrap text-sm">

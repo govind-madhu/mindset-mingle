@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { Calendar, MapPin, Clock, Users, ChevronDown, ChevronUp } from 'lucide-react';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export default function BookingsPage() {
   const [activeTab, setActiveTab] = useState('upcoming');
@@ -248,12 +249,12 @@ export default function BookingsPage() {
       </div>
 
       {/* Bookings List */}
-      <div className="mt-6 px-6 pb-8">
+      <div className="mt-6 px-4 md:px-6 pb-8">
         {bookings[activeTab as keyof typeof bookings].length === 0 ? (
           <div className="text-center py-12">
             <Calendar className="mx-auto h-12 w-12 text-gray-400" />
             <h3 className="mt-2 text-sm font-medium text-gray-900">No bookings</h3>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 text-sm text-gray-500 text-center px-4">
               {activeTab === 'upcoming'
                 ? "You don't have any upcoming bookings."
                 : activeTab === 'past'
@@ -262,208 +263,240 @@ export default function BookingsPage() {
             </p>
           </div>
         ) : (
-          <div className="bg-white shadow-sm border border-gray-200 rounded-lg overflow-hidden">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Experience/Event
-                  </th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Date
-                  </th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                    Status
-                  </th>
-                  <th scope="col" className="px-6 py-4 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider w-16">
-                    {/* Expand */}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {bookings[activeTab as keyof typeof bookings].map((booking) => (
-                  <>
-                    <tr
-                      key={booking.id}
-                      className="hover:bg-blue-50 cursor-pointer transition-colors duration-150 ease-in-out border-b border-gray-100 last:border-b-0"
-                      onClick={() => toggleBookingExpansion(booking.id)}
-                    >
-                      <td className="px-6 py-5">
-                        <div className="text-sm font-medium text-gray-900 truncate max-w-xs">
-                          {booking.experience?.title || booking.event?.title || 'Experience/Event'}
-                        </div>
-                      </td>
-                      <td className="px-6 py-5 whitespace-nowrap">
-                        <div className="text-sm text-gray-700 font-medium">
-                          {new Date(booking.date).toLocaleDateString('en-US', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric'
-                          })}
-                        </div>
-                      </td>
-                      <td className="px-6 py-5 whitespace-nowrap">
-                        <span
-                          className={`inline-flex px-3 py-1 text-xs leading-5 font-semibold rounded-full ${booking.cancellationRequested ? 'bg-orange-100 text-orange-800 border-orange-200' : getStatusColor(
-                            booking.status
-                          )}`}
-                        >
-                          {(booking.cancellationRequested
-                            ? 'Cancellation Requested'
-                            : booking.status.charAt(0).toUpperCase() + booking.status.slice(1).toLowerCase()
-                          )}
-                        </span>
-                      </td>
-                      <td className="px-6 py-5 whitespace-nowrap text-center">
-                        <div className="flex justify-center">
-                          {expandedBookings.has(booking.id) ? (
-                            <ChevronUp className="h-5 w-5 text-gray-500" />
-                          ) : (
-                            <ChevronDown className="h-5 w-5 text-gray-500" />
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                    {expandedBookings.has(booking.id) && (
-                      <tr key={`${booking.id}-details`}>
-                        <td colSpan={4} className="px-0 py-0">
-                          <div className="bg-gradient-to-r from-blue-50 to-gray-50 border-t border-blue-100">
-                            <div className="px-6 py-6">
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div className="space-y-4">
-                                  <div>
-                                    <dt className="text-sm font-medium text-gray-500 flex items-center">
-                                      <MapPin className="mr-1.5 h-4 w-4 text-gray-400" />
-                                      Location
-                                    </dt>
-                                    <dd className="mt-1 text-sm text-gray-900">
-                                      {booking.experience?.location || booking.event?.location?.name || 'Location not specified'}
-                                    </dd>
-                                  </div>
-                                  <div>
-                                    <dt className="text-sm font-medium text-gray-500 flex items-center">
-                                      <Clock className="mr-1.5 h-4 w-4 text-gray-400" />
-                                      Time
-                                    </dt>
-                                    <dd className="mt-1 text-sm text-gray-900">
-                                      {booking.time || 'Time not specified'}
-                                    </dd>
-                                  </div>
-                                </div>
-                                <div className="space-y-4">
-                                  <div>
-                                    <dt className="text-sm font-medium text-gray-500 flex items-center">
-                                      <Users className="mr-1.5 h-4 w-4 text-gray-400" />
-                                      Participants
-                                    </dt>
-                                    <dd className="mt-1 text-sm text-gray-900">
-                                      {booking.participants}
-                                    </dd>
-                                  </div>
-                                  {booking.totalPrice && (
+          <div className="space-y-4">
+            {/* Desktop Table View */}
+            <div className="hidden md:block bg-white shadow-sm border border-gray-200 rounded-lg overflow-hidden">
+              <table className="min-w-full divide-y divide-gray-200">
+                <thead className="bg-gray-50">
+                  <tr>
+                    <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Experience/Event
+                    </th>
+                    <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th scope="col" className="px-6 py-4 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider w-16">
+                      {/* Expand */}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {bookings[activeTab as keyof typeof bookings].map((booking) => (
+                    <React.Fragment key={booking.id}>
+                      <tr
+                        className="hover:bg-blue-50 cursor-pointer transition-colors duration-150 ease-in-out border-b border-gray-100 last:border-b-0"
+                        onClick={() => toggleBookingExpansion(booking.id)}
+                      >
+                        <td className="px-6 py-5">
+                          <div className="text-sm font-medium text-gray-900 truncate max-w-xs">
+                            {booking.experience?.title || booking.event?.title || 'Experience/Event'}
+                          </div>
+                        </td>
+                        <td className="px-6 py-5 whitespace-nowrap">
+                          <div className="text-sm text-gray-700 font-medium">
+                            {new Date(booking.date).toLocaleDateString('en-US', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric'
+                            })}
+                          </div>
+                        </td>
+                        <td className="px-6 py-5 whitespace-nowrap">
+                          <span
+                            className={`inline-flex px-3 py-1 text-xs leading-5 font-semibold rounded-full ${booking.cancellationRequested ? 'bg-orange-100 text-orange-800 border-orange-200' : getStatusColor(
+                              booking.status
+                            )}`}
+                          >
+                            {(booking.cancellationRequested
+                              ? 'Cancellation Requested'
+                              : booking.status.charAt(0).toUpperCase() + booking.status.slice(1).toLowerCase()
+                            )}
+                          </span>
+                        </td>
+                        <td className="px-6 py-5 whitespace-nowrap text-center">
+                          <div className="flex justify-center">
+                            {expandedBookings.has(booking.id) ? (
+                              <ChevronUp className="h-5 w-5 text-gray-500" />
+                            ) : (
+                              <ChevronDown className="h-5 w-5 text-gray-500" />
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                      {expandedBookings.has(booking.id) && (
+                        <tr key={`${booking.id}-details`}>
+                          <td colSpan={4} className="px-0 py-0">
+                            <div className="bg-gradient-to-r from-blue-50 to-gray-50 border-t border-blue-100">
+                              <div className="px-6 py-6">
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                  <div className="space-y-4">
                                     <div>
-                                      <dt className="text-sm font-medium text-gray-500">
-                                        Total Price
+                                      <dt className="text-sm font-medium text-gray-500 flex items-center">
+                                        <MapPin className="mr-1.5 h-4 w-4 text-gray-400" />
+                                        Location
                                       </dt>
                                       <dd className="mt-1 text-sm text-gray-900">
-                                        ₹{booking.totalPrice}
+                                        {booking.experience?.location || booking.event?.location?.name || 'Location not specified'}
                                       </dd>
                                     </div>
-                                  )}
-
-                                  {(booking.userCancellationReason || booking.cancellationReason) && (
-                                    <>
-                                      {booking.userCancellationReason ? (
-                                        <div>
-                                          <dt className="text-sm font-medium text-red-600">
-                                            Cancellation Reason
-                                          </dt>
-                                          <dd className="mt-1 text-sm text-gray-900 bg-red-50 p-2 rounded border border-red-100 mb-2">
-                                            {booking.userCancellationReason}
-                                          </dd>
-                                          {booking.cancellationReason && (
-                                            <>
-                                              <dt className="text-sm font-medium text-gray-600">
-                                                Admin Note
-                                              </dt>
-                                              <dd className="mt-1 text-sm text-gray-600 bg-gray-50 p-2 rounded border border-gray-100">
-                                                {booking.cancellationReason}
-                                              </dd>
-                                            </>
-                                          )}
-                                        </div>
-                                      ) : (
-                                        <div>
-                                          <dt className="text-sm font-medium text-red-600">
-                                            Cancellation Reason
-                                          </dt>
-                                          <dd className="mt-1 text-sm text-gray-900 bg-red-50 p-2 rounded border border-red-100">
-                                            {booking.cancellationReason}
-                                          </dd>
-                                        </div>
-                                      )}
-                                    </>
-                                  )}
-                                </div>
-                                <div className="flex flex-col justify-center">
-                                  <div className="space-y-2">
-                                    {activeTab === 'upcoming' ? (
-                                      <>
-                                        <button
-                                          type="button"
-                                          onClick={() => openRescheduleModal(booking)}
-                                          disabled={processing || booking.cancellationRequested || booking.status === 'COMPLETED'}
-                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50"
-                                        >
-                                          Reschedule
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleCancelBooking(booking)}
-                                          disabled={processing || booking.cancellationRequested || booking.status === 'COMPLETED'}
-                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50"
-                                        >
-                                          {booking.cancellationRequested ? 'Cancellation Requested' : booking.status === 'COMPLETED' ? 'Completed' : 'Cancel Booking'}
-                                        </button>
-                                      </>
-                                    ) : activeTab === 'cancelled' ? (
-                                      <>
-                                        <button
-                                          type="button"
-                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                                        >
-                                          View Details
-                                        </button>
-                                        {/* Ideally add Book Again if needed */}
-                                      </>
-                                    ) : (
-                                      <>
-                                        <button
-                                          type="button"
-                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                                        >
-                                          View Details
-                                        </button>
-                                        <button
-                                          type="button"
-                                          className="w-full inline-flex justify-center items-center px-4 py-2 border border-blue-600 shadow-sm text-sm font-medium rounded-md text-blue-600 bg-white hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-                                        >
-                                          Book Again
-                                        </button>
-                                      </>
+                                    <div>
+                                      <dt className="text-sm font-medium text-gray-500 flex items-center">
+                                        <Clock className="mr-1.5 h-4 w-4 text-gray-400" />
+                                        Time
+                                      </dt>
+                                      <dd className="mt-1 text-sm text-gray-900">
+                                        {booking.time || 'Time not specified'}
+                                      </dd>
+                                    </div>
+                                  </div>
+                                  <div className="space-y-4">
+                                    <div>
+                                      <dt className="text-sm font-medium text-gray-500 flex items-center">
+                                        <Users className="mr-1.5 h-4 w-4 text-gray-400" />
+                                        Participants
+                                      </dt>
+                                      <dd className="mt-1 text-sm text-gray-900">
+                                        {booking.participants}
+                                      </dd>
+                                    </div>
+                                    {booking.totalPrice && (
+                                      <div>
+                                        <dt className="text-sm font-medium text-gray-500">
+                                          Total Price
+                                        </dt>
+                                        <dd className="mt-1 text-sm text-gray-900">
+                                          {CURRENCY_SYMBOL}{booking.totalPrice}
+                                        </dd>
+                                      </div>
                                     )}
+                                  </div>
+                                  <div className="flex flex-col justify-center">
+                                    <div className="space-y-2">
+                                      <ActionButtons 
+                                        activeTab={activeTab} 
+                                        booking={booking} 
+                                        processing={processing} 
+                                        onReschedule={openRescheduleModal}
+                                        onCancel={handleCancelBooking}
+                                      />
+                                    </div>
                                   </div>
                                 </div>
                               </div>
                             </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Card View */}
+            <div className="md:hidden space-y-4">
+              {bookings[activeTab as keyof typeof bookings].map((booking) => (
+                <div 
+                  key={booking.id}
+                  className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden"
+                >
+                  <div 
+                    className="p-5 flex flex-col gap-3"
+                    onClick={() => toggleBookingExpansion(booking.id)}
+                  >
+                    <div className="flex justify-between items-start">
+                      <h3 className="text-base font-bold text-gray-900 leading-tight pr-4">
+                        {booking.experience?.title || booking.event?.title || 'Experience/Event'}
+                      </h3>
+                      <span
+                        className={`shrink-0 inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wider ${booking.cancellationRequested ? 'bg-orange-100 text-orange-800' : getStatusColor(
+                          booking.status
+                        )}`}
+                      >
+                        {booking.cancellationRequested ? 'Requested' : booking.status}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-gray-500">
+                      <div className="flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-blue-500" />
+                        {new Date(booking.date).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric'
+                        })}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Users className="w-3.5 h-3.5 text-teal-500" />
+                        {booking.participants} {booking.participants === 1 ? 'Guest' : 'Guests'}
+                      </div>
+                    </div>
+
+                    <div className="pt-2 flex items-center justify-between">
+                      <div className="text-sm font-black text-gray-900">
+                        {booking.totalPrice}
+                      </div>
+                      <div className="flex items-center gap-1 text-blue-600 text-xs font-bold">
+                        {expandedBookings.has(booking.id) ? 'Show less' : 'View details'}
+                        {expandedBookings.has(booking.id) ? (
+                          <ChevronUp className="h-4 w-4" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {expandedBookings.has(booking.id) && (
+                    <div className="px-5 pb-5 pt-2 border-t border-gray-50 bg-gray-50/50 space-y-4">
+                      <div className="grid grid-cols-1 gap-4">
+                        <div className="flex items-start gap-3">
+                          <MapPin className="w-4 h-4 text-gray-400 mt-0.5" />
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-none mb-1">Location</p>
+                            <p className="text-sm font-semibold text-gray-700">
+                              {booking.experience?.location || booking.event?.location?.name || 'Not specified'}
+                            </p>
                           </div>
-                        </td>
-                      </tr>
-                    )}
-                  </>
-                ))}
-              </tbody>
-            </table>
+                        </div>
+                        <div className="flex items-start gap-3">
+                          <Clock className="w-4 h-4 text-gray-400 mt-0.5" />
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-none mb-1">Time</p>
+                            <p className="text-sm font-semibold text-gray-700">
+                              {booking.time || 'Not specified'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {(booking.userCancellationReason || booking.cancellationReason) && (
+                        <div className="p-3 bg-red-50 rounded-xl border border-red-100">
+                          <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest mb-1">Cancellation Detail</p>
+                          <p className="text-xs font-medium text-red-700">
+                            {booking.userCancellationReason || booking.cancellationReason}
+                          </p>
+                        </div>
+                      )}
+
+                      <div className="pt-2">
+                        <ActionButtons 
+                          activeTab={activeTab} 
+                          booking={booking} 
+                          processing={processing} 
+                          onReschedule={openRescheduleModal}
+                          onCancel={handleCancelBooking}
+                          isMobile={true}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>
@@ -629,4 +662,58 @@ export default function BookingsPage() {
       )}
     </div>
   );
-} 
+}
+
+const ActionButtons = ({ activeTab, booking, processing, onReschedule, onCancel, isMobile = false }: any) => {
+  if (activeTab === 'upcoming') {
+    return (
+      <div className={`flex ${isMobile ? 'flex-row gap-3' : 'flex-col space-y-2'}`}>
+        <button
+          type="button"
+          onClick={() => onReschedule(booking)}
+          disabled={processing || booking.cancellationRequested || booking.status === 'COMPLETED'}
+          className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-blue-200 shadow-sm text-sm font-semibold rounded-xl text-blue-700 bg-blue-50 hover:bg-blue-100 focus:outline-none disabled:opacity-50 transition-colors`}
+        >
+          Reschedule
+        </button>
+        <button
+          type="button"
+          onClick={() => onCancel(booking)}
+          disabled={processing || booking.cancellationRequested || booking.status === 'COMPLETED'}
+          className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-semibold rounded-xl text-white bg-red-500 hover:bg-red-600 focus:outline-none disabled:opacity-50 transition-colors`}
+        >
+          {booking.cancellationRequested ? 'Requested' : 'Cancel'}
+        </button>
+      </div>
+    );
+  }
+
+  if (activeTab === 'cancelled') {
+    return (
+      <button
+        type="button"
+        className="w-full inline-flex justify-center items-center px-4 py-2 border border-gray-200 shadow-sm text-sm font-semibold rounded-xl text-gray-700 bg-white hover:bg-gray-50 focus:outline-none transition-colors"
+      >
+        View Details
+      </button>
+    );
+  }
+
+  // Past Tab
+  return (
+    <div className={`flex ${isMobile ? 'flex-row gap-3' : 'flex-col space-y-2'}`}>
+      <button
+        type="button"
+        className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-gray-200 shadow-sm text-sm font-semibold rounded-xl text-gray-700 bg-white hover:bg-gray-50 focus:outline-none transition-colors`}
+      >
+        Details
+      </button>
+      <button
+        type="button"
+        className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-semibold rounded-xl text-white bg-blue-600 hover:bg-blue-700 focus:outline-none transition-colors`}
+      >
+        Book Again
+      </button>
+    </div>
+  );
+}; 

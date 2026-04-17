@@ -20,15 +20,30 @@ export async function GET(request: NextRequest) {
 
     const skip = (page - 1) * limit;
 
-    // Build where clause - show events from 7 days ago to future
+    // Build where clause - search for recent and future events
     const sevenDaysAgo = new Date();
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     
-    const where: any = {
-      dateTime: {
-        gte: sevenDaysAgo // Show events from 7 days ago onwards
+    // Check if there are ANY upcoming events (>= 7 days ago)
+    const upcomingCount = await prisma.event.count({
+      where: {
+        dateTime: {
+          gte: sevenDaysAgo
+        }
       }
-    };
+    });
+
+    const where: any = {};
+    
+    // If we have upcoming events, filter by them. 
+    // Otherwise, show all events (possibly past ones) so the UI isn't empty.
+    if (upcomingCount > 0) {
+      where.dateTime = {
+        gte: sevenDaysAgo
+      };
+    }
+    
+    console.log(`Filtering for ${upcomingCount > 0 ? 'Upcoming' : 'All'} events. Count in range: ${upcomingCount}`);
     
     // Only add status filter if we're sure events have ACTIVE status
     // For now, let's be more permissive to see if we have any events at all
@@ -98,7 +113,7 @@ export async function GET(request: NextRequest) {
     console.log('Where clause:', JSON.stringify(where, null, 2));
     console.log('OrderBy clause:', JSON.stringify(orderBy, null, 2));
 
-    // Fetch events with related data
+    // Fetch events with related data + bookings for capacity calculation
     const events = await prisma.event.findMany({
       where,
       include: {
@@ -111,6 +126,12 @@ export async function GET(request: NextRequest) {
           select: {
             firstName: true,
             lastName: true
+          }
+        },
+        bookings: {
+          select: {
+            status: true,
+            participants: true,
           }
         }
       },
@@ -144,26 +165,37 @@ export async function GET(request: NextRequest) {
     }
 
     // Transform the data to match the frontend interface
-    const transformedEvents = events.map(event => ({
-      id: event.id,
-      title: event.title,
-      description: event.description,
-      price: event.price,
-      locationName: event.location?.name || '',
-      imageUrl: event.imageUrl,
-      thumbnailUrl: (event as any).thumbnailUrl,
-      dateTime: event.dateTime.toISOString(),
-      type: event.type,
-      maxParticipants: event.maxParticipants,
-      currentParticipants: 0, // You might want to calculate this from bookings
-      host: event.host ? {
-        firstName: event.host.firstName,
-        lastName: event.host.lastName
-      } : undefined,
-      location: event.location ? {
-        name: event.location.name
-      } : undefined
-    }));
+    const transformedEvents = events.map(event => {
+      const bookedSpots = (event.bookings || []).reduce((sum: number, b: any) => {
+        const st = String(b?.status || '').toUpperCase();
+        const countsAgainstCapacity = st === 'PENDING' || st === 'CONFIRMED' || st === 'COMPLETED';
+        return sum + (countsAgainstCapacity ? Number(b?.participants || 0) : 0);
+      }, 0);
+      const maxParticipants = Number(event.maxParticipants || 0);
+      const availableSpots = Math.max(0, maxParticipants - bookedSpots);
+
+      return {
+        id: event.id,
+        title: event.title,
+        description: event.description,
+        price: event.price,
+        locationName: event.location?.name || '',
+        imageUrl: event.imageUrl,
+        thumbnailUrl: (event as any).thumbnailUrl,
+        dateTime: event.dateTime.toISOString(),
+        type: event.type,
+        maxParticipants: maxParticipants,
+        currentParticipants: bookedSpots,
+        availableSpots,
+        host: event.host ? {
+          firstName: event.host.firstName,
+          lastName: event.host.lastName
+        } : undefined,
+        location: event.location ? {
+          name: event.location.name
+        } : undefined
+      };
+    });
 
     const hasMore = skip + limit < total;
 

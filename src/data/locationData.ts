@@ -1,3 +1,4 @@
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 export interface Experience {
   id: string;
   title: string;
@@ -70,7 +71,7 @@ export interface Location {
 //         image:
 //           'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=800&h=600&fit=crop',
 //         duration: '3 hours',
-//         price: '$25',
+//         price: `${CURRENCY_SYMBOL}25`,
 //         rating: 4.8,
 //         reviews: 156,
 //       },
@@ -82,7 +83,7 @@ export interface Location {
 //         image:
 //           'https://images.unsplash.com/photo-1524492412937-b28074a5d7da?w=800&h=600&fit=crop',
 //         duration: '4 hours',
-//         price: '$30',
+//         price: `${CURRENCY_SYMBOL}30`,
 //         rating: 4.7,
 //         reviews: 203,
 //       },
@@ -94,7 +95,7 @@ export interface Location {
 //         image:
 //           'https://images.unsplash.com/photo-1587474260584-136574528ed5?w=800&h=600&fit=crop',
 //         duration: '5 hours',
-//         price: '$35',
+//         price: `${CURRENCY_SYMBOL}35`,
 //         rating: 4.6,
 //         reviews: 178,
 //       },

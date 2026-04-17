@@ -11,177 +11,165 @@ export async function GET(request: Request) {
     const userId = searchParams.get('userId');
     const userRole = searchParams.get('userRole');
 
-    // If COUNTRY_HEAD, get their country and filter data
-    let countryFilter = {};
-    let locationFilter = {};
-    
-    if (userRole === 'COUNTRY_HEAD' && userId) {
-      // Find the country that this COUNTRY_HEAD manages
-      const country = await prisma.country.findFirst({
-        where: { countryHeadId: userId },
-        select: { id: true, name: true }
-      });
+    // Role-based filtering
+    let countryFilter: any = {};
+    let locationFilter: any = {};
+    let hostFilter: any = {};
+    let eventHostFilter: any = {};
 
-      if (country) {
-        countryFilter = { countryId: country.id };
-      } else {
-        // If no country found, return empty data
-        return NextResponse.json({
-          overview: {
-            totalUsers: 0,
-            totalBookings: 0,
-            totalRevenue: 0,
-            totalExperiences: 0,
-            totalLocations: 0,
-            averageRating: 0
-          },
-          recentBookings: [],
-          topExperiences: []
+    const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(userRole!);
+
+    if (!isAdmin) {
+      if (userRole === 'COUNTRY_HEAD' && userId) {
+        const country = await prisma.country.findFirst({
+          where: { countryHeadId: userId },
+          select: { id: true }
         });
+        if (country) countryFilter = { countryId: country.id };
+      } else if (userRole === 'SUBLOCATION_PARTNER' && userId) {
+        const location = await prisma.location.findFirst({
+          where: { locationHeadId: userId },
+          select: { id: true }
+        });
+        if (location) locationFilter = { locationId: location.id };
+      } else if (userRole === 'HOST' && userId) {
+        hostFilter = { hostId: userId };
+        eventHostFilter = { hostId: userId };
       }
     }
 
-    // If SUBLOCATION_PARTNER, get their location and filter data
-    if (userRole === 'SUBLOCATION_PARTNER' && userId) {
-      // Find the location that this SUBLOCATION_PARTNER manages
-      const location = await prisma.location.findFirst({
-        where: { locationHeadId: userId },
-        select: { id: true, name: true, country: { select: { name: true } } }
-      });
+    // Determine if we should apply any filters
+    const hasFilters = Object.keys(countryFilter).length > 0 || 
+                      Object.keys(locationFilter).length > 0 || 
+                      Object.keys(hostFilter).length > 0;
 
-      if (location) {
-        locationFilter = { locationId: location.id };
-      } else {
-        // If no location found, return empty data
-        return NextResponse.json({
-          overview: {
-            totalUsers: 0,
-            totalBookings: 0,
-            totalRevenue: 0,
-            totalExperiences: 0,
-            totalLocations: 0,
-            averageRating: 0
-          },
-          recentBookings: [],
-          topExperiences: []
-        });
-      }
-    }
+    const bookingWhere = hasFilters ? {
+      OR: [
+        { experience: { ...countryFilter, ...locationFilter, ...hostFilter } },
+        { event: { ...countryFilter, ...locationFilter, ...eventHostFilter } }
+      ]
+    } : {};
 
-    // Overview - filter by country if COUNTRY_HEAD, by location if SUBLOCATION_PARTNER
-    const [totalUsers, totalBookings, totalRevenue, totalExperiences, totalLocations, averageRating] = await Promise.all([
-      // For COUNTRY_HEAD, count users in their country's locations
-      // For SUBLOCATION_PARTNER, count users (all users since they manage hosts)
-      userRole === 'COUNTRY_HEAD' && userId ? 
-        prisma.user.count({
-          where: {
-            OR: [
-              { role: { name: 'CUSTOMER' } }, // All customers
-              { role: { name: 'HOST' } }, // All hosts
-              { role: { name: 'SUBLOCATION_PARTNER' } } // All location partners
-            ]
-          }
-        }) : 
-        userRole === 'SUBLOCATION_PARTNER' && userId ?
-        prisma.user.count({
-          where: {
-            OR: [
-              { role: { name: 'CUSTOMER' } }, // All customers
-              { role: { name: 'HOST' } }, // All hosts
-            ]
-          }
-        }) :
-        prisma.user.count(),
+    // Overview data
+    const [
+      totalUsers, 
+      experienceBookings, 
+      eventBookings,
+      totalRevenue, 
+      totalExperiences, 
+      totalEvents,
+      totalLocations, 
+      averageRating
+    ] = await Promise.all([
+      // Total Users (Only for platform admins, hide for Host/Partner)
+      isAdmin || userRole === 'COUNTRY_HEAD' ? prisma.user.count() : 0,
       
-      // For COUNTRY_HEAD, count bookings for experiences in their country
-      // For SUBLOCATION_PARTNER, count bookings for experiences in their location
-      userRole === 'COUNTRY_HEAD' && userId ?
-        prisma.booking.count({
-          where: {
-            experience: countryFilter
-          }
-        }) :
-        userRole === 'SUBLOCATION_PARTNER' && userId ?
-        prisma.booking.count({
-          where: {
-            experience: locationFilter
-          }
-        }) :
-        prisma.booking.count(),
+      // Experience Bookings
+      prisma.booking.count({
+        where: {
+          experienceId: { not: null },
+          experience: hasFilters ? {
+            ...countryFilter,
+            ...locationFilter,
+            ...hostFilter
+          } : {}
+        }
+      }),
+
+      // Event Bookings
+      prisma.booking.count({
+        where: {
+          eventId: { not: null },
+          event: hasFilters ? {
+            ...countryFilter,
+            ...locationFilter,
+            ...eventHostFilter
+          } : {}
+        }
+      }),
       
-      // For COUNTRY_HEAD, sum payments for bookings in their country
-      // For SUBLOCATION_PARTNER, sum payments for bookings in their location
-      userRole === 'COUNTRY_HEAD' && userId ?
-        prisma.payment.aggregate({
-          where: {
-            booking: {
-              experience: countryFilter
-            }
-          },
-          _sum: { amount: true }
-        }).then(r => r._sum.amount || 0) :
-        userRole === 'SUBLOCATION_PARTNER' && userId ?
-        prisma.payment.aggregate({
-          where: {
-            booking: {
-              experience: locationFilter
-            }
-          },
-          _sum: { amount: true }
-        }).then(r => r._sum.amount || 0) :
-        prisma.payment.aggregate({ _sum: { amount: true } }).then(r => r._sum.amount || 0),
+      // Total Revenue
+      prisma.payment.aggregate({
+        where: {
+          booking: bookingWhere
+        },
+        _sum: { amount: true }
+      }).then(r => r._sum?.amount || 0),
       
-      // For COUNTRY_HEAD, count experiences in their country
-      // For SUBLOCATION_PARTNER, count experiences in their location
-      userRole === 'COUNTRY_HEAD' && userId ?
-        prisma.experience.count({ where: countryFilter }) :
-        userRole === 'SUBLOCATION_PARTNER' && userId ?
-        prisma.experience.count({ where: locationFilter }) :
-        prisma.experience.count(),
+      // Total Experiences
+      prisma.experience.count({ 
+        where: hasFilters ? { ...countryFilter, ...locationFilter, ...hostFilter } : {}
+      }),
+
+      // Total Events
+      prisma.event.count({ 
+        where: hasFilters ? { ...countryFilter, ...locationFilter, ...eventHostFilter } : {}
+      }),
       
-      // For COUNTRY_HEAD, count locations in their country
-      // For SUBLOCATION_PARTNER, count their location (should be 1)
-      userRole === 'COUNTRY_HEAD' && userId ?
-        prisma.location.count({ where: countryFilter }) :
-        userRole === 'SUBLOCATION_PARTNER' && userId ?
-        1 : // SUBLOCATION_PARTNER manages only their location
-        prisma.location.count(),
+      // Total Locations (Capped for specific roles)
+      ['HOST', 'SUBLOCATION_PARTNER'].includes(userRole!) ? 1 :
+      prisma.location.count({ where: countryFilter }),
       
-      // For COUNTRY_HEAD, average rating for experiences in their country
-      // For SUBLOCATION_PARTNER, average rating for experiences in their location
-      userRole === 'COUNTRY_HEAD' && userId ?
-        prisma.review.aggregate({
-          where: {
-            experience: countryFilter
-          },
-          _avg: { rating: true }
-        }).then(r => Number(r._avg.rating?.toFixed(1)) || 0) :
-        userRole === 'SUBLOCATION_PARTNER' && userId ?
-        prisma.review.aggregate({
-          where: {
-            experience: locationFilter
-          },
-          _avg: { rating: true }
-        }).then(r => Number(r._avg.rating?.toFixed(1)) || 0) :
-        prisma.review.aggregate({ _avg: { rating: true } }).then(r => Number(r._avg.rating?.toFixed(1)) || 0)
+      // Average Rating (Experience)
+      prisma.review.aggregate({
+        where: {
+          experience: hasFilters ? { ...countryFilter, ...locationFilter, ...hostFilter } : {}
+        },
+        _avg: { rating: true }
+      }).then(r => Number(r._avg?.rating?.toFixed(1)) || 0)
     ]);
 
-    // Recent Bookings - filter by country if COUNTRY_HEAD, by location if SUBLOCATION_PARTNER
+    // Fetch top experiences
+    const topExperiencesRaw = await prisma.experience.findMany({
+      where: hasFilters ? { ...countryFilter, ...locationFilter, ...hostFilter } : {},
+      include: {
+        bookings: true,
+        reviews: true,
+      }
+    });
+
+    const topExperiences = topExperiencesRaw
+      .map(exp => ({
+        id: exp.id,
+        title: exp.title,
+        bookings: exp.bookings.length,
+        revenue: exp.bookings.reduce((sum: number, b: any) => sum + (b.totalPrice || 0), 0),
+        rating: exp.reviews.length ? (exp.reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / exp.reviews.length).toFixed(1) : 0
+      }))
+      .sort((a, b) => b.bookings - a.bookings)
+      .slice(0, 5);
+
+    // Fetch top events
+    const topEventsRaw = await prisma.event.findMany({
+      where: hasFilters ? { ...countryFilter, ...locationFilter, ...eventHostFilter } : {},
+      include: {
+        bookings: true,
+        reviews: true,
+      }
+    });
+
+    const topEvents = topEventsRaw
+      .map(ev => ({
+        id: ev.id,
+        title: ev.title,
+        bookings: ev.bookings.length,
+        revenue: ev.bookings.reduce((sum: number, b: any) => sum + (b.totalPrice || 0), 0),
+        rating: ev.reviews.length ? (ev.reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / ev.reviews.length).toFixed(1) : 0
+      }))
+      .sort((a, b) => b.bookings - a.bookings)
+      .slice(0, 5);
+
+    // Recent Bookings - filter by host, country, or location
     const recentBookings = await prisma.booking.findMany({
-      where: userRole === 'COUNTRY_HEAD' && userId ? {
-        experience: countryFilter
-      } : userRole === 'SUBLOCATION_PARTNER' && userId ? {
-        experience: locationFilter
-      } : {},
+      where: bookingWhere,
       orderBy: { createdAt: 'desc' },
       take: 5,
       include: {
         experience: { 
-          select: { 
-            title: true,
-            country: { select: { name: true } },
-            location: { select: { name: true } }
-          } 
+          select: { title: true } 
+        },
+        event: {
+          select: { title: true }
         },
         user: { select: { firstName: true, lastName: true } },
         payment: { select: { amount: true } }
@@ -190,65 +178,44 @@ export async function GET(request: Request) {
     
     const formattedRecentBookings = recentBookings.map(b => ({
       id: b.id,
-      experience: b.experience?.title || '',
-      country: b.experience?.country?.name || '',
-      location: b.experience?.location?.name || '',
+      experience: b.experience?.title || b.event?.title || 'Unknown',
       user: `${b.user.firstName} ${b.user.lastName}`,
       date: b.date.toISOString().split('T')[0],
-      amount: b.payment?.amount || 0
+      amount: b.payment?.amount || 0,
+      type: b.eventId ? 'EVENT' : 'EXPERIENCE'
     }));
-
-    // Top Experiences - filter by country if COUNTRY_HEAD, by location if SUBLOCATION_PARTNER
-    const topExperiencesRaw = await prisma.experience.findMany({
-      where: userRole === 'COUNTRY_HEAD' && userId ? countryFilter : 
-             userRole === 'SUBLOCATION_PARTNER' && userId ? locationFilter : {},
-      include: {
-        bookings: true,
-        reviews: true,
-        country: { select: { name: true } },
-        location: { select: { name: true } }
-      }
-    });
-    
-    const topExperiences = topExperiencesRaw
-      .map(exp => ({
-        id: exp.id,
-        title: exp.title,
-        country: exp.country?.name || '',
-        location: exp.location?.name || '',
-        bookings: exp.bookings.length,
-        revenue: exp.bookings.reduce((sum, b) => sum + (b.totalPrice || 0), 0),
-        rating: exp.reviews.length ? (exp.reviews.reduce((sum, r) => sum + r.rating, 0) / exp.reviews.length).toFixed(1) : 0
-      }))
-      .sort((a, b) => b.bookings - a.bookings)
-      .slice(0, 5);
-
+ 
     return NextResponse.json({
       overview: {
         totalUsers,
-        totalBookings,
+        experienceBookings,
+        eventBookings,
         totalRevenue,
         totalExperiences,
+        totalEvents,
         totalLocations,
         averageRating
       },
       recentBookings: formattedRecentBookings,
-      topExperiences
+      topExperiences,
+      topEvents
     });
   } catch (error) {
     console.error('Error fetching analytics:', error);
-    // Return default values instead of error to prevent frontend issues
     return NextResponse.json({
       overview: {
         totalUsers: 0,
-        totalBookings: 0,
+        experienceBookings: 0,
+        eventBookings: 0,
         totalRevenue: 0,
         totalExperiences: 0,
+        totalEvents: 0,
         totalLocations: 0,
         averageRating: 0
       },
       recentBookings: [],
-      topExperiences: []
+      topExperiences: [],
+      topEvents: []
     });
   }
 }

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { Search, CreditCard, Calendar, CheckCircle, Clock, Eye, DollarSign, AlertCircle } from 'lucide-react';
 import withAuth, { withSuperAdminAuth } from '@/components/withAuth';
-import CommissionTree from '@/components/admin/CommissionTree';
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 // 💡 Types
 type CommissionStatus = 'pending' | 'paid' | 'due';
@@ -77,7 +77,8 @@ function CommissionsPage() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
-  const [activeTab, setActiveTab] = useState<'others' | 'admin' | 'tree'>('others');
+  // Note: "tree" tab intentionally hidden for now
+  const [activeTab, setActiveTab] = useState<'others' | 'admin'>('others');
 
   useEffect(() => {
     // Get current user from cookie
@@ -263,19 +264,10 @@ function CommissionsPage() {
           >
             Admin Payouts
           </button>
-          <button
-            onClick={() => setActiveTab('tree')}
-            className={`${activeTab === 'tree' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
-          >
-            Commission Flowchart
-          </button>
         </nav>
       </div>
 
-      {activeTab === 'tree' ? (
-        <CommissionTree />
-      ) : (
-        <div className="space-y-6">
+      <div className="space-y-6">
 
           {/* Success/Error Message */}
           {message && (
@@ -298,7 +290,7 @@ function CommissionsPage() {
                   </div>
                   <div className="text-right">
                     <p className="text-xs font-medium text-orange-600 uppercase tracking-wide">Total Pending</p>
-                    <p className="mt-1 text-2xl font-bold text-orange-900">₹{totalPendingAmount.toFixed(0)}</p>
+                    <p className="mt-1 text-2xl font-bold text-orange-900">{CURRENCY_SYMBOL}{totalPendingAmount.toFixed(0)}</p>
                     <p className="text-xs text-orange-700 mt-1">{dueCommissionsCount} commission{dueCommissionsCount !== 1 ? 's' : ''}</p>
                   </div>
                 </div>
@@ -316,7 +308,7 @@ function CommissionsPage() {
                   </div>
                   <div className="text-right">
                     <p className="text-xs font-medium text-green-600 uppercase tracking-wide">Total Paid</p>
-                    <p className="mt-1 text-2xl font-bold text-green-900">₹{totalPaidAmount.toFixed(0)}</p>
+                    <p className="mt-1 text-2xl font-bold text-green-900">{CURRENCY_SYMBOL}{totalPaidAmount.toFixed(0)}</p>
                     <p className="text-xs text-green-700 mt-1">{paidCommissionsCount} commission{paidCommissionsCount !== 1 ? 's' : ''}</p>
                   </div>
                 </div>
@@ -334,7 +326,7 @@ function CommissionsPage() {
                   </div>
                   <div className="text-right">
                     <p className="text-xs font-medium text-indigo-600 uppercase tracking-wide">Total Amount</p>
-                    <p className="mt-1 text-2xl font-bold text-indigo-900">₹{(totalPendingAmount + totalPaidAmount).toFixed(0)}</p>
+                    <p className="mt-1 text-2xl font-bold text-indigo-900">{CURRENCY_SYMBOL}{(totalPendingAmount + totalPaidAmount).toFixed(0)}</p>
                     <p className="text-xs text-indigo-700 mt-1">{displayedCommissions.length} total</p>
                   </div>
                 </div>
@@ -353,7 +345,7 @@ function CommissionsPage() {
                   <div className="text-right">
                     <p className="text-xs font-medium text-purple-600 uppercase tracking-wide">Avg Commission</p>
                     <p className="mt-1 text-2xl font-bold text-purple-900">
-                      ₹{displayedCommissions.length > 0 ? ((totalPendingAmount + totalPaidAmount) / displayedCommissions.length).toFixed(0) : '0'}
+                      {CURRENCY_SYMBOL}{displayedCommissions.length > 0 ? ((totalPendingAmount + totalPaidAmount) / displayedCommissions.length).toFixed(0) : '0'}
                     </p>
                     <p className="text-xs text-purple-700 mt-1">per booking</p>
                   </div>
@@ -422,7 +414,10 @@ function CommissionsPage() {
                         BOOKING DATE
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        AMOUNT
+                        BOOKING AMOUNT
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        COMMISSION
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         STATUS
@@ -468,7 +463,12 @@ function CommissionsPage() {
                         </td>
                         <td className="px-6 py-4">
                           <div className="text-sm font-medium text-gray-900">
-                            ${commission.commissionAmount}
+                            {CURRENCY_SYMBOL}{Number(commission.booking.amount || 0).toFixed(0)}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm font-medium text-gray-900">
+                            {CURRENCY_SYMBOL}{Number(commission.commissionAmount || 0).toFixed(2)}
                           </div>
                         </td>
                         <td className="px-6 py-4">
@@ -566,7 +566,7 @@ function CommissionsPage() {
                         Booking Amount
                       </h3>
                       <p className="text-sm text-gray-900 mt-2 font-medium">
-                        ₹{selectedCommission.booking.amount.toFixed(2)}
+                        {CURRENCY_SYMBOL}{selectedCommission.booking.amount.toFixed(2)}
                       </p>
                     </div>
 
@@ -576,7 +576,7 @@ function CommissionsPage() {
                         Commission Amount
                       </h3>
                       <p className="text-lg font-semibold text-indigo-600 mt-2">
-                        ₹{selectedCommission.commissionAmount.toFixed(2)}
+                        {CURRENCY_SYMBOL}{selectedCommission.commissionAmount.toFixed(2)}
                       </p>
                     </div>
 
@@ -649,8 +649,7 @@ function CommissionsPage() {
             </div>
           )}
 
-        </div>
-      )}
+      </div>
     </div>
   );
 }

@@ -16,17 +16,8 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const eager = (searchParams.get('eager') || defaultEager).trim();
 
-    if (!cloudName) {
-      return NextResponse.json({ error: 'Cloudinary cloud name not configured' }, { status: 500 });
-    }
-
-    // If API credentials are not configured, return error but don't crash
-    // The client should fall back to unsigned uploads using CLOUDINARY_UPLOAD_PRESET
-    if (!apiKey || !apiSecret) {
-      return NextResponse.json(
-        { error: 'Cloudinary API credentials not configured. Using unsigned uploads.' },
-        { status: 503 }
-      );
+    if (!cloudName || !apiKey || !apiSecret) {
+      return NextResponse.json({ error: 'Cloudinary not configured' }, { status: 500 });
     }
 
     const timestamp = Math.floor(Date.now() / 1000).toString();

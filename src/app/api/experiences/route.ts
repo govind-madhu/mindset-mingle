@@ -164,6 +164,7 @@ export async function POST(request: Request) {
       userRole, // Add user context for role validation
       status,
       isDeactivated,
+      highlights,
     } = body;
 
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
@@ -214,6 +215,7 @@ export async function POST(request: Request) {
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
+        highlights: highlights || [],
         paymentMethod: body.paymentMethod || 'BOTH',
         hostId,
         countryId,
@@ -274,6 +276,7 @@ export async function PUT(request: Request) {
       userId,
       status,
       isDeactivated,
+      highlights,
     } = body;
 
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
@@ -296,6 +299,7 @@ export async function PUT(request: Request) {
         maxParticipants: maxParticipants || 10,
         requirements: requirements || [],
         includes: includes || [],
+        highlights: highlights || [],
         paymentMethod: body.paymentMethod || 'BOTH',
         hostId,
         countryId,

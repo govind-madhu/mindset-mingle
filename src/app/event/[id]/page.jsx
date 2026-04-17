@@ -1,59 +1,310 @@
-"use client";
-
-import React, { useState, useEffect } from "react";
+'use client';
+import React, { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
-import { Heart } from "lucide-react";
 import Navigation from "@/components/Navigation";
+import Location from "../../../assets/icons/location.png"
+import Image from "next/image";
+import { FaCalendarAlt, FaUserFriends, FaChevronDown, FaTimes } from "react-icons/fa";
+import { Heart, MapPin, Star, CheckCircle2, X, Clock, Info, Check, Calendar } from "lucide-react";
 import Footer from "@/components/Footer";
 import BookingBtn from "@/components/BookingBtn";
-import { useToast } from "@/components/ToastContainer";
+import { motion, AnimatePresence } from "framer-motion";
+import { CURRENCY_SYMBOL } from "@/lib/constants";
+
+// Skeleton Loading Component
+const EventDetailSkeleton = () => {
+  return (
+    <main className="px-2 py-4 sm:px-6 sm:py-8 pt-20 lg:pt-28 relative z-10 w-full max-w-7xl mx-auto">
+      <div className="flex flex-col lg:flex-row gap-8 mb-8">
+        <div className="flex-1 lg:max-w-[calc(100%-380px)]">
+          <div className="relative mb-6 pt-[4rem]">
+            <div className="flex gap-4 overflow-x-auto px-2">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="rounded-2xl bg-gray-200 animate-pulse h-56 sm:h-64 w-48 sm:w-64 flex-shrink-0" />
+              ))}
+            </div>
+          </div>
+          <div className="flex items-center gap-2 mb-1">
+            <div className="w-4 h-4 bg-gray-200 animate-pulse rounded"></div>
+            <div className="h-4 w-32 bg-gray-200 animate-pulse rounded"></div>
+          </div>
+          <div className="h-8 w-3/4 bg-gray-200 animate-pulse rounded mb-2"></div>
+          <div className="h-6 w-40 bg-gray-200 animate-pulse rounded mb-1"></div>
+          <div className="space-y-2 mb-4">
+            <div className="h-4 w-full bg-gray-200 animate-pulse rounded"></div>
+            <div className="h-4 w-5/6 bg-gray-200 animate-pulse rounded"></div>
+            <div className="h-4 w-4/5 bg-gray-200 animate-pulse rounded"></div>
+          </div>
+          <div className="h-6 w-32 bg-gray-200 animate-pulse rounded mb-1"></div>
+          <div className="space-y-2 mb-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-4 w-3/4 bg-gray-200 animate-pulse rounded"></div>
+            ))}
+          </div>
+          <div className="h-6 w-24 bg-gray-200 animate-pulse rounded mb-2"></div>
+          <div className="space-y-4 mb-6">
+            {[1, 2].map((i) => (
+              <div key={i} className="border-2 border-gray-200 rounded-xl p-4">
+                <div className="flex justify-between items-center mb-2">
+                  <div className="h-6 w-40 bg-gray-200 animate-pulse rounded"></div>
+                  <div className="h-6 w-20 bg-gray-200 animate-pulse rounded"></div>
+                </div>
+                <div className="h-4 w-32 bg-gray-200 animate-pulse rounded"></div>
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+            <div className="bg-gray-100 p-4 rounded-xl">
+              <div className="h-5 w-32 bg-gray-200 animate-pulse rounded mb-2"></div>
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-3 w-3/4 bg-gray-200 animate-pulse rounded"></div>
+                ))}
+              </div>
+            </div>
+            <div className="bg-gray-100 p-4 rounded-xl">
+              <div className="h-5 w-28 bg-gray-200 animate-pulse rounded mb-2"></div>
+              <div className="space-y-2">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="h-3 w-3/4 bg-gray-200 animate-pulse rounded"></div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="w-full lg:w-[350px] lg:flex-shrink-0">
+          <div className="hidden lg:block border rounded-2xl p-6 shadow-md bg-white sticky top-24 h-fit">
+            <div className="mb-4">
+              <div className="h-4 w-32 bg-gray-200 animate-pulse rounded mb-2"></div>
+              <div className="flex items-end gap-2">
+                <div className="h-8 w-20 bg-gray-200 animate-pulse rounded"></div>
+                <div className="h-10 w-24 bg-gray-200 animate-pulse rounded"></div>
+                <div className="h-6 w-16 bg-gray-200 animate-pulse rounded"></div>
+              </div>
+            </div>
+            <div className="h-px bg-gray-200 my-4"></div>
+            <div className="h-6 w-32 bg-gray-200 animate-pulse rounded mb-4"></div>
+            <div className="mb-4">
+              <div className="h-4 w-24 bg-gray-200 animate-pulse rounded mb-1"></div>
+              <div className="w-full h-12 bg-gray-200 animate-pulse rounded-xl"></div>
+            </div>
+            <div className="flex gap-2 mb-4">
+              <div className="flex-1 h-10 bg-gray-200 animate-pulse rounded"></div>
+              <div className="flex-1 h-10 bg-gray-200 animate-pulse rounded"></div>
+            </div>
+            <div className="space-y-2 mb-4">
+              <div className="flex justify-between">
+                <div className="h-4 w-32 bg-gray-200 animate-pulse rounded"></div>
+                <div className="h-4 w-16 bg-gray-200 animate-pulse rounded"></div>
+              </div>
+              <div className="flex justify-between">
+                <div className="h-4 w-24 bg-gray-200 animate-pulse rounded"></div>
+                <div className="h-4 w-8 bg-gray-200 animate-pulse rounded"></div>
+              </div>
+              <div className="h-px bg-gray-200 my-2"></div>
+              <div className="flex justify-between">
+                <div className="h-5 w-12 bg-gray-200 animate-pulse rounded"></div>
+                <div className="h-5 w-20 bg-gray-200 animate-pulse rounded"></div>
+              </div>
+            </div>
+            <div className="w-full h-12 bg-gray-200 animate-pulse rounded-full mb-2"></div>
+            <div className="h-3 w-48 bg-gray-200 animate-pulse rounded mx-auto"></div>
+          </div>
+        </div>
+      </div>
+      <div className="fixed bottom-0 left-0 right-0 bg-white shadow-lg px-4 py-3 flex items-center justify-between lg:hidden z-50">
+        <div>
+          <div className="h-3 w-24 bg-gray-200 animate-pulse rounded mb-1"></div>
+          <div className="h-5 w-20 bg-gray-200 animate-pulse rounded"></div>
+        </div>
+        <div className="h-10 w-24 bg-gray-200 animate-pulse rounded-full"></div>
+      </div>
+    </main>
+  );
+};
+
+// Helper for INR formatting
+function formatINR(amount) {
+  if (amount === undefined || amount === null) return "";
+  return `${CURRENCY_SYMBOL}${Number(amount).toLocaleString("en-IN")}`;
+}
+
+function PricePill({ amount, suffix = "/Person" }) {
+  const isFree = Number(amount) === 0;
+  if (isFree) {
+    return (
+      <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-2">
+        <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] font-black leading-none">
+          ✓
+        </span>
+        <span className="text-emerald-800 text-sm font-black tracking-wide">Free Event</span>
+        <span className="text-emerald-700/70 text-xs font-semibold">No payment required</span>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-center justify-start max-w-full bg-white">
+      <span className="text-[#327D81] text-[28px] font-black leading-none">{formatINR(amount)}</span>
+      <span className="text-[#327D81]/70 font-semibold text-[15px] ml-1 mt-1">{suffix}</span>
+    </div>
+  );
+}
 
 export default function EventDetailPage() {
-  const params = useParams();
+  const { id } = useParams();
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [showBooking, setShowBooking] = useState(false);
-  const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const imageStripRef = useRef(null);
+
+  // UI states
+  
   const [participants, setParticipants] = useState(1);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [showBooking, setShowBooking] = useState(false);
+  const [selectedDate, setSelectedDate] = useState("");
+  const [participantsError, setParticipantsError] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  // Derived data
+  // packages removed
+  const price = event?.price || 0;
+  const remainingSpots = typeof event?.availableSpots === 'number'
+    ? event.availableSpots
+    : (typeof event?.maxParticipants === 'number' ? event.maxParticipants : 0);
+  const isSoldOut = Number(remainingSpots) <= 0;
+  
+  // Check if event date is in the past
+  const isPastDate = event?.dateTime ? new Date(event.dateTime) < new Date() : false;
+  
+  const totalPrice = participants ? price * Number(participants) : 0;
+  
+  const getAllImages = () => {
+    if (!event) return [];
+    const images = [];
+    if (event.thumbnailUrl) images.push(event.thumbnailUrl);
+    else if (event.imageUrl && event.imageUrl !== "null") images.push(event.imageUrl);
+    if (event.gallery && Array.isArray(event.gallery)) {
+      const galleryUrls = event.gallery.map(g => g.url).filter(url => url && !images.includes(url));
+      images.push(...galleryUrls);
+    }
+    return images.length > 0 ? images : ["/images/placeholders/Rectangle_1.png"];
+  };
+  const galleryImages = getAllImages();
+
+
+  const scrollImages = (direction) => {
+    let nextIndex;
+    if (direction === 'left') {
+      nextIndex = activeIndex === 0 ? galleryImages.length - 1 : activeIndex - 1;
+    } else {
+      nextIndex = activeIndex === galleryImages.length - 1 ? 0 : activeIndex + 1;
+    }
+    setActiveIndex(nextIndex);
+  };
+
   // Save functionality states
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
-  const toast = useToast();
+  
+  // Image lightbox states
+  const [selectedImageIndex, setSelectedImageIndex] = useState(null);
+  const [showImageModal, setShowImageModal] = useState(false);
+  const [isHovering, setIsHovering] = useState(false);
 
-  // Fetch event data from API
+  
+  const getUserFromCookie = () => {
+    try {
+      if (typeof document === 'undefined') return null;
+      const match = document.cookie.match(/(?:^|; )user=([^;]+)/);
+      if (!match) return null;
+      return JSON.parse(decodeURIComponent(match[1]));
+    } catch (e) {
+      return null;
+    }
+  };
+  const user = getUserFromCookie();
+
+  let eventDate, formattedDate, formattedTime;
+  let locationString = "";
+  let startDateString = "", endDateString = "", timeString = "";
+
+  if (event) {
+    locationString = [event.venue, event.locationName, event.location?.name].filter(Boolean)[0] || "";
+    if (event.country?.name && locationString) {
+      locationString += `, ${event.country.name}`;
+    } else if (!locationString && event.country?.name) {
+      locationString = event.country.name;
+    }
+
+    let startD = event.dateTime, endD = null;
+    if (event.dateRanges && Array.isArray(event.dateRanges) && event.dateRanges.length > 0) {
+      if (event.dateRanges[0].start) startD = event.dateRanges[0].start;
+      if (event.dateRanges[0].end) endD = event.dateRanges[0].end;
+    }
+    if (startD) {
+      eventDate = new Date(startD);
+      formattedDate = eventDate.toLocaleDateString("en-US", { month: "long", day: "numeric" });
+      formattedTime = eventDate.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+
+      startDateString = eventDate.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      timeString = eventDate.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+    }
+    
+    if (endD && endD !== startD) {
+      const d2 = new Date(endD);
+      endDateString = d2.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    }
+  }
+
+  const advancePercent = event?.host?.commissionPercentage ? (event.host.commissionPercentage / 100) : 0.15;
+
+  const paymentMethod = 'FULL';
+  const today = new Date().toISOString().split("T")[0];
+
   useEffect(() => {
-    const fetchEvent = async () => {
-      try {
-        setLoading(true);
-        const response = await fetch(`/api/events/${params.id}`);
-console.log("response=>",response);
-        if (!response.ok) {
-          if (response.status === 404) {
-            throw new Error("Event not found");
-          }
-          throw new Error("Failed to fetch event");
-        }
+    document.body.style.overflow = showBooking ? "hidden" : "";
+    return () => (document.body.style.overflow = "");
+  }, [showBooking]);
 
-        const data = await response.json();
-        setEvent(data);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setLoading(false);
+  // Keyboard navigation for image modal
+  useEffect(() => {
+    if (!showImageModal || !event) return;
+    
+    const images = event?.images?.length > 0
+      ? event.images
+      : (event?.imageUrl && event.imageUrl !== "null" ? [event.imageUrl] : ["/images/placeholders/Rectangle_1.png"]);
+    
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setShowImageModal(false);
+      } else if (e.key === 'ArrowLeft' && selectedImageIndex > 0) {
+        setSelectedImageIndex(selectedImageIndex - 1);
+      } else if (e.key === 'ArrowRight' && selectedImageIndex < images.length - 1) {
+        setSelectedImageIndex(selectedImageIndex + 1);
       }
     };
+    
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showImageModal, selectedImageIndex, event]);
 
-    if (params.id) {
-      fetchEvent();
-    }
-  }, [params.id]);
+  // Fetch event details
+  useEffect(() => {
+    if (!id) return;
+    setLoading(true);
+    fetch(`/api/events/${id}`)
+      .then(res => res.json())
+      .then(data => {
+        setEvent(data);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, [id]);
 
   // Check authentication and saved status
   useEffect(() => {
     const checkAuthAndSavedStatus = async () => {
       try {
-        // Check if user is authenticated
         const auth = localStorage.getItem("auth");
         const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
         if (!auth && !userCookie) {
@@ -62,12 +313,11 @@ console.log("response=>",response);
         }
         setIsAuthenticated(true);
 
-        // Check if event is saved
-        if (params.id) {
+        if (id) {
           const res = await fetch("/api/account/saved-events");
           if (res.ok) {
             const saved = await res.json();
-            const isEventSaved = saved.some((evt) => evt.id === parseInt(params.id));
+            const isEventSaved = saved.some((exp) => exp.id === id);
             setIsSaved(isEventSaved);
           }
         }
@@ -75,48 +325,24 @@ console.log("response=>",response);
         console.error("Error checking saved status:", error);
       }
     };
-
     checkAuthAndSavedStatus();
-  }, [params.id]);
-console.log("events=>",event);
+  }, [id]);
 
-  // Format date and time, prefer dateRanges[0].start if present
-  let eventDate, formattedDate, formattedTime;
-  if (event) {
-    let dateString = event.dateTime;
-    if (event.dateRanges && Array.isArray(event.dateRanges) && event.dateRanges.length > 0 && event.dateRanges[0].start) {
-      dateString = event.dateRanges[0].start;
-    }
-    eventDate = new Date(dateString);
-    formattedDate = eventDate.toLocaleDateString("en-US", {
-      month: "long",
-      day: "numeric",
-    });
-    formattedTime = eventDate.toLocaleTimeString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  }
 
-  const handleDirections = () => {
-    const rawLink = Array.isArray(event?.locationLink)
-      ? (event?.locationLink?.[0] || "")
-      : (event?.locationLink || "");
-    if (!rawLink) return;
-    const normalized = /^https?:\/\//i.test(rawLink) ? rawLink : `https://${rawLink}`;
-    window.open(normalized, "_blank", "noopener,noreferrer");
-  };
 
+  // Auto-scroll logic every 3 seconds
   useEffect(() => {
-    document.body.style.overflow = showBooking ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  }, [showBooking]);
+    if (loading || !event || isHovering || showImageModal || galleryImages.length <= 1) return;
+
+    const interval = setInterval(() => {
+      setActiveIndex((current) => (current + 1) % galleryImages.length);
+    }, 3000);
+
+    return () => clearInterval(interval);
+  }, [loading, event, isHovering, showImageModal, galleryImages.length]);
 
   // Toggle save functionality
   const toggleSave = async () => {
-    // Check authentication - check both localStorage and cookie
     const auth = localStorage.getItem("auth");
     const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
     if (!auth && !userCookie) {
@@ -128,22 +354,14 @@ console.log("events=>",event);
       if (!isSaved) {
         await fetch("/api/account/saved-events", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            eventId: parseInt(params.id),
-          }),
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ eventId: parseInt(id) }),
         });
       } else {
         await fetch("/api/account/saved-events", {
           method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            eventId: parseInt(params.id),
-          }),
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ eventId: parseInt(id) }),
         });
       }
       setIsSaved(!isSaved);
@@ -152,985 +370,549 @@ console.log("events=>",event);
     }
   };
 
-  const getUserFromCookie = () => {
-    try {
-      const match = document.cookie.match(/(?:^|; )user=([^;]+)/);
-      if (!match) return null;
-      return JSON.parse(decodeURIComponent(match[1]));
-    } catch (e) {
-      return null;
-    }
-  };
 
-  // Calculate advance percent from host commission or default to 15%
-  const advancePercent = event?.host?.commissionPercentage ? (event.host.commissionPercentage / 100) : 0.15;
-  // Calculate total price based on participants
-  const totalPrice = event ? event.price * participants : 0;
-  // Get available spots
-  const availableSpots = event?.availableSpots || event?.maxParticipants || 0;
-  // Get user for bookingData
-  const user = typeof window !== 'undefined' ? getUserFromCookie() : null;
-
-  if (loading) {
-    return (
-      <>
-         <Navigation/>
-         <div className="min-h-screen bg-white/90 pt-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 animate-pulse">
-            {/* Left Content - 2/3 width */}
-            <div className="lg:col-span-2">
-              {/* Hero Section with Image */}
-              <div className="relative mb-8">
-                <div className="bg-gray-300 w-full h-[400px] rounded-2xl mb-4"></div>
-                <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex space-x-2">
-                  <div className="w-2 h-2 bg-white/60 rounded-full"></div>
-                  <div className="w-2 h-2 bg-white rounded-full"></div>
-                  <div className="w-2 h-2 bg-white/60 rounded-full"></div>
-                </div>
-              </div>
-              {/* Event Title */}
-              <div className="h-8 bg-gray-300 rounded mb-6 w-1/2"></div>
-              {/* About Section */}
-              <div className="mb-8">
-                <div className="h-6 bg-gray-300 rounded mb-4 w-32"></div>
-                <div className="h-4 bg-gray-200 rounded mb-2 w-full"></div>
-                <div className="h-4 bg-gray-200 rounded mb-2 w-3/4"></div>
-                <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-              </div>
-              {/* Event Highlights */}
-              <div className="mb-8">
-                <div className="h-6 bg-gray-300 rounded mb-4 w-32"></div>
-                <div className="space-y-2">
-                  <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                  <div className="h-4 bg-gray-200 rounded w-1/3"></div>
-                  <div className="h-4 bg-gray-200 rounded w-1/4"></div>
-                </div>
-              </div>
-              {/* Package Includes */}
-              <div className="mb-8">
-                <div className="h-6 bg-gray-300 rounded mb-4 w-32"></div>
-                <div className="space-y-2">
-                  <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                  <div className="h-4 bg-gray-200 rounded w-1/3"></div>
-                  <div className="h-4 bg-gray-200 rounded w-1/4"></div>
-                </div>
-              </div>
-              {/* Price Banner */}
-              <div className="mb-8 w-full h-20 bg-gray-100 rounded-lg flex items-center px-8">
-                <div className="h-8 w-32 bg-gray-300 rounded mr-4"></div>
-                <div className="h-8 w-8 bg-gray-200 rounded"></div>
-              </div>
-              {/* Event Guide */}
-              <div className="mb-8">
-                <div className="h-6 bg-gray-300 rounded mb-4 w-32"></div>
-                <div className="flex gap-4">
-                  <div className="w-40 h-20 bg-gray-100 rounded-lg"></div>
-                  <div className="w-40 h-20 bg-gray-100 rounded-lg"></div>
-                </div>
-              </div>
-              {/* Venue Section */}
-              <div>
-                <div className="h-6 bg-gray-300 rounded mb-4 w-32"></div>
-                <div className="w-[469px] h-[128px] bg-gray-100 rounded-[10px]"></div>
-              </div>
-            </div>
-            {/* Right Sidebar - Sticky */}
-            <div className="hidden lg:block lg:col-span-1">
-              <div className="sticky top-24">
-                <div className="bg-white shadow-md border border-gray-200 w-[353px] h-[419px] p-4 flex flex-col justify-between rounded-[20px]">
-                  <div>
-                    <div className="h-4 bg-gray-200 rounded mb-2 w-1/2"></div>
-                    <div className="h-8 bg-gray-300 rounded w-1/2 mb-4"></div>
-                  </div>
-                  <div>
-                    <div className="h-6 bg-gray-300 rounded mb-3 w-3/4"></div>
-                    <div className="space-y-3">
-                      <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                      <div className="h-4 bg-gray-200 rounded w-1/3"></div>
-                    </div>
-                  </div>
-                  <div className="h-10 bg-gray-300 rounded w-full mt-4"></div>
-                  <div className="h-4 bg-gray-200 rounded w-3/4 mx-auto mt-2"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      </>
-   
-    );
-  }
-
-  if (error) {
-    return (
-      <>
-        <Navigation />
-        <div className="min-h-screen bg-gray-50 pt-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            <div className="text-center py-12">
-              <h1 className="text-2xl font-semibold text-gray-800 mb-4">
-                Event Not Found
-              </h1>
-              <p className="text-gray-600 mb-6">{error}</p>
-              <button
-                onClick={() => window.history.back()}
-                className="bg-teal-600 text-white px-6 py-2 rounded-lg hover:bg-teal-700 transition-colors"
-              >
-                Go Back
-              </button>
-            </div>
-          </div>
-        </div>
-      </>
-    );
-  }
-
-  if (!event) return null;
-
-  // Get all images (thumbnail + gallery)
-  const getAllImages = () => {
-    const images = [];
-    
-    // Add thumbnail first (preferred)
-    if (event.thumbnailUrl) {
-      images.push(event.thumbnailUrl);
-    } else if (event.imageUrl) {
-      images.push(event.imageUrl);
-    }
-    
-    // Add gallery images (excluding thumbnail to avoid duplicates)
-    if (event.gallery && Array.isArray(event.gallery)) {
-      const galleryUrls = event.gallery
-        .map(g => g.url)
-        .filter(url => url && !images.includes(url)); // Avoid duplicates
-      images.push(...galleryUrls);
-    }
-    
-    return images;
-  };
-
-  const allImages = getAllImages();
-  const currentImage = allImages[currentImageIndex] || "https://via.placeholder.com/1200x400";
-
-  const nextImage = () => {
-    setCurrentImageIndex((prev) => (prev + 1) % allImages.length);
-  };
-
-  const prevImage = () => {
-    setCurrentImageIndex((prev) => (prev - 1 + allImages.length) % allImages.length);
-  };
-
-  const goToImage = (index) => {
-    setCurrentImageIndex(index);
-  };
 
   return (
-    <>
-      <Navigation />
-      <div className="min-h-screen bg-white/90 pt-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Main Content Grid - Hero + Sticky Sidebar */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            {/* Left Content - 2/3 width */}
-            <div className="lg:col-span-2">
-              {/* Hero Section with Image Gallery */}
-              <div className="relative mb-8">
-  <div
-    className="relative overflow-hidden group"
-    style={{
-      width: "967px",
-      height: "400px",
-      borderRadius: "10px",
-      opacity: 1,
-      maxWidth: "100%",
-    }}
-  >
-    <img
-      src={currentImage}
-      alt={event.title}
-      className="w-full h-full object-fill transition-opacity duration-300 bg-white"
-      onError={(e) => {
-        e.target.src = "https://via.placeholder.com/1200x400";
-      }}
-    />
-
-    {/* Navigation Arrows - only show if multiple images */}
-    {allImages.length > 1 && (
-      <>
-        <button
-          onClick={prevImage}
-          className="absolute left-4 top-1/2 transform -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-          aria-label="Previous image"
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-        </button>
-        <button
-          onClick={nextImage}
-          className="absolute right-4 top-1/2 transform -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white p-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-200"
-          aria-label="Next image"
-        >
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-          </svg>
-        </button>
-      </>
-    )}
-
-    {/* Image dots indicator - only show if multiple images */}
-    {allImages.length > 1 && (
-      <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2 flex space-x-2">
-        {allImages.map((_, index) => (
-          <button
-            key={index}
-            onClick={() => goToImage(index)}
-            className={`w-2 h-2 rounded-full transition-colors duration-200 ${
-              index === currentImageIndex ? "bg-white" : "bg-white/60 hover:bg-white/80"
-            }`}
-            aria-label={`Go to image ${index + 1}`}
-          />
-        ))}
+    <div className="min-h-screen bg-[#fafbfc] flex flex-col font-sans">
+      <div className="relative z-50">
+        <Navigation />
       </div>
-    )}
 
-    {/* Image counter */}
-    {allImages.length > 1 && (
-      <div className="absolute top-4 right-4 bg-black/50 text-white px-3 py-1 rounded-full text-sm">
-        {currentImageIndex + 1} / {allImages.length}
-      </div>
-    )}
-  </div>
-
-  {/* Thumbnail Gallery - (still commented, you can enable later if needed) */}
-  {/* {allImages.length > 1 && (
-    <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
-      {allImages.map((image, index) => (
-        <button
-          key={index}
-          onClick={() => goToImage(index)}
-          className={`flex-shrink-0 w-20 h-16 rounded-lg overflow-hidden border-2 transition-all duration-200 ${
-            index === currentImageIndex 
-              ? "border-teal-500 ring-2 ring-teal-200" 
-              : "border-gray-200 hover:border-gray-300"
-          }`}
+      {loading ? (
+        <EventDetailSkeleton />
+      ) : !event ? (
+        <div className="h-[80vh] flex flex-col items-center justify-center text-gray-400">
+          <Info className="w-16 h-16 mb-4 opacity-50" />
+          <h2 className="text-2xl font-semibold">Event not found.</h2>
+        </div>
+      ) : (
+        <motion.main
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, ease: "easeOut" }}
+          className="flex-grow px-2 py-4 sm:px-6 sm:py-8 pt-20 lg:pt-28 relative z-10 w-full max-w-7xl mx-auto"
         >
-          <img
-            src={image}
-            alt={`Thumbnail ${index + 1}`}
-            className="w-full h-full object-cover"
-            onError={(e) => {
-              e.target.src = "https://via.placeholder.com/80x64";
-            }}
-          />
-        </button>
-      ))}
-    </div>
-  )} */}
-</div>
-
-              <div className="mt-2 text-sm text-gray-600">
-                Hosted by <span className="font-medium text-gray-900">{event.host?.name}</span>
-              </div>
-              <div className="flex items-center justify-between mb-6">
-                <h1
-                  className="text-gray-900"
-                  style={{
-                    fontFamily:
-                      'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                    fontWeight: 600,
-                    fontSize: "26px",
-                    lineHeight: "100%",
-                    letterSpacing: "0%",
-                  }}
-                >
-                  {event.title}
-                </h1>
-                {isAuthenticated && (
-                  <button
-                    onClick={toggleSave}
-                    className="rounded-full p-2 hover:bg-gray-100 transition-colors"
-                    title={isSaved ? "Remove from saved" : "Save event"}
-                  >
-                    <Heart
-                      size={24}
-                      fill={isSaved ? '#e53e3e' : 'none'}
-                      strokeWidth={2}
-                      color={isSaved ? '#e53e3e' : '#666'}
-                    />
-                  </button>
+          <div className="flex flex-col lg:flex-row gap-8 mb-8">
+            {/* Left Column - Images and Content */}
+            <div className="flex-1 lg:max-w-[calc(100%-380px)]">
+              {/* Image strip */}
+              <div className="relative mb-6">
+                <div className="w-full aspect-[21/9] md:aspect-[16/9] rounded-[1.5rem] overflow-hidden bg-gray-200 relative group">
+                  <img
+                    src={galleryImages[activeIndex] || "/images/placeholders/Rectangle_1.png"}
+                    alt={event.title}
+                    className="w-full h-full object-cover transition-opacity duration-500"
+                  />
+                  {galleryImages.length > 1 && (
+                    <>
+                      <button onClick={() => scrollImages('left')} className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 shadow flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white z-10">
+                        <FaChevronDown className="w-4 h-4 text-gray-800 rotate-90" />
+                      </button>
+                      <button onClick={() => scrollImages('right')} className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 shadow flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white z-10">
+                        <FaChevronDown className="w-4 h-4 text-gray-800 -rotate-90" />
+                      </button>
+                    </>
+                  )}
+                </div>
+                {galleryImages.length > 1 && (
+                  <div className="absolute -bottom-6 left-0 right-0 flex justify-center gap-1.5">
+                    {galleryImages.map((_, i) => (
+                      <button
+                        key={i}
+                        onClick={() => setActiveIndex(i)}
+                        className={`w-1.5 h-1.5 rounded-full transition-all ${i === activeIndex ? "bg-gray-600 scale-125" : "bg-gray-300"}`}
+                      />
+                    ))}
+                  </div>
                 )}
               </div>
 
-              {/* About Section */}
-              <div className="mb-8">
-                <h2
-                  className="text-gray-900 mb-4"
-                  style={{
-                    fontFamily:
-                      'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                    fontWeight: 600,
-                    fontSize: "18px",
-                    lineHeight: "100%",
-                    letterSpacing: "0%",
-                  }}
-                >
-                  About
-                </h2>
-                <p
-                  className="text-gray-700"
-                  style={{
-                    fontFamily:
-                      'Open Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                    fontWeight: 600,
-                    fontSize: "14px",
-                    lineHeight: "22px",
-                    letterSpacing: "0%",
-                  }}
-                >
-                  {event.description}
-                </p>
-              </div>
-
-              {/* Event Highlights */}
-              {event.agenda && event.agenda.length > 0 && (
-                <div className="mb-8">
-                  <h2
-                    className="text-gray-900 mb-4"
-                    style={{
-                      fontFamily:
-                        'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                      fontWeight: 600,
-                      fontSize: "18px",
-                      lineHeight: "100%",
-                      letterSpacing: "0%",
-                    }}
-                  >
-                    Event Highlights
-                  </h2>
-                  <ul className="space-y-1">
-                    {event.agenda.map((item, idx) => (
-                      <li key={idx} className="flex items-start">
-                        <div className="w-1.5 h-1.5 bg-gray-900 rounded-full mt-2.5 mr-3 flex-shrink-0"></div>
-                        <span
-                          className="text-gray-700"
-                          style={{
-                            fontFamily:
-                              'Open Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                            fontWeight: 600,
-                            fontSize: "14px",
-                            lineHeight: "22px",
-                            letterSpacing: "0%",
-                          }}
-                        >
-                          {item}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Package Includes - from API */}
-              {event.includes && event.includes.length > 0 && (
-                <div className="mb-8">
-                  <h2
-                    className="text-gray-900 mb-4"
-                    style={{
-                      fontFamily:
-                        'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                      fontWeight: 600,
-                      fontSize: "18px",
-                      lineHeight: "100%",
-                      letterSpacing: "0%",
-                    }}
-                  >
-                    Package Includes
-                  </h2>
-                  <ul className="space-y-3">
-                    {event.includes.map((item, idx) => (
-                      <li key={idx} className="flex items-start">
-                        <div className="w-2 h-2 bg-gray-900 rounded-full mt-2.5 mr-3 flex-shrink-0"></div>
-                        <span
-                          className="text-gray-700"
-                          style={{
-                            fontFamily:
-                              'Open Sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                            fontWeight: 600,
-                            fontSize: "14px",
-                            lineHeight: "22px",
-                            letterSpacing: "0%",
-                          }}
-                        >
-                          {item}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Price Banner */}
-              <div
-                className="mb-8"
-                style={{
-                  width: "967px",
-                  height: "80px",
-                  padding: "16px",
-                  gap: "20px",
-                  opacity: 1,
-                  borderRadius: "10px",
-                  borderWidth: "1px",
-                  borderStyle: "solid",
-                  borderColor: "#327D81",
-                  maxWidth: "100%",
-                }}
-              >
-                <div className="flex items-center h-full">
-                  <div className="flex items-end">
-                    <span
-                      style={{
-                        fontFamily:
-                          'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                        fontWeight: 700,
-                        fontSize: "32px",
-                        lineHeight: "100%",
-                        letterSpacing: "0%",
-                        color: "#327D81",
-                      }}
-                    >
-                      ₹{event.price}
-                    </span>
-                    <span
-                      style={{
-                        fontFamily:
-                          'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                        fontWeight: 400,
-                        fontSize: "32px",
-                        lineHeight: "100%",
-                        letterSpacing: "0%",
-                        color: "#327D81",
-                      }}
-                    >
-                      /
-                    </span>
-                    <span
-                      style={{
-                        fontFamily:
-                          'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                        fontWeight: 400,
-                        fontSize: "20px",
-                        lineHeight: "100%",
-                        letterSpacing: "0%",
-                        color: "#327D81",
-                        marginLeft: "4px",
-                      }}
-                    >
-                      Person
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Event Guide */}
-              <div className="mb-8">
-                <h2
-                  className="text-gray-900 mb-4"
-                  style={{
-                    fontFamily:
-                      'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                    fontWeight: 600,
-                    fontSize: "18px",
-                    lineHeight: "100%",
-                    letterSpacing: "0%",
-                  }}
-                >
-                  Event Guide
-                </h2>
-                <div className="flex gap-4">
-                  <div
-                    className="border rounded-lg pt-2 pb-2 pl-2 pr-2 flex items-center gap-2"
-                    style={{ borderColor: "#AFAFAF" }}
-                  >
-                    <div className="w-10 h-10 p-2 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        stroke="#13294B"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-                        />
-                      </svg>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <div className="font-poppins font-semibold text-[16px] leading-[100%] tracking-normal text-gray-900">
-                        Duration
-                      </div>
-                      <div className="font-poppins font-normal text-[12px] leading-[100%] tracking-normal text-gray-600">
-                      {event.duration || "0 Hours"}
-                      </div>
-                    </div>
-                  </div>
-                  <div
-                    className="border rounded-lg pt-2 pb-2 pl-2 pr-2 flex items-center gap-3"
-                    style={{ borderColor: "#AFAFAF" }}
-                  >
-                    <div className="w-10 h-10 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
-                      <svg
-                        className="w-4 h-4"
-                        fill="none"
-                        stroke="#13294B"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z"
-                        />
-                      </svg>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      <div className="font-poppins font-semibold text-[16px] leading-[100%] tracking-normal text-gray-900">
-                        Ticket
-                      </div>
-                      <div className="font-poppins font-normal text-[12px] leading-[100%] tracking-normal text-gray-600">
-                        {event.ageLimit}+ age
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Venue Section */}
-              <div>
-                <h2
-                  className="text-gray-900 mb-4"
-                  style={{
-                    fontFamily:
-                      'Poppins, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                    fontWeight: 600,
-                    fontSize: "18px",
-                    lineHeight: "100%",
-                    letterSpacing: "0%",
-                  }}
-                >
-                  Venue
-                </h2>
-                <div
-                  className="w-[469px] h-[128px] border rounded-[10px] pt-[16px] pb-3 pl-[16px] pr-[16px] opacity-100"
-                  style={{ borderColor: "#AFAFAF" }}
-                >
-                  <div className="flex flex-col gap-4">
-                    <div className="flex items-start gap-1">
-                      <div className="w-[38px] h-[40px] bg-[#F0F0F0] rounded-[10px] flex items-center justify-center flex-shrink-0 opacity-100">
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="#13294B"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                          />
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                          />
-                        </svg>
-                      </div>
-                      <div className="flex-1">
-                        <h3 className="font-poppins font-semibold text-[16px] leading-[100%] tracking-normal text-[#13294B] mb-2">
-                          {event.location?.name || "Nishagandhi Auditorium"}
-                        </h3>
-                        <p className="font-poppins font-normal text-[12px] leading-[100%] tracking-normal text-[#13294B]">
-                          {event.venue}
-                        </p>
-                      </div>
-                    </div>
-                    <div>
+              {/* Title Section */}
+              <div className="mt-12 mb-8">
+                <div className="flex flex-col gap-4 mb-6">
+                  <div className="flex justify-between items-start gap-4">
+                    <h1 className="text-2xl md:text-[28px] font-black text-[#111827] leading-tight tracking-tight">
+                      {event.title}
+                    </h1>
+                    {isAuthenticated && (
                       <button
-                        className="text-white text-sm font-medium hover:bg-blue-800 transition-colors"
-                        style={{
-                          width: "143px",
-                          height: "38px",
-                          borderRadius: "40px",
-                          padding: "8px 20px",
-                          backgroundColor: "#13294B",
-                        }}
-                        onClick={handleDirections}
+                        onClick={toggleSave}
+                        className="flex-shrink-0 group flex items-center justify-center w-10 h-10 bg-white rounded-full shadow-sm hover:shadow-md border border-gray-100 transition-all duration-300"
+                        title={isSaved ? "Remove from saved" : "Save event"}
                       >
-                        Get Direction
+                        <Heart
+                          className={`w-5 h-5 transition-colors duration-300 ${isSaved ? "fill-red-500 text-red-500" : "text-gray-400 group-hover:text-red-400"}`}
+                        />
                       </button>
+                    )}
+                  </div>
+                  
+                  {/* Location & Time Pills */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {locationString && (
+                      <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 text-gray-700 px-3 py-1.5 rounded-full text-[13px] font-semibold tracking-wide">
+                        <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                        <span className="truncate max-w-[200px] sm:max-w-[400px]">{locationString}</span>
+                      </div>
+                    )}
+                    {startDateString && (
+                      <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 text-gray-700 px-3 py-1.5 rounded-full text-[13px] font-semibold tracking-wide">
+                        <Calendar className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                        <span className="whitespace-nowrap">{startDateString}{endDateString && startDateString !== endDateString ? ` - ${endDateString}` : ""}</span>
+                      </div>
+                    )}
+                    {timeString && (
+                      <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 text-gray-700 px-3 py-1.5 rounded-full text-[13px] font-semibold tracking-wide">
+                        <Clock className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                        <span className="whitespace-nowrap">{timeString}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* About Section */}
+                {(event.description) && (
+                  <section className="mb-8">
+                    <h2 className="text-lg font-bold text-gray-900 mb-3">About</h2>
+                    <div className="text-gray-800 leading-relaxed text-[15px] font-semibold whitespace-pre-line">
+                      {event.description}
+                    </div>
+                  </section>
+                )}
+
+                {/* Highlights Section */}
+                {event?.agenda?.length > 0 && (
+                  <section className="mb-8">
+                    <h3 className="text-lg font-bold text-gray-900 mb-4">Event Highlights</h3>
+                    <ul className="space-y-3 pl-1">
+                      {event.agenda.map((h, i) => (
+                        <li key={i} className="flex items-start gap-2.5 text-gray-800 text-[15px] font-semibold">
+                          <span className="shrink-0 mt-[7px] w-1.5 h-1.5 rounded-full bg-gray-600"></span>
+                          <span className="leading-relaxed">{h}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
+                {/* Package Includes Section */}
+                {event.includes?.length > 0 && (
+                  <section className="mb-8">
+                    <h3 className="text-lg font-bold text-gray-900 mb-4">Package Includes</h3>
+                    <ul className="space-y-3 pl-1 mb-6">
+                      {event.includes.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5 text-gray-800 text-[15px] font-semibold">
+                          <span className="shrink-0 mt-[7px] w-1.5 h-1.5 rounded-full bg-gray-600"></span>
+                          <span className="leading-relaxed">{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {/* Price Box */}
+                    <div className="border border-[#327D81]/40 rounded-xl p-4 max-w-full bg-white">
+                      <PricePill amount={event.price} suffix="/Person" />
+                    </div>
+                  </section>
+                )}
+                
+                {/* Not Included Section (hidden if empty) */}
+                {event.notIncluded?.length > 0 && (
+                  <section className="mb-8">
+                    <h3 className="text-lg font-bold text-gray-900 mb-4">Not Included</h3>
+                    <ul className="space-y-3 pl-1 mb-6">
+                      {event.notIncluded.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5 text-gray-500 text-[15px] font-medium">
+                          <span className="shrink-0 mt-[7px] w-1.5 h-1.5 rounded-full bg-red-400"></span>
+                          <span className="leading-relaxed">{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
+
+                {/* Event Guide */}
+                {(event.duration || event.ageLimit != null || event.type) && (
+                  <section className="mb-8">
+                    <h3 className="text-lg font-bold text-gray-900 mb-4">Event Guide</h3>
+                    <div className="flex flex-wrap gap-4">
+                      {event.duration && (
+                        <div className="flex items-center gap-3 border border-gray-200 rounded-xl p-3 pr-8 min-w-[140px] bg-white">
+                          <div className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center shrink-0 border border-gray-100">
+                            <Clock className="w-5 h-5 text-gray-500" />
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold text-gray-900">Duration</p>
+                            <p className="text-[11px] font-semibold text-gray-500 mt-0.5">{event.duration}</p>
+                          </div>
+                        </div>
+                      )}
+                      {(event.ageLimit != null || event.type) && (
+                        <div className="flex items-center gap-3 border border-gray-200 rounded-xl p-3 pr-8 min-w-[140px] bg-white">
+                          <div className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center shrink-0 border border-gray-100">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-500"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 12h20"/><path d="M7 5v14"/><path d="M17 5v14"/></svg>
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold text-gray-900">Ticket</p>
+                            <p className="text-[11px] font-semibold text-gray-500 mt-0.5">{event.ageLimit ? `${event.ageLimit}+` : (event.type || "All Ages")}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                )}
+
+                {/* Venue */}
+                {(event.venue || event.locationName || event.location?.name) && (
+                  <section className="mb-8">
+                    <h3 className="text-lg font-bold text-gray-900 mb-4">Venue</h3>
+                    <div className="border border-gray-200 rounded-xl p-5 bg-white">
+                      <div className="flex items-start gap-4">
+                        <div className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center shrink-0 border border-gray-100">
+                          <MapPin className="w-4 h-4 text-[#13294B]/70" />
+                        </div>
+                        <div className="pt-0.5">
+                          <p className="text-sm font-bold text-[#13294B] leading-tight mb-1">{event.venue || event.locationName || event.location?.name}</p>
+                          <p className="text-[11px] font-semibold text-gray-500">{event.location?.name || event.country?.name || "Location"}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                )}
+              </div>
+            </div>
+
+            {/* Right Column - Booking Card */}
+            <div className="w-full lg:w-[350px] lg:flex-shrink-0 mt-6 lg:mt-0 relative">
+              <div className="hidden lg:block border border-gray-200 rounded-2xl p-6 bg-white sticky top-24 h-fit shadow-sm">
+                
+                <div className="mb-5">
+                  <p className="text-[11px] font-black text-gray-900 mb-1 tracking-wide">Price Starting From</p>
+                  <PricePill amount={event.price} suffix="/Person" />
+                </div>
+
+                <div className="h-px bg-gray-100 w-full mb-5"></div>
+
+                <h3 className="text-[13px] font-black text-gray-900 leading-snug mb-5 pr-4">
+                  {event.title}
+                </h3>
+
+                {/* Capacity badge */}
+                <div className="mb-4">
+                  {isPastDate ? (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-100 px-3 py-1.5">
+                      <Clock className="w-3.5 h-3.5 text-gray-500" />
+                      <span className="text-xs font-black text-gray-700 tracking-wide uppercase">Date Passed</span>
+                    </div>
+                  ) : isSoldOut ? (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1.5">
+                      <span className="w-2 h-2 rounded-full bg-red-500" />
+                      <span className="text-xs font-black text-red-800 tracking-wide">Booking Full</span>
+                    </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-2 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      <span className="text-xs font-black text-gray-800 tracking-wide">
+                        {remainingSpots} slot{Number(remainingSpots) === 1 ? '' : 's'} left
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-4 mb-6">
+                  {/* Date Time */}
+                  <div className="flex items-start gap-4">
+                    <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center shrink-0 border border-gray-100">
+                      <FaCalendarAlt className="text-[#13294B]/70 w-3.5 h-3.5" />
+                    </div>
+                    <div className="pt-0.5">
+                      <p className="text-xs font-extrabold text-[#111827] leading-tight mb-0.5">
+                        {formattedDate}{formattedTime && `, ${formattedTime}`}
+                      </p>
+                      <p className="text-[10px] font-semibold text-[#111827]/60">
+                        {eventDate ? eventDate.toLocaleDateString("en-US", { weekday: "long" }) : "Day"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Venue */}
+                  <div className="flex items-start gap-4">
+                    <div className="w-8 h-8 rounded-lg bg-gray-50 flex items-center justify-center shrink-0 border border-gray-100">
+                      <MapPin className="text-[#13294B]/70 w-3.5 h-3.5" />
+                    </div>
+                    <div className="pt-0.5">
+                      <p className="text-xs font-extrabold text-[#111827] leading-tight break-words mb-0.5">
+                        {event.venue || event.locationName || event.location?.name || "Venue"}
+                      </p>
+                      <p className="text-[10px] font-semibold text-[#111827]/60">
+                        {event.location?.name || event.country?.name || "Location"}
+                      </p>
                     </div>
                   </div>
                 </div>
+
+                <div className="h-px bg-gray-100 w-full mb-5"></div>
+
+                {/* Booking Section */}
+                <div className="w-full">
+                  <div className="mb-4">
+                    <div className="relative">
+                      <FaUserFriends className="absolute left-4 top-1/2 -translate-y-1/2 text-[#13294B]/50 w-4 h-4" />
+                      <input
+                        type="number"
+                        min={1}
+                        max={Math.max(1, Number(remainingSpots || 1))}
+                        value={participants}
+                        onChange={e => {
+                          const val = e.target.value;
+                          setParticipants(val);
+                          const maxParts = Math.max(1, Number(remainingSpots || 1));
+                          if (Number(val) > maxParts) setParticipantsError(`Max ${maxParts} tickets`);
+                          else if (Number(val) < 1 && val !== "") setParticipantsError("Min 1 ticket");
+                          else setParticipantsError("");
+                        }}
+                        disabled={isSoldOut}
+                        className={`w-full h-11 pl-11 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-xs font-bold text-[#111827] outline-none transition-all focus:border-[#13294B] ${participantsError ? "border-red-400 bg-red-50" : ""}`}
+                      />
+                    </div>
+                    {participantsError && <p className="text-[10px] font-bold text-red-500 mt-1 ml-1">{participantsError}</p>}
+                  </div>
+
+                  <div className="booking-btn-override">
+                    <style>{`
+                      .booking-btn-override button {
+                        background-color: #111827 !important;
+                        border-radius: 9999px !important;
+                        color: white !important;
+                        font-weight: 700 !important;
+                        padding-top: 0.8rem !important;
+                        padding-bottom: 0.8rem !important;
+                        font-size: 0.85rem !important;
+                        box-shadow: none !important;
+                        width: 100% !important;
+                        border: none !important;
+                      }
+                      .booking-btn-override button:hover {
+                        background-color: #1f2937 !important;
+                      }
+                    `}</style>
+                    <BookingBtn
+                      isDisabled={isPastDate || isSoldOut || !!participantsError || !participants || !user}
+                      amount={totalPrice}
+                      advancePercent={advancePercent}
+                      paymentMethod={paymentMethod}
+                      bookingData={{
+                        eventId: event?.id,
+                        experienceName: event?.title,
+                        packageName: "Event Ticket",
+                        participants,
+                        date: selectedDate,
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div className="text-center mt-4">
+                  <span className="text-[9px] font-semibold text-gray-500">
+                    Free cancellation up to 24 hours before the tour
+                  </span>
+                </div>
               </div>
             </div>
+          </div>
 
-            {/* Right Sidebar - Sticky */}
-         <div className="hidden lg:block lg:col-span-1">
-  <div className="sticky top-24">
-    <div className="bg-white shadow-md border border-gray-200 w-[353px] h-[419px] p-4 flex flex-col justify-between rounded-[20px]">
-      {/* Price Section */}
-      <div>
-        <div className="text-gray-500 font-medium text-sm mb-1">
-          Price Starting From
-        </div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-gray-400 text-2xl relative line-through">
-            ₹999
-          </span>
-          <span className="text-[#0D686D] font-bold text-2xl">
-            ₹{event.price}
-          </span>
-          <span className="text-[#0D686D] text-xl font-light">
-            /Person
-          </span>
-        </div>
-      </div>
-
-      {/* Event Details */}
-      <div>
-        <h3 className="font-semibold text-gray-900 text-lg mb-3">
-          {event.title}
-        </h3>
-        <div className="space-y-3">
-          {/* Date */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 p-2 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
-              <svg
-                className="w-5 h-5 text-[#13294B]"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                />
-              </svg>
-            </div>
+          {/* MOBILE STICKY BOTTOM BAR */}
+          <div className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 shadow-[0_-10px_40px_rgba(0,0,0,0.05)] px-5 py-4 flex items-center justify-between lg:hidden z-[60]">
             <div>
-              <div className="font-medium text-gray-900 ">
-                <span className="text-[#13294B] text-bold">{formattedDate}</span>
-                {formattedTime && <>,<span className="text-[#13294B]"> {formattedTime}</span></>}
-              </div>
-              <div className="text-sm text-[#13294B]">
-                {eventDate?.toLocaleDateString("en-US", {
-                  weekday: "long",
-                })}
-              </div>
+              <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-0.5">Starting From</p>
+              <p className="text-xl font-black text-[#111827]">
+                {Number(event.price || 0) === 0 ? (
+                  <span className="inline-flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-black tracking-wide">
+                      Free Event
+                    </span>
+                    <span className="text-xs font-semibold text-gray-500">/person</span>
+                  </span>
+                ) : (
+                  <>
+                    {formatINR(event.price)}
+                    <span className="text-xs font-medium text-gray-500 ml-1 uppercase">/person</span>
+                  </>
+                )}
+              </p>
             </div>
-          </div>
-
-          {/* Location */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 p-2 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
-              <svg
-                className="w-5 h-5 text-[#13294B]"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                />
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                />
-              </svg>
-            </div>
-
-            <div>
-              <div className="font-medium text-[#13294B]">
-                {event.location?.name || "Nishagandhi Auditorium"}
-              </div>
-              <div className="text-sm text-[#13294B]">
-                {event.venue}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Participants Selector */}
-      <div className="mb-4">
-        <label className="block text-sm font-medium text-gray-700 mb-2">
-          Number of Tickets
-        </label>
-        <select
-          value={participants}
-          onChange={(e) => setParticipants(Number(e.target.value))}
-          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D686D] focus:border-transparent"
-          disabled={availableSpots === 0}
-        >
-          {availableSpots === 0 ? (
-            <option value={0}>Sold Out</option>
-          ) : (
-            Array.from({ length: Math.min(availableSpots, 10) }, (_, i) => i + 1).map((num) => (
-              <option key={num} value={num}>
-                {num} {num === 1 ? 'Ticket' : 'Tickets'}
-              </option>
-            ))
-          )}
-        </select>
-        {availableSpots > 0 && availableSpots <= 5 && (
-          <p className="text-xs text-orange-600 mt-1">
-            Only {availableSpots} {availableSpots === 1 ? 'spot' : 'spots'} left!
-          </p>
-        )}
-      </div>
-
-      {/* Price Summary */}
-      <div className="space-y-2 mb-4">
-        <div className="flex justify-between text-sm">
-          <span>₹{event.price} × {participants} {participants === 1 ? 'ticket' : 'tickets'}</span>
-          <span>₹{totalPrice.toLocaleString('en-IN')}</span>
-        </div>
-        <div className="h-px bg-gray-200"></div>
-        <div className="flex justify-between font-semibold text-lg">
-          <span>Total</span>
-          <span>₹{totalPrice.toLocaleString('en-IN')}</span>
-        </div>
-      </div>
-
-      {/* Get Tickets Button */}
-      <BookingBtn
-        amount={totalPrice}
-        currency="INR"
-        isDisabled={availableSpots === 0 || !user}
-        advancePercent={advancePercent}
-        paymentMethod={event?.paymentMethod || 'BOTH'}
-        bookingData={{
-          userId: user?.id,
-          eventId: event.id,
-          participants,
-          date: event.dateTime,
-          time: formattedTime || '',
-          totalAmount: totalPrice,
-          experienceName: event.title,
-          customerName: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : '',
-          customerEmail: user?.email || '',
-          customerPhone: user?.phone || '',
-        }}
-      />
-
-      {/* Cancellation */}
-      <p className="text-sm text-gray-400 text-center mt-3">
-        Free cancellation up to 24 hours before the tour
-      </p>
-    </div>
-  </div>
-</div>
-
-          </div>
-        </div>
-      </div>
-
-      {/* Mobile Sticky Bar */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white shadow-[0_-2px_12px_rgba(0,0,0,0.08)] px-4 py-3 flex items-center justify-between lg:hidden z-50">
-        <div>
-          <p className="text-xs text-gray-500">Price Starting From</p>
-          <p className="text-lg font-bold text-[#327D81]">
-            ₹{event.price}
-            <span className="text-sm font-medium text-gray-700">/Person</span>
-          </p>
-        </div>
-        <button
-          onClick={() => setShowBooking(true)}
-          className="bg-[#13294B] text-white px-6 py-2 rounded-full font-semibold"
-        >
-          Get Ticket
-        </button>
-      </div>
-
-      {/* Mobile Booking Modal */}
-      {showBooking && (
-        <div className="fixed inset-0 bg-white z-50 flex flex-col lg:hidden">
-          <div className="flex justify-end p-4">
             <button
-              onClick={() => setShowBooking(false)}
-              className="text-gray-500 hover:text-gray-700"
-              aria-label="Close"
+              onClick={() => setShowBooking(true)}
+              disabled={isPastDate || isSoldOut}
+              className="bg-[#13294B] hover:bg-[#0f213d] text-white px-8 py-3.5 rounded-2xl font-bold shadow-lg shadow-[#13294B]/30 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[#13294B] disabled:active:scale-100"
             >
-              ✕
+              {isPastDate ? 'Date Passed' : isSoldOut ? 'Booking Full' : 'Book Now'}
             </button>
           </div>
-          <div className="px-4 pb-0 flex-1 overflow-auto">
-            <div className="w-full flex flex-col">
-              {/* Price Section */}
-              <div className="mb-6">
-                <div className="text-sm text-gray-600 mb-1">Price Starting From</div>
-                <div className="flex items-end gap-2">
-                  <span className="text-lg text-gray-400 line-through">₹999</span>
-                  <span className="text-2xl font-bold text-[#327d81]">₹{event.price}</span>
-                  <span className="text-gray-600 text-sm">/Person</span>
-                </div>
-              </div>
-              <hr className="border-gray-200 mb-6" />
+        </motion.main>
+      )}
 
-              {/* Event Details */}
-              <div>
-                <h3 className="font-semibold text-gray-900 text-lg mb-3">{event.title}</h3>
-                <div className="space-y-4">
-                  {/* Date */}
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 p-2 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
-                      <svg className="w-5 h-5 text-[#13294B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <div className="font-medium text-gray-900">
-                        <span className="text-[#13294B] text-bold">{formattedDate}</span>
-                        {formattedTime && <>, <span className="text-[#13294B]">{formattedTime}</span></>}
-                      </div>
-                      <div className="text-sm text-[#13294B]">
-                        {eventDate?.toLocaleDateString("en-US", { weekday: "long" })}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Location */}
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 p-2 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
-                      <svg className="w-5 h-5 text-[#13294B]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <div className="font-medium text-[#13294B]">{event.location?.name || "Nishagandhi Auditorium"}</div>
-                      <div className="text-sm text-[#13294B]">{event.venue}</div>
-                    </div>
-                  </div>
-                  {/* Event Guide (mobile) */}
-                  <div className="mt-6">
-                    <h2 className="text-gray-900 mb-3 font-semibold text-base">Event Guide</h2>
-                    <div className="flex gap-4">
-                      <div
-                        className="border rounded-lg pt-2 pb-2 pl-2 pr-2 flex items-center gap-2"
-                        style={{ borderColor: "#AFAFAF" }}
-                      >
-                        <div className="w-10 h-10 p-2 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
-                          <svg className="w-4 h-4" fill="none" stroke="#13294B" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                          </svg>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <div className="font-poppins font-semibold text-[16px] leading-[100%] tracking-normal text-gray-900">Duration</div>
-                          <div className="font-poppins text-[12px] leading-[100%] tracking-normal text-gray-600">{event.duration || "0 Hours"}</div>
-                        </div>
-                      </div>
-                      <div
-                        className="border rounded-lg pt-2 pb-2 pl-2 pr-2 flex items-center gap-3"
-                        style={{ borderColor: "#AFAFAF" }}
-                      >
-                        <div className="w-10 h-10 bg-[#F0F0F0] rounded-lg flex items-center justify-center opacity-100">
-                          <svg className="w-4 h-4" fill="none" stroke="#13294B" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
-                          </svg>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                          <div className="font-poppins font-semibold text-[16px] leading-[100%] tracking-normal text-gray-900">Ticket</div>
-                          <div className="font-poppins text-[12px] leading-[100%] tracking-normal text-gray-600">{event.ageLimit}+ age</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Participants Selector (mobile) */}
-              <div className="mt-6 mb-4">
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Number of Tickets
-                </label>
-                <select
-                  value={participants}
-                  onChange={(e) => setParticipants(Number(e.target.value))}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0D686D] focus:border-transparent"
-                  disabled={availableSpots === 0}
+      {/* Mobile Booking Drawer */}
+      <AnimatePresence>
+        {showBooking && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowBooking(false)}
+              className="fixed inset-0 bg-black/40 z-[70] lg:hidden"
+            />
+            {/* Drawer */}
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 25, stiffness: 200 }}
+              className="fixed bottom-0 left-0 right-0 bg-white rounded-t-[2.5rem] z-[80] lg:hidden px-6 pt-8 pb-10 shadow-2xl max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="text-xl font-black text-gray-900">Book Event</h3>
+                <button 
+                  onClick={() => setShowBooking(false)}
+                  className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-400 hover:text-gray-900"
                 >
-                  {availableSpots === 0 ? (
-                    <option value={0}>Sold Out</option>
-                  ) : (
-                    Array.from({ length: Math.min(availableSpots, 10) }, (_, i) => i + 1).map((num) => (
-                      <option key={num} value={num}>
-                        {num} {num === 1 ? 'Ticket' : 'Tickets'}
-                      </option>
-                    ))
-                  )}
-                </select>
-                {availableSpots > 0 && availableSpots <= 5 && (
-                  <p className="text-xs text-orange-600 mt-1">
-                    Only {availableSpots} {availableSpots === 1 ? 'spot' : 'spots'} left!
-                  </p>
-                )}
+                  <FaTimes />
+                </button>
               </div>
 
-              {/* Price Summary (mobile) */}
-              <div className="space-y-2 mb-4">
-                <div className="flex justify-between text-sm">
-                  <span>₹{event.price} × {participants} {participants === 1 ? 'ticket' : 'tickets'}</span>
-                  <span>₹{totalPrice.toLocaleString('en-IN')}</span>
+              {/* Date & Guests (Mobile) - Moved to top for better visibility */}
+              <div className="grid grid-cols-2 gap-4 mb-6">
+                <div>
+                  <label className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 block">Date & Time</label>
+                  <div className="w-full h-14 pl-4 pr-4 bg-gray-50 border-transparent border-2 rounded-2xl flex flex-col justify-center">
+                      <span className="text-sm font-bold text-gray-900">{formattedDate}</span>
+                      <span className="text-xs font-medium text-gray-600">{formattedTime}</span>
+                  </div>
                 </div>
-                <div className="h-px bg-gray-200"></div>
-                <div className="flex justify-between font-semibold text-lg">
-                  <span>Total</span>
-                  <span>₹{totalPrice.toLocaleString('en-IN')}</span>
+                <div>
+                  <label className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 block">Tickets</label>
+                  <div className="relative">
+                    <FaUserFriends className="absolute left-4 top-1/2 -translate-y-1/2 text-[#327D81] w-4 h-4" />
+                    <input
+                      type="number"
+                      min={1}
+                      max={event?.availableSpots || event?.maxParticipants || 50}
+                      value={participants}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setParticipants(val);
+                        const maxParts = event?.availableSpots || event?.maxParticipants || 50;
+                        if (Number(val) > maxParts) {
+                          setParticipantsError(`Max ${maxParts} tickets`);
+                        } else if (Number(val) < 1 && val !== "") {
+                          setParticipantsError("Min 1 ticket");
+                        } else {
+                          setParticipantsError("");
+                        }
+                      }}
+                      className="w-full h-14 pl-11 pr-4 bg-gray-50 border-transparent border-2 focus:border-[#327D81] focus:bg-white rounded-2xl text-sm font-bold text-gray-900 outline-none transition-all"
+                    />
+                  </div>
                 </div>
               </div>
+              {participantsError && <p className="text-xs font-bold text-red-500 mb-4 -mt-2 ml-1">{participantsError}</p>}
+{/* Summary (Mobile) */}
+              {participants > 0 && !participantsError && (
+                <div className="bg-gray-50 rounded-2xl p-5 mb-8">
+                  <div className="flex justify-between items-center mb-3">
+                    <span className="text-gray-500 font-medium">Items</span>
+                    <span className="font-bold text-gray-900">{formatINR(event.price || event.price)} × {participants}</span>
+                  </div>
+                  <div className="h-px bg-gray-200 mb-3" />
+                  <div className="flex justify-between items-center">
+                    <span className="text-lg font-black text-gray-900">Total</span>
+                    <span className="text-2xl font-black text-[#13294B]">{formatINR(totalPrice)}</span>
+                  </div>
+                </div>
+              )}
 
-              {/* CTA */}
               <BookingBtn
+                isDisabled={!!participantsError || !participants || !user}
                 amount={totalPrice}
-                currency="INR"
-                isDisabled={availableSpots === 0 || !user}
                 advancePercent={advancePercent}
-                paymentMethod={event?.paymentMethod || 'BOTH'}
+                paymentMethod={paymentMethod}
                 bookingData={{
-                  userId: user?.id,
-                  eventId: event.id,
+                  eventId: event?.id,
+                  experienceName: event?.title,
+                  packageName: "Event Ticket",
                   participants,
-                  date: event.dateTime,
-                  time: formattedTime || '',
-                  totalAmount: totalPrice,
-                  experienceName: event.title,
-                  customerName: user ? `${user.firstName || ''} ${user.lastName || ''}`.trim() : '',
-                  customerEmail: user?.email || '',
-                  customerPhone: user?.phone || '',
+                  date: selectedDate,
                 }}
               />
-              <div className="text-xs text-gray-500 text-center mt-3 pb-[env(safe-area-inset-bottom)]">
-                Free cancellation up to 24 hours before the tour
+              <p className="text-center text-xs font-bold text-emerald-600 mt-4 flex items-center justify-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Free cancellation up to 24h before
+              </p>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Image Lightbox Modal */}
+      <AnimatePresence>
+        {showImageModal && selectedImageIndex !== null && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-4"
+            onClick={() => setShowImageModal(false)}
+          >
+            <button
+              onClick={() => setShowImageModal(false)}
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors z-10"
+              aria-label="Close"
+            >
+              <FaTimes className="w-5 h-5" />
+            </button>
+
+            {galleryImages.length > 1 && selectedImageIndex > 0 && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedImageIndex(selectedImageIndex - 1);
+                }}
+                className="absolute left-4 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors z-10"
+                aria-label="Previous image"
+              >
+                <FaChevronDown className="w-6 h-6 rotate-90" />
+              </button>
+            )}
+
+            {galleryImages.length > 1 && selectedImageIndex < galleryImages.length - 1 && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedImageIndex(selectedImageIndex + 1);
+                }}
+                className="absolute right-4 w-12 h-12 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors z-10"
+                aria-label="Next image"
+              >
+                <FaChevronDown className="w-6 h-6 -rotate-90" />
+              </button>
+            )}
+
+            <div className="relative max-w-7xl max-h-[90vh] w-full" onClick={(e) => e.stopPropagation()}>
+              <img
+                src={galleryImages[selectedImageIndex] || "/images/placeholders/Rectangle_1.png"}
+                alt={`Gallery ${selectedImageIndex + 1}`}
+                className="w-full h-full object-contain rounded-lg"
+                onError={(e) => { e.currentTarget.src = "/images/placeholders/Rectangle_1.png"; }}
+              />
+              <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/50 text-white px-4 py-2 rounded-full text-sm font-medium">
+                {selectedImageIndex + 1} / {galleryImages.length}
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <Footer />
-    </>
+    </div>
   );
 }

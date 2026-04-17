@@ -9,6 +9,7 @@ import { Heart, MapPin, Star, CheckCircle2, X, Clock, Info, Check } from "lucide
 import Footer from "@/components/Footer";
 import BookingBtn from "@/components/BookingBtn";
 import { motion, AnimatePresence } from "framer-motion";
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 // Skeleton Loading Component
 const ExperienceDetailSkeleton = () => {
@@ -125,7 +126,7 @@ const ExperienceDetailSkeleton = () => {
 // Helper for INR formatting
 function formatINR(amount) {
   if (amount === undefined || amount === null) return "";
-  return `₹${Number(amount).toLocaleString("en-IN")}`;
+  return `${CURRENCY_SYMBOL}${Number(amount).toLocaleString("en-IN")}`;
 }
 
 export default function ExperienceDetailPage() {
@@ -142,6 +143,7 @@ export default function ExperienceDetailPage() {
   const [selectedDate, setSelectedDate] = useState("");
   const [participantsError, setParticipantsError] = useState("");
   const [activeIndex, setActiveIndex] = useState(1);
+  const [showFullItinerary, setShowFullItinerary] = useState(false);
 
   // Derived data
   const packages = experience?.packages || [];
@@ -444,7 +446,7 @@ export default function ExperienceDetailPage() {
                     </div>
                   ))}
                 </div>
-              {galleryImages.length > 3 && (
+              {galleryImages.length > 1 && (
                 <div className="absolute inset-y-0 left-2 right-2 flex items-center justify-between pointer-events-none">
                   <button
                     type="button"
@@ -504,9 +506,12 @@ export default function ExperienceDetailPage() {
                         ...(experience.packages?.map(p => p.duration) || [])
                       ].filter(Boolean);
                       
-                      if (durations.length === 0) return "N/A";
+                      const uniqueDurations = [...new Set(durations)];
                       
-                      // Helper to parse duration string to minutes for comparison
+                      if (uniqueDurations.length === 0) return "N/A";
+                      if (uniqueDurations.length === 1) return uniqueDurations[0];
+                      
+                      // Helper to parse duration string to a sortable numeric value (minutes)
                       const toMinutes = (str) => {
                         const num = parseFloat(str.match(/[\d.]+/)?.[0] || 0);
                         const unit = str.toLowerCase();
@@ -515,10 +520,12 @@ export default function ExperienceDetailPage() {
                         return num; // default to minutes
                       };
 
-                      // Find the duration string that corresponds to the maximum minutes
-                      return durations.reduce((max, curr) => 
-                        toMinutes(curr) > toMinutes(max) ? curr : max
-                      );
+                      // Sort based on numeric duration
+                      const sorted = uniqueDurations.sort((a, b) => toMinutes(a) - toMinutes(b));
+                      const min = sorted[0];
+                      const max = sorted[sorted.length - 1];
+                      
+                      return min === max ? min : `${min} - ${max}`;
                     })()}
                   </span>
                 </div>
@@ -553,6 +560,115 @@ export default function ExperienceDetailPage() {
                   </div>
                 </section>
               )}
+
+              {/* Itinerary Section */}
+              {(() => {
+                const schedule = selectedPackage?.schedule || experience?.packages?.find(p => p.schedule && p.schedule.length > 0)?.schedule || [];
+                if (schedule.length === 0) return null;
+
+                const visibleItems = schedule.slice(0, 3);
+                const remainingCount = schedule.length - 3;
+
+                return (
+                  <section className="mb-12">
+                    <h3 className="text-xl font-bold text-gray-900 mb-5">
+                      Experience Itinerary
+                    </h3>
+                    
+                    <div className="space-y-4">
+                      {visibleItems.map((item, i) => (
+                        <motion.div 
+                          key={i}
+                          initial={{ opacity: 0, y: 10 }}
+                          whileInView={{ opacity: 1, y: 0 }}
+                          viewport={{ once: true }}
+                          transition={{ delay: i * 0.05 }}
+                          className="group flex gap-5 bg-white p-5 rounded-2xl border-2 border-gray-100 hover:border-[#327D81]/30 transition-all duration-300 shadow-sm hover:shadow-md"
+                        >
+                           <div className="flex flex-col items-center gap-2 pt-1">
+                              <div className="w-6 h-6 rounded-full border-2 border-[#327D81] flex items-center justify-center bg-white shrink-0 group-hover:bg-[#327D81] transition-colors duration-300">
+                                 <div className="w-1.5 h-1.5 rounded-full bg-[#327D81] group-hover:bg-white transition-colors duration-300" />
+                              </div>
+                              {i !== visibleItems.length - 1 && (
+                                <div className="w-0.5 flex-1 bg-gray-100 group-hover:bg-[#327D81]/20 transition-colors duration-300" />
+                              )}
+                           </div>
+                           <div className="pb-1">
+                              <span className="text-xs font-black text-[#327D81]/40 uppercase tracking-widest mb-1 block group-hover:text-[#327D81] transition-colors duration-300">
+                                 Step {(i + 1).toString().padStart(2, '0')}
+                              </span>
+                              <p className="text-gray-700 text-sm md:text-base font-semibold leading-relaxed group-hover:text-gray-900 transition-colors duration-300">
+                                {item}
+                              </p>
+                           </div>
+                        </motion.div>
+                      ))}
+
+                      {remainingCount > 0 && (
+                        <button 
+                          onClick={() => setShowFullItinerary(true)}
+                          className="w-full group flex items-center justify-center gap-2 py-4 rounded-2xl border-2 border-dashed border-gray-200 hover:border-[#327D81]/40 hover:bg-[#EDFBFB]/30 transition-all duration-300"
+                        >
+                          <span className="text-sm font-bold text-[#327D81]">
+                            See {remainingCount} more steps
+                          </span>
+                          <FaChevronDown className="w-3 h-3 text-[#327D81] transition-transform group-hover:translate-y-0.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Itinerary Modal */}
+                    <AnimatePresence>
+                      {showFullItinerary && (
+                        <div className="fixed inset-0 z-[100] flex items-center justify-center px-4">
+                          <motion.div 
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            onClick={() => setShowFullItinerary(false)}
+                            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+                          />
+                          <motion.div 
+                            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+                            className="relative w-full max-w-2xl max-h-[85vh] bg-white rounded-[2.5rem] shadow-2xl flex flex-col overflow-hidden"
+                          >
+                            <div className="p-8 pb-4 flex items-center justify-between">
+                              <h3 className="text-2xl font-black text-gray-900 tracking-tight">Full Itinerary</h3>
+                              <button 
+                                onClick={() => setShowFullItinerary(false)}
+                                className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center hover:bg-gray-100 transition-colors"
+                              >
+                                <X className="w-5 h-5 text-gray-500" />
+                              </button>
+                            </div>
+                            
+                            <div className="flex-1 overflow-y-auto p-8 pt-4 space-y-4">
+                              {schedule.map((item, i) => (
+                                <div key={i} className="group flex gap-5 bg-gray-50 p-5 rounded-2xl border-2 border-transparent hover:border-[#327D81]/30 transition-all duration-300">
+                                   <div className="flex items-center justify-center w-8 h-8 rounded-full bg-white shadow-sm shrink-0">
+                                      <span className="text-xs font-black text-[#327D81]">{(i + 1).toString().padStart(2, '0')}</span>
+                                   </div>
+                                   <p className="text-gray-700 text-sm md:text-base font-semibold leading-relaxed group-hover:text-gray-900 transition-colors duration-300">
+                                      {item}
+                                   </p>
+                                </div>
+                              ))}
+                            </div>
+                            
+                            <div className="p-8 pt-4 bg-gray-50/50 border-t border-gray-100 italic">
+                               <p className="text-[11px] text-gray-400 text-center font-medium">
+                                  * Itinerary details may vary slightly based on conditions and group pace.
+                               </p>
+                            </div>
+                          </motion.div>
+                        </div>
+                      )}
+                    </AnimatePresence>
+                  </section>
+                );
+              })()}
 
               {/* Packages Section */}
               {experience?.packages?.length > 0 && (
@@ -610,31 +726,20 @@ export default function ExperienceDetailPage() {
                                 exit={{ height: 0, opacity: 0 }}
                                 transition={{ duration: 0.3, ease: "easeInOut" }}
                               >
-                                <div className="p-5 pt-2 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
-                                  {/* Left Column (Highlights) */}
+                                <div className="p-5 pt-2">
+                                  {/* Full Width Column (Highlights) */}
                                   <div className="space-y-2.5">
                                     {pkg.highlights?.length > 0 ? (
-                                      pkg.highlights.map((h, idx) => (
-                                        <div key={idx} className="text-gray-700 text-sm font-medium flex items-start gap-2.5">
-                                          <div className="w-1.5 h-1.5 rounded-full bg-[#327D81]/40 shrink-0 mt-1.5" />
-                                          <span>{h}</span>
-                                        </div>
-                                      ))
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2.5">
+                                        {pkg.highlights.map((h, idx) => (
+                                          <div key={idx} className="text-gray-700 text-sm font-medium flex items-start gap-2.5">
+                                            <div className="w-1.5 h-1.5 rounded-full bg-[#327D81]/40 shrink-0 mt-1.5" />
+                                            <span>{h}</span>
+                                          </div>
+                                        ))}
+                                      </div>
                                     ) : (
                                       <p className="text-gray-400 text-xs italic">No highlights specified</p>
-                                    )}
-                                  </div>
-                                  {/* Right Column (Not Included) */}
-                                  <div className="space-y-2.5">
-                                    {pkg.notIncluded?.length > 0 ? (
-                                      pkg.notIncluded.map((ni, idx) => (
-                                        <div key={idx} className="text-gray-500 text-sm font-normal flex items-start gap-2.5">
-                                          <div className="w-1.5 h-1.5 rounded-full bg-red-200 shrink-0 mt-1.5" />
-                                          <span>{ni}</span>
-                                        </div>
-                                      ))
-                                    ) : (
-                                      <p className="text-gray-400 text-xs italic">No exclusions specified</p>
                                     )}
                                   </div>
                                 </div>
@@ -649,61 +754,53 @@ export default function ExperienceDetailPage() {
               )}
 
               {/* What's Included / Not Included */}
-              <section className="mt-8">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Inclusions Box */}
-                  <div className="bg-[#F0FFF4] border border-[#C6F6D5] rounded-2xl p-6 sm:p-8">
-                    <h3 className="text-xl font-bold text-gray-900 mb-6 font-sans">
-                      What's Included
-                    </h3>
-                    <ul className="space-y-4">
-                      {selectedPackage?.inclusions?.length > 0 ? (
-                        selectedPackage.inclusions.map((item, idx) => (
-                          <li key={idx} className="flex items-start gap-3 text-gray-900 text-sm md:text-base font-medium">
-                            <span className="shrink-0 mt-2 w-1 h-1 rounded-full bg-black"></span>
-                            <span>{item}</span>
-                          </li>
-                        ))
-                      ) : experience.includes?.length > 0 ? (
-                        experience.includes.map((item, idx) => (
-                          <li key={idx} className="flex items-start gap-3 text-gray-900 text-sm md:text-base font-medium">
-                            <span className="shrink-0 mt-2 w-1 h-1 rounded-full bg-black"></span>
-                            <span>{item}</span>
-                          </li>
-                        ))
-                      ) : (
-                        <li className="text-gray-400 italic text-sm">No inclusions specified</li>
-                      )}
-                    </ul>
-                  </div>
+              {(() => {
+                const hasInclusions = selectedPackage?.inclusions?.length > 0 || experience.includes?.length > 0;
+                const hasExclusions = selectedPackage?.notIncluded?.length > 0 || experience.notIncluded?.length > 0;
+                const onlyOne = (hasInclusions && !hasExclusions) || (!hasInclusions && hasExclusions);
 
-                  {/* Exclusions Box */}
-                  <div className="bg-[#FFF5F5] border border-[#FED7D7] rounded-2xl p-6 sm:p-8">
-                    <h3 className="text-xl font-bold text-gray-900 mb-6 font-sans">
-                      Not Included
-                    </h3>
-                    <ul className="space-y-4">
-                      {selectedPackage?.notIncluded?.length > 0 ? (
-                        selectedPackage.notIncluded.map((item, idx) => (
-                          <li key={idx} className="flex items-start gap-3 text-gray-900 text-sm md:text-base font-medium">
-                            <span className="shrink-0 mt-2 w-1 h-1 rounded-full bg-black"></span>
-                            <span>{item}</span>
-                          </li>
-                        ))
-                      ) : experience.notIncluded?.length > 0 ? (
-                        experience.notIncluded.map((item, idx) => (
-                          <li key={idx} className="flex items-start gap-3 text-gray-900 text-sm md:text-base font-medium">
-                            <span className="shrink-0 mt-2 w-1 h-1 rounded-full bg-black"></span>
-                            <span>{item}</span>
-                          </li>
-                        ))
-                      ) : (
-                        <li className="text-gray-400 italic text-sm">No exclusions specified</li>
+                if (!hasInclusions && !hasExclusions) return null;
+
+                return (
+                  <section className="mt-8">
+                    <div className={`grid gap-4 ${onlyOne ? 'grid-cols-1 max-w-2xl' : 'grid-cols-1 md:grid-cols-2'}`}>
+                      {/* Inclusions Box */}
+                      {hasInclusions && (
+                        <div className="bg-[#F0FFF4] border border-[#C6F6D5] rounded-2xl p-6 sm:p-8">
+                          <h3 className="text-xl font-bold text-gray-900 mb-6 font-sans">
+                            What's Included
+                          </h3>
+                          <ul className="space-y-4">
+                            {(selectedPackage?.inclusions || experience.includes || []).map((item, idx) => (
+                              <li key={idx} className="flex items-start gap-3 text-gray-900 text-sm md:text-base font-medium">
+                                <span className="shrink-0 mt-2 w-1 h-1 rounded-full bg-black"></span>
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       )}
-                    </ul>
-                  </div>
-                </div>
-              </section>
+
+                      {/* Exclusions Box */}
+                      {hasExclusions && (
+                        <div className="bg-[#FFF5F5] border border-[#FED7D7] rounded-2xl p-6 sm:p-8">
+                          <h3 className="text-xl font-bold text-gray-900 mb-6 font-sans">
+                            Not Included
+                          </h3>
+                          <ul className="space-y-4">
+                            {(selectedPackage?.notIncluded || experience.notIncluded || []).map((item, idx) => (
+                              <li key={idx} className="flex items-start gap-3 text-gray-900 text-sm md:text-base font-medium">
+                                <span className="shrink-0 mt-2 w-1 h-1 rounded-full bg-black"></span>
+                                <span>{item}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                );
+              })()}
 
             </div>
 

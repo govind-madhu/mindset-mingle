@@ -1,3 +1,4 @@
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 export interface Experience {
   id: string;
   title: string;
@@ -49,7 +50,7 @@ export const countries: Country[] = [
             id: 'kerala-cooking',
             title: 'Traditional Kerala Cooking Class',
             description: 'Learn authentic Kerala cuisine from local chefs',
-            price: '$45',
+            price: `${CURRENCY_SYMBOL}45`,
             duration: '3 hours',
             host: {
               name: 'Chef Rajesh',
@@ -67,7 +68,7 @@ export const countries: Country[] = [
             id: 'kerala-backwater-stay',
             title: 'Luxury Houseboat Stay',
             description: 'Experience the serene backwaters of Kerala in a traditional houseboat',
-            price: '$200',
+            price: `${CURRENCY_SYMBOL}200`,
             duration: '2 days',
             host: {
               name: 'Chef Rajesh',
@@ -101,7 +102,7 @@ export const countries: Country[] = [
             id: 'bangkok-temple',
             title: 'Temple Tour & Meditation',
             description: 'Explore ancient temples and learn meditation',
-            price: '$35',
+            price: `${CURRENCY_SYMBOL}35`,
             duration: '4 hours',
             host: {
               name: 'Chef Rajesh',
@@ -119,7 +120,7 @@ export const countries: Country[] = [
             id: 'bangkok-floating-market-stay',
             title: 'Floating Market Homestay',
             description: 'Stay with a local family in the heart of Bangkok\'s famous floating market',
-            price: '$150',
+            price: `${CURRENCY_SYMBOL}150`,
             duration: '2 days',
             host: {
               name: 'Chef Rajesh',
