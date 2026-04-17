@@ -149,27 +149,9 @@ async function processHdfcReturn(request: NextRequest) {
   const orderId = await extractOrderId(request);
   const appBase = getAppBaseUrl();
   const returnPath = getSafeReturnPath(request, appBase);
-  const { searchParams } = new URL(request.url);
-  const bookingId = searchParams.get('bookingId');
 
-  // Check for cancellation hints in URL even without order_id
-  const callbackHint = getCallbackResultHint(request);
-  
   if (!orderId) {
-    console.log('[hdfc-return] Missing order_id, checking for cancellation signals');
-    
-    // If user cancelled or aborted, redirect with cancellation message
-    if (callbackHint === 'cancelled') {
-      const cancelUrl = new URL(returnPath, appBase);
-      cancelUrl.searchParams.set('payment', 'cancelled');
-      cancelUrl.searchParams.set('reason', 'user_cancelled');
-      return NextResponse.redirect(cancelUrl);
-    }
-    
-    // Otherwise show generic error
-    const redirectUrl = new URL(returnPath, appBase);
-    redirectUrl.searchParams.set('payment', 'error');
-    redirectUrl.searchParams.set('error', 'missing_order_id');
+    const redirectUrl = new URL('/booking/confirmation?error=missing_order_id', appBase);
     return NextResponse.redirect(redirectUrl);
   }
 
@@ -181,10 +163,7 @@ async function processHdfcReturn(request: NextRequest) {
   });
 
   if (!booking) {
-    const redirectUrl = new URL(returnPath, appBase);
-    redirectUrl.searchParams.set('payment', 'error');
-    redirectUrl.searchParams.set('error', 'booking_not_found');
-    redirectUrl.searchParams.set('orderId', orderId);
+    const redirectUrl = new URL(`/booking/confirmation?orderId=${encodeURIComponent(orderId)}&error=booking_not_found`, appBase);
     return NextResponse.redirect(redirectUrl);
   }
 
