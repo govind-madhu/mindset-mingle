@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAppBaseUrl, getHdfcClient } from '@/lib/paymentGateway';
+import { getAppBaseUrl, getHdfcClient, getHdfcOrderStatus } from '@/lib/paymentGateway';
 
 export const dynamic = 'force-dynamic';
 
@@ -155,7 +155,7 @@ async function processHdfcReturn(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  const { client: juspay } = getHdfcClient();
+  const hdfcConfig = getHdfcClient();
 
   const booking = await prisma.booking.findFirst({
     where: { razorpayOrderId: orderId },
@@ -167,9 +167,8 @@ async function processHdfcReturn(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  const statusResponse = await juspay.order.status(orderId, {
-    'options.add_full_gateway_response': true,
-  } as any);
+  // Fetch order status from HDFC using Basic Auth API
+  const statusResponse = await getHdfcOrderStatus(hdfcConfig, orderId);
   const status = String(statusResponse?.status || '').toUpperCase();
   const paidAmount = Number(statusResponse?.amount || booking.payment?.amount || 0);
   const callbackHint = getCallbackResultHint(request);

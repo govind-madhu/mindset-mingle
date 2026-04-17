@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from '@/lib/prisma';
-import { getAppBaseUrl, getHdfcClient, getRazorpayClient, getSelectedPaymentGateway } from '@/lib/paymentGateway';
+import { getAppBaseUrl, getHdfcClient, getRazorpayClient, getSelectedPaymentGateway, createHdfcSession } from '@/lib/paymentGateway';
 export const dynamic = "force-dynamic";
 
 export type OrderRequestBody = {
@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
         }
 
         if (selectedGateway === 'HDFC') {
-            const { client: juspay, paymentPageClientId } = hdfcCtx || getHdfcClient();
+            const hdfcConfig = hdfcCtx || getHdfcClient();
             const orderId = `MM${Date.now()}`;
             const returnTo = typeof bookingData?.returnTo === 'string' ? bookingData.returnTo : '';
             
@@ -163,29 +163,53 @@ export async function POST(request: NextRequest) {
             }
 
             if (bookingId) {
-                await prisma.booking.update({
-                    where: { id: bookingId },
-                    data: { razorpayOrderId: orderId } as any,
-                });
-
-                await prisma.payment.update({
-                    where: { bookingId },
-                    data: { razorpayOrderId: orderId } as any,
-                });
+                returnUrl.searchParams.set('bookingId', bookingId);
             }
 
-            const redirectUrl = sessionResponse?.payment_links?.web;
-            if (!redirectUrl) {
-                return NextResponse.json({ error: 'HDFC payment session created but no redirect URL returned' }, { status: 502 });
-            }
+            try {
+                // Create HDFC session using Basic Auth API
+                const sessionResponse = await createHdfcSession(hdfcConfig, {
+                    order_id: orderId,
+                    amount: Number(amount).toFixed(2),
+                    payment_page_client_id: hdfcConfig.paymentPageClientId,
+                    customer_id: bookingData?.userId ? String(bookingData.userId) : '',
+                    customer_email: bookingData?.customerEmail || undefined,
+                    customer_phone: bookingData?.customerPhone || undefined,
+                    action: 'paymentPage',
+                    return_url: returnUrl.toString(),
+                    currency: currency || 'INR',
+                });
 
-            return NextResponse.json({
-                ok: true,
-                gateway: 'HDFC',
-                orderId,
-                bookingId,
-                redirectUrl,
-            });
+                if (bookingId) {
+                    await prisma.booking.update({
+                        where: { id: bookingId },
+                        data: { razorpayOrderId: orderId } as any,
+                    });
+
+                    await prisma.payment.update({
+                        where: { bookingId },
+                        data: { razorpayOrderId: orderId } as any,
+                    });
+                }
+
+                const redirectUrl = sessionResponse?.payment_links?.web;
+                if (!redirectUrl) {
+                    return NextResponse.json({ error: 'HDFC payment session created but no redirect URL returned' }, { status: 502 });
+                }
+
+                return NextResponse.json({
+                    ok: true,
+                    gateway: 'HDFC',
+                    orderId,
+                    bookingId,
+                    redirectUrl,
+                });
+            } catch (hdfcError: any) {
+                console.error('[order] HDFC API error:', hdfcError);
+                return NextResponse.json({ 
+                    error: 'Failed to create HDFC payment session. Please try again.' 
+                }, { status: 502 });
+            }
         }
 
         const { client: razorpay, keyId } = razorpayCtx || getRazorpayClient();
