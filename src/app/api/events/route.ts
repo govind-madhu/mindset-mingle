@@ -1,11 +1,65 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { date } from 'zod';
-import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
+import { createHash } from 'crypto';
 export const dynamic = "force-dynamic";
 
 
 const prisma = new PrismaClient();
+
+// Upload a File to Cloudinary and return the secure_url.
+// Supports either unsigned uploads (preferred) using CLOUDINARY_UNSIGNED_PRESET or CLOUDINARY_UPLOAD_PRESET,
+// or signed uploads using CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET.
+async function uploadToCloudinary(file: File): Promise<string> {
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME || process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD;
+  const unsignedPreset = process.env.CLOUDINARY_UNSIGNED_PRESET || process.env.CLOUDINARY_UPLOAD_PRESET;
+  const apiKey = process.env.CLOUDINARY_API_KEY;
+  const apiSecret = process.env.CLOUDINARY_API_SECRET;
+  const folder = process.env.CLOUDINARY_FOLDER || 'mindset-mingle';
+
+  if (!cloudName) {
+    throw new Error('Missing CLOUDINARY_CLOUD_NAME (or NEXT_PUBLIC_CLOUDINARY_CLOUD)');
+  }
+
+  const endpoint = `https://api.cloudinary.com/v1_1/${cloudName}/image/upload`;
+
+  // Prefer unsigned uploads if preset is provided
+  if (unsignedPreset) {
+    const form = new FormData();
+    form.append('upload_preset', unsignedPreset);
+    form.append('folder', folder);
+    form.append('file', file);
+    const res = await fetch(endpoint, { method: 'POST', body: form });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error?.message || 'Cloudinary upload failed');
+    }
+    return data.secure_url as string;
+  }
+
+  // Fallback to signed upload using API key/secret
+  if (!apiKey || !apiSecret) {
+    throw new Error('Missing Cloudinary credentials. Set CLOUDINARY_UNSIGNED_PRESET or CLOUDINARY_API_KEY/SECRET.');
+  }
+
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const paramsToSign = `folder=${folder}&timestamp=${timestamp}`;
+  const signature = createHash('sha1').update(paramsToSign + apiSecret).digest('hex');
+
+  const form = new FormData();
+  form.append('file', file);
+  form.append('folder', folder);
+  form.append('timestamp', timestamp);
+  form.append('api_key', apiKey);
+  form.append('signature', signature);
+
+  const res = await fetch(endpoint, { method: 'POST', body: form });
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data?.error?.message || 'Cloudinary upload failed');
+  }
+  return data.secure_url as string;
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -244,9 +298,9 @@ export async function POST(request: NextRequest) {
       const thumbnailFile = (formData.get('thumbnail') as File) || (formData.get('image') as File);
       if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
         try {
-          thumbnailUrl = await uploadToGCS(thumbnailFile, STORAGE_FOLDERS.EVENTS);
+          thumbnailUrl = await uploadToCloudinary(thumbnailFile);
         } catch (e) {
-          console.error('GCS thumbnail upload failed (events multipart):', e);
+          console.error('Cloudinary thumbnail upload failed (events multipart):', e);
         }
       }
       if (!thumbnailUrl) {
@@ -257,9 +311,9 @@ export async function POST(request: NextRequest) {
       const legacyImageFile = formData.get('image');
       if (legacyImageFile && legacyImageFile instanceof File && legacyImageFile.size > 0) {
         try {
-          imageUrl = await uploadToGCS(legacyImageFile, STORAGE_FOLDERS.EVENTS);
+          imageUrl = await uploadToCloudinary(legacyImageFile);
         } catch (e) {
-          console.error('GCS image upload failed (events legacy image):', e);
+          console.error('Cloudinary image upload failed (events legacy image):', e);
         }
       }
       if (!imageUrl) {
@@ -370,10 +424,10 @@ export async function POST(request: NextRequest) {
         if (galleryFiles.length > 0) {
           for (const file of galleryFiles) {
             try {
-              const secureUrl = await uploadToGCS(file, STORAGE_FOLDERS.EVENTS);
+              const secureUrl = await uploadToCloudinary(file);
               await prisma.media.create({ data: { url: secureUrl, type: 'IMAGE', eventId: event.id } });
             } catch (e) {
-              console.error('GCS gallery upload failed (events multipart):', e);
+              console.error('Cloudinary gallery upload failed (events multipart):', e);
             }
           }
         }

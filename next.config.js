@@ -11,8 +11,8 @@ const nextConfig = {
       'images.unsplash.com',
       'via.placeholder.com',
       'sheencotraveldmc.com',
-      'storage.googleapis.com', // Google Cloud Storage
-      'res.cloudinary.com', // Keep for backward compatibility with existing images
+      'res.cloudinary.com',
+      'storage.googleapis.com',
     ],
     remotePatterns: [
       {

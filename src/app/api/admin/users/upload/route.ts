@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
+import { uploadToCloudinary, CLOUDINARY_FOLDERS } from '@/lib/cloudinary';
 export const dynamic = "force-dynamic";
 
 // Ensure Node.js runtime
@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'No image file provided' }, { status: 400 });
     }
 
-    const url = await uploadToGCS(image, STORAGE_FOLDERS.USERS);
+    const url = await uploadToCloudinary(image, CLOUDINARY_FOLDERS.USERS);
     return NextResponse.json({ url });
   } catch (err: any) {
     console.error('[Users Upload] Error:', err);
