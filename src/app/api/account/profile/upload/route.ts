@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { uploadToCloudinary, CLOUDINARY_FOLDERS } from '@/lib/cloudinary';
+import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
 import { cookies } from 'next/headers';
 import { PrismaClient } from '@prisma/client';
 import { getServerSession } from "next-auth/next";
@@ -11,13 +11,13 @@ export const runtime = 'nodejs';
 const prisma = new PrismaClient();
 
 // File validation constants
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_FORMATS = ['image/jpeg', 'image/png', 'image/jpg'];
 
 function validateFile(file: File): { valid: boolean; error?: string } {
   // Check file size
   if (file.size > MAX_FILE_SIZE) {
-    return { valid: false, error: `File size (${(file.size / (1024 * 1024)).toFixed(1)}MB) must be under 5MB` };
+    return { valid: false, error: `File size (${(file.size / (1024 * 1024)).toFixed(1)}MB) must be under 10MB` };
   }
 
   // Check file format
@@ -91,7 +91,7 @@ export async function POST(request: NextRequest) {
     console.log('[Profile Picture Upload] File validation passed, uploading to Cloudinary');
 
     // Upload to Cloudinary
-    const profilePictureUrl = await uploadToCloudinary(image, CLOUDINARY_FOLDERS.USERS);
+    const profilePictureUrl = await uploadToGCS(image, STORAGE_FOLDERS.USERS);
     
     console.log(`[Profile Picture Upload] Upload successful: ${profilePictureUrl}`);
 

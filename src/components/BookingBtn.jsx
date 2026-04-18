@@ -265,7 +265,7 @@ export default function BookingBtn({
           return;
         }
 
-        // HDFC/Juspay redirect flow
+        // HDFC redirect flow
         if (data?.gateway === 'HDFC' && data?.redirectUrl) {
           window.location.href = data.redirectUrl;
           return;
