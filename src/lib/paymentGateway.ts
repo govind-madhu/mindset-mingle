@@ -135,7 +135,7 @@ export async function createHdfcSession(
   }
 
   const data = await response.json();
-  console.log('[HDFC] Session created successfully:', data.order_id);
+  console.log('[HDFC] Session created:', data.order_id);
   return data;
 }
 
@@ -146,7 +146,7 @@ export async function getHdfcOrderStatus(
   const url = `${config.baseUrl}/orders/${orderId}`;
   const headers = getHdfcAuthHeaders(config);
 
-  console.log('[HDFC] Fetching order status:', orderId);
+  console.log('[HDFC] Fetching order status:', { url, orderId });
 
   const response = await fetch(url, {
     method: 'GET',
