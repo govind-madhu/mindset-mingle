@@ -707,14 +707,22 @@ function ExperiencesPage() {
   };
 
   const removeImage = (index: number) => {
-    setImageFiles(prev => prev.filter((_, i) => i !== index));
-    setImagePreviews(prev => {
-      const newPreviews = prev.filter((_, i) => i !== index);
-      if (prev[index].startsWith('blob:')) {
-        URL.revokeObjectURL(prev[index]);
+    const imageToRemove = imagePreviews[index];
+    
+    // Check if it's a blob URL (newly uploaded) or server URL (existing)
+    if (imageToRemove.startsWith('blob:')) {
+      // It's a new upload - remove from imageFiles
+      // Find the corresponding file index (imagePreviews may have server URLs first)
+      const existingServerImagesCount = imagePreviews.filter(p => !p.startsWith('blob:')).length;
+      const fileIndex = index - existingServerImagesCount;
+      
+      if (fileIndex >= 0) {
+        setImageFiles(prev => prev.filter((_, i) => i !== fileIndex));
       }
-      return newPreviews;
-    });
+      URL.revokeObjectURL(imageToRemove);
+    }
+    // For both new and existing images, remove from preview
+    setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleThumbnailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
