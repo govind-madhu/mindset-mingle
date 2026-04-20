@@ -57,12 +57,6 @@ export async function POST(request: NextRequest) {
       imageFiles = [];
     }
 
-    console.log('🔍 Creating experience:', {
-      title,
-      hasThumbnail: !!thumbnailFile,
-      imageCount: imageFiles.length
-    });
-
     // Validate required fields
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
       return NextResponse.json({
@@ -128,7 +122,7 @@ export async function POST(request: NextRequest) {
             experienceId: experience.id 
           } 
         });
-        console.log('✅ Thumbnail uploaded:', thumbnailUrl);
+
       } catch (e) {
         console.error('❌ Thumbnail upload failed:', e);
       }
@@ -148,7 +142,6 @@ export async function POST(request: NextRequest) {
                 experienceId: experience.id 
               } 
             });
-            console.log('✅ Gallery image uploaded:', imageUrl);
           } catch (e) {
             console.error('❌ Gallery upload failed:', e);
           }
@@ -278,15 +271,6 @@ export async function PUT(request: NextRequest) {
       }
     })();
 
-    console.log('🔍 Updating experience:', {
-      id,
-      title,
-      thumbnailFile: thumbnailFile ? `${thumbnailFile instanceof File ? 'File' : typeof thumbnailFile} - ${thumbnailFile instanceof File ? thumbnailFile.size + ' bytes' : thumbnailFile}` : 'null',
-      imageCount: imageFiles.length,
-      existingImagesCount: existingImages.length,
-      removedIdsCount: removedImageIds.length
-    });
-
     // Validate required fields
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
       return NextResponse.json({
@@ -295,6 +279,43 @@ export async function PUT(request: NextRequest) {
     }
 
     // Handle image deletions
+    // Compare existing images in DB with the ones the frontend wants to keep
+    if (existingImages.length >= 0) {
+      try {
+        // Get all current media for this experience
+        const currentMedia = await prisma.media.findMany({
+          where: { 
+            experienceId: id,
+            url: { not: { equals: '' } }
+          },
+          select: { id: true, url: true }
+        });
+
+        // Get current thumbnail URL
+        const currentExperience = await prisma.experience.findUnique({
+          where: { id },
+          select: { imageUrl: true }
+        });
+
+        // Find media to delete: those not in existingImages and not the current thumbnail
+        const mediaThumbnailUrl = currentExperience?.imageUrl || '';
+        const mediaToDelete = currentMedia.filter(media => 
+          !existingImages.includes(media.url) && media.url !== mediaThumbnailUrl
+        );
+
+        if (mediaToDelete.length > 0) {
+          await prisma.media.deleteMany({
+            where: {
+              id: { in: mediaToDelete.map(m => m.id) }
+            }
+          });
+        }
+      } catch (err) {
+        console.error('Error deleting images:', err);
+      }
+    }
+
+    // Handle explicit image ID deletions (legacy support)
     if (removedImageIds.length > 0) {
       try {
         await prisma.media.deleteMany({
@@ -303,9 +324,8 @@ export async function PUT(request: NextRequest) {
             id: { in: removedImageIds }
           }
         });
-        console.log('🗑️ Deleted images:', removedImageIds.length);
       } catch (err) {
-        console.error('Error deleting images:', err);
+        console.error('Error deleting images by ID:', err);
       }
     }
 
@@ -345,7 +365,6 @@ export async function PUT(request: NextRequest) {
             experienceId: id 
           } 
         });
-        console.log('✅ New thumbnail uploaded:', thumbnailUrl);
       } catch (e) {
         console.error('❌ Thumbnail upload failed:', e);
       }
@@ -365,14 +384,11 @@ export async function PUT(request: NextRequest) {
                 experienceId: id 
               } 
             });
-            console.log('✅ Gallery image uploaded:', imageUrl);
           } catch (e) {
             console.error('❌ Gallery upload failed:', e);
           }
         }
       }
-    } else {
-      console.log('ℹ️ No new gallery images to upload');
     }
 
     // Handle external image URLs if provided
@@ -396,12 +412,6 @@ export async function PUT(request: NextRequest) {
       console.error('Error processing external URLs:', err);
     }
 
-    console.log('✅ Experience updated successfully:', {
-      id: experience.id,
-      title: experience.title,
-      newThumbnail: thumbnailUrl,
-      newImagesCount: uploadedImages.length
-    });
 
     return NextResponse.json({
       message: 'Experience updated successfully',
