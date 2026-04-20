@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import Razorpay from 'razorpay';
 
 export type PaymentGateway = 'RAZORPAY' | 'HDFC';
@@ -35,81 +33,133 @@ export function getRazorpayClient() {
   };
 }
 
-function resolveKeyPath(filePath: string) {
-  if (path.isAbsolute(filePath)) return filePath;
-  return path.join(process.cwd(), filePath);
+/**
+ * HDFC SmartGateway Basic Auth API Integration
+ * Using REST API directly instead of SDK to avoid Cloudflare blocking issues
+ */
+export interface HdfcConfig {
+  apiKey: string;
+  merchantId: string;
+  resellerId: string;
+  paymentPageClientId: string;
+  baseUrl: string;
 }
 
-function normalizeKeyValue(value: string) {
-  return value.replace(/\\n/g, '\n').trim();
+export interface HdfcSessionRequest {
+  order_id: string;
+  amount: string;
+  customer_id: string;
+  customer_email?: string;
+  customer_phone?: string;
+  payment_page_client_id: string;
+  action: 'paymentPage';
+  return_url: string;
+  currency?: string;
 }
 
-function getKeyContentFromEnvOrFile(rawValue: string | undefined, filePath: string | undefined) {
-  if (rawValue && rawValue.trim()) {
-    return Buffer.from(normalizeKeyValue(rawValue));
-  }
-
-  if (filePath && filePath.trim()) {
-    const resolvedPath = resolveKeyPath(filePath);
-    return fs.readFileSync(resolvedPath);
-  }
-
-  return null;
+export interface HdfcSessionResponse {
+  status: string;
+  order_id: string;
+  payment_links?: {
+    web?: string;
+    mobile?: string;
+  };
+  sdk_payload?: any;
 }
 
-export function getHdfcClient() {
+export interface HdfcOrderStatusResponse {
+  order_id: string;
+  status: string;
+  amount: string;
+  currency: string;
+  txn_id?: string;
+  txn_amount?: string;
+  date_created?: string;
+}
+
+export function getHdfcClient(): HdfcConfig {
+  const apiKey = process.env.HDFC_API_KEY;
   const merchantId = process.env.HDFC_MERCHANT_ID;
-  const keyId = process.env.HDFC_KEY_UUID;
-  const paymentPageClientId = process.env.HDFC_PAYMENT_PAGE_CLIENT_ID;
-  const publicKeyValue = process.env.HDFC_PUBLIC_KEY;
-  const privateKeyValue = process.env.HDFC_PRIVATE_KEY;
-  const publicKeyPath = process.env.HDFC_PUBLIC_KEY_PATH;
-  const privateKeyPath = process.env.HDFC_PRIVATE_KEY_PATH;
+  const resellerId = process.env.HDFC_RESELLER_ID || 'hdfc_reseller';
+  const paymentPageClientId = process.env.HDFC_PAYMENT_PAGE_CLIENT_ID || 'hdfcmaster';
   const baseUrl =
     process.env.HDFC_BASE_URL ||
     process.env.HDFC_SANDBOX_BASE_URL ||
-    process.env.HDFC_PRODUCTION_BASE_URL ||
     HDFC_SANDBOX_BASE_URL;
 
-  if (baseUrl !== HDFC_SANDBOX_BASE_URL && baseUrl !== HDFC_PRODUCTION_BASE_URL) {
-    // keep this non-blocking; custom URL may be used by gateway setup
-    console.warn('[paymentGateway] Using custom HDFC base URL:', baseUrl);
+  if (!apiKey || !merchantId) {
+    throw new Error('Missing HDFC gateway credentials. Required: HDFC_API_KEY, HDFC_MERCHANT_ID');
   }
-
-  if (!merchantId || !keyId || !paymentPageClientId) {
-    throw new Error('Missing HDFC gateway env vars. Required: HDFC_MERCHANT_ID, HDFC_KEY_UUID, HDFC_PAYMENT_PAGE_CLIENT_ID');
-  }
-
-  const publicKey = getKeyContentFromEnvOrFile(publicKeyValue, publicKeyPath);
-  const privateKey = getKeyContentFromEnvOrFile(privateKeyValue, privateKeyPath);
-
-  if (!publicKey || !privateKey) {
-    throw new Error('Missing HDFC key material. Set either HDFC_PUBLIC_KEY and HDFC_PRIVATE_KEY, or HDFC_PUBLIC_KEY_PATH and HDFC_PRIVATE_KEY_PATH');
-  }
-
-  const { Juspay } = require('expresscheckout-nodejs') as {
-    Juspay: any;
-  };
-
-  // Serverless runtimes (like Vercel) do not allow creating local log directories.
-  // SDK defaults to a file logger at logs/juspay-sdk.log, so force silent logger.
-  if (Juspay?.silentLogger) {
-    Juspay.customLogger = () => Juspay.silentLogger;
-  }
-
-  const client = new Juspay({
-    merchantId,
-    baseUrl,
-    jweAuth: {
-      keyId,
-      publicKey,
-      privateKey,
-    },
-  });
 
   return {
-    client,
+    apiKey,
+    merchantId,
+    resellerId,
     paymentPageClientId,
     baseUrl,
   };
+}
+
+export function getHdfcAuthHeaders(config: HdfcConfig, customerId: string = '') {
+  // Basic Auth: Base64 encode the API key
+  const authToken = Buffer.from(config.apiKey).toString('base64');
+  
+  return {
+    'Authorization': `Basic ${authToken}`,
+    'x-merchantid': config.merchantId,
+    'x-customerid': customerId,
+    'x-resellerid': config.resellerId,
+    'Content-Type': 'application/json',
+  };
+}
+
+export async function createHdfcSession(
+  config: HdfcConfig,
+  sessionData: HdfcSessionRequest
+): Promise<HdfcSessionResponse> {
+  const url = `${config.baseUrl}/session`;
+  const headers = getHdfcAuthHeaders(config, sessionData.customer_id);
+
+  console.log('[HDFC] Creating session:', { url, order_id: sessionData.order_id });
+
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(sessionData),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('[HDFC] Session creation failed:', response.status, errorText);
+    throw new Error(`HDFC session creation failed: ${response.status} - ${errorText.slice(0, 200)}`);
+  }
+
+  const data = await response.json();
+  console.log('[HDFC] Session created:', data.order_id);
+  return data;
+}
+
+export async function getHdfcOrderStatus(
+  config: HdfcConfig,
+  orderId: string
+): Promise<HdfcOrderStatusResponse> {
+  const url = `${config.baseUrl}/orders/${orderId}`;
+  const headers = getHdfcAuthHeaders(config);
+
+  console.log('[HDFC] Fetching order status:', { url, orderId });
+
+  const response = await fetch(url, {
+    method: 'GET',
+    headers,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error('[HDFC] Order status fetch failed:', response.status, errorText);
+    throw new Error(`HDFC order status fetch failed: ${response.status}`);
+  }
+
+  const data = await response.json();
+  console.log('[HDFC] Order status:', data.order_id, data.status);
+  return data;
 }

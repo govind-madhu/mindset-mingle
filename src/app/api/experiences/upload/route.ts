@@ -1,27 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import { uploadToCloudinary, CLOUDINARY_FOLDERS } from '@/lib/cloudinary';
-import { mkdir, writeFile } from 'fs/promises';
-import path from 'path';
+import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
+
 export const dynamic = "force-dynamic";
+export const runtime = 'nodejs';
 
 const prisma = new PrismaClient();
 
-// Ensure Node.js runtime (not Edge) and detect serverless platform
-export const runtime = 'nodejs';
-// Treat common serverless providers as serverless (Netlify, Vercel, AWS, GCP, etc.)
-const isServerless = Boolean(
-  process.env.NETLIFY ||
-  process.env.VERCEL ||
-  process.env.AWS_REGION ||
-  process.env.K_SERVICE ||          // Cloud Run
-  process.env.FUNCTION_TARGET ||    // GCF
-  process.env.NEXT_RUNTIME          // Next.js runtime hint
-);
-
+/**
+ * POST - Create a new experience with image uploads
+ */
 export async function POST(request: NextRequest) {
   try {
     const formData = await request.formData();
+
     // Extract form fields
     const title = formData.get('title') as string;
     const description = formData.get('description') as string;
@@ -46,7 +38,6 @@ export async function POST(request: NextRequest) {
     const hostId = formData.get('hostId') as string;
     const countryId = formData.get('countryId') as string;
     const locationId = formData.get('locationId') as string;
-    // const experienceDate = formData.get('experienceDate') as string;
     const userId = formData.get('userId') as string;
     const userRole = formData.get('userRole') as string;
     const status = formData.get('status') as string;
@@ -54,12 +45,11 @@ export async function POST(request: NextRequest) {
     const isDeactivated = isDeactivatedStr === 'true';
 
     // Parse JSON fields
-    // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
     const includes = JSON.parse(formData.get('includes') as string || '[]');
     const highlights = JSON.parse(formData.get('highlights') as string || '[]');
 
     // Get thumbnail and experience images
-    const thumbnailFile = formData.get('thumbnail');
+    const thumbnailFile = formData.get('thumbnail') as File;
     let imageFiles: File[] = [];
     try {
       imageFiles = (formData.getAll('images') as File[]).filter(f => f instanceof File && f.size > 0);
@@ -67,15 +57,7 @@ export async function POST(request: NextRequest) {
       imageFiles = [];
     }
 
-    console.log('ðŸ” Creating experience with upload data:', {
-      title,
-      // requirements,
-      includes,
-      highlights,
-      hasThumbnail: !!thumbnailFile,
-      imageCount: imageFiles.length
-    });
-
+    // Validate required fields
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
       return NextResponse.json({
         error: 'Title, description, price, hostId, countryId, and locationId are required'
@@ -83,7 +65,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Role-based validation
-    if (userRole && userId) {
+    if (userRole && userId && userRole !== 'ADMIN') {
       if (userRole === 'COUNTRY_HEAD') {
         const country = await prisma.country.findFirst({
           where: { countryHeadId: userId }
@@ -103,16 +85,9 @@ export async function POST(request: NextRequest) {
           }, { status: 403 });
         }
       }
-      // else if (userRole === 'HOST') {
-      //   if (hostId !== userId) {
-      //     return NextResponse.json({ 
-      //       error: 'You can only create experiences for yourself' 
-      //     }, { status: 403 });
-      //   }
-      // }
     }
 
-    // Create experience
+    // Create experience first
     const experience = await prisma.experience.create({
       data: {
         title,
@@ -128,108 +103,78 @@ export async function POST(request: NextRequest) {
         hostId,
         countryId,
         locationId,
-        // experienceDate: experienceDate ? new Date(experienceDate) : null,
-        // experienceDate: experienceDate ? new Date(experienceDate) : null,
         status: (status as any) || 'ACTIVE',
         isDeactivated: isDeactivated || false,
       },
     });
 
-    // Ensure uploads directory exists (local only)
-    const uploadsDir = path.join(process.cwd(), 'public/uploads');
-    if (!isServerless) {
-      try {
-        await mkdir(uploadsDir, { recursive: true });
-      } catch (error) {
-        // Directory might already exist
-      }
-    }
-
     const uploadedImages: string[] = [];
     let thumbnailUrl = '';
 
-    // Handle thumbnail upload (local) or upload/accept external URL (serverless)
-    if (!isServerless && thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
-      const bytes = await thumbnailFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      const filename = `thumb_${Date.now()}-${Math.random().toString(36).substring(2)}-${thumbnailFile.name}`;
-      const filepath = path.join(uploadsDir, filename);
-      await writeFile(filepath, buffer);
-      thumbnailUrl = `/uploads/${filename}`;
-      await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: experience.id } });
-    } else if (isServerless) {
-      let uploaded = false;
-      // Prefer uploading the received File to Cloudinary when present
-      if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
-        try {
-          const secureUrl = await uploadToCloudinary(thumbnailFile as File, CLOUDINARY_FOLDERS.EXPERIENCES);
-          thumbnailUrl = secureUrl;
-          await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: experience.id } });
-          uploaded = true;
-        } catch (e) {
-          console.error('Cloudinary thumbnail upload failed:', e);
-        }
-      }
-      // Fallback: accept provided external URL
-      if (!uploaded) {
-        const providedThumb = (formData.get('thumbnailUrl') as string) || '';
-        if (/^https?:\/\//.test(providedThumb)) {
-          thumbnailUrl = providedThumb;
-          await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: experience.id } });
-        }
+    // Upload thumbnail to GCS
+    if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
+      try {
+        thumbnailUrl = await uploadToGCS(thumbnailFile as File, STORAGE_FOLDERS.EXPERIENCES);
+        await prisma.media.create({ 
+          data: { 
+            url: thumbnailUrl, 
+            type: 'IMAGE', 
+            experienceId: experience.id 
+          } 
+        });
+
+      } catch (e) {
+        console.error('❌ Thumbnail upload failed:', e);
       }
     }
 
-    // Handle additional images
-    if (!isServerless) {
+    // Upload additional images to GCS
+    if (imageFiles.length > 0) {
       for (const imageFile of imageFiles) {
         if (imageFile && imageFile instanceof File && imageFile.size > 0) {
-          const bytes = await imageFile.arrayBuffer();
-          const buffer = Buffer.from(bytes);
-          const filename = `img_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
-          const filepath = path.join(uploadsDir, filename);
-          await writeFile(filepath, buffer);
-          const imageUrl = `/uploads/${filename}`;
-          uploadedImages.push(imageUrl);
-          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', experienceId: experience.id } });
-        }
-      }
-    } else {
-      // Serverless: try uploading received Files to Cloudinary first
-      if (imageFiles.length > 0) {
-        for (const imageFile of imageFiles) {
-          if (imageFile && imageFile instanceof File && imageFile.size > 0) {
-            try {
-              const secureUrl = await uploadToCloudinary(imageFile, CLOUDINARY_FOLDERS.EXPERIENCES);
-              uploadedImages.push(secureUrl);
-              await prisma.media.create({ data: { url: secureUrl, type: 'IMAGE', experienceId: experience.id } });
-            } catch (e) {
-              console.error('Cloudinary image upload failed:', e);
-            }
+          try {
+            const imageUrl = await uploadToGCS(imageFile, STORAGE_FOLDERS.EXPERIENCES);
+            uploadedImages.push(imageUrl);
+            await prisma.media.create({ 
+              data: { 
+                url: imageUrl, 
+                type: 'IMAGE', 
+                experienceId: experience.id 
+              } 
+            });
+          } catch (e) {
+            console.error('❌ Gallery upload failed:', e);
           }
         }
       }
-      // Fallback: accept provided external URLs
-      try {
-        const raw = formData.get('imageUrls') as string | null;
-        const urls = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(urls)) {
-          const validUrls = urls.filter((u: any) => typeof u === 'string' && /^https?:\/\//.test(u));
-          for (const url of validUrls) {
-            uploadedImages.push(url);
-            await prisma.media.create({ data: { url, type: 'IMAGE', experienceId: experience.id } });
-          }
-        }
-      } catch { }
     }
 
-    console.log('âœ… Experience created with images:', {
+    // Handle external image URLs if provided
+    try {
+      const raw = formData.get('imageUrls') as string | null;
+      const urls = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(urls)) {
+        const validUrls = urls.filter((u: any) => typeof u === 'string' && /^https?:\/\//.test(u));
+        for (const url of validUrls) {
+          uploadedImages.push(url);
+          await prisma.media.create({ 
+            data: { 
+              url, 
+              type: 'IMAGE', 
+              experienceId: experience.id 
+            } 
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Error processing external URLs:', err);
+    }
+
+    console.log('✅ Experience created successfully:', {
       id: experience.id,
       title: experience.title,
-      // requirements: experience.requirements,
-      includes: experience.includes,
       thumbnailUrl,
-      imagesUploaded: uploadedImages.length
+      imagesCount: uploadedImages.length
     });
 
     return NextResponse.json({
@@ -245,11 +190,17 @@ export async function POST(request: NextRequest) {
       }
     });
   } catch (error) {
-    console.error('Error creating experience with upload:', error);
-    return NextResponse.json({ error: 'Failed to create experience' }, { status: 500 });
+    console.error('❌ Error creating experience:', error);
+    return NextResponse.json({ 
+      error: 'Failed to create experience',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    }, { status: 500 });
   }
 }
 
+/**
+ * PUT - Update an existing experience with image uploads
+ */
 export async function PUT(request: NextRequest) {
   try {
     const formData = await request.formData();
@@ -260,6 +211,8 @@ export async function PUT(request: NextRequest) {
     const description = formData.get('description') as string;
     const shortDescription = formData.get('shortDescription') as string;
     const price = formData.get('price') as string;
+    const language = formData.get('language') as string;
+    const duration = formData.get('duration') as string;
     const categoryRaw = formData.get('category');
     const category = categoryRaw !== null ? (() => {
       try {
@@ -272,13 +225,10 @@ export async function PUT(request: NextRequest) {
         return [];
       }
     })() : undefined;
-    // const language = formData.get('language') as string;
-    // const duration = formData.get('duration') as string;
     const maxParticipants = formData.get('maxParticipants') as string;
     const hostId = formData.get('hostId') as string;
     const countryId = formData.get('countryId') as string;
     const locationId = formData.get('locationId') as string;
-    // const experienceDate = formData.get('experienceDate') as string;
     const status = formData.get('status') as string;
     const isDeactivatedStr = formData.get('isDeactivated') as string;
     let isDeactivated = undefined;
@@ -286,19 +236,11 @@ export async function PUT(request: NextRequest) {
     if (isDeactivatedStr === 'false') isDeactivated = false;
 
     // Parse JSON fields
-    // const requirements = JSON.parse(formData.get('requirements') as string || '[]');
-    const includesRaw = formData.get('includes');
-    const includes = includesRaw !== null ? JSON.parse(includesRaw as string) : undefined;
-
-    const highlightsRaw = formData.get('highlights');
-    const highlights = highlightsRaw !== null ? JSON.parse(highlightsRaw as string) : undefined;
-
-
-    // Will hold the current thumbnail (oldest media)
-    let currentThumbnailId: string | null = null;
+    const includes = JSON.parse(formData.get('includes') as string || '[]');
+    const highlights = JSON.parse(formData.get('highlights') as string || '[]');
 
     // Get thumbnail and experience images
-    const thumbnailFile = formData.get('thumbnail') as File;
+    const thumbnailFile = formData.get('thumbnail');
     let imageFiles: File[] = [];
     try {
       imageFiles = (formData.getAll('images') as File[]).filter(f => f instanceof File && f.size > 0);
@@ -306,172 +248,170 @@ export async function PUT(request: NextRequest) {
       imageFiles = [];
     }
 
-    // List of existing gallery image URLs sent by client that should be preserved
-    const existingImagesRaw = formData.get('existingImages');
-    const existingImages: string[] | null = existingImagesRaw !== null ? (() => {
+    // List of existing gallery image URLs to preserve
+    const existingImagesRaw = formData.get('existingImages') as string | null;
+    const existingImages: string[] = existingImagesRaw ? (() => {
       try {
-        const arr = JSON.parse(existingImagesRaw as string);
+        const arr = JSON.parse(existingImagesRaw);
         return Array.isArray(arr) ? arr : [];
       } catch {
         return [];
       }
-    })() : null;
+    })() : [];
 
-    console.log('Updating experience with upload data:', {
-      id,
-      title,
-      // requirements,
-      includes,
-      highlights,
-      hasThumbnail: !!thumbnailFile,
-      imageCount: imageFiles.length
-    });
+    // Parse removed image IDs
+    const removedImageIds: string[] = (() => {
+      try {
+        const raw = formData.get('removeImageIds') as string | null;
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.filter((s: any) => typeof s === 'string') : [];
+      } catch {
+        return [];
+      }
+    })();
+
+    // Validate required fields
     if (!id || !title || !description || !price || !hostId || !countryId || !locationId) {
       return NextResponse.json({
         error: 'ID, title, description, price, hostId, countryId, and locationId are required'
       }, { status: 400 });
     }
 
-    // Delete removed gallery images only if existingImages is provided. Preserve the current thumbnail (oldest media).
-    if (existingImages !== null) {
+    // Handle image deletions
+    // Compare existing images in DB with the ones the frontend wants to keep
+    if (existingImages.length >= 0) {
       try {
-        const existingMedia = await prisma.media.findMany({
-          where: { experienceId: id, type: 'IMAGE' },
-          select: { id: true, url: true, createdAt: true },
-          orderBy: { createdAt: 'asc' },
+        // Get all current media for this experience
+        const currentMedia = await prisma.media.findMany({
+          where: { 
+            experienceId: id,
+            url: { not: { equals: '' } }
+          },
+          select: { id: true, url: true }
         });
-        if (existingMedia.length > 0) {
-          currentThumbnailId = existingMedia[0].id;
-        }
-        const toDelete = existingMedia.filter((m) => m.id !== currentThumbnailId && !existingImages.includes(m.url));
-        for (const media of toDelete) {
-          await prisma.media.delete({ where: { id: media.id } });
+
+        // Get current thumbnail URL
+        const currentExperience = await prisma.experience.findUnique({
+          where: { id },
+          select: { imageUrl: true }
+        });
+
+        // Find media to delete: those not in existingImages and not the current thumbnail
+        const mediaThumbnailUrl = currentExperience?.imageUrl || '';
+        const mediaToDelete = currentMedia.filter(media => 
+          !existingImages.includes(media.url) && media.url !== mediaThumbnailUrl
+        );
+
+        if (mediaToDelete.length > 0) {
+          await prisma.media.deleteMany({
+            where: {
+              id: { in: mediaToDelete.map(m => m.id) }
+            }
+          });
         }
       } catch (err) {
-        console.error('Error deleting removed images:', err);
+        console.error('Error deleting images:', err);
       }
     }
+
+    // Handle explicit image ID deletions (legacy support)
+    if (removedImageIds.length > 0) {
+      try {
+        await prisma.media.deleteMany({
+          where: {
+            experienceId: id,
+            id: { in: removedImageIds }
+          }
+        });
+      } catch (err) {
+        console.error('Error deleting images by ID:', err);
+      }
+    }
+
     // Update experience
     const experience = await prisma.experience.update({
-      where: { id }, // id is a string (cuid)
+      where: { id },
       data: {
         title,
         description,
         shortDescription: shortDescription || description.substring(0, 100),
         price: parseFloat(price),
-        category,
-        // language: language || 'English',
-        // duration: duration || '2 hours',
-        maxParticipants: maxParticipants ? parseInt(maxParticipants) : undefined,
-        // requirements,
+        category: Array.isArray(category) ? category : (typeof category === 'string' ? [category] : []),
+        language: language || 'English',
+        duration: duration || '2 hours',
+        maxParticipants: parseInt(maxParticipants) || 10,
         includes,
         highlights,
         hostId,
         countryId,
         locationId,
-        // experienceDate: experienceDate ? new Date(experienceDate) : null,
-        // experienceDate: experienceDate ? new Date(experienceDate) : null,
         status: (status as any) || undefined,
         isDeactivated: isDeactivated !== undefined ? isDeactivated : undefined,
       },
     });
 
-    // Ensure uploads directory exists (local only)
-    const uploadsDir = path.join(process.cwd(), 'public/uploads');
-    if (!isServerless) {
-      try {
-        await mkdir(uploadsDir, { recursive: true });
-      } catch (error) {
-        // Directory might already exist
-      }
-    }
-
     let thumbnailUrl = '';
     const uploadedImages: string[] = [];
 
-    if (!isServerless && thumbnailFile && thumbnailFile.size > 0) {
-      const bytes = await thumbnailFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-      const filename = `thumb_${Date.now()}-${Math.random().toString(36).substring(2)}-${thumbnailFile.name}`;
-      const filepath = path.join(uploadsDir, filename);
-      await writeFile(filepath, buffer);
-      thumbnailUrl = `/uploads/${filename}`;
-      await prisma.media.deleteMany({ where: { experienceId: id, url: { startsWith: '/uploads/thumb_' } } });
-      await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: id } });
-    } else if (isServerless) {
-      let uploadedThumb = false;
-      if (thumbnailFile && thumbnailFile.size > 0) {
-        try {
-          const secureUrl = await uploadToCloudinary(thumbnailFile as File, CLOUDINARY_FOLDERS.EXPERIENCES);
-          thumbnailUrl = secureUrl;
-          await prisma.media.deleteMany({ where: { experienceId: id, url: { startsWith: '/uploads/thumb_' } } });
-          await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: id } });
-          uploadedThumb = true;
-        } catch (e) {
-          console.error('Cloudinary thumbnail upload failed (experience update):', e);
-        }
-      }
-      if (!uploadedThumb) {
-        const providedThumb = (formData.get('thumbnailUrl') as string) || '';
-        if (/^https?:\/\//.test(providedThumb)) {
-          thumbnailUrl = providedThumb;
-          await prisma.media.deleteMany({ where: { experienceId: id, url: { startsWith: '/uploads/thumb_' } } });
-          await prisma.media.create({ data: { url: thumbnailUrl, type: 'IMAGE', experienceId: id } });
-        }
+    // Upload new thumbnail to GCS
+    if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
+      try {
+        thumbnailUrl = await uploadToGCS(thumbnailFile, STORAGE_FOLDERS.EXPERIENCES);
+        await prisma.media.create({ 
+          data: { 
+            url: thumbnailUrl, 
+            type: 'IMAGE', 
+            experienceId: id 
+          } 
+        });
+      } catch (e) {
+        console.error('❌ Thumbnail upload failed:', e);
       }
     }
 
-    // Handle new additional images
-    if (!isServerless && imageFiles.length > 0) {
+    // Upload new gallery images to GCS
+    if (imageFiles.length > 0) {
       for (const imageFile of imageFiles) {
         if (imageFile && imageFile.size > 0) {
-          const bytes = await imageFile.arrayBuffer();
-          const buffer = Buffer.from(bytes);
-          const filename = `img_${Date.now()}-${Math.random().toString(36).substring(2)}-${imageFile.name}`;
-          const filepath = path.join(uploadsDir, filename);
-          await writeFile(filepath, buffer);
-          const imageUrl = `/uploads/${filename}`;
-          uploadedImages.push(imageUrl);
-          await prisma.media.create({ data: { url: imageUrl, type: 'IMAGE', experienceId: id } });
-        }
-      }
-    } else if (isServerless) {
-      // First, try uploading any provided Files to Cloudinary
-      if (imageFiles.length > 0) {
-        for (const imageFile of imageFiles) {
-          if (imageFile && imageFile.size > 0) {
-            try {
-              const secureUrl = await uploadToCloudinary(imageFile as File, CLOUDINARY_FOLDERS.EXPERIENCES);
-              uploadedImages.push(secureUrl);
-              await prisma.media.create({ data: { url: secureUrl, type: 'IMAGE', experienceId: id } });
-            } catch (e) {
-              console.error('Cloudinary image upload failed (experience update):', e);
-            }
+          try {
+            const imageUrl = await uploadToGCS(imageFile as File, STORAGE_FOLDERS.EXPERIENCES);
+            uploadedImages.push(imageUrl);
+            await prisma.media.create({ 
+              data: { 
+                url: imageUrl, 
+                type: 'IMAGE', 
+                experienceId: id 
+              } 
+            });
+          } catch (e) {
+            console.error('❌ Gallery upload failed:', e);
           }
         }
       }
-      // Fallback: accept provided external URLs for additional images
-      try {
-        const raw = formData.get('imageUrls') as string | null;
-        const urls = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(urls)) {
-          const validUrls = urls.filter((u: any) => typeof u === 'string' && /^https?:\/\//.test(u));
-          for (const url of validUrls) {
-            uploadedImages.push(url);
-            await prisma.media.create({ data: { url, type: 'IMAGE', experienceId: id } });
-          }
-        }
-      } catch { }
     }
 
-    console.log('âœ… Experience updated with images:', {
-      id: experience.id,
-      title: experience.title,
-      // requirements: experience.requirements,
-      includes: experience.includes,
-      newThumbnail: thumbnailUrl,
-      newImagesUploaded: uploadedImages.length
-    });
+    // Handle external image URLs if provided
+    try {
+      const raw = formData.get('imageUrls') as string | null;
+      const urls = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(urls)) {
+        const validUrls = urls.filter((u: any) => typeof u === 'string' && /^https?:\/\//.test(u));
+        for (const url of validUrls) {
+          uploadedImages.push(url);
+          await prisma.media.create({ 
+            data: { 
+              url, 
+              type: 'IMAGE', 
+              experienceId: id 
+            } 
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Error processing external URLs:', err);
+    }
+
 
     return NextResponse.json({
       message: 'Experience updated successfully',
@@ -485,7 +425,10 @@ export async function PUT(request: NextRequest) {
       }
     });
   } catch (error) {
-    console.error('Error updating experience with upload:', error);
-    return NextResponse.json({ error: 'Failed to update experience' }, { status: 500 });
+    console.error('❌ Error updating experience:', error);
+    return NextResponse.json({ 
+      error: 'Failed to update experience',
+      details: error instanceof Error ? error.message : 'Unknown error'
+    }, { status: 500 });
   }
 }
