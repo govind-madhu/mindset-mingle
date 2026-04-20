@@ -10,7 +10,6 @@ import { Readable } from 'stream';
 // Storage configuration
 const GCS_CONFIG = {
   projectId: process.env.GCP_PROJECT_ID,
-  keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
 } as const;
 
 const BUCKET_NAME = process.env.GCS_BUCKET_NAME || '';
@@ -22,27 +21,40 @@ let bucketInstance: Bucket | null = null;
 /**
  * Get or create Storage instance
  * Handles authentication automatically:
- * - In local dev: Uses GOOGLE_APPLICATION_CREDENTIALS
+ * - In Vercel/serverless: Uses GCP_SERVICE_ACCOUNT_KEY (JSON string)
+ * - In local dev: Uses GOOGLE_APPLICATION_CREDENTIALS file
  * - In Cloud Run/GCF: Uses Application Default Credentials (ADC)
  */
 function getStorage(): Storage {
   if (!storageInstance) {
-    // In serverless environments (Cloud Run, Cloud Functions), 
-    // omit credentials to use ADC
-    const isServerless = Boolean(
-      process.env.K_SERVICE ||        // Cloud Run
-      process.env.FUNCTION_TARGET ||  // Cloud Functions
-      process.env.FUNCTION_NAME       // Cloud Functions Gen 2
-    );
-
-    if (isServerless) {
-      console.log('[GCS] Using Application Default Credentials (serverless)');
+    // Check for service account JSON in environment variable (Vercel)
+    const serviceAccountKey = process.env.GCP_SERVICE_ACCOUNT_KEY;
+    
+    if (serviceAccountKey) {
+      try {
+        const credentials = JSON.parse(serviceAccountKey);
+        console.log('[GCS] Using service account from environment variable');
+        storageInstance = new Storage({
+          projectId: GCS_CONFIG.projectId,
+          credentials,
+        });
+      } catch (err) {
+        console.error('[GCS] Failed to parse GCP_SERVICE_ACCOUNT_KEY:', err);
+        throw new Error('Invalid GCP_SERVICE_ACCOUNT_KEY format');
+      }
+    } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+      // Local development with key file
+      console.log('[GCS] Using service account key file (local)');
+      storageInstance = new Storage({
+        projectId: GCS_CONFIG.projectId,
+        keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
+      });
+    } else {
+      // Cloud Run/Cloud Functions with ADC
+      console.log('[GCS] Using Application Default Credentials');
       storageInstance = new Storage({
         projectId: GCS_CONFIG.projectId,
       });
-    } else {
-      console.log('[GCS] Using service account key file (local)');
-      storageInstance = new Storage(GCS_CONFIG);
     }
   }
   return storageInstance;
