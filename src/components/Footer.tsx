@@ -39,29 +39,13 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Explore */}
-        <div>
-          <h3 className="font-semibold mb-4 text-gray-900">Explore</h3>
-          <ul className="space-y-3 text-sm text-gray-600">
-            <li><a href="#" className="hover:text-[#0077b6] transition-colors">All Tours</a></li>
-            <li><a href="#" className="hover:text-[#0077b6] transition-colors">Food & Wine</a></li>
-            <li><a href="#" className="hover:text-[#0077b6] transition-colors">Adventure Tours</a></li>
-            <li><a href="#" className="hover:text-[#0077b6] transition-colors">Cultural Tours</a></li>
-            <li><a href="#" className="hover:text-[#0077b6] transition-colors">Photography</a></li>
-          </ul>
-        </div>
-
         {/* Company */}
         <div>
           <h3 className="font-semibold mb-4 text-gray-900">Company</h3>
           <ul className="space-y-3 text-sm text-gray-600">
           <Link href="/contact" className="hover:text-[#0077b6] transition-colors">
-          About Us
-            </Link>
-            <li><a href="#" className="hover:text-[#0077b6] transition-colors">Our Guides</a></li>
-            <li><a href="#" className="hover:text-[#0077b6] transition-colors">Become a Guide</a></li>
-            <li><a href="#" className="hover:text-[#0077b6] transition-colors">Press</a></li>
-            <li><a href="#" className="hover:text-[#0077b6] transition-colors">Careers</a></li>
+            About Us
+          </Link>
           </ul>
         </div>
 
@@ -75,11 +59,7 @@ export default function Footer() {
             </li>
             <li className="flex items-center space-x-3">
               <Phone size={16} className="text-gray-400 flex-shrink-0" />
-              <span>62547634786585</span>
-            </li>
-            <li className="flex items-start space-x-3">
-              <MapPin size={16} className="text-gray-400 flex-shrink-0 mt-0.5" />
-              <span>Mindset Mingle HQ, Varkala Trivandrum</span>
+              <a href="tel:+918075643571" className="hover:text-[#0077b6] transition-colors">+91 80756 43571</a>
             </li>
           </ul>
         </div>
