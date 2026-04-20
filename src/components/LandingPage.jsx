@@ -12,12 +12,12 @@ const images = [
 
 const cardLabels = {
   0: "KAYAKING",
-  1: "HIKING",
-  2: "SNORKELING",
-  3: "CAMPING",
-  4: "SIGHTSEEING",
-  5: "CYCLING",
-  6: "PHOTOGRAPHY"
+  1: "SURFING",
+  2: "YOGA",
+  3: "TREKKING",
+  4: "YACHTING",
+  5: "CLIMBING",
+  6: "PARTY"
 };
 
 const headings = [

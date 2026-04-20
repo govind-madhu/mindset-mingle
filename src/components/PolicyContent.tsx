@@ -180,8 +180,8 @@ export const CancellationPolicyContent = () => (
         </p>
         <p>
           <strong>Phone:</strong>{' '}
-          <a href="tel:+917356702010" className="text-[#0077b6] hover:underline">
-            +91 73567 02010
+          <a href="tel:+918075643571" className="text-[#0077b6] hover:underline">
+            +91 80756 43571
           </a>
         </p>
       </div>
