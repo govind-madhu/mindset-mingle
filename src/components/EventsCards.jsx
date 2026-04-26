@@ -16,16 +16,18 @@ export default function EventsCarousel({ searchQuery }) {
   const { data: session, status } = useSession();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [savedEvents, setSavedEvents] = useState({});
   const carouselRef = useRef(null);
-  const dateInputRef = useRef(null);
+  const fromDateInputRef = useRef(null);
+  const toDateInputRef = useRef(null);
 
   useEffect(() => {
     const fetchEvents = async () => {
       try {
-        const res = await fetch("/api/events/upcoming?page=1&limit=50");
+        const res = await fetch("/api/events/upcoming?page=1&limit=50&includePast=true");
         const data = await res.json();
         if (data.events && Array.isArray(data.events)) {
           setEvents(data.events);
@@ -123,12 +125,13 @@ export default function EventsCarousel({ searchQuery }) {
     }
   };
 
-  const openDatePicker = () => {
-    if (dateInputRef.current) {
-      if (typeof dateInputRef.current.showPicker === "function") {
-        dateInputRef.current.showPicker();
+  const openDatePicker = (type) => {
+    const ref = type === "from" ? fromDateInputRef.current : toDateInputRef.current;
+    if (ref) {
+      if (typeof ref.showPicker === "function") {
+        ref.showPicker();
       } else {
-        dateInputRef.current.click();
+        ref.click();
       }
     }
   };
@@ -152,11 +155,23 @@ export default function EventsCarousel({ searchQuery }) {
     return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   };
 
+  const isPastEvent = (iso) => {
+    if (!iso) return false;
+    return new Date(iso).getTime() < Date.now();
+  };
+
   const filteredEvents = Array.isArray(events) ? events.filter((event) => {
-    if (selectedDate) {
+    if (fromDate) {
       const eventDate = new Date(event.dateTime);
-      const selected = new Date(selectedDate);
-      if (eventDate.toDateString() !== selected.toDateString()) return false;
+      const from = new Date(fromDate);
+      from.setHours(0, 0, 0, 0);
+      if (eventDate < from) return false;
+    }
+    if (toDate) {
+      const eventDate = new Date(event.dateTime);
+      const to = new Date(toDate);
+      to.setHours(23, 59, 59, 999);
+      if (eventDate > to) return false;
     }
     if (searchQuery) {
       const location = event.location?.name || event.locationName || "";
@@ -178,22 +193,44 @@ export default function EventsCarousel({ searchQuery }) {
       </div>
 
       <div className="flex justify-between items-center mb-6 px-4">
-        <div className="relative">
-          <button
-            onClick={openDatePicker}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#F3F4F6] rounded-2xl text-sm text-[#13294B] font-bold shadow-sm hover:bg-gray-200 transition-colors"
-          >
-            <Calendar size={18} className="text-[#334155]" />
-            {formatDateLabel(selectedDate)}
-            <ChevronRight size={16} className="rotate-90 text-[#334155]" />
-          </button>
-          <input
-            ref={dateInputRef}
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="absolute opacity-0 pointer-events-none"
-          />
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <button
+              onClick={() => openDatePicker("from")}
+              className="flex items-center gap-2 px-4 py-2.5 bg-[#F3F4F6] rounded-2xl text-sm text-[#13294B] font-bold shadow-sm hover:bg-gray-200 transition-colors"
+            >
+              <Calendar size={16} className="text-[#334155]" />
+              From: {formatDateLabel(fromDate)}
+              <ChevronRight size={14} className="rotate-90 text-[#334155]" />
+            </button>
+            <input
+              ref={fromDateInputRef}
+              type="date"
+              value={fromDate}
+              max={toDate || undefined}
+              onChange={(e) => setFromDate(e.target.value)}
+              className="absolute opacity-0 pointer-events-none"
+            />
+          </div>
+
+          <div className="relative">
+            <button
+              onClick={() => openDatePicker("to")}
+              className="flex items-center gap-2 px-4 py-2.5 bg-[#F3F4F6] rounded-2xl text-sm text-[#13294B] font-bold shadow-sm hover:bg-gray-200 transition-colors"
+            >
+              <Calendar size={16} className="text-[#334155]" />
+              To: {formatDateLabel(toDate)}
+              <ChevronRight size={14} className="rotate-90 text-[#334155]" />
+            </button>
+            <input
+              ref={toDateInputRef}
+              type="date"
+              value={toDate}
+              min={fromDate || undefined}
+              onChange={(e) => setToDate(e.target.value)}
+              className="absolute opacity-0 pointer-events-none"
+            />
+          </div>
         </div>
 
         <div className="flex gap-2">
@@ -235,6 +272,11 @@ export default function EventsCarousel({ searchQuery }) {
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                {isPastEvent(event.dateTime) && (
+                  <span className="absolute top-4 left-4 rounded-full bg-red-50/95 text-red-700 text-xs font-bold px-3 py-1">
+                    Past Event
+                  </span>
+                )}
                 <div className="absolute bottom-6 left-6 right-6">
                   <h3 className="text-white font-bold text-xl leading-tight">
                     {event.title}
