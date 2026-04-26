@@ -28,7 +28,7 @@ const headings = [
 ];
 
 export default function DiscoverPage({ onSearch }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState("Varkala");
   const [currentHeadingIndex, setCurrentHeadingIndex] = useState(0);
   const [fadeIn, setFadeIn] = useState(true);
   const [imagePositions, setImagePositions] = useState([0, 1, 2, 3, 4, 5, 6]);
@@ -324,11 +324,8 @@ const handleSubmit = (e) => {
   type="text"
   placeholder="Search your destination"
   value={query}
-  onChange={(e) => {
-    const value = e.target.value;
-    setQuery(value.charAt(0).toUpperCase() + value.slice(1));
-  }}
-  className="flex-1 bg-transparent outline-none text-white placeholder-white text-sm md:text-base px-2 md:px-3 py-1.5 md:py-2 border-0 focus:ring-0 focus:outline-none min-w-0"
+  readOnly
+  className="flex-1 bg-transparent outline-none text-white placeholder-white text-sm md:text-base px-2 md:px-3 py-1.5 md:py-2 border-0 focus:ring-0 focus:outline-none min-w-0 cursor-not-allowed"
 />
 
 

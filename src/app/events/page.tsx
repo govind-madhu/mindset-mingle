@@ -151,6 +151,10 @@ export default function EventsPage() {
     });
   };
 
+  const isPastEvent = (dateString: string) => {
+    return new Date(dateString).getTime() < Date.now();
+  };
+
   // Scroll functions
   const scrollLeft = () => {
     if (scrollContainerRef.current) {
@@ -369,7 +373,10 @@ export default function EventsPage() {
                   ))}
                 </div>
               ) : (
-                sortedEvents && sortedEvents.length > 0 && sortedEvents.map((event) => (
+                sortedEvents && sortedEvents.length > 0 && sortedEvents.map((event) => {
+                  const isPast = isPastEvent(event.dateTime);
+
+                  return (
                   <Link
                     key={event.id}
                     href={`/event/${event.id}`}
@@ -404,6 +411,11 @@ export default function EventsPage() {
                         <div className="absolute bottom-3 left-3 bg-teal-50 text-teal-600 text-xs font-semibold px-2 py-0.5 rounded-full">
                           {event.status === 'ACTIVE' ? 'Active' : event.status}
                         </div>
+                        {isPast && (
+                          <div className="absolute bottom-3 right-3 bg-red-50 text-red-600 text-xs font-semibold px-2 py-0.5 rounded-full">
+                            Past Event
+                          </div>
+                        )}
                       </div>
 
                       {/* Content */}
@@ -451,7 +463,8 @@ export default function EventsPage() {
                       </div>
                     </div>
                   </Link>
-                ))
+                  );
+                })
               )}
               
               {/* Loading more indicator */}
