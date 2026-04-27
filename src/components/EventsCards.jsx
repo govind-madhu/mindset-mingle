@@ -6,11 +6,11 @@ import {
   MapPin,
   Ticket,
   Heart,
-  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from 'next-auth/react';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import DateRangeSelector from "@/components/DateRangeSelector";
 
 export default function EventsCarousel({ searchQuery }) {
   const { data: session, status } = useSession();
@@ -21,8 +21,6 @@ export default function EventsCarousel({ searchQuery }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [savedEvents, setSavedEvents] = useState({});
   const carouselRef = useRef(null);
-  const fromDateInputRef = useRef(null);
-  const toDateInputRef = useRef(null);
 
   useEffect(() => {
     const fetchEvents = async () => {
@@ -125,24 +123,6 @@ export default function EventsCarousel({ searchQuery }) {
     }
   };
 
-  const openDatePicker = (type) => {
-    const ref = type === "from" ? fromDateInputRef.current : toDateInputRef.current;
-    if (ref) {
-      if (typeof ref.showPicker === "function") {
-        ref.showPicker();
-      } else {
-        ref.click();
-      }
-    }
-  };
-
-  const formatDateLabel = (ymd) => {
-    if (!ymd) return "Select Date";
-    const [year, month, day] = ymd.split("-");
-    const date = new Date(year, month - 1, day);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  };
-
   const formatEventDate = (iso) => {
     if (!iso) return "";
     const d = new Date(iso);
@@ -181,7 +161,7 @@ export default function EventsCarousel({ searchQuery }) {
   }) : [];
 
   return (
-    <div className="w-full bg-white px-4 md:px-12 py-8 overflow-hidden">
+    <div className="w-full bg-white px-4 md:px-12 py-8 overflow-visible">
       <div className="flex flex-col items-center mb-10">
         <h2 className="text-2xl md:text-4xl font-bold text-[#13294B] mb-4">Happening Soon</h2>
         <div className="bg-[#E1F3F5] px-6 py-2 rounded-full flex items-center gap-2">
@@ -194,43 +174,18 @@ export default function EventsCarousel({ searchQuery }) {
 
       <div className="flex justify-between items-center mb-6 px-4">
         <div className="flex items-center gap-2">
-          <div className="relative">
-            <button
-              onClick={() => openDatePicker("from")}
-              className="flex items-center gap-2 px-4 py-2.5 bg-[#F3F4F6] rounded-2xl text-sm text-[#13294B] font-bold shadow-sm hover:bg-gray-200 transition-colors"
-            >
-              <Calendar size={16} className="text-[#334155]" />
-              From: {formatDateLabel(fromDate)}
-              <ChevronRight size={14} className="rotate-90 text-[#334155]" />
-            </button>
-            <input
-              ref={fromDateInputRef}
-              type="date"
-              value={fromDate}
-              max={toDate || undefined}
-              onChange={(e) => setFromDate(e.target.value)}
-              className="absolute opacity-0 pointer-events-none"
-            />
-          </div>
-
-          <div className="relative">
-            <button
-              onClick={() => openDatePicker("to")}
-              className="flex items-center gap-2 px-4 py-2.5 bg-[#F3F4F6] rounded-2xl text-sm text-[#13294B] font-bold shadow-sm hover:bg-gray-200 transition-colors"
-            >
-              <Calendar size={16} className="text-[#334155]" />
-              To: {formatDateLabel(toDate)}
-              <ChevronRight size={14} className="rotate-90 text-[#334155]" />
-            </button>
-            <input
-              ref={toDateInputRef}
-              type="date"
-              value={toDate}
-              min={fromDate || undefined}
-              onChange={(e) => setToDate(e.target.value)}
-              className="absolute opacity-0 pointer-events-none"
-            />
-          </div>
+          <DateRangeSelector
+            fromDate={fromDate}
+            toDate={toDate}
+            onApply={({ fromDate: nextFromDate, toDate: nextToDate }) => {
+              setFromDate(nextFromDate);
+              setToDate(nextToDate);
+            }}
+            onClear={() => {
+              setFromDate("");
+              setToDate("");
+            }}
+          />
         </div>
 
         <div className="flex gap-2">

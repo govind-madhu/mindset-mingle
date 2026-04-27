@@ -28,7 +28,9 @@ const headings = [
 ];
 
 export default function DiscoverPage({ onSearch }) {
+  const availableLocations = ["Varkala"];
   const [query, setQuery] = useState("Varkala");
+  const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState(false);
   const [currentHeadingIndex, setCurrentHeadingIndex] = useState(0);
   const [fadeIn, setFadeIn] = useState(true);
   const [imagePositions, setImagePositions] = useState([0, 1, 2, 3, 4, 5, 6]);
@@ -37,6 +39,7 @@ export default function DiscoverPage({ onSearch }) {
   const animationFrameRef = useRef();
   const animationStartTime = useRef();
   const isAnimatingRef = useRef(false);
+  const locationDropdownRef = useRef(null);
 
   // Responsive card positions
   const getCardPositions = () => {
@@ -149,6 +152,17 @@ useEffect(() => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
 }, [query]);
 
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (locationDropdownRef.current && !locationDropdownRef.current.contains(event.target)) {
+        setIsLocationDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
 
 
   useEffect(() => {
@@ -187,6 +201,10 @@ const handleSubmit = (e) => {
     onSearch(query.trim());
   }
 };
+
+  const filteredLocations = availableLocations.filter((location) =>
+    location.toLowerCase().includes(query.trim().toLowerCase())
+  );
 
   return (
     <div className="bg-gray-900 relative overflow-hidden pt-6 md:pt-10">
@@ -308,7 +326,8 @@ const handleSubmit = (e) => {
         </div>
 
 <div className="flex justify-center w-full px-4 mb-10  md:mb-16 mt-3 md:mt-2">  
- <div className="flex items-center w-full max-w-xl border border-white rounded-full shadow-lg bg-transparent p-1 md:p-1.5">
+ <div ref={locationDropdownRef} className="relative w-full max-w-xl">
+ <div className="flex items-center w-full border border-white rounded-full shadow-lg bg-transparent p-1 md:p-1.5">
         
         {/* Map Icon */}
         <span className="pl-2 md:pl-3 pr-2 text-white flex items-center flex-shrink-0">
@@ -319,14 +338,30 @@ const handleSubmit = (e) => {
           />
         </span> 
 
-        {/* Input */}
-<input
-  type="text"
-  placeholder="Search your destination"
-  value={query}
-  readOnly
-  className="flex-1 bg-transparent outline-none text-white placeholder-white text-sm md:text-base px-2 md:px-3 py-1.5 md:py-2 border-0 focus:ring-0 focus:outline-none min-w-0 cursor-not-allowed"
-/>
+        {/* Location Search Input */}
+        <div className="flex-1 min-w-0 flex items-center justify-between">
+          <input
+            type="text"
+            value={query}
+            onFocus={() => setIsLocationDropdownOpen(true)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setIsLocationDropdownOpen(true);
+            }}
+            placeholder="Search location"
+            className="flex-1 bg-transparent outline-none text-white placeholder-white/70 text-sm md:text-base px-2 md:px-3 py-1.5 md:py-2 border-0 focus:ring-0 focus:outline-none min-w-0"
+          />
+          <button
+            type="button"
+            onClick={() => setIsLocationDropdownOpen((prev) => !prev)}
+            className="text-white/90 pr-1"
+            aria-label="Toggle location dropdown"
+          >
+            <svg className={`w-4 h-4 ml-2 transition-transform ${isLocationDropdownOpen ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.51a.75.75 0 01-1.08 0l-4.25-4.51a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+            </svg>
+          </button>
+        </div>
 
 
 
@@ -343,6 +378,31 @@ const handleSubmit = (e) => {
           />
           <span className="text-sm md:text-base">Search</span>
         </button>
+      </div>
+
+      {isLocationDropdownOpen && (
+        <div className="absolute top-full left-0 mt-2 w-full rounded-2xl border border-white/30 bg-[#13294B]/95 backdrop-blur-md shadow-xl overflow-hidden z-30">
+          {filteredLocations.length > 0 ? (
+            filteredLocations.map((location) => (
+              <button
+                key={location}
+                type="button"
+                onClick={() => {
+                  setQuery(location);
+                  setIsLocationDropdownOpen(false);
+                }}
+                className="w-full text-left px-4 py-3 text-white text-sm md:text-base hover:bg-white/10 transition-colors"
+              >
+                {location}
+              </button>
+            ))
+          ) : (
+            <div className="w-full px-4 py-3 text-white/80 text-sm md:text-base">
+              Currently not available
+            </div>
+          )}
+        </div>
+      )}
       </div>
 </div>
 
