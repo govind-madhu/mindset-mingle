@@ -1,3 +1,5 @@
+@import "react-datepicker/dist/react-datepicker.css";
+
 /* Remove inner border from React Select input */
 .react-select__input input {
   border: none !important;
@@ -296,4 +298,72 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+}
+
+/* Event date range selector */
+.event-range-calendar .react-datepicker {
+  border: none !important;
+  border-radius: 14px;
+  font-family: inherit;
+  box-shadow: none !important;
+  background: transparent;
+  width: 100%;
+}
+
+.event-range-calendar .react-datepicker__header {
+  background: #f8fafc;
+  border-bottom: none;
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+.event-range-calendar .react-datepicker__current-month {
+  color: #13294b;
+  font-weight: 700;
+}
+
+.event-range-calendar .react-datepicker__day-name {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.event-range-calendar .react-datepicker__month-container {
+  float: none;
+  width: 100%;
+}
+
+.event-range-calendar .react-datepicker__month {
+  margin: 0.4rem 0.3rem 0.25rem;
+}
+
+.event-range-calendar .react-datepicker__day-names,
+.event-range-calendar .react-datepicker__week {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0.3rem;
+}
+
+.event-range-calendar .react-datepicker__day-name,
+.event-range-calendar .react-datepicker__day {
+  width: 2rem;
+  line-height: 2rem;
+  margin: 0;
+}
+
+.event-range-calendar .event-range-day {
+  border-radius: 9999px;
+}
+
+.event-range-calendar .event-range-day--selected,
+.event-range-calendar .react-datepicker__day--in-range,
+.event-range-calendar .react-datepicker__day--range-start,
+.event-range-calendar .react-datepicker__day--range-end {
+  background-color: #13294b !important;
+  color: #ffffff !important;
+}
+
+.event-range-calendar .event-range-day--preview,
+.event-range-calendar .react-datepicker__day--in-selecting-range {
+  background-color: #e5e7eb !important;
+  color: #475569 !important;
 }
