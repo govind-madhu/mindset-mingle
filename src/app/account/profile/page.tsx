@@ -183,10 +183,6 @@ export default function ProfilePage() {
     if (!file) return;
 
     // Validate
-    if (file.size > 10 * 1024 * 1024) {
-      showError('Upload Failed', 'File size must be under 10MB');
-      return;
-    }
     if (!['image/jpeg', 'image/png', 'image/jpg'].includes(file.type)) {
       showError('Upload Failed', 'Only JPG and PNG formats are allowed');
       return;

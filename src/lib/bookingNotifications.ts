@@ -1,0 +1,612 @@
+import { sendMail } from './mailer';
+
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL;
+const SUPPORT_PHONE = process.env.SUPPORT_PHONE;
+const APP_NAME = 'Mindset Mingle';
+const CURRENCY = '₹';
+const ADMIN_NOTIFICATION_EMAILS = process.env.ADMIN_NOTIFICATION_EMAILS || process.env.ADMIN_EMAIL || process.env.SUPPORT_EMAIL || '';
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+export interface BookingNotificationData {
+  bookingId: string;
+  experienceTitle: string;
+  bookingDate: Date | string;
+  bookingTime: string;
+  guestCount: number;
+  paymentMode: 'advance' | 'full';
+  paymentStatus: string;
+  bookingStatus: string;
+  totalPrice?: number;
+  paidAmount?: number;
+  userName?: string;
+  userEmail: string;
+  hostEmail?: string;
+  hostName?: string;
+}
+
+// ─── Shared Styles ────────────────────────────────────────────────────────────
+
+const baseStyles = `
+  font-family: Arial, sans-serif;
+  max-width: 600px;
+  margin: 0 auto;
+  background: #ffffff;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+`;
+
+const headerBg: Record<string, string> = {
+  confirmed: '#10b981',
+  cancelled: '#ef4444',
+  pending: '#f59e0b',
+  paid: '#10b981',
+  refunded: '#6366f1',
+  failed: '#ef4444',
+  partially_paid: '#f59e0b',
+};
+
+function getStatusColor(status: string): string {
+  return headerBg[status.toLowerCase()] ?? '#6b7280';
+}
+
+function formatDate(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  return d.toLocaleDateString('en-IN', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
+function formatTimeFromDate(date: Date | string): string {
+  const d = typeof date === 'string' ? new Date(date) : date;
+  if (Number.isNaN(d.getTime())) return '';
+
+  const hh = d.getHours();
+  const mm = d.getMinutes();
+
+  // Treat midnight as "time not explicitly provided" for date-only values
+  if (hh === 0 && mm === 0) return '';
+
+  return d.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+function getDisplayBookingTime(time: string | undefined, date: Date | string): string {
+  const trimmed = String(time || '').trim();
+  if (trimmed) return trimmed;
+
+  const fromDate = formatTimeFromDate(date);
+  if (fromDate) return fromDate;
+
+  return 'To be confirmed';
+}
+
+function formatCurrency(amount: number): string {
+  return `${CURRENCY}${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+}
+
+function infoRow(label: string, value: string): string {
+  return `
+    <tr>
+      <td style="padding:8px 0; color:#6b7280; font-size:14px; border-bottom:1px solid #f3f4f6; width:45%;">${label}</td>
+      <td style="padding:8px 0; color:#111827; font-size:14px; font-weight:600; border-bottom:1px solid #f3f4f6;">${value}</td>
+    </tr>
+  `;
+}
+
+function emailWrapper(headerColor: string, headerTitle: string, body: string): string {
+  return `
+    <div style="${baseStyles}">
+      <!-- Header -->
+      <div style="background:${headerColor}; padding:32px 24px; text-align:center;">
+        <h1 style="color:#ffffff; margin:0; font-size:24px; font-weight:700;">${APP_NAME}</h1>
+        <p style="color:rgba(255,255,255,0.9); margin:8px 0 0; font-size:16px;">${headerTitle}</p>
+      </div>
+
+      <!-- Body -->
+      <div style="padding:32px 24px;">
+        ${body}
+      </div>
+
+      <!-- Footer -->
+      <div style="background:#f9fafb; padding:20px 24px; border-top:1px solid #e5e7eb; text-align:center;">
+        <p style="color:#6b7280; font-size:13px; margin:0;">
+          Need help? Contact us at
+          <a href="mailto:${SUPPORT_EMAIL}" style="color:#10b981; text-decoration:none;">${SUPPORT_EMAIL}</a>
+          or call <strong>${SUPPORT_PHONE}</strong>
+        </p>
+        <p style="color:#9ca3af; font-size:12px; margin:8px 0 0;">
+          © ${new Date().getFullYear()} ${APP_NAME}. All rights reserved.
+        </p>
+      </div>
+    </div>
+  `;
+}
+
+// ─── Template: Booking Confirmed ─────────────────────────────────────────────
+
+function bookingConfirmedTemplate(data: BookingNotificationData, isHost = false): string {
+  const paymentModeLabel = data.paymentMode === 'advance' ? 'Advance Payment' : 'Full Payment';
+  const bookingTimeLabel = getDisplayBookingTime(data.bookingTime, data.bookingDate);
+  const greeting = isHost
+    ? `Hi ${data.hostName || 'Host'},`
+    : `Hi ${data.userName || 'there'},`;
+
+  const intro = isHost
+    ? `A new booking has been confirmed for your experience.`
+    : `Your booking has been confirmed! We're excited to have you join us.`;
+
+  const body = `
+    <p style="color:#111827; font-size:16px; margin:0 0 24px;">${greeting}</p>
+    <p style="color:#374151; font-size:15px; margin:0 0 24px;">${intro}</p>
+
+    <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:20px; margin-bottom:24px;">
+      <h2 style="color:#065f46; font-size:18px; margin:0 0 16px;">Booking Details</h2>
+      <table style="width:100%; border-collapse:collapse;">
+        ${infoRow('Booking ID', `#${data.bookingId.slice(-8).toUpperCase()}`)}
+        ${infoRow('Experience', data.experienceTitle)}
+        ${infoRow('Date', formatDate(data.bookingDate))}
+        ${infoRow('Time', bookingTimeLabel)}
+        ${infoRow('Guests', `${data.guestCount} ${data.guestCount === 1 ? 'person' : 'people'}`)}
+        ${infoRow('Payment Mode', paymentModeLabel)}
+        ${infoRow('Payment Status', data.paymentStatus.toUpperCase())}
+        ${infoRow('Booking Status', data.bookingStatus.toUpperCase())}
+        ${data.totalPrice != null ? infoRow('Total Price', formatCurrency(data.totalPrice)) : ''}
+        ${data.paidAmount != null ? infoRow('Amount Paid', formatCurrency(data.paidAmount)) : ''}
+      </table>
+    </div>
+
+    ${!isHost ? `
+    <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:16px; margin-bottom:24px;">
+      <p style="color:#92400e; font-size:14px; margin:0;">
+        <strong>📋 What to bring:</strong> Please arrive 10 minutes early and carry a valid ID proof.
+      </p>
+    </div>` : ''}
+
+    <p style="color:#6b7280; font-size:14px; margin:0;">
+      If you have any questions, please reach out to our support team.
+    </p>
+  `;
+
+  return emailWrapper(getStatusColor('confirmed'), '✅ Booking Confirmed', body);
+}
+
+// ─── Template: Payment Status Update ─────────────────────────────────────────
+
+function paymentStatusTemplate(data: BookingNotificationData, isHost = false): string {
+  const status = data.paymentStatus.toLowerCase();
+  const bookingTimeLabel = getDisplayBookingTime(data.bookingTime, data.bookingDate);
+  const statusLabels: Record<string, string> = {
+    paid: '✅ Payment Successful',
+    partially_paid: '⚠️ Partial Payment Received',
+    failed: '❌ Payment Failed',
+    refunding: '🔄 Refund Initiated',
+    refunded: '💰 Refund Processed',
+    pending: '⏳ Payment Pending',
+    pending_verification: '🔍 Payment Under Verification',
+  };
+
+  const statusMessages: Record<string, string> = {
+    paid: 'Your payment has been successfully processed.',
+    partially_paid: 'A partial payment has been received for your booking. The remaining balance is due before your experience.',
+    failed: 'Unfortunately, your payment could not be processed. Please try again or contact support.',
+    refunding: 'Your refund has been initiated and will be processed within 5–7 business days.',
+    refunded: 'Your refund has been successfully processed and credited to your original payment method.',
+    pending: 'Your payment is pending. We will notify you once it is confirmed.',
+    pending_verification: 'Your payment is currently being verified. We will update you shortly.',
+  };
+
+  const headerLabel = statusLabels[status] ?? `Payment Status: ${data.paymentStatus.toUpperCase()}`;
+  const statusMessage = statusMessages[status] ?? `Your payment status has been updated to ${data.paymentStatus}.`;
+
+  const greeting = isHost
+    ? `Hi ${data.hostName || 'Host'},`
+    : `Hi ${data.userName || 'there'},`;
+
+  const body = `
+    <p style="color:#111827; font-size:16px; margin:0 0 16px;">${greeting}</p>
+    <p style="color:#374151; font-size:15px; margin:0 0 24px;">${statusMessage}</p>
+
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:20px; margin-bottom:24px;">
+      <h2 style="color:#1e293b; font-size:18px; margin:0 0 16px;">Booking Summary</h2>
+      <table style="width:100%; border-collapse:collapse;">
+        ${infoRow('Booking ID', `#${data.bookingId.slice(-8).toUpperCase()}`)}
+        ${infoRow('Experience', data.experienceTitle)}
+        ${infoRow('Date', formatDate(data.bookingDate))}
+        ${infoRow('Time', bookingTimeLabel)}
+        ${infoRow('Guests', `${data.guestCount} ${data.guestCount === 1 ? 'person' : 'people'}`)}
+        ${infoRow('Payment Mode', data.paymentMode === 'advance' ? 'Advance Payment' : 'Full Payment')}
+        ${infoRow('Payment Status', data.paymentStatus.toUpperCase())}
+        ${infoRow('Booking Status', data.bookingStatus.toUpperCase())}
+        ${data.totalPrice != null ? infoRow('Total Price', formatCurrency(data.totalPrice)) : ''}
+        ${data.paidAmount != null ? infoRow('Amount Paid / Refunded', formatCurrency(data.paidAmount)) : ''}
+      </table>
+    </div>
+
+    ${status === 'failed' ? `
+    <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:16px; margin-bottom:24px;">
+      <p style="color:#991b1b; font-size:14px; margin:0;">
+        <strong>⚠️ Action Required:</strong> Please retry your payment or contact support if the issue persists.
+      </p>
+    </div>` : ''}
+
+    <p style="color:#6b7280; font-size:14px; margin:0;">
+      If you have any questions regarding this payment, please contact our support team.
+    </p>
+  `;
+
+  return emailWrapper(getStatusColor(status), headerLabel, body);
+}
+
+// ─── Template: Booking Cancelled ─────────────────────────────────────────────
+
+function bookingCancelledTemplate(data: BookingNotificationData, cancellationReason?: string, isHost = false): string {
+  const bookingTimeLabel = getDisplayBookingTime(data.bookingTime, data.bookingDate);
+  const greeting = isHost
+    ? `Hi ${data.hostName || 'Host'},`
+    : `Hi ${data.userName || 'there'},`;
+
+  const intro = isHost
+    ? `A booking for your experience has been cancelled.`
+    : `We're sorry to inform you that your booking has been cancelled.`;
+
+  const body = `
+    <p style="color:#111827; font-size:16px; margin:0 0 16px;">${greeting}</p>
+    <p style="color:#374151; font-size:15px; margin:0 0 24px;">${intro}</p>
+
+    <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:20px; margin-bottom:24px;">
+      <h2 style="color:#991b1b; font-size:18px; margin:0 0 16px;">Cancelled Booking Details</h2>
+      <table style="width:100%; border-collapse:collapse;">
+        ${infoRow('Booking ID', `#${data.bookingId.slice(-8).toUpperCase()}`)}
+        ${infoRow('Experience', data.experienceTitle)}
+        ${infoRow('Date', formatDate(data.bookingDate))}
+        ${infoRow('Time', bookingTimeLabel)}
+        ${infoRow('Guests', `${data.guestCount} ${data.guestCount === 1 ? 'person' : 'people'}`)}
+        ${infoRow('Payment Mode', data.paymentMode === 'advance' ? 'Advance Payment' : 'Full Payment')}
+        ${infoRow('Payment Status', data.paymentStatus.toUpperCase())}
+        ${data.totalPrice != null ? infoRow('Total Price', formatCurrency(data.totalPrice)) : ''}
+        ${data.paidAmount != null ? infoRow('Amount Paid', formatCurrency(data.paidAmount)) : ''}
+      </table>
+    </div>
+
+    ${cancellationReason ? `
+    <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; padding:16px; margin-bottom:24px;">
+      <p style="color:#9a3412; font-size:14px; margin:0;">
+        <strong>Cancellation Reason:</strong> ${cancellationReason}
+      </p>
+    </div>` : ''}
+
+    ${!isHost && data.paidAmount ? `
+    <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:16px; margin-bottom:24px;">
+      <p style="color:#065f46; font-size:14px; margin:0;">
+        <strong>💰 Refund Information:</strong> If you are eligible for a refund, it will be processed within 5–7 business days to your original payment method.
+      </p>
+    </div>` : ''}
+
+    <p style="color:#6b7280; font-size:14px; margin:0;">
+      If you believe this cancellation was made in error or need assistance, please contact our support team.
+    </p>
+  `;
+
+  return emailWrapper(getStatusColor('cancelled'), '❌ Booking Cancelled', body);
+}
+
+// ─── Template: Booking Pending (Request Submitted) ────────────────────────────
+
+function bookingRequestedTemplate(data: BookingNotificationData): string {
+  const bookingTimeLabel = getDisplayBookingTime(data.bookingTime, data.bookingDate);
+  const body = `
+    <p style="color:#111827; font-size:16px; margin:0 0 16px;">Hi ${data.userName || 'there'},</p>
+    <p style="color:#374151; font-size:15px; margin:0 0 24px;">
+      Your booking request has been received! We are currently reviewing it and will confirm shortly.
+    </p>
+
+    <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:20px; margin-bottom:24px;">
+      <h2 style="color:#92400e; font-size:18px; margin:0 0 16px;">Booking Request Details</h2>
+      <table style="width:100%; border-collapse:collapse;">
+        ${infoRow('Booking ID', `#${data.bookingId.slice(-8).toUpperCase()}`)}
+        ${infoRow('Experience', data.experienceTitle)}
+        ${infoRow('Date', formatDate(data.bookingDate))}
+        ${infoRow('Time', bookingTimeLabel)}
+        ${infoRow('Guests', `${data.guestCount} ${data.guestCount === 1 ? 'person' : 'people'}`)}
+        ${infoRow('Payment Mode', data.paymentMode === 'advance' ? 'Advance Payment' : 'Full Payment')}
+        ${infoRow('Payment Status', data.paymentStatus.toUpperCase())}
+        ${infoRow('Booking Status', 'PENDING CONFIRMATION')}
+        ${data.totalPrice != null ? infoRow('Total Price', formatCurrency(data.totalPrice)) : ''}
+        ${data.paidAmount != null ? infoRow('Amount Paid', formatCurrency(data.paidAmount)) : ''}
+      </table>
+    </div>
+
+    <p style="color:#6b7280; font-size:14px; margin:0;">
+      You will receive a confirmation email once your booking is approved. If you have any questions, contact our support team.
+    </p>
+  `;
+
+  return emailWrapper(getStatusColor('pending'), '⏳ Booking Request Received', body);
+}
+
+function cancellationRequestedTemplate(
+  data: BookingNotificationData,
+  cancellationReason?: string,
+  isAdmin = false
+): string {
+  const bookingTimeLabel = getDisplayBookingTime(data.bookingTime, data.bookingDate);
+  const greeting = isAdmin ? 'Hi Admin,' : `Hi ${data.userName || 'there'},`;
+
+  const intro = isAdmin
+    ? 'A user has requested cancellation for a booking. Please review and take action.'
+    : 'Your cancellation request has been received. Our team will review it and update you shortly.';
+
+  const body = `
+    <p style="color:#111827; font-size:16px; margin:0 0 16px;">${greeting}</p>
+    <p style="color:#374151; font-size:15px; margin:0 0 24px;">${intro}</p>
+
+    <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:20px; margin-bottom:24px;">
+      <h2 style="color:#92400e; font-size:18px; margin:0 0 16px;">Cancellation Request Details</h2>
+      <table style="width:100%; border-collapse:collapse;">
+        ${infoRow('Booking ID', `#${data.bookingId.slice(-8).toUpperCase()}`)}
+        ${infoRow('Experience', data.experienceTitle)}
+        ${infoRow('Date', formatDate(data.bookingDate))}
+        ${infoRow('Time', bookingTimeLabel)}
+        ${infoRow('Guests', `${data.guestCount} ${data.guestCount === 1 ? 'person' : 'people'}`)}
+        ${infoRow('Payment Mode', data.paymentMode === 'advance' ? 'Advance Payment' : 'Full Payment')}
+        ${infoRow('Payment Status', data.paymentStatus.toUpperCase())}
+        ${infoRow('Booking Status', 'CANCELLATION REQUESTED')}
+        ${data.totalPrice != null ? infoRow('Total Price', formatCurrency(data.totalPrice)) : ''}
+        ${data.paidAmount != null ? infoRow('Amount Paid', formatCurrency(data.paidAmount)) : ''}
+      </table>
+    </div>
+
+    ${cancellationReason ? `
+    <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; padding:16px; margin-bottom:24px;">
+      <p style="color:#9a3412; font-size:14px; margin:0;">
+        <strong>Reason:</strong> ${cancellationReason}
+      </p>
+    </div>` : ''}
+
+    <p style="color:#6b7280; font-size:14px; margin:0;">
+      ${isAdmin
+      ? 'Please review this request in the bookings dashboard and approve or reject as applicable.'
+      : 'You will receive another notification once the cancellation request is processed.'}
+    </p>
+  `;
+
+  return emailWrapper(getStatusColor('pending'), '📝 Cancellation Request Received', body);
+}
+
+function getAdminRecipients(): string[] {
+  return String(ADMIN_NOTIFICATION_EMAILS || '')
+    .split(',')
+    .map((email) => email.trim())
+    .filter(Boolean);
+}
+
+// ─── Public Notification Functions ───────────────────────────────────────────
+
+/**
+ * Send booking confirmation emails to both the customer and the host.
+ */
+export async function sendBookingConfirmedNotification(data: BookingNotificationData): Promise<void> {
+  const subject = `Booking Confirmed – ${data.experienceTitle} on ${formatDate(data.bookingDate)}`;
+
+  const promises: Promise<void>[] = [
+    sendMail({
+      to: data.userEmail,
+      subject,
+      html: bookingConfirmedTemplate(data, false),
+    }),
+  ];
+
+  if (data.hostEmail) {
+    promises.push(
+      sendMail({
+        to: data.hostEmail,
+        subject: `New Booking Confirmed – ${data.experienceTitle}`,
+        html: bookingConfirmedTemplate(data, true),
+      })
+    );
+  }
+
+  await Promise.allSettled(promises);
+}
+
+/**
+ * Send payment status update notification.
+ */
+export async function sendPaymentStatusNotification(data: BookingNotificationData): Promise<void> {
+  const statusLabel = data.paymentStatus.replace(/_/g, ' ');
+  const subject = `Payment ${statusLabel} – ${data.experienceTitle}`;
+
+  const promises: Promise<void>[] = [
+    sendMail({
+      to: data.userEmail,
+      subject,
+      html: paymentStatusTemplate(data, false),
+    }),
+  ];
+
+  if (data.hostEmail) {
+    promises.push(
+      sendMail({
+        to: data.hostEmail,
+        subject: `Payment Update – ${data.experienceTitle}`,
+        html: paymentStatusTemplate(data, true),
+      })
+    );
+  }
+
+  await Promise.allSettled(promises);
+}
+
+/**
+ * Send booking cancellation notifications.
+ */
+export async function sendBookingCancelledNotification(
+  data: BookingNotificationData,
+  cancellationReason?: string
+): Promise<void> {
+  const adminRecipients = getAdminRecipients();
+  const subject = `Booking Cancelled – ${data.experienceTitle} on ${formatDate(data.bookingDate)}`;
+
+  console.log('[bookingNotifications] sendBookingCancelledNotification called for booking:', data.bookingId, 'userEmail:', data.userEmail, 'adminRecipients:', adminRecipients);
+
+  const promises: Promise<void>[] = [
+    sendMail({
+      to: data.userEmail,
+      subject,
+      html: bookingCancelledTemplate(data, cancellationReason, false),
+    }).then(() => console.log('[bookingNotifications] Cancelled email sent to user:', data.userEmail))
+      .catch(err => { console.error('[bookingNotifications] Failed to send cancelled email to user:', data.userEmail, err); }),
+  ];
+
+  if (data.hostEmail) {
+    promises.push(
+      sendMail({
+        to: data.hostEmail,
+        subject: `Booking Cancelled – ${data.experienceTitle}`,
+        html: bookingCancelledTemplate(data, cancellationReason, true),
+      }).catch(err => { console.error('[bookingNotifications] Failed to send cancelled email to host:', data.hostEmail, err); })
+    );
+  }
+
+  for (const adminEmail of adminRecipients) {
+    promises.push(
+      sendMail({
+        to: adminEmail,
+        subject: `Booking Cancelled – ${data.experienceTitle} (Admin Notice)`,
+        html: bookingCancelledTemplate(data, cancellationReason, true),
+      }).then(() => console.log('[bookingNotifications] Cancelled email sent to admin:', adminEmail))
+        .catch(err => { console.error('[bookingNotifications] Failed to send cancelled email to admin:', adminEmail, err); })
+    );
+  }
+
+  await Promise.allSettled(promises);
+}
+
+/**
+ * Send booking request received notification (pending state).
+ */
+export async function sendBookingRequestedNotification(data: BookingNotificationData): Promise<void> {
+  const subject = `Booking Request Received – ${data.experienceTitle}`;
+  await sendMail({
+    to: data.userEmail,
+    subject,
+    html: bookingRequestedTemplate(data),
+  }).catch(err => console.error('[bookingNotifications] sendBookingRequestedNotification failed:', err));
+}
+
+/**
+ * Send cancellation-requested notification to user and admin recipients.
+ */
+export async function sendCancellationRequestedNotification(
+  data: BookingNotificationData,
+  cancellationReason?: string
+): Promise<void> {
+  const adminRecipients = getAdminRecipients();
+
+  console.log('[bookingNotifications] sendCancellationRequestedNotification called for booking:', data.bookingId, 'userEmail:', data.userEmail, 'adminRecipients:', adminRecipients);
+
+  const promises: Promise<void>[] = [
+    sendMail({
+      to: data.userEmail,
+      subject: `Cancellation Request Received – ${data.experienceTitle}`,
+      html: cancellationRequestedTemplate(data, cancellationReason, false),
+    }).then(() => console.log('[bookingNotifications] Cancellation-request email sent to user:', data.userEmail))
+      .catch(err => { console.error('[bookingNotifications] Failed to send cancellation-request email to user:', data.userEmail, err); }),
+  ];
+
+  for (const adminEmail of adminRecipients) {
+    promises.push(
+      sendMail({
+        to: adminEmail,
+        subject: `Action Needed: Cancellation Request – ${data.experienceTitle}`,
+        html: cancellationRequestedTemplate(data, cancellationReason, true),
+      }).then(() => console.log('[bookingNotifications] Cancellation-request email sent to admin:', adminEmail))
+        .catch(err => { console.error('[bookingNotifications] Failed to send cancellation-request email to admin:', adminEmail, err); })
+    );
+  }
+
+  await Promise.allSettled(promises);
+}
+
+/**
+ * Build notification data from a full booking record (as returned by Prisma includes).
+ */
+export function buildNotificationData(booking: {
+  id: string;
+  date: Date;
+  time: string;
+  participants: number;
+  status: string;
+  totalPrice?: number | null;
+  experience?: {
+    title: string;
+    paymentMethod?: string;
+    host?: { email: string; firstName?: string | null; lastName?: string | null } | null;
+  } | null;
+  event?: {
+    title: string;
+    paymentMethod?: string;
+    host?: { email: string; firstName?: string | null; lastName?: string | null } | null;
+  } | null;
+  user: { email: string; firstName?: string | null; lastName?: string | null };
+  payment?: { amount?: number | null; status?: string | null } | null;
+},
+overrides?: {
+  paymentOption?: string;
+}): BookingNotificationData {
+  const title = booking.experience?.title ?? booking.event?.title ?? 'Experience';
+  const host = booking.experience?.host ?? booking.event?.host ?? null;
+  const rawMethod = booking.experience?.paymentMethod ?? booking.event?.paymentMethod ?? 'FULL';
+  const totalPrice = Number(booking.totalPrice ?? 0);
+  const paidAmount = Number(booking.payment?.amount ?? 0);
+  const paymentStatus = String(booking.payment?.status ?? 'pending').toLowerCase();
+  const explicitPaymentOption = String(overrides?.paymentOption ?? '').toLowerCase();
+
+  let paymentMode: 'advance' | 'full' = 'full';
+
+  if (explicitPaymentOption === 'advance' || explicitPaymentOption === 'full') {
+    paymentMode = explicitPaymentOption;
+  } else {
+    // If product only supports advance/full, use that directly.
+    if (rawMethod === 'ADVANCE') {
+      paymentMode = 'advance';
+    } else if (rawMethod === 'FULL') {
+      paymentMode = 'full';
+    } else {
+      // rawMethod === 'BOTH': infer from booking/payment amounts and status.
+      // If paid amount is less than total, this is advance. Otherwise full.
+      if (totalPrice > 0 && paidAmount > 0 && paidAmount < totalPrice) {
+        paymentMode = 'advance';
+      } else if (paymentStatus === 'partially_paid') {
+        paymentMode = 'advance';
+      } else {
+        paymentMode = 'full';
+      }
+    }
+  }
+
+  return {
+    bookingId: booking.id,
+    experienceTitle: title,
+    bookingDate: booking.date,
+    bookingTime: getDisplayBookingTime(booking.time, booking.date),
+    guestCount: booking.participants,
+    paymentMode,
+    paymentStatus: booking.payment?.status ?? 'pending',
+    bookingStatus: booking.status,
+    totalPrice: booking.totalPrice ?? undefined,
+    paidAmount: booking.payment?.amount ?? undefined,
+    userEmail: booking.user.email,
+    userName: [booking.user.firstName, booking.user.lastName].filter(Boolean).join(' ') || undefined,
+    hostEmail: host?.email ?? undefined,
+    hostName: host ? [host.firstName, host.lastName].filter(Boolean).join(' ') || undefined : undefined,
+  };
+}

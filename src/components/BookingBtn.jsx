@@ -66,9 +66,14 @@ export default function BookingBtn({
     }
   }, [toast]);
 
-  const openRazorpay = (ord, kId) => {
+  const openRazorpay = (ord, kId, selectedOption = null, selectedPayNowAmount = null) => {
     // Ensure we have user information in bookingData for verification
     let enrichedBookingData = { ...bookingData };
+    const resolvedOption = selectedOption || localPaymentOption || controlledPaymentOption || 'full';
+
+    enrichedBookingData.paymentOption = resolvedOption;
+    enrichedBookingData.payNowAmount = Number(selectedPayNowAmount ?? computePayNowAmount(resolvedOption));
+    enrichedBookingData.totalAmount = Number(amount) || 0;
 
     if (session?.user?.id) {
       enrichedBookingData.userId = session.user.id;
@@ -221,6 +226,9 @@ export default function BookingBtn({
         // Ensure we have user information in bookingData
         let enrichedBookingData = { ...bookingData };
         enrichedBookingData.returnTo = `${window.location.pathname}${window.location.search}`;
+        enrichedBookingData.paymentOption = optToUse;
+        enrichedBookingData.payNowAmount = Number(payNow);
+        enrichedBookingData.totalAmount = Number(amount) || 0;
 
         if (session?.user?.id) {
           enrichedBookingData.userId = session.user.id;
@@ -283,9 +291,9 @@ export default function BookingBtn({
 
         // reuse top-level openRazorpay helper; if script isn't loaded, set pending and request script
         if (scriptLoaded) {
-          openRazorpay(order, keyId);
+          openRazorpay(order, keyId, optToUse, payNow);
         } else {
-          setPendingRazorpay({ order, keyId });
+          setPendingRazorpay({ order, keyId, selectedOption: optToUse, selectedPayNowAmount: payNow });
           setScriptRequested(true);
         }
       } catch (err) {
@@ -315,7 +323,7 @@ export default function BookingBtn({
               try {
                 const { order, keyId } = pendingRazorpay;
                 // use the same helper to open checkout which handles verification and toasts
-                openRazorpay(order, keyId);
+                openRazorpay(order, keyId, pendingRazorpay.selectedOption, pendingRazorpay.selectedPayNowAmount);
               } catch (e) {
                 console.error(e);
                 toast.showError('Failed to open checkout');

@@ -682,19 +682,7 @@ function ExperiencesPage() {
     if (e.target.files) {
       const files = Array.from(e.target.files);
       console.log('[DEBUG] Files selected:', files.length, files);
-      
-      // Validate file sizes (max 10MB per file)
-      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
-      const invalidFiles = files.filter(file => file.size > MAX_FILE_SIZE);
-      if (invalidFiles.length > 0) {
-        showError(
-          'File size too large',
-          `Each image must be less than 10MB. ${invalidFiles.length} file(s) exceed this limit.`
-        );
-        e.target.value = ''; // Reset input
-        return;
-      }
-      
+
       setImageFiles(prev => {
         const newFiles = [...prev, ...files];
         console.log('[DEBUG] Updated imageFiles:', newFiles.length, newFiles);
@@ -729,18 +717,7 @@ function ExperiencesPage() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       console.log('[DEBUG] Thumbnail selected:', file.name, file.size, file);
-      
-      // Validate file size (max 10MB)
-      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
-      if (file.size > MAX_FILE_SIZE) {
-        showError(
-          'File size too large',
-          'Thumbnail image must be less than 10MB'
-        );
-        e.target.value = ''; // Reset input
-        return;
-      }
-      
+
       setThumbnailFile(file);
       console.log('[DEBUG] Thumbnail file state updated');
 

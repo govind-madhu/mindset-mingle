@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ConfirmationActions from '@/components/ConfirmationActions';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
@@ -43,6 +43,35 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
   const [error, setError] = useState(null);
   const [mounted, setMounted] = useState(false);
 
+  const fetchBooking = useCallback(async () => {
+    if (!bookingId && !orderId) {
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const params = new URLSearchParams();
+      if (bookingId) params.append('bookingId', bookingId);
+      if (orderId) params.append('orderId', orderId);
+
+      const response = await fetch(`/api/booking/confirmation?${params.toString()}`);
+
+      if (!response.ok) {
+        throw new Error('Failed to load booking details');
+      }
+
+      const data = await response.json();
+      setBooking(data);
+    } catch (err) {
+      console.error('Error fetching booking:', err);
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [bookingId, orderId]);
+
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -52,33 +81,8 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
       return;
     }
 
-    const fetchBooking = async () => {
-      setLoading(true);
-      setError(null);
-      
-      try {
-        const params = new URLSearchParams();
-        if (bookingId) params.append('bookingId', bookingId);
-        if (orderId) params.append('orderId', orderId);
-        
-        const response = await fetch(`/api/booking/confirmation?${params.toString()}`);
-        
-        if (!response.ok) {
-          throw new Error('Failed to load booking details');
-        }
-        
-        const data = await response.json();
-        setBooking(data);
-      } catch (err) {
-        console.error('Error fetching booking:', err);
-        setError(err.message);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchBooking();
-  }, [isOpen, bookingId, orderId]);
+  }, [fetchBooking, isOpen, bookingId, orderId]);
 
   // Prevent body scroll when modal is open
   useEffect(() => {
@@ -391,13 +395,13 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                     </div>
 
                     {/* Actions */}
-                    <ConfirmationActions bookingId={booking.id} payment={payment} isModal={true} onClose={onClose} />
+                    <ConfirmationActions bookingId={booking.id} payment={payment} isModal={true} onClose={onClose} onPaymentRefreshed={fetchBooking} />
                   </div>
                 </div>
 
                 {/* Additional Info */}
                 <div className="mt-8 text-center text-sm text-gray-500">
-                  <p>Need help? Contact our support team at support@mindsetmingle.com</p>
+                  <p>Need help? Contact our support team at mindsetmingle@gmail.com</p>
                   <p className="mt-1">Thank you for choosing Mindset Mingle!</p>
                 </div>
               </>

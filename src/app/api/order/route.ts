@@ -3,6 +3,28 @@ import prisma from '@/lib/prisma';
 import { getAppBaseUrl, getHdfcClient, getRazorpayClient, getSelectedPaymentGateway, createHdfcSession } from '@/lib/paymentGateway';
 export const dynamic = "force-dynamic";
 
+function resolveBookingTime(inputTime: unknown, inputDate: unknown): string {
+    const explicit = typeof inputTime === 'string' ? inputTime.trim() : '';
+    if (explicit) return explicit;
+
+    if (inputDate) {
+        const d = new Date(String(inputDate));
+        if (!Number.isNaN(d.getTime())) {
+            const hh = d.getHours();
+            const mm = d.getMinutes();
+            if (!(hh === 0 && mm === 0)) {
+                return d.toLocaleTimeString('en-IN', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: true,
+                });
+            }
+        }
+    }
+
+    return 'To be confirmed';
+}
+
 export type OrderRequestBody = {
     amount: number;
     currency: string;
@@ -84,7 +106,7 @@ export async function POST(request: NextRequest) {
                         eventId: bookingData.eventId ? Number(bookingData.eventId) : null,
                         packageId: bookingData.packageId || null,
                         date: bookingData.date ? new Date(bookingData.date) : new Date(),
-                        time: bookingData.time || '',
+                        time: resolveBookingTime(bookingData.time, bookingData.date),
                         participants: Number(bookingData.participants) || 1,
                         status: amount === 0 ? 'CONFIRMED' : 'PENDING',
                         totalPrice: bookingData.totalAmount ? Number(bookingData.totalAmount) : (amount === 0 ? 0 : undefined),
@@ -128,7 +150,6 @@ export async function POST(request: NextRequest) {
         if (selectedGateway === 'HDFC') {
             const hdfcConfig = hdfcCtx || getHdfcClient();
             const orderId = `MM${Date.now()}`;
-            const returnTo = typeof bookingData?.returnTo === 'string' ? bookingData.returnTo : '';
             
             // Construct base URL from request headers (more reliable in Cloud Run)
             const host = request.headers.get('host') || '';
@@ -136,13 +157,6 @@ export async function POST(request: NextRequest) {
             const baseUrl = host ? `${protocol}://${host}` : getAppBaseUrl();
             
             const returnUrl = new URL('/api/order/hdfc/return', baseUrl);
-
-            if (returnTo) {
-                returnUrl.searchParams.set('returnTo', returnTo);
-            }
-            if (bookingId) {
-                returnUrl.searchParams.set('bookingId', bookingId);
-            }
 
             try {
                 // Create HDFC session using Basic Auth API

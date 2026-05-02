@@ -250,7 +250,22 @@ export default function BookingsPage() {
 
       {/* Bookings List */}
       <div className="mt-6 px-4 md:px-6 pb-8">
-        {bookings[activeTab as keyof typeof bookings].length === 0 ? (
+        {loading ? (
+          <div className="space-y-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="bg-white shadow-sm border border-gray-200 rounded-lg p-6 animate-pulse">
+                <div className="flex items-center space-x-4">
+                  <div className="rounded-lg bg-gray-200 h-14 w-14 shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 bg-gray-200 rounded w-3/4" />
+                    <div className="h-3 bg-gray-200 rounded w-1/2" />
+                  </div>
+                  <div className="h-6 bg-gray-200 rounded w-20" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : bookings[activeTab as keyof typeof bookings].length === 0 ? (
           <div className="text-center py-12">
             <Calendar className="mx-auto h-12 w-12 text-gray-400" />
             <h3 className="mt-2 text-sm font-medium text-gray-900">No bookings</h3>

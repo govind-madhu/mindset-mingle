@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { getServerSession } from "next-auth/next";
 import { authOptions } from '@/lib/auth';
 import { cookies } from 'next/headers';
+import { buildNotificationData, sendBookingCancelledNotification, sendCancellationRequestedNotification } from '@/lib/bookingNotifications';
 
 export const dynamic = "force-dynamic";
 
@@ -144,6 +145,41 @@ export async function DELETE(
       },
     });
 
+    if (!booking.cancellationRequested) {
+      try {
+        const fullBooking = await prisma.booking.findUnique({
+          where: { id: params.id },
+          include: {
+            user: { select: { email: true, firstName: true, lastName: true } },
+            experience: {
+              select: {
+                title: true,
+                paymentMethod: true,
+                host: { select: { email: true, firstName: true, lastName: true } },
+              },
+            },
+            event: {
+              select: {
+                title: true,
+                paymentMethod: true,
+                host: { select: { email: true, firstName: true, lastName: true } },
+              },
+            },
+            payment: { select: { amount: true, status: true } },
+          },
+        });
+
+        if (fullBooking) {
+          const notifData = buildNotificationData(fullBooking as any);
+          sendCancellationRequestedNotification(notifData, cancellationReason).catch((err) =>
+            console.error('[bookings/:id DELETE] Cancellation request notification failed:', err)
+          );
+        }
+      } catch (notifErr) {
+        console.error('[bookings/:id DELETE] Failed to build cancellation request notification:', notifErr);
+      }
+    }
+
     return NextResponse.json(updatedBooking);
   } catch (error) {
     console.error('Error cancelling booking:', error);
@@ -227,6 +263,78 @@ export async function PATCH(
       },
       data: updateData,
     });
+
+    if (status === 'CANCELLATION_REQUESTED' && !booking.cancellationRequested) {
+      try {
+        const fullBooking = await prisma.booking.findUnique({
+          where: { id: params.id },
+          include: {
+            user: { select: { email: true, firstName: true, lastName: true } },
+            experience: {
+              select: {
+                title: true,
+                paymentMethod: true,
+                host: { select: { email: true, firstName: true, lastName: true } },
+              },
+            },
+            event: {
+              select: {
+                title: true,
+                paymentMethod: true,
+                host: { select: { email: true, firstName: true, lastName: true } },
+              },
+            },
+            payment: { select: { amount: true, status: true } },
+          },
+        });
+
+        if (fullBooking) {
+          const notifData = buildNotificationData(fullBooking as any);
+          const reason = body?.cancellationReason || booking?.userCancellationReason || booking?.cancellationReason || undefined;
+          sendCancellationRequestedNotification(notifData, reason).catch((err) =>
+            console.error('[bookings/:id PATCH] Cancellation request notification failed:', err)
+          );
+        }
+      } catch (notifErr) {
+        console.error('[bookings/:id PATCH] Failed to build cancellation request notification:', notifErr);
+      }
+    }
+
+    if (status === 'CANCELLED' && booking.status !== 'CANCELLED') {
+      try {
+        const fullBooking = await prisma.booking.findUnique({
+          where: { id: params.id },
+          include: {
+            user: { select: { email: true, firstName: true, lastName: true } },
+            experience: {
+              select: {
+                title: true,
+                paymentMethod: true,
+                host: { select: { email: true, firstName: true, lastName: true } },
+              },
+            },
+            event: {
+              select: {
+                title: true,
+                paymentMethod: true,
+                host: { select: { email: true, firstName: true, lastName: true } },
+              },
+            },
+            payment: { select: { amount: true, status: true } },
+          },
+        });
+
+        if (fullBooking) {
+          const notifData = buildNotificationData(fullBooking as any);
+          const reason = body?.cancellationReason || booking?.userCancellationReason || booking?.cancellationReason || undefined;
+          sendBookingCancelledNotification(notifData, reason).catch(err =>
+            console.error('[bookings/:id] Cancellation notification failed:', err)
+          );
+        }
+      } catch (notifErr) {
+        console.error('[bookings/:id] Failed to build cancellation notification:', notifErr);
+      }
+    }
 
     return NextResponse.json(updatedBooking);
   } catch (error) {

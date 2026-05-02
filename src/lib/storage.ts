@@ -122,7 +122,7 @@ export async function uploadToGCS(file: File, folder?: string): Promise<string> 
           originalName: file.name,
         },
       },
-      resumable: false, // For files < 10MB, non-resumable is faster
+      resumable: false, // Non-resumable upload (can be switched to true for very large files)
       validation: 'md5', // Ensure data integrity
     });
     

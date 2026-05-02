@@ -307,7 +307,7 @@ export default async function ConfirmationPage({ searchParams }) {
 
         {/* Support Footer */}
         <div className="text-center pt-8 pb-4">
-          <p className="text-sm font-medium text-gray-500">Need help with this booking? Contact us at <a href="mailto:support@mindsetmingle.com" className="text-[#327D81] font-bold hover:underline">support@mindsetmingle.com</a></p>
+          <p className="text-sm font-medium text-gray-500">Need help with this booking? Contact us at <a href="mailto:mindsetmingle@gmail.com" className="text-[#327D81] font-bold hover:underline">mindsetmingle@gmail.com</a></p>
           <p className="mt-2 text-xs font-bold text-gray-400 uppercase tracking-widest">Mindset Mingle</p>
         </div>
 
