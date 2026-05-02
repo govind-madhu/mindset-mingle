@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import prisma from '@/lib/prisma';
 import { calculateAndDistributeCommissions } from '@/lib/commissionCalculation';
 import { getRazorpayClient } from '@/lib/paymentGateway';
+import { buildNotificationData, sendBookingConfirmedNotification } from '@/lib/bookingNotifications';
 export const dynamic = "force-dynamic";
 
 type VerifyRequestBody = {
@@ -12,10 +13,34 @@ type VerifyRequestBody = {
   bookingData?: any;
 };
 
+function resolveBookingTime(inputTime: unknown, inputDate: unknown): string {
+  const explicit = typeof inputTime === 'string' ? inputTime.trim() : '';
+  if (explicit) return explicit;
+
+  if (inputDate) {
+    const d = new Date(String(inputDate));
+    if (!Number.isNaN(d.getTime())) {
+      const hh = d.getHours();
+      const mm = d.getMinutes();
+      if (!(hh === 0 && mm === 0)) {
+        return d.toLocaleTimeString('en-IN', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        });
+      }
+    }
+  }
+
+  return 'To be confirmed';
+}
+
 export async function POST(request: NextRequest) {
   try {
     const { client: razorpay } = getRazorpayClient();
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingData }: VerifyRequestBody = await request.json();
+    const selectedPaymentOption = String(bookingData?.paymentOption || '').toLowerCase();
+    const resolvedPaymentStatus = selectedPaymentOption === 'advance' ? 'PARTIALLY_PAID' : 'PAID';
 
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -97,9 +122,14 @@ export async function POST(request: NextRequest) {
 
               // update booking to confirmed
               console.log('[verify] Updating booking to CONFIRMED status');
+              const resolvedBookingTime = resolveBookingTime(bookingData?.time, bookingData?.date);
               await prisma.booking.update({
                 where: { id: existingBooking.id },
-                data: { status: 'CONFIRMED', razorpayOrderId: razorpay_order_id } as any
+                data: {
+                  status: 'CONFIRMED',
+                  razorpayOrderId: razorpay_order_id,
+                  ...(String(existingBooking.time || '').trim() ? {} : { time: resolvedBookingTime }),
+                } as any
               });
 
               console.log('[verify] Upserting payment record');
@@ -108,7 +138,7 @@ export async function POST(request: NextRequest) {
                 update: {
                   amount: Number(rOrder.amount) / 100 || 0,
                   paymentMethod: 'razorpay',
-                  status: 'PAID',
+                  status: resolvedPaymentStatus,
                   refunded: false,
                   razorpayOrderId: razorpay_order_id,
                   razorpayPaymentId: razorpay_payment_id,
@@ -117,7 +147,7 @@ export async function POST(request: NextRequest) {
                   bookingId: existingBooking.id,
                   amount: Number(rOrder.amount) / 100 || 0,
                   paymentMethod: 'razorpay',
-                  status: 'PAID',
+                  status: resolvedPaymentStatus,
                   refunded: false,
                   razorpayOrderId: razorpay_order_id,
                   razorpayPaymentId: razorpay_payment_id,
@@ -136,6 +166,40 @@ export async function POST(request: NextRequest) {
               }
 
               console.log('[verify] Payment verification complete. Booking:', existingBooking.id, 'Payment:', paymentRecord.id);
+
+              // Send booking confirmed notification
+              try {
+                const fullBooking = await prisma.booking.findUnique({
+                  where: { id: existingBooking.id },
+                  include: {
+                    user: { select: { email: true, firstName: true, lastName: true } },
+                    experience: {
+                      select: {
+                        title: true, paymentMethod: true,
+                        host: { select: { email: true, firstName: true, lastName: true } },
+                      },
+                    },
+                    event: {
+                      select: {
+                        title: true, paymentMethod: true,
+                        host: { select: { email: true, firstName: true, lastName: true } },
+                      },
+                    },
+                    payment: { select: { amount: true, status: true } },
+                  },
+                });
+                if (fullBooking) {
+                  const notifData = buildNotificationData(fullBooking as any, {
+                    paymentOption: selectedPaymentOption,
+                  });
+                  sendBookingConfirmedNotification(notifData).catch(err =>
+                    console.error('[verify] Notification send failed:', err)
+                  );
+                }
+              } catch (notifErr) {
+                console.error('[verify] Failed to build notification:', notifErr);
+              }
+
               return NextResponse.json({ ok: true, bookingId: existingBooking.id });
             }
           } catch (e) {
@@ -168,7 +232,7 @@ export async function POST(request: NextRequest) {
                 eventId: bookingData.eventId ? Number(bookingData.eventId) : null,
                 packageId: bookingData.packageId || null,
                 date: bookingData.date ? new Date(bookingData.date) : new Date(),
-                time: bookingData.time || '',
+                time: resolveBookingTime(bookingData.time, bookingData.date),
                 participants: Number(bookingData.participants) || 1,
                 status: 'CONFIRMED',
                 razorpayOrderId: razorpay_order_id,
@@ -181,7 +245,7 @@ export async function POST(request: NextRequest) {
               update: {
                 amount: bookingData.payNowAmount ? Number(bookingData.payNowAmount) : 0,
                 paymentMethod: 'razorpay',
-                status: 'PAID',
+                status: resolvedPaymentStatus,
                 refunded: false,
                 razorpayOrderId: razorpay_order_id,
                 razorpayPaymentId: razorpay_payment_id,
@@ -190,7 +254,7 @@ export async function POST(request: NextRequest) {
                 bookingId: createdBooking.id,
                 amount: bookingData.payNowAmount ? Number(bookingData.payNowAmount) : 0,
                 paymentMethod: 'razorpay',
-                status: 'PAID',
+                status: resolvedPaymentStatus,
                 refunded: false,
                 razorpayOrderId: razorpay_order_id,
                 razorpayPaymentId: razorpay_payment_id,
@@ -216,6 +280,40 @@ export async function POST(request: NextRequest) {
             }
 
             console.log('[verify] Fallback booking created:', createdBooking.id);
+
+            // Send booking confirmed notification
+            try {
+              const fullFallbackBooking = await prisma.booking.findUnique({
+                where: { id: createdBooking.id },
+                include: {
+                  user: { select: { email: true, firstName: true, lastName: true } },
+                  experience: {
+                    select: {
+                      title: true, paymentMethod: true,
+                      host: { select: { email: true, firstName: true, lastName: true } },
+                    },
+                  },
+                  event: {
+                    select: {
+                      title: true, paymentMethod: true,
+                      host: { select: { email: true, firstName: true, lastName: true } },
+                    },
+                  },
+                  payment: { select: { amount: true, status: true } },
+                },
+              });
+              if (fullFallbackBooking) {
+                const notifData = buildNotificationData(fullFallbackBooking as any, {
+                  paymentOption: selectedPaymentOption,
+                });
+                sendBookingConfirmedNotification(notifData).catch(err =>
+                  console.error('[verify] Fallback notification send failed:', err)
+                );
+              }
+            } catch (notifErr) {
+              console.error('[verify] Failed to build fallback notification:', notifErr);
+            }
+
             return NextResponse.json({ ok: true, bookingId: createdBooking.id });
           } catch (e) {
             console.error('[verify] Error persisting booking/payment (fallback)', e);

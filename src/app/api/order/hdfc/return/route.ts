@@ -1,8 +1,180 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAppBaseUrl, getHdfcClient, getHdfcOrderStatus } from '@/lib/paymentGateway';
+import { buildNotificationData, sendBookingCancelledNotification, sendBookingConfirmedNotification } from '@/lib/bookingNotifications';
 
 export const dynamic = 'force-dynamic';
+
+function isReturnDebugEnabled() {
+  return String(process.env.HDFC_RETURN_DEBUG || '').toLowerCase() === 'true';
+}
+
+function summarize(value: unknown) {
+  try {
+    const text = JSON.stringify(value || {});
+    if (text.length <= 4000) return text;
+    return `${text.slice(0, 4000)}... [truncated ${text.length - 4000} chars]`;
+  } catch {
+    return '[unserializable]';
+  }
+}
+
+type CallbackParams = Record<string, string>;
+
+function getResponseKey() {
+  return process.env.HDFC_RESPONSE_KEY || process.env.RESPONSE_KEY || '';
+}
+
+function percentEncode(value: string) {
+  return encodeURIComponent(value)
+    .replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+
+async function getCallbackParams(request: NextRequest): Promise<CallbackParams> {
+  const url = new URL(request.url);
+  const params: CallbackParams = {};
+
+  for (const [key, value] of url.searchParams.entries()) {
+    params[key] = value;
+  }
+
+  const contentType = request.headers.get('content-type') || '';
+  if (!contentType || request.method === 'GET') {
+    return params;
+  }
+
+  const clonedRequest = request.clone();
+
+  if (contentType.includes('application/json')) {
+    const body = await clonedRequest.json().catch(() => ({}));
+    for (const [key, value] of Object.entries(body || {})) {
+      if (value !== undefined && value !== null) {
+        params[key] = String(value);
+      }
+    }
+    return params;
+  }
+
+  const form = await clonedRequest.formData().catch(() => null);
+  if (form) {
+    for (const [key, value] of form.entries()) {
+      params[key] = typeof value === 'string' ? value : value.name;
+    }
+  }
+
+  return params;
+}
+
+function verifyHdfcResponseSignature(callbackParams: CallbackParams) {
+  const responseKey = getResponseKey();
+  const signature = callbackParams.signature || callbackParams.SIGNATURE || '';
+  const algorithm = callbackParams.signature_algorithm || callbackParams.SIGNATURE_ALGORITHM || '';
+
+  if (!signature) {
+    return {
+      responseKeyConfigured: Boolean(responseKey),
+      signaturePresent: false,
+      verified: null as boolean | null,
+      algorithm: algorithm || null,
+      canonicalPayload: null as string | null,
+      encodedCanonicalPayload: null as string | null,
+      generatedSignature: null as string | null,
+    };
+  }
+
+  if (!responseKey) {
+    return {
+      responseKeyConfigured: false,
+      signaturePresent: true,
+      verified: false,
+      algorithm: algorithm || null,
+      canonicalPayload: null,
+      encodedCanonicalPayload: null,
+      generatedSignature: null,
+    };
+  }
+
+  const filteredEntries = Object.entries(callbackParams)
+    .filter(([key]) => {
+      const normalized = key.toLowerCase();
+      return normalized !== 'signature' && normalized !== 'signature_algorithm';
+    })
+    .map(([key, value]) => [percentEncode(String(key)), percentEncode(String(value))] as const)
+    .sort(([leftKey], [rightKey]) => leftKey.localeCompare(rightKey));
+
+  const canonicalPayload = filteredEntries
+    .map(([key, value]) => `${key}=${value}`)
+    .join('&');
+
+  const encodedCanonicalPayload = percentEncode(canonicalPayload);
+
+  const generatedHexFromEncoded = crypto
+    .createHmac('sha256', responseKey)
+    .update(encodedCanonicalPayload)
+    .digest('hex');
+
+  const generatedBase64FromEncoded = crypto
+    .createHmac('sha256', responseKey)
+    .update(encodedCanonicalPayload)
+    .digest('base64');
+
+  // Compatibility variant: some integrations sign canonical payload directly (without full-string percent-encoding).
+  const generatedHexFromCanonical = crypto
+    .createHmac('sha256', responseKey)
+    .update(canonicalPayload)
+    .digest('hex');
+
+  const generatedBase64FromCanonical = crypto
+    .createHmac('sha256', responseKey)
+    .update(canonicalPayload)
+    .digest('base64');
+
+  const encodedHexFromEncoded = percentEncode(generatedHexFromEncoded);
+  const encodedBase64FromEncoded = percentEncode(generatedBase64FromEncoded);
+  const encodedHexFromCanonical = percentEncode(generatedHexFromCanonical);
+  const encodedBase64FromCanonical = percentEncode(generatedBase64FromCanonical);
+
+  const normalizedReceivedSignature = String(signature).trim();
+  const decodedReceivedSignature = (() => {
+    try {
+      return decodeURIComponent(normalizedReceivedSignature);
+    } catch {
+      return normalizedReceivedSignature;
+    }
+  })();
+
+  const expectedSignatures = new Set([
+    generatedHexFromEncoded,
+    generatedBase64FromEncoded,
+    generatedHexFromCanonical,
+    generatedBase64FromCanonical,
+    encodedHexFromEncoded,
+    encodedBase64FromEncoded,
+    encodedHexFromCanonical,
+    encodedBase64FromCanonical,
+  ]);
+
+  const verified =
+    expectedSignatures.has(normalizedReceivedSignature) ||
+    expectedSignatures.has(decodedReceivedSignature);
+
+  return {
+    responseKeyConfigured: true,
+    signaturePresent: true,
+    verified,
+    algorithm: algorithm || null,
+    canonicalPayload,
+    encodedCanonicalPayload,
+    generatedSignature: generatedBase64FromEncoded,
+    generatedSignatures: {
+      base64_from_encoded: generatedBase64FromEncoded,
+      hex_from_encoded: generatedHexFromEncoded,
+      base64_from_canonical: generatedBase64FromCanonical,
+      hex_from_canonical: generatedHexFromCanonical,
+    },
+  };
+}
 
 function getSafeReturnPath(request: NextRequest, appBase: string) {
   const { searchParams } = new URL(request.url);
@@ -26,11 +198,35 @@ function getSafeReturnPath(request: NextRequest, appBase: string) {
   }
 }
 
+function getBookingReturnFallbackPath(booking: { eventId?: number | null; experienceId?: string | null }) {
+  if (booking?.eventId) {
+    return `/event/${booking.eventId}`;
+  }
+
+  if (booking?.experienceId) {
+    return `/experiences/${booking.experienceId}`;
+  }
+
+  return '/booking/confirmation';
+}
+
 function getPaymentResult(status: string) {
   const normalized = String(status || '').toUpperCase();
 
-  if (normalized === 'CHARGED') {
+  if (normalized === 'CHARGED' || normalized === 'CAPTURED' || normalized === 'COD_INITIATED') {
     return 'success';
+  }
+
+  if (
+    normalized === 'AUTHORIZING' ||
+    normalized === 'AUTHORIZED' ||
+    normalized === 'PENDING' ||
+    normalized === 'PENDING_VBV' ||
+    normalized === 'NEW' ||
+    normalized === 'CREATED' ||
+    normalized === 'TO_BE_CHARGED'
+  ) {
+    return 'pending';
   }
 
   if (
@@ -44,13 +240,19 @@ function getPaymentResult(status: string) {
     return 'cancelled';
   }
 
-  if (normalized === 'PENDING' || normalized === 'PENDING_VBV') {
-    return 'pending';
-  }
-
   switch (status) {
     case 'CHARGED':
+    case 'CAPTURED':
+    case 'COD_INITIATED':
       return 'success';
+    case 'AUTHORIZING':
+    case 'AUTHORIZED':
+    case 'PENDING':
+    case 'PENDING_VBV':
+    case 'CREATED':
+    case 'NEW':
+    case 'TO_BE_CHARGED':
+      return 'pending';
     case 'AUTHORIZATION_FAILED':
     case 'AUTHENTICATION_FAILED':
     case 'CANCELLED':
@@ -59,16 +261,38 @@ function getPaymentResult(status: string) {
     case 'ABORTED':
     case 'FAILED':
       return 'cancelled';
-    case 'PENDING':
-    case 'PENDING_VBV':
     default:
       return 'pending';
   }
 }
 
-function getCallbackResultHint(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  const pairs = Array.from(searchParams.entries());
+function resolveGatewayStatus(statusResponse: any) {
+  const candidates = {
+    status: statusResponse?.status,
+    order_status: statusResponse?.order_status,
+    txn_status: statusResponse?.txn_status,
+    transaction_status: statusResponse?.transaction_status,
+    txn_detail_status: statusResponse?.txn_detail?.status,
+    transaction_status_nested: statusResponse?.transaction?.status,
+  };
+
+  const resolvedRaw = [
+    candidates.status,
+    candidates.order_status,
+    candidates.txn_status,
+    candidates.transaction_status,
+    candidates.txn_detail_status,
+    candidates.transaction_status_nested,
+  ].find((value) => value !== undefined && value !== null && String(value).trim() !== '');
+
+  return {
+    resolvedStatus: String(resolvedRaw || '').trim().toUpperCase(),
+    candidates,
+  };
+}
+
+function getCallbackResultHint(callbackParams: CallbackParams) {
+  const pairs = Object.entries(callbackParams);
 
   if (pairs.length === 0) {
     return null;
@@ -90,8 +314,12 @@ function getCallbackResultHint(request: NextRequest) {
     return 'cancelled';
   }
 
-  if (haystack.includes('CHARGED') || haystack.includes('SUCCESS')) {
+  if (haystack.includes('STATUS=CHARGED') || haystack.includes('STATUS=CAPTURED')) {
     return 'success';
+  }
+
+  if (haystack.includes('AUTHORIZING') || haystack.includes('AUTHORIZED')) {
+    return 'pending';
   }
 
   return null;
@@ -103,8 +331,21 @@ function classifyFromGatewayPayload(payload: unknown) {
 
     if (!text) return null;
 
-    if (text.includes('CHARGED') || text.includes('CAPTURED') || text.includes('SUCCESS')) {
+    if (
+      text.includes('"STATUS":"CHARGED"') ||
+      text.includes('"STATUS":"CAPTURED"') ||
+      text.includes('"STATUS":"COD_INITIATED"')
+    ) {
       return 'success';
+    }
+
+    if (
+      text.includes('"STATUS":"AUTHORIZING"') ||
+      text.includes('"STATUS":"AUTHORIZED"') ||
+      text.includes('"STATUS":"PENDING"') ||
+      text.includes('"STATUS":"PENDING_VBV"')
+    ) {
+      return 'pending';
     }
 
     if (
@@ -124,34 +365,23 @@ function classifyFromGatewayPayload(payload: unknown) {
   }
 }
 
-async function extractOrderId(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
-  let orderId = searchParams.get('order_id') || searchParams.get('orderId') || '';
-
-  if (orderId) return orderId;
-
-  const contentType = request.headers.get('content-type') || '';
-  if (contentType.includes('application/json')) {
-    const body = await request.json().catch(() => ({}));
-    orderId = body?.order_id || body?.orderId || '';
-    return orderId;
-  }
-
-  const form = await request.formData().catch(() => null);
-  if (form) {
-    orderId = String(form.get('order_id') || form.get('orderId') || '');
-  }
-
-  return orderId;
+function extractOrderId(callbackParams: CallbackParams) {
+  return callbackParams.order_id || callbackParams.orderId || callbackParams.orderid || '';
 }
 
 async function processHdfcReturn(request: NextRequest) {
-  const orderId = await extractOrderId(request);
+  const returnDebug = isReturnDebugEnabled();
+  const callbackParams = await getCallbackParams(request);
+  const orderId = extractOrderId(callbackParams);
   const appBase = getAppBaseUrl();
-  const returnPath = getSafeReturnPath(request, appBase);
+  const requestedReturnPath = getSafeReturnPath(request, appBase);
+  const signatureVerification = verifyHdfcResponseSignature(callbackParams);
 
   if (!orderId) {
-    const redirectUrl = new URL('/booking/confirmation?error=missing_order_id', appBase);
+    const redirectUrl = new URL(requestedReturnPath, appBase);
+    redirectUrl.searchParams.set('paymentResult', 'cancelled');
+    redirectUrl.searchParams.set('paymentStatus', 'MISSING_ORDER_ID');
+    redirectUrl.searchParams.set('paymentGateway', 'HDFC');
     return NextResponse.redirect(redirectUrl);
   }
 
@@ -163,26 +393,63 @@ async function processHdfcReturn(request: NextRequest) {
   });
 
   if (!booking) {
-    const redirectUrl = new URL(`/booking/confirmation?orderId=${encodeURIComponent(orderId)}&error=booking_not_found`, appBase);
+    const redirectUrl = new URL(requestedReturnPath, appBase);
+    redirectUrl.searchParams.set('orderId', orderId);
+    redirectUrl.searchParams.set('paymentResult', 'cancelled');
+    redirectUrl.searchParams.set('paymentStatus', 'BOOKING_NOT_FOUND');
+    redirectUrl.searchParams.set('paymentGateway', 'HDFC');
     return NextResponse.redirect(redirectUrl);
   }
 
+  const returnPath =
+    requestedReturnPath === '/booking/confirmation'
+      ? getBookingReturnFallbackPath(booking)
+      : requestedReturnPath;
+
   // Fetch order status from HDFC using Basic Auth API
   const statusResponse = await getHdfcOrderStatus(hdfcConfig, orderId);
-  const status = String(statusResponse?.status || '').toUpperCase();
+  const { resolvedStatus: status, candidates: statusCandidates } = resolveGatewayStatus(statusResponse);
   const paidAmount = Number(statusResponse?.amount || booking.payment?.amount || 0);
-  const callbackHint = getCallbackResultHint(request);
-  const payloadHint = classifyFromGatewayPayload(statusResponse);
-  const derivedResult = callbackHint || payloadHint || getPaymentResult(status);
-  const paymentResult = derivedResult === 'success' ? 'success' : 'cancelled';
+  const callbackHint = signatureVerification.verified === false
+    ? null
+    : getCallbackResultHint(callbackParams);
+  // Prefer authoritative order status from HDFC API over callback hints.
+  // Callback hint is only used if gateway status field is missing.
+  const derivedResult = status ? getPaymentResult(status) : (callbackHint || 'pending');
+  const paymentResult = derivedResult === 'success'
+    ? 'success'
+    : derivedResult === 'cancelled'
+      ? 'cancelled'
+      : 'pending';
 
   console.log('[hdfc-return] order status resolved', {
     orderId,
     status,
+    statusCandidates,
+    callbackStatus: callbackParams.status || callbackParams.order_status || callbackParams.txn_status || null,
     callbackHint,
-    payloadHint,
+    signatureVerified: signatureVerification.verified,
     paymentResult,
   });
+
+  if (returnDebug) {
+    console.log('[hdfc-return][debug] status payload', {
+      orderId,
+      statusResponse: summarize(statusResponse),
+      callbackParams: summarize(callbackParams),
+      statusCandidates: summarize(statusCandidates),
+      signatureVerification: {
+        responseKeyConfigured: signatureVerification.responseKeyConfigured,
+        signaturePresent: signatureVerification.signaturePresent,
+        verified: signatureVerification.verified,
+        algorithm: signatureVerification.algorithm,
+        canonicalPayload: signatureVerification.canonicalPayload,
+        encodedCanonicalPayload: signatureVerification.encodedCanonicalPayload,
+        generatedSignature: signatureVerification.generatedSignature,
+        generatedSignatures: (signatureVerification as any).generatedSignatures || null,
+      },
+    });
+  }
 
   let bookingStatus: 'PENDING' | 'CONFIRMED' | 'CANCELLED' = 'PENDING';
   let paymentStatus: 'PENDING' | 'PAID' | 'CANCELLED' = 'PENDING';
@@ -225,6 +492,73 @@ async function processHdfcReturn(request: NextRequest) {
     } as any,
   });
 
+  // Send notification for confirmed bookings
+  if (paymentResult === 'success') {
+    try {
+      const fullBooking = await prisma.booking.findUnique({
+        where: { id: booking.id },
+        include: {
+          user: { select: { email: true, firstName: true, lastName: true } },
+          experience: {
+            select: {
+              title: true, paymentMethod: true,
+              host: { select: { email: true, firstName: true, lastName: true } },
+            },
+          },
+          event: {
+            select: {
+              title: true, paymentMethod: true,
+              host: { select: { email: true, firstName: true, lastName: true } },
+            },
+          },
+          payment: { select: { amount: true, status: true } },
+        },
+      });
+      if (fullBooking) {
+        const notifData = buildNotificationData(fullBooking as any);
+        sendBookingConfirmedNotification(notifData).catch(err =>
+          console.error('[hdfc-return] Notification send failed:', err)
+        );
+      }
+    } catch (notifErr) {
+      console.error('[hdfc-return] Failed to build notification:', notifErr);
+    }
+  }
+
+  // Send notification for cancelled bookings
+  if (paymentResult === 'cancelled' && booking.status !== 'CANCELLED') {
+    try {
+      const fullBooking = await prisma.booking.findUnique({
+        where: { id: booking.id },
+        include: {
+          user: { select: { email: true, firstName: true, lastName: true } },
+          experience: {
+            select: {
+              title: true, paymentMethod: true,
+              host: { select: { email: true, firstName: true, lastName: true } },
+            },
+          },
+          event: {
+            select: {
+              title: true, paymentMethod: true,
+              host: { select: { email: true, firstName: true, lastName: true } },
+            },
+          },
+          payment: { select: { amount: true, status: true } },
+        },
+      });
+      if (fullBooking) {
+        const notifData = buildNotificationData(fullBooking as any);
+        const reason = status || 'Payment was cancelled or failed at the gateway.';
+        sendBookingCancelledNotification(notifData, reason).catch(err =>
+          console.error('[hdfc-return] Cancellation notification send failed:', err)
+        );
+      }
+    } catch (notifErr) {
+      console.error('[hdfc-return] Failed to build cancellation notification:', notifErr);
+    }
+  }
+
   const redirectUrl = new URL(returnPath, appBase);
   redirectUrl.searchParams.set('bookingId', booking.id);
   redirectUrl.searchParams.set('orderId', orderId);
@@ -240,7 +574,11 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     console.error('[hdfc-return] GET failed:', error);
     const appBase = getAppBaseUrl();
-    const redirectUrl = new URL('/booking/confirmation?error=payment_callback_failed', appBase);
+    const returnPath = getSafeReturnPath(request, appBase);
+    const redirectUrl = new URL(returnPath, appBase);
+    redirectUrl.searchParams.set('paymentResult', 'cancelled');
+    redirectUrl.searchParams.set('paymentStatus', 'CALLBACK_FAILED');
+    redirectUrl.searchParams.set('paymentGateway', 'HDFC');
     return NextResponse.redirect(redirectUrl);
   }
 }
@@ -251,7 +589,11 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('[hdfc-return] POST failed:', error);
     const appBase = getAppBaseUrl();
-    const redirectUrl = new URL('/booking/confirmation?error=payment_callback_failed', appBase);
+    const returnPath = getSafeReturnPath(request, appBase);
+    const redirectUrl = new URL(returnPath, appBase);
+    redirectUrl.searchParams.set('paymentResult', 'cancelled');
+    redirectUrl.searchParams.set('paymentStatus', 'CALLBACK_FAILED');
+    redirectUrl.searchParams.set('paymentGateway', 'HDFC');
     return NextResponse.redirect(redirectUrl);
   }
 }
