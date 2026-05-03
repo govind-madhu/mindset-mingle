@@ -76,12 +76,14 @@ export function buildHdfcGatewayResponseSnapshot({
 }
 
 export function extractHdfcOrderStatusLog(gatewayResponse: unknown): JsonObject | null {
-  if (isJsonObject(gatewayResponse?.orderStatusResponse)) {
-    return gatewayResponse.orderStatusResponse;
-  }
+  if (isJsonObject(gatewayResponse)) {
+    if (isJsonObject((gatewayResponse as any).orderStatusResponse)) {
+      return (gatewayResponse as any).orderStatusResponse;
+    }
 
-  if (isJsonObject(gatewayResponse?.rawResponse)) {
-    return gatewayResponse.rawResponse;
+    if (isJsonObject((gatewayResponse as any).rawResponse)) {
+      return (gatewayResponse as any).rawResponse;
+    }
   }
 
   if (isJsonObject(gatewayResponse)) {

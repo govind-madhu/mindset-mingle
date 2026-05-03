@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 
 const images = [
   "/images/slide item-1.png",
@@ -296,10 +297,13 @@ const handleSubmit = (e) => {
                   className="w-full h-full bg-gray-800/80 rounded-xl md:rounded-2xl overflow-hidden cursor-pointer relative"
                   style={{ boxShadow: transform.shadow }}
                 >
-                  <img
+                  <Image
                     src={images[imageIndex]}
                     alt="Experience"
-                    className="w-full h-full object-cover absolute inset-0"
+                    fill
+                    className="object-cover"
+                    sizes="(max-width: 768px) 100vw, 400px"
+                    priority={imageIndex === 0}
                   />
                   {showLabel && (
                     <div
@@ -331,9 +335,11 @@ const handleSubmit = (e) => {
         
         {/* Map Icon */}
         <span className="pl-2 md:pl-3 pr-2 text-white flex items-center flex-shrink-0">
-          <img
+          <Image
             src="/images/bx_map.png"
             alt="Map Icon"
+            width={20}
+            height={20}
             className="h-4 w-4 md:h-5 md:w-5 object-contain"
           />
         </span> 
@@ -371,9 +377,11 @@ const handleSubmit = (e) => {
           onClick={handleSubmit}
           className="flex items-center gap-2 bg-[#13294B] text-white font-medium px-4 md:px-5 py-2 rounded-full hover:bg-[#0f2140] transition"
         >
-          <img 
+          <Image 
             src="/images/iconoir_search.png" 
             alt="Search Icon" 
+            width={20}
+            height={20}
             className="h-4 w-4 md:h-5 md:w-5" 
           />
           <span className="text-sm md:text-base">Search</span>
