@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from '@/lib/prisma';
 import { getAppBaseUrl, getHdfcClient, getRazorpayClient, getSelectedPaymentGateway, createHdfcSession } from '@/lib/paymentGateway';
+import crypto from 'crypto';
 export const dynamic = "force-dynamic";
 
 function resolveBookingTime(inputTime: unknown, inputDate: unknown): string {
@@ -25,10 +26,111 @@ function resolveBookingTime(inputTime: unknown, inputDate: unknown): string {
     return 'To be confirmed';
 }
 
+function generateHdfcOrderId(): string {
+    // HDFC constraints:
+    // - < 21 chars
+    // - alphanumeric only
+    // - non-sequential
+    return `MM${crypto.randomBytes(9).toString('hex').toUpperCase()}`; // 20 chars total
+}
+
+function resolveHdfcCustomerId(bookingData: any): string {
+    const userId = bookingData?.userId ? String(bookingData.userId) : '';
+    const email = bookingData?.customerEmail ? String(bookingData.customerEmail).trim().toLowerCase() : '';
+    const phone = bookingData?.customerPhone ? String(bookingData.customerPhone).trim() : '';
+
+    const source = [userId, email, phone].filter(Boolean).join('|');
+    if (!source) {
+        return `G${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+    }
+
+    // Stable customer id per customer, alphanumeric and compact.
+    const digest = crypto.createHash('sha256').update(source).digest('hex').toUpperCase();
+    return `C${digest.slice(0, 19)}`; // 20 chars total
+}
+
+function getSafeReturnToFromReferer(request: NextRequest, baseUrl: string) {
+    const referer = request.headers.get('referer') || '';
+    if (!referer) return '/account/bookings';
+
+    try {
+        const appBase = new URL(baseUrl);
+        const refUrl = new URL(referer);
+        if (refUrl.origin !== appBase.origin) return '/account/bookings';
+        return `${refUrl.pathname}${refUrl.search}${refUrl.hash}` || '/account/bookings';
+    } catch {
+        return '/account/bookings';
+    }
+}
+
 export type OrderRequestBody = {
     amount: number;
     currency: string;
     bookingData?: any;
+}
+
+async function deriveBookingAmountFromDb(bookingData: any): Promise<number | null> {
+    if (!bookingData) return null;
+
+    const participants = Math.max(1, Number(bookingData.participants) || 1);
+
+    if (bookingData.eventId) {
+        const event = await prisma.event.findUnique({
+            where: { id: Number(bookingData.eventId) },
+            select: { price: true },
+        });
+
+        if (!event) throw new Error('Event not found for amount derivation');
+        return Number(event.price || 0) * participants;
+    }
+
+    if (bookingData.packageId) {
+        const pkg = await prisma.experiencePackage.findUnique({
+            where: { id: String(bookingData.packageId) },
+            select: { pricePerPerson: true },
+        });
+
+        if (!pkg) throw new Error('Package not found for amount derivation');
+        return Number(pkg.pricePerPerson || 0) * participants;
+    }
+
+    if (bookingData.experienceId) {
+        const exp = await prisma.experience.findUnique({
+            where: { id: String(bookingData.experienceId) },
+            select: { price: true },
+        });
+
+        if (!exp) throw new Error('Experience not found for amount derivation');
+        return Number(exp.price || 0) * participants;
+    }
+
+    return null;
+}
+
+// Allowed range for advance percent: 5% – 100%
+const MIN_ADVANCE_PERCENT = 0.05;
+const MAX_ADVANCE_PERCENT = 1.0;
+
+function deriveExpectedPayableAmount(totalAmount: number, bookingData: any): number {
+    const option = String(bookingData?.paymentOption || 'full').trim().toLowerCase();
+
+    if (option === 'advance') {
+        // Env var takes priority (absolute server override)
+        const envPercent = Number(process.env.ADVANCE_PAYMENT_PERCENT);
+        if (Number.isFinite(envPercent) && envPercent >= MIN_ADVANCE_PERCENT && envPercent <= MAX_ADVANCE_PERCENT) {
+            return Math.ceil(Number(totalAmount || 0) * envPercent);
+        }
+
+        // Client-sent advancePercent — accepted within safe bounds only
+        const clientPercent = Number(bookingData?.advancePercent);
+        const percent = Number.isFinite(clientPercent) && clientPercent >= MIN_ADVANCE_PERCENT && clientPercent <= MAX_ADVANCE_PERCENT
+            ? clientPercent
+            : 0.15;
+
+        return Math.ceil(Number(totalAmount || 0) * percent);
+    }
+
+    return Math.ceil(Number(totalAmount || 0));
 }
 
 export async function POST(request: NextRequest) {
@@ -38,13 +140,40 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Amount and currency are required" }, { status: 400 });
         }
 
+        let effectiveAmount = Number(amount);
+        if (!Number.isFinite(effectiveAmount) || effectiveAmount < 0) {
+            return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
+        }
+
+        // Security audit requirement: derive and validate amount from DB when booking context is provided.
+        let derivedTotalAmount: number | null = null;
+        if (bookingData && (bookingData.eventId || bookingData.experienceId || bookingData.packageId)) {
+            const dbAmount = await deriveBookingAmountFromDb(bookingData);
+            if (dbAmount !== null) {
+                const roundedDbAmount = Number(dbAmount.toFixed(2));
+                const expectedPayable = Number(deriveExpectedPayableAmount(roundedDbAmount, bookingData).toFixed(2));
+                const roundedClientAmount = Number(effectiveAmount.toFixed(2));
+                if (Math.abs(expectedPayable - roundedClientAmount) > 0.01) {
+                    return NextResponse.json(
+                        {
+                            error: 'Amount validation failed',
+                            expectedAmount: expectedPayable,
+                        },
+                        { status: 400 }
+                    );
+                }
+                effectiveAmount = expectedPayable;
+                derivedTotalAmount = roundedDbAmount;
+            }
+        }
+
         let bookingId: string | null = null;
         const selectedGateway = getSelectedPaymentGateway();
         let hdfcCtx: ReturnType<typeof getHdfcClient> | null = null;
         let razorpayCtx: ReturnType<typeof getRazorpayClient> | null = null;
 
         // Validate gateway configuration upfront for paid bookings
-        if (Number(amount) > 0) {
+        if (Number(effectiveAmount) > 0) {
             if (selectedGateway === 'HDFC') {
                 hdfcCtx = getHdfcClient();
             } else {
@@ -108,37 +237,49 @@ export async function POST(request: NextRequest) {
                         date: bookingData.date ? new Date(bookingData.date) : new Date(),
                         time: resolveBookingTime(bookingData.time, bookingData.date),
                         participants: Number(bookingData.participants) || 1,
-                        status: amount === 0 ? 'CONFIRMED' : 'PENDING',
-                        totalPrice: bookingData.totalAmount ? Number(bookingData.totalAmount) : (amount === 0 ? 0 : undefined),
+                        status: effectiveAmount === 0 ? 'CONFIRMED' : 'PENDING',
+                        totalPrice: derivedTotalAmount !== null ? derivedTotalAmount : effectiveAmount,
                     },
                 });
                 bookingId = created.id;
                 console.log('[order] Created pending booking:', bookingId);
 
+                const isAdvance = String(bookingData?.paymentOption || '').toLowerCase() === 'advance';
+                const paymentTypeValue = isAdvance ? 'ADVANCE' : 'FULL';
+                const remainingAmt = isAdvance && derivedTotalAmount !== null
+                    ? Math.max(0, Number((derivedTotalAmount - effectiveAmount).toFixed(2)))
+                    : 0;
+
                 await prisma.payment.upsert({
                     where: { bookingId },
                     update: {
-                        amount: Number(amount) || 0,
+                        amount: Number(effectiveAmount) || 0,
                         paymentMethod: selectedGateway === 'HDFC' ? 'hdfc' : 'razorpay',
-                        status: amount === 0 ? 'PAID' : 'PENDING',
+                        status: effectiveAmount === 0 ? 'PAID' : 'PENDING',
                         refunded: false,
+                        paymentType: paymentTypeValue,
+                        remainingAmount: remainingAmt,
                     } as any,
                     create: {
                         bookingId,
-                        amount: Number(amount) || 0,
+                        amount: Number(effectiveAmount) || 0,
                         paymentMethod: selectedGateway === 'HDFC' ? 'hdfc' : 'razorpay',
-                        status: amount === 0 ? 'PAID' : 'PENDING',
+                        status: effectiveAmount === 0 ? 'PAID' : 'PENDING',
                         refunded: false,
+                        paymentType: paymentTypeValue,
+                        remainingAmount: remainingAmt,
                     } as any,
                 });
             } catch (e) {
-                console.error('[order] Failed to create pending booking', e);
+                console.error('[order] Failed to create pending booking or payment upsert:', e);
+                console.error('[order] Error message:', (e as any)?.message);
+                console.error('[order] Error type:', (e as any)?.constructor?.name);
                 // proceed without booking mapping
                 bookingId = null;
             }
         }
 
-        if (amount === 0) {
+        if (effectiveAmount === 0) {
             if (bookingId) {
                 console.log('[order] Processed free booking successfully:', bookingId);
                 return NextResponse.json({ ok: true, bookingId, freeBooking: true, gateway: selectedGateway });
@@ -149,7 +290,8 @@ export async function POST(request: NextRequest) {
 
         if (selectedGateway === 'HDFC') {
             const hdfcConfig = hdfcCtx || getHdfcClient();
-            const orderId = `MM${Date.now()}`;
+            const orderId = generateHdfcOrderId();
+            const customerId = resolveHdfcCustomerId(bookingData);
             
             // Construct base URL from request headers (more reliable in Cloud Run)
             const host = request.headers.get('host') || '';
@@ -157,14 +299,15 @@ export async function POST(request: NextRequest) {
             const baseUrl = host ? `${protocol}://${host}` : getAppBaseUrl();
             
             const returnUrl = new URL('/api/order/hdfc/return', baseUrl);
+            returnUrl.searchParams.set('returnTo', getSafeReturnToFromReferer(request, baseUrl));
 
             try {
                 // Create HDFC session using Basic Auth API
                 const sessionResponse = await createHdfcSession(hdfcConfig, {
                     order_id: orderId,
-                    amount: Number(amount).toFixed(2),
+                    amount: Number(effectiveAmount).toFixed(2),
                     payment_page_client_id: hdfcConfig.paymentPageClientId,
-                    customer_id: bookingData?.userId ? String(bookingData.userId) : '',
+                    customer_id: customerId,
                     customer_email: bookingData?.customerEmail || undefined,
                     customer_phone: bookingData?.customerPhone || undefined,
                     action: 'paymentPage',
@@ -206,7 +349,7 @@ export async function POST(request: NextRequest) {
 
         const { client: razorpay, keyId } = razorpayCtx || getRazorpayClient();
         const options = {
-            amount: amount * 100,
+            amount: effectiveAmount * 100,
             currency: currency || 'INR',
             receipt: bookingId ? String(bookingId) : `receipt#${Math.random() * 1000000}`,
         };

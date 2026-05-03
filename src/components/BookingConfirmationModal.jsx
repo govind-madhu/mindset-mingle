@@ -22,7 +22,15 @@ function getConfirmationState(booking, payment, result) {
     };
   }
 
-  if (result === 'success' || booking?.status === 'CONFIRMED' || payment?.status === 'PAID') {
+  if (normalizedPaymentStatus === 'PAID_ADVANCE') {
+    return {
+      title: 'Advance Payment Received!',
+      description: 'Your booking is confirmed. The remaining balance is due before the event.',
+      tone: 'advance',
+    };
+  }
+
+  if (result === 'success' || booking?.status === 'CONFIRMED' || normalizedPaymentStatus === 'PAID') {
     return {
       title: 'Booking Confirmed!',
       description: 'Your experience has been successfully booked.',
@@ -101,6 +109,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
 
   const payment = booking?.payment || null;
   const confirmationState = getConfirmationState(booking, payment, result);
+  const gatewayOrderNumber = booking?.razorpayOrderId || payment?.razorpayOrderId || orderId || null;
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] overflow-auto print:static print:h-auto print:w-full print:bg-white print-wrapper">
@@ -165,7 +174,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
               <>
                 {/* Status Header */}
                 <div className="text-center mb-8">
-                  <div className={`mx-auto flex items-center justify-center h-16 w-16 rounded-full mb-4 animate-scaleIn ${confirmationState.tone === 'success' ? 'bg-green-100' : confirmationState.tone === 'cancelled' ? 'bg-red-100' : 'bg-yellow-100'}`}>
+                  <div className={`mx-auto flex items-center justify-center h-16 w-16 rounded-full mb-4 animate-scaleIn ${confirmationState.tone === 'success' ? 'bg-green-100' : confirmationState.tone === 'cancelled' ? 'bg-red-100' : confirmationState.tone === 'advance' ? 'bg-blue-100' : 'bg-yellow-100'}`}>
                     {confirmationState.tone === 'success' ? (
                       <svg className="h-10 w-10 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -246,9 +255,9 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                       <div className="p-6">
                         {payment ? (
                           <div className="space-y-4">
-                            <div className={`flex items-center justify-between p-4 rounded-lg border ${confirmationState.tone === 'success' ? 'bg-green-50 border-green-200' : confirmationState.tone === 'cancelled' ? 'bg-red-50 border-red-200' : 'bg-yellow-50 border-yellow-200'}`}>
-                              <div className="flex items-center gap-3">
-                                <div className={`w-8 h-8 rounded-full flex items-center justify-center ${confirmationState.tone === 'success' ? 'bg-green-100' : confirmationState.tone === 'cancelled' ? 'bg-red-100' : 'bg-yellow-100'}`}>
+                            <div className={`flex items-center justify-between p-4 rounded-lg border ${confirmationState.tone === 'success' ? 'bg-green-50 border-green-200' : confirmationState.tone === 'cancelled' ? 'bg-red-50 border-red-200' : confirmationState.tone === 'advance' ? 'bg-blue-50 border-blue-200' : 'bg-yellow-50 border-yellow-200'}`}>
+                                <div className="flex items-center gap-3">
+                                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${confirmationState.tone === 'success' ? 'bg-green-100' : confirmationState.tone === 'cancelled' ? 'bg-red-100' : confirmationState.tone === 'advance' ? 'bg-blue-100' : 'bg-yellow-100'}`}>
                                   {confirmationState.tone === 'success' ? (
                                     <svg className="w-4 h-4 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -265,17 +274,20 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                                   )}
                                 </div>
                                 <div>
-                                  <p className={`font-semibold ${confirmationState.tone === 'success' ? 'text-green-800' : confirmationState.tone === 'cancelled' ? 'text-red-800' : 'text-yellow-800'}`}>
-                                    {confirmationState.tone === 'success' ? 'Payment Successful' : confirmationState.tone === 'cancelled' ? 'Payment Cancelled' : 'Payment Pending'}
+                                  <p className={`font-semibold ${confirmationState.tone === 'success' ? 'text-green-800' : confirmationState.tone === 'cancelled' ? 'text-red-800' : confirmationState.tone === 'advance' ? 'text-blue-800' : 'text-yellow-800'}`}>
+                                    {confirmationState.tone === 'success' ? 'Payment Successful' : confirmationState.tone === 'cancelled' ? 'Payment Cancelled' : confirmationState.tone === 'advance' ? 'Advance Paid' : 'Payment Pending'}
                                   </p>
-                                  <p className={`text-sm ${confirmationState.tone === 'success' ? 'text-green-600' : confirmationState.tone === 'cancelled' ? 'text-red-600' : 'text-yellow-700'}`}>
-                                    {confirmationState.tone === 'success' ? 'Transaction completed successfully' : confirmationState.tone === 'cancelled' ? 'No payment was captured for this booking' : 'We are still waiting for the payment result'}
+                                  <p className={`text-sm ${confirmationState.tone === 'success' ? 'text-green-600' : confirmationState.tone === 'cancelled' ? 'text-red-600' : confirmationState.tone === 'advance' ? 'text-blue-600' : 'text-yellow-700'}`}>
+                                    {confirmationState.tone === 'success' ? 'Transaction completed successfully' : confirmationState.tone === 'cancelled' ? 'No payment was captured for this booking' : confirmationState.tone === 'advance' ? 'Advance received — remaining balance due before event' : 'We are still waiting for the payment result'}
                                   </p>
                                 </div>
                               </div>
                               <div className="text-right">
-                                <p className={`text-2xl font-bold ${confirmationState.tone === 'success' ? 'text-green-800' : confirmationState.tone === 'cancelled' ? 'text-red-800' : 'text-yellow-800'}`}>{CURRENCY_SYMBOL}{payment.amount}</p>
-                                <p className={`text-sm ${confirmationState.tone === 'success' ? 'text-green-600' : confirmationState.tone === 'cancelled' ? 'text-red-600' : 'text-yellow-700'}`}>{payment.paymentMethod}</p>
+                                <p className={`text-2xl font-bold ${confirmationState.tone === 'success' ? 'text-green-800' : confirmationState.tone === 'cancelled' ? 'text-red-800' : confirmationState.tone === 'advance' ? 'text-blue-800' : 'text-yellow-800'}`}>{CURRENCY_SYMBOL}{payment.amount}</p>
+                                {confirmationState.tone === 'advance' && payment.remainingAmount > 0 && (
+                                  <p className="text-xs text-blue-600 font-medium mt-0.5">{CURRENCY_SYMBOL}{payment.remainingAmount} due</p>
+                                )}
+                                <p className={`text-sm ${confirmationState.tone === 'success' ? 'text-green-600' : confirmationState.tone === 'cancelled' ? 'text-red-600' : confirmationState.tone === 'advance' ? 'text-blue-600' : 'text-yellow-700'}`}>{payment.paymentMethod}</p>
                               </div>
                             </div>
                             
@@ -300,6 +312,22 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                                 <div className="flex justify-between">
                                   <span className="text-gray-600">Transaction Time:</span>
                                   <span className="font-medium">{payment.createdAt ? new Date(payment.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '—'}</span>
+                                </div>
+                              </div>
+                              <div className="sm:col-span-2 space-y-2">
+                                <div className="flex justify-between gap-3">
+                                  <span className="text-gray-600">Order Number:</span>
+                                  <span className="font-mono font-medium text-right break-all">{gatewayOrderNumber || '—'}</span>
+                                </div>
+                                {payment.razorpayPaymentId && (
+                                  <div className="flex justify-between gap-3">
+                                    <span className="text-gray-600">Transaction ID:</span>
+                                    <span className="font-mono font-medium text-right break-all">{payment.razorpayPaymentId}</span>
+                                  </div>
+                                )}
+                                <div className="flex justify-between">
+                                  <span className="text-gray-600">Amount:</span>
+                                  <span className="font-medium">{CURRENCY_SYMBOL}{payment.amount}</span>
                                 </div>
                               </div>
                             </div>
@@ -359,6 +387,11 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                           <p className="font-mono text-sm bg-gray-50 p-2 rounded border break-all">{booking.id}</p>
                         </div>
 
+                        <div className="border-t pt-4">
+                          <p className="text-sm text-gray-600 mb-2">Order Number</p>
+                          <p className="font-mono text-sm bg-gray-50 p-2 rounded border break-all">{gatewayOrderNumber || '—'}</p>
+                        </div>
+
 
 
                         {booking.totalPrice && (
@@ -369,6 +402,17 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                             </div>
                           </div>
                         )}
+
+                        <div className="border-t pt-4">
+                          <a
+                            href={`/api/bookings/${booking.id}/receipt`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-lg bg-gray-900 text-white text-sm font-semibold hover:bg-gray-800 transition-colors"
+                          >
+                            View / Print Receipt
+                          </a>
+                        </div>
                       </div>
                     </div>
 

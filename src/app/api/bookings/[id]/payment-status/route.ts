@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { cookies } from 'next/headers';
 import { authOptions } from '@/lib/auth';
+import { buildHdfcGatewayResponseSnapshot } from '@/lib/hdfcOrderStatusLog';
 import prisma from '@/lib/prisma';
 import { getHdfcClient, getHdfcOrderStatus } from '@/lib/paymentGateway';
 
@@ -161,15 +162,47 @@ export async function POST(
     const { resolvedStatus: gatewayStatus, candidates: statusCandidates } = resolveGatewayStatus(gatewayResponse);
     const paymentResult = classifyPaymentResult(gatewayStatus);
 
-    const bookingStatus: 'PENDING' | 'CONFIRMED' | 'CANCELLED' =
-      paymentResult === 'success' ? 'CONFIRMED' : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
-    const paymentStatus: 'PENDING' | 'PAID' | 'CANCELLED' =
-      paymentResult === 'success' ? 'PAID' : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
+    const existingPaymentType = (booking.payment as any)?.paymentType || 'FULL';
+    const existingStatus = String(booking.payment?.status || '').toUpperCase();
+    const existingPaid = Number(booking.payment?.amount || 0);
+    const hasAdvanceAlreadyPaid =
+      existingPaymentType === 'ADVANCE' &&
+      existingPaid > 0 &&
+      existingStatus !== 'PENDING' &&
+      existingStatus !== 'CANCELLED';
 
-    const amount = normalizeGatewayAmount(
-      gatewayResponse?.txn_amount || gatewayResponse?.amount,
-      booking.payment?.amount
-    );
+    let bookingStatus: 'PENDING' | 'CONFIRMED' | 'CANCELLED' =
+      paymentResult === 'success' ? 'CONFIRMED' : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
+
+    const isPayingBalance = existingStatus === 'PAID_ADVANCE';
+    let paymentStatus: string = paymentResult === 'success'
+      ? (isPayingBalance ? 'PAID' : existingPaymentType === 'ADVANCE' ? 'PAID_ADVANCE' : 'PAID')
+      : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
+    let remainingAmount = paymentStatus === 'PAID' ? 0 : Number(((booking.payment as any)?.remainingAmount ?? 0));
+
+    if (paymentResult === 'cancelled' && hasAdvanceAlreadyPaid) {
+      bookingStatus = booking.status === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING';
+      paymentStatus = existingStatus === 'PARTIALLY_PAID' ? 'PARTIALLY_PAID' : 'PAID_ADVANCE';
+      remainingAmount = Number(((booking.payment as any)?.remainingAmount ?? 0));
+    }
+
+    const amount = paymentResult === 'cancelled' && hasAdvanceAlreadyPaid
+      ? Number(booking.payment?.amount || 0)
+      : normalizeGatewayAmount(
+          gatewayResponse?.txn_amount || gatewayResponse?.amount,
+          booking.payment?.amount
+        );
+
+    const gatewayResponseSnapshot = buildHdfcGatewayResponseSnapshot({
+      source: 'payment_status_refresh',
+      orderId,
+      txnId: gatewayResponse?.txn_id ? String(gatewayResponse.txn_id) : null,
+      status: gatewayStatus || null,
+      amount: gatewayResponse?.txn_amount || gatewayResponse?.amount,
+      statusCandidates: statusCandidates as Record<string, unknown>,
+      orderStatusResponse: gatewayResponse as Record<string, unknown>,
+      existingGatewayResponse: booking.payment?.gatewayResponse,
+    });
 
     await prisma.booking.update({
       where: { id: booking.id },
@@ -187,6 +220,8 @@ export async function POST(
         amount,
         refunded: false,
         razorpayOrderId: orderId,
+        remainingAmount,
+        gatewayResponse: gatewayResponseSnapshot,
         ...(gatewayResponse?.txn_id ? { razorpayPaymentId: gatewayResponse.txn_id } : {}),
       } as any,
       create: {
@@ -196,6 +231,8 @@ export async function POST(
         amount,
         refunded: false,
         razorpayOrderId: orderId,
+        remainingAmount,
+        gatewayResponse: gatewayResponseSnapshot,
         ...(gatewayResponse?.txn_id ? { razorpayPaymentId: gatewayResponse.txn_id } : {}),
       } as any,
     });
