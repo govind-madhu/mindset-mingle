@@ -1,13 +1,10 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { getServerSession } from "next-auth/next";
 import { authOptions } from '@/lib/auth';
 import { cookies } from 'next/headers';
+import prisma from '@/lib/prisma';
 export const dynamic = "force-dynamic";
-
-
-const prisma = new PrismaClient();
 
 // Schema for creating a booking
 const createBookingSchema = z.object({
@@ -200,12 +197,18 @@ export async function GET(request: Request) {
             id: true,
             amount: true,
             status: true,
+            paymentMethod: true,
+            paymentType: true,
+            remainingAmount: true,
+            razorpayOrderId: true,
+            createdAt: true,
           },
         },
       },
-      orderBy: {
-        date: 'desc',
-      },
+      orderBy: [
+        { createdAt: 'desc' },
+        { date: 'desc' },
+      ],
     });
 
     console.log('[bookings] Found bookings:', bookings.length, bookings.map(b => ({ id: b.id, userId: b.userId, status: b.status, experienceTitle: b.experience?.title })));
@@ -225,7 +228,16 @@ export async function GET(request: Request) {
 
     return NextResponse.json(formatted);
   } catch (error) {
-    console.error('Error fetching bookings:', error);
+    const err = error as any;
+    if (err?.code === 'P1001') {
+      console.warn('[bookings] Database temporarily unreachable (P1001).');
+      return NextResponse.json(
+        { error: 'Database is waking up. Please retry in a few seconds.' },
+        { status: 503 }
+      );
+    }
+
+    console.error('Error fetching bookings:', err?.message || err);
     return NextResponse.json(
       { error: 'Failed to fetch bookings' },
       { status: 500 }

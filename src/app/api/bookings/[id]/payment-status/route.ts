@@ -161,15 +161,36 @@ export async function POST(
     const { resolvedStatus: gatewayStatus, candidates: statusCandidates } = resolveGatewayStatus(gatewayResponse);
     const paymentResult = classifyPaymentResult(gatewayStatus);
 
-    const bookingStatus: 'PENDING' | 'CONFIRMED' | 'CANCELLED' =
-      paymentResult === 'success' ? 'CONFIRMED' : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
-    const paymentStatus: 'PENDING' | 'PAID' | 'CANCELLED' =
-      paymentResult === 'success' ? 'PAID' : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
+    const existingPaymentType = (booking.payment as any)?.paymentType || 'FULL';
+    const existingStatus = String(booking.payment?.status || '').toUpperCase();
+    const existingPaid = Number(booking.payment?.amount || 0);
+    const hasAdvanceAlreadyPaid =
+      existingPaymentType === 'ADVANCE' &&
+      existingPaid > 0 &&
+      existingStatus !== 'PENDING' &&
+      existingStatus !== 'CANCELLED';
 
-    const amount = normalizeGatewayAmount(
-      gatewayResponse?.txn_amount || gatewayResponse?.amount,
-      booking.payment?.amount
-    );
+    let bookingStatus: 'PENDING' | 'CONFIRMED' | 'CANCELLED' =
+      paymentResult === 'success' ? 'CONFIRMED' : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
+
+    const isPayingBalance = existingStatus === 'PAID_ADVANCE';
+    let paymentStatus: string = paymentResult === 'success'
+      ? (isPayingBalance ? 'PAID' : existingPaymentType === 'ADVANCE' ? 'PAID_ADVANCE' : 'PAID')
+      : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
+    let remainingAmount = paymentStatus === 'PAID' ? 0 : Number(((booking.payment as any)?.remainingAmount ?? 0));
+
+    if (paymentResult === 'cancelled' && hasAdvanceAlreadyPaid) {
+      bookingStatus = booking.status === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING';
+      paymentStatus = existingStatus === 'PARTIALLY_PAID' ? 'PARTIALLY_PAID' : 'PAID_ADVANCE';
+      remainingAmount = Number(((booking.payment as any)?.remainingAmount ?? 0));
+    }
+
+    const amount = paymentResult === 'cancelled' && hasAdvanceAlreadyPaid
+      ? Number(booking.payment?.amount || 0)
+      : normalizeGatewayAmount(
+          gatewayResponse?.txn_amount || gatewayResponse?.amount,
+          booking.payment?.amount
+        );
 
     await prisma.booking.update({
       where: { id: booking.id },
@@ -187,6 +208,13 @@ export async function POST(
         amount,
         refunded: false,
         razorpayOrderId: orderId,
+        remainingAmount,
+        gatewayResponse: {
+          source: 'payment_status_refresh',
+          orderId,
+          rawResponse: gatewayResponse || null,
+          capturedAt: new Date().toISOString(),
+        },
         ...(gatewayResponse?.txn_id ? { razorpayPaymentId: gatewayResponse.txn_id } : {}),
       } as any,
       create: {
@@ -196,6 +224,13 @@ export async function POST(
         amount,
         refunded: false,
         razorpayOrderId: orderId,
+        remainingAmount,
+        gatewayResponse: {
+          source: 'payment_status_refresh',
+          orderId,
+          rawResponse: gatewayResponse || null,
+          capturedAt: new Date().toISOString(),
+        },
         ...(gatewayResponse?.txn_id ? { razorpayPaymentId: gatewayResponse.txn_id } : {}),
       } as any,
     });

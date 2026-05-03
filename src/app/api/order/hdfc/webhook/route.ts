@@ -272,12 +272,63 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    const bookingStatus: 'PENDING' | 'CONFIRMED' | 'CANCELLED' =
-      paymentResult === 'success' ? 'CONFIRMED' : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
-    const paymentStatus: 'PENDING' | 'PAID' | 'CANCELLED' =
-      paymentResult === 'success' ? 'PAID' : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
+    const existingPaymentType = (booking.payment as any)?.paymentType || 'FULL';
+    const existingPaid = Number(booking.payment?.amount || 0);
+    const existingStatus = String(booking.payment?.status || '').toUpperCase();
+    const hasAdvanceAlreadyPaid =
+      existingPaymentType === 'ADVANCE' &&
+      existingPaid > 0 &&
+      existingStatus !== 'PENDING' &&
+      existingStatus !== 'CANCELLED';
 
-    const normalizedAmount = parseWebhookAmount(amountRaw, booking.payment?.amount);
+    let bookingStatus: 'PENDING' | 'CONFIRMED' | 'CANCELLED' =
+      paymentResult === 'success' ? 'CONFIRMED' : paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
+
+    const totalPrice = Number(booking.totalPrice || 0);
+    const normalizedAmount = parseWebhookAmount(amountRaw, 0);
+    const isDuplicateTxn = Boolean(
+      txn_id && String(booking.payment?.razorpayPaymentId || '') === String(txn_id)
+    );
+
+    let paidAmount = existingPaid;
+    let paymentStatus: string = paymentResult === 'cancelled' ? 'CANCELLED' : 'PENDING';
+    let remainingAmount = Number(((booking.payment as any)?.remainingAmount ?? Math.max(totalPrice - existingPaid, 0)));
+
+    if (paymentResult === 'success') {
+      const tentativePaid = isDuplicateTxn
+        ? existingPaid
+        : existingPaid > 0
+          ? existingPaid + normalizedAmount
+          : normalizedAmount;
+      paidAmount = totalPrice > 0 ? Math.min(totalPrice, tentativePaid) : tentativePaid;
+      remainingAmount = totalPrice > 0 ? Math.max(0, Number((totalPrice - paidAmount).toFixed(2))) : 0;
+
+      if (remainingAmount <= 0) {
+        paymentStatus = 'PAID';
+        remainingAmount = 0;
+      } else if (existingPaymentType === 'ADVANCE' && paidAmount > 0) {
+        paymentStatus = 'PAID_ADVANCE';
+      } else {
+        paymentStatus = 'PENDING';
+      }
+    } else if (paymentResult === 'cancelled') {
+      paidAmount = existingPaid;
+      if (hasAdvanceAlreadyPaid) {
+        bookingStatus = booking.status === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING';
+        paymentStatus = existingStatus === 'PARTIALLY_PAID' ? 'PARTIALLY_PAID' : 'PAID_ADVANCE';
+      }
+    }
+
+    const gatewayResponseSnapshot = {
+      source: 'webhook',
+      orderId: order_id,
+      txnId: txn_id || null,
+      status: statusRaw || null,
+      amount: amountRaw || null,
+      eventName: eventNameRaw || null,
+      rawPayload: payload,
+      capturedAt: new Date().toISOString(),
+    };
 
     await prisma.booking.update({
       where: { id: booking.id },
@@ -292,18 +343,22 @@ export async function POST(request: NextRequest) {
       update: {
         paymentMethod: 'hdfc',
         status: paymentStatus,
-        amount: normalizedAmount,
+        amount: paidAmount,
         refunded: false,
         razorpayOrderId: order_id,
+        remainingAmount,
+        gatewayResponse: gatewayResponseSnapshot,
         ...(txn_id && { razorpayPaymentId: txn_id }),
       } as any,
       create: {
         bookingId: booking.id,
         paymentMethod: 'hdfc',
         status: paymentStatus,
-        amount: normalizedAmount,
+        amount: paidAmount,
         refunded: false,
         razorpayOrderId: order_id,
+        remainingAmount,
+        gatewayResponse: gatewayResponseSnapshot,
         ...(txn_id && { razorpayPaymentId: txn_id }),
       } as any,
     });

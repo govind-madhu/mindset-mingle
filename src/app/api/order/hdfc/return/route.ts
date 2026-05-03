@@ -378,7 +378,24 @@ async function processHdfcReturn(request: NextRequest) {
   const signatureVerification = verifyHdfcResponseSignature(callbackParams);
 
   if (!orderId) {
+    // HDFC sometimes omits order_id on user-aborted payments. Try to find booking
+    // from any identifier in the callback (e.g. merchant_id, txn_id) so the
+    // confirmation page can still display the booking state.
+    const anyTxnId = callbackParams.txn_id || callbackParams.txnId || '';
+    let fallbackBooking = anyTxnId
+      ? await prisma.booking.findFirst({
+          where: { payment: { razorpayPaymentId: anyTxnId } },
+          select: { id: true, razorpayOrderId: true },
+        })
+      : null;
+
     const redirectUrl = new URL(requestedReturnPath, appBase);
+    if (fallbackBooking) {
+      redirectUrl.searchParams.set('bookingId', fallbackBooking.id);
+      if (fallbackBooking.razorpayOrderId) {
+        redirectUrl.searchParams.set('orderId', fallbackBooking.razorpayOrderId);
+      }
+    }
     redirectUrl.searchParams.set('paymentResult', 'cancelled');
     redirectUrl.searchParams.set('paymentStatus', 'MISSING_ORDER_ID');
     redirectUrl.searchParams.set('paymentGateway', 'HDFC');
@@ -409,7 +426,12 @@ async function processHdfcReturn(request: NextRequest) {
   // Fetch order status from HDFC using Basic Auth API
   const statusResponse = await getHdfcOrderStatus(hdfcConfig, orderId);
   const { resolvedStatus: status, candidates: statusCandidates } = resolveGatewayStatus(statusResponse);
-  const paidAmount = Number(statusResponse?.amount || booking.payment?.amount || 0);
+  const incomingAmount = Number(statusResponse?.amount || 0);
+  const txnId = statusResponse?.txn_id
+    || callbackParams.txn_id
+    || callbackParams.txnId
+    || callbackParams.transaction_id
+    || '';
   const callbackHint = signatureVerification.verified === false
     ? null
     : getCallbackResultHint(callbackParams);
@@ -452,18 +474,74 @@ async function processHdfcReturn(request: NextRequest) {
   }
 
   let bookingStatus: 'PENDING' | 'CONFIRMED' | 'CANCELLED' = 'PENDING';
-  let paymentStatus: 'PENDING' | 'PAID' | 'CANCELLED' = 'PENDING';
+  let paymentStatus: string = 'PENDING';
+
+  const existingPaymentType = (booking.payment as any)?.paymentType || 'FULL';
+  const existingStatus = String(booking.payment?.status || '').toUpperCase();
+  const existingPaid = Number(booking.payment?.amount || 0);
+  const totalPrice = Number(booking.totalPrice || 0);
+  const resolvedIncomingAmount = incomingAmount > 0 ? incomingAmount : existingPaid;
+  const isDuplicateTxn = Boolean(
+    txnId && String(booking.payment?.razorpayPaymentId || '') === String(txnId)
+  );
+  const hasAdvanceAlreadyPaid =
+    existingPaymentType === 'ADVANCE' &&
+    existingPaid > 0 &&
+    existingStatus !== 'PENDING' &&
+    existingStatus !== 'CANCELLED';
+
+  let paidAmount = existingPaid;
+  let remainingAmount = Number(((booking.payment as any)?.remainingAmount ?? Math.max(totalPrice - existingPaid, 0)));
 
   if (paymentResult === 'success') {
     bookingStatus = 'CONFIRMED';
-    paymentStatus = 'PAID';
+
+    const tentativePaid = isDuplicateTxn
+      ? existingPaid
+      : existingPaid > 0
+        ? existingPaid + resolvedIncomingAmount
+        : resolvedIncomingAmount;
+
+    paidAmount = totalPrice > 0 ? Math.min(totalPrice, tentativePaid) : tentativePaid;
+    remainingAmount = totalPrice > 0 ? Math.max(0, Number((totalPrice - paidAmount).toFixed(2))) : 0;
+
+    if (remainingAmount <= 0) {
+      paymentStatus = 'PAID';
+      remainingAmount = 0;
+    } else if (existingPaymentType === 'ADVANCE' && paidAmount > 0) {
+      paymentStatus = 'PAID_ADVANCE';
+    } else {
+      paymentStatus = 'PENDING';
+    }
   } else if (paymentResult === 'cancelled') {
-    bookingStatus = 'CANCELLED';
-    paymentStatus = 'CANCELLED';
+    if (hasAdvanceAlreadyPaid) {
+      bookingStatus = booking.status === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING';
+      paymentStatus = existingStatus === 'PARTIALLY_PAID' ? 'PARTIALLY_PAID' : 'PAID_ADVANCE';
+    } else {
+      bookingStatus = 'CANCELLED';
+      paymentStatus = 'CANCELLED';
+    }
+    paidAmount = existingPaid;
+    remainingAmount = Number(((booking.payment as any)?.remainingAmount ?? Math.max(totalPrice - existingPaid, 0)));
   } else {
     bookingStatus = 'PENDING';
     paymentStatus = 'PENDING';
+    paidAmount = existingPaid;
+    remainingAmount = Number(((booking.payment as any)?.remainingAmount ?? Math.max(totalPrice - existingPaid, 0)));
   }
+
+  // Build raw gateway response snapshot for audit trail
+  const gatewayResponseSnapshot = {
+    source: 'return_callback',
+    orderId,
+    txnId: txnId || null,
+    status: statusResponse?.status || null,
+    amount: statusResponse?.amount || null,
+    callbackParams: callbackParams,
+    statusResponse: statusResponse || null,
+    signatureVerified: signatureVerification.verified,
+    capturedAt: new Date().toISOString(),
+  };
 
   await prisma.booking.update({
     where: { id: booking.id },
@@ -481,6 +559,9 @@ async function processHdfcReturn(request: NextRequest) {
       status: paymentStatus,
       refunded: false,
       razorpayOrderId: orderId,
+      remainingAmount,
+      gatewayResponse: gatewayResponseSnapshot,
+      ...(txnId && { razorpayPaymentId: txnId }),
     } as any,
     create: {
       bookingId: booking.id,
@@ -489,6 +570,9 @@ async function processHdfcReturn(request: NextRequest) {
       status: paymentStatus,
       refunded: false,
       razorpayOrderId: orderId,
+      remainingAmount,
+      gatewayResponse: gatewayResponseSnapshot,
+      ...(txnId && { razorpayPaymentId: txnId }),
     } as any,
   });
 
@@ -526,7 +610,7 @@ async function processHdfcReturn(request: NextRequest) {
   }
 
   // Send notification for cancelled bookings
-  if (paymentResult === 'cancelled' && booking.status !== 'CANCELLED') {
+  if (paymentResult === 'cancelled' && booking.status !== 'CANCELLED' && !hasAdvanceAlreadyPaid) {
     try {
       const fullBooking = await prisma.booking.findUnique({
         where: { id: booking.id },
@@ -568,18 +652,44 @@ async function processHdfcReturn(request: NextRequest) {
   return NextResponse.redirect(redirectUrl);
 }
 
+async function buildErrorRedirect(request: NextRequest) {
+  const appBase = getAppBaseUrl();
+  const returnPath = getSafeReturnPath(request, appBase);
+  const redirectUrl = new URL(returnPath, appBase);
+
+  // Best-effort: extract orderId from URL or form params to populate confirmation page.
+  try {
+    const url = new URL(request.url);
+    const rawOrderId =
+      url.searchParams.get('order_id') ||
+      url.searchParams.get('orderId') ||
+      '';
+    if (rawOrderId) {
+      redirectUrl.searchParams.set('orderId', rawOrderId);
+      const booking = await prisma.booking.findFirst({
+        where: { razorpayOrderId: rawOrderId },
+        select: { id: true },
+      });
+      if (booking) {
+        redirectUrl.searchParams.set('bookingId', booking.id);
+      }
+    }
+  } catch {
+    // ignore — best effort only
+  }
+
+  redirectUrl.searchParams.set('paymentResult', 'cancelled');
+  redirectUrl.searchParams.set('paymentStatus', 'CALLBACK_FAILED');
+  redirectUrl.searchParams.set('paymentGateway', 'HDFC');
+  return NextResponse.redirect(redirectUrl);
+}
+
 export async function GET(request: NextRequest) {
   try {
     return await processHdfcReturn(request);
   } catch (error) {
     console.error('[hdfc-return] GET failed:', error);
-    const appBase = getAppBaseUrl();
-    const returnPath = getSafeReturnPath(request, appBase);
-    const redirectUrl = new URL(returnPath, appBase);
-    redirectUrl.searchParams.set('paymentResult', 'cancelled');
-    redirectUrl.searchParams.set('paymentStatus', 'CALLBACK_FAILED');
-    redirectUrl.searchParams.set('paymentGateway', 'HDFC');
-    return NextResponse.redirect(redirectUrl);
+    return buildErrorRedirect(request);
   }
 }
 
@@ -588,12 +698,6 @@ export async function POST(request: NextRequest) {
     return await processHdfcReturn(request);
   } catch (error) {
     console.error('[hdfc-return] POST failed:', error);
-    const appBase = getAppBaseUrl();
-    const returnPath = getSafeReturnPath(request, appBase);
-    const redirectUrl = new URL(returnPath, appBase);
-    redirectUrl.searchParams.set('paymentResult', 'cancelled');
-    redirectUrl.searchParams.set('paymentStatus', 'CALLBACK_FAILED');
-    redirectUrl.searchParams.set('paymentGateway', 'HDFC');
-    return NextResponse.redirect(redirectUrl);
+    return buildErrorRedirect(request);
   }
 }

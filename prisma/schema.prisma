@@ -274,6 +274,9 @@ model Payment {
   updatedAt         DateTime @updatedAt
   razorpayOrderId   String?
   razorpayPaymentId String?
+  paymentType       String   @default("FULL")
+  remainingAmount   Float    @default(0)
+  gatewayResponse   Json?
   booking           Booking  @relation(fields: [bookingId], references: [id])
 }
 

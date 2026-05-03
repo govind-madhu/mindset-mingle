@@ -1,17 +1,22 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 
 export default function BookingConfirmationClient({ bookingId, orderId, errorDetails }) {
   const [retryCount, setRetryCount] = useState(0);
   const [isRetrying, setIsRetrying] = useState(false);
   const [showAutoRetry, setShowAutoRetry] = useState(true);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const maxRetries = 3;
 
+  const paymentResult = searchParams?.get('paymentResult') || null;
+  const isCancelledFlow = paymentResult === 'cancelled' && !bookingId && !orderId;
+
   useEffect(() => {
-    // Auto-retry logic for new bookings
+    // Auto-retry logic for new bookings — skip if we know it was cancelled with no booking ref
+    if (isCancelledFlow) return;
     if (showAutoRetry && retryCount < maxRetries && (bookingId || orderId)) {
       const retryDelay = Math.min(1000 * Math.pow(2, retryCount), 5000); // Exponential backoff up to 5s
       
@@ -38,16 +43,44 @@ export default function BookingConfirmationClient({ bookingId, orderId, errorDet
   return (
     <main className="min-h-screen flex items-center justify-center p-6">
       <div className="max-w-xl w-full bg-white rounded-lg p-6 shadow">
-        <h2 className="text-xl font-semibold mb-3">
-          {isRetrying ? 'Searching for your booking...' : 'Booking not found'}
-        </h2>
-        
-        <p className="text-sm text-gray-600 mb-4">
-          {isRetrying 
-            ? 'Please wait while we search for your booking details.' 
-            : 'We couldn\'t find a booking for the provided identifier. If you just completed a payment, please wait a moment.'
-          }
-        </p>
+
+        {/* Cancelled with no booking reference — clean state instead of "not found" */}
+        {isCancelledFlow ? (
+          <>
+            <div className="flex items-center justify-center w-16 h-16 rounded-full bg-red-50 mx-auto mb-4">
+              <svg className="w-8 h-8 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </div>
+            <h2 className="text-xl font-semibold text-center mb-2 text-gray-900">Payment Cancelled</h2>
+            <p className="text-sm text-gray-500 text-center mb-6">
+              Your payment was cancelled or not completed. No charge has been made.
+            </p>
+            <a
+              href="/"
+              className="block w-full text-center bg-teal-600 text-white py-2 px-4 rounded hover:bg-teal-700 transition"
+            >
+              Return to Home
+            </a>
+            <a
+              href="/account/bookings"
+              className="block w-full text-center bg-gray-100 text-gray-700 py-2 px-4 rounded hover:bg-gray-200 transition mt-2"
+            >
+              View All Bookings
+            </a>
+          </>
+        ) : (
+          <>
+            <h2 className="text-xl font-semibold mb-3">
+              {isRetrying ? 'Searching for your booking...' : 'Booking not found'}
+            </h2>
+
+            <p className="text-sm text-gray-600 mb-4">
+              {isRetrying
+                ? 'Please wait while we search for your booking details.'
+                : "We couldn't find a booking for the provided identifier. If you just completed a payment, please wait a moment."
+              }
+            </p>
 
         {showAutoRetry && retryCount > 0 && retryCount < maxRetries && (
           <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded text-sm text-blue-700">
@@ -102,6 +135,8 @@ export default function BookingConfirmationClient({ bookingId, orderId, errorDet
             </div>
           )}
         </div>
+          </>
+        )}
       </div>
     </main>
   );
