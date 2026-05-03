@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from '@/lib/prisma';
 import { getAppBaseUrl, getHdfcClient, getRazorpayClient, getSelectedPaymentGateway, createHdfcSession } from '@/lib/paymentGateway';
+import { calculateAndDistributeCommissions } from '@/lib/commissionCalculation';
 export const dynamic = "force-dynamic";
 
 export type OrderRequestBody = {
@@ -10,16 +11,29 @@ export type OrderRequestBody = {
 }
 
 export async function POST(request: NextRequest) {
+    let bookingId: string | null = null;
     try {
         const { amount, currency, bookingData }: OrderRequestBody = await request.json();
         if (amount === undefined || amount === null || !currency) {
             return NextResponse.json({ error: "Amount and currency are required" }, { status: 400 });
         }
 
-        let bookingId: string | null = null;
         const selectedGateway = getSelectedPaymentGateway();
         let hdfcCtx: ReturnType<typeof getHdfcClient> | null = null;
         let razorpayCtx: ReturnType<typeof getRazorpayClient> | null = null;
+
+        const rollbackPendingBooking = async () => {
+            if (!bookingId) return;
+            try {
+                await prisma.payment.deleteMany({ where: { bookingId } });
+                await prisma.booking.delete({ where: { id: bookingId } });
+                console.log('[order] Rolled back pending booking after gateway setup failure:', bookingId);
+            } catch (rollbackError) {
+                console.error('[order] Failed to roll back pending booking', rollbackError);
+            } finally {
+                bookingId = null;
+            }
+        };
 
         // Validate gateway configuration upfront for paid bookings
         if (Number(amount) > 0) {
@@ -118,6 +132,25 @@ export async function POST(request: NextRequest) {
 
         if (amount === 0) {
             if (bookingId) {
+                const hostId =
+                    bookingData?.hostId ||
+                    (bookingData?.experienceId
+                        ? (await prisma.experience.findUnique({
+                              where: { id: String(bookingData.experienceId) },
+                              select: { hostId: true },
+                          }))?.hostId
+                        : bookingData?.eventId
+                        ? (await prisma.event.findUnique({
+                              where: { id: Number(bookingData.eventId) },
+                              select: { hostId: true },
+                          }))?.hostId
+                        : null);
+                const totalAmount = Number(bookingData?.totalAmount || 0);
+                if (hostId && totalAmount > 0) {
+                    calculateAndDistributeCommissions(bookingId, totalAmount, hostId).catch((err) => {
+                        console.error('[order] Commission calculation error for free booking:', err);
+                    });
+                }
                 console.log('[order] Processed free booking successfully:', bookingId);
                 return NextResponse.json({ ok: true, bookingId, freeBooking: true, gateway: selectedGateway });
             } else {
@@ -184,6 +217,7 @@ export async function POST(request: NextRequest) {
                 });
             } catch (hdfcError: any) {
                 console.error('[order] HDFC API error:', hdfcError);
+                await rollbackPendingBooking();
                 return NextResponse.json({ 
                     error: 'Failed to create HDFC payment session. Please try again.' 
                 }, { status: 502 });
@@ -214,6 +248,14 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ order, keyId, bookingId, gateway: 'RAZORPAY' });
     } catch (error) {
         console.error(error);
+        if (bookingId) {
+            try {
+                await prisma.payment.deleteMany({ where: { bookingId } });
+                await prisma.booking.delete({ where: { id: bookingId } });
+            } catch (rollbackError) {
+                console.error('[order] Failed to clean up booking after order creation error', rollbackError);
+            }
+        }
         const message = error instanceof Error ? error.message : 'Something went wrong';
 
         if (

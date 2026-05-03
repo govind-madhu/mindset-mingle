@@ -20,12 +20,24 @@ export async function GET(req: NextRequest) {
             where: {
                 userId: authUser.userId,
             },
-            include: {
+            select: {
+                id: true,
+                amount: true,
+                commissionAmount: true,
+                roleLevel: true,
+                createdAt: true,
+                status: true,
                 booking: {
                     select: {
                         id: true,
                         totalPrice: true,
                         createdAt: true,
+                        user: {
+                            select: {
+                                firstName: true,
+                                lastName: true,
+                            },
+                        },
                     }
                 },
             },
@@ -34,26 +46,21 @@ export async function GET(req: NextRequest) {
             },
         });
 
-        // We also need the source user name if sourceUserId is present
-        const commissionsWithSource = await Promise.all(
-            commissions.map(async (comm) => {
-                let sourceUserName = "Unknown";
-                const sourceId = (comm as any).sourceUserId;
-                if (sourceId) {
-                    const sourceUser = await prisma.user.findUnique({
-                        where: { id: sourceId },
-                        select: { firstName: true, lastName: true },
-                    });
-                    if (sourceUser) {
-                        sourceUserName = `${sourceUser.firstName || ""} ${sourceUser.lastName || ""}`.trim();
-                    }
-                }
-                return {
-                    ...comm,
-                    sourceUserName: sourceUserName || "Unknown",
-                };
-            })
-        );
+        const commissionsWithSource = commissions.map((comm) => {
+            const bookingUser = comm.booking?.user;
+            const sourceUserName =
+                `${bookingUser?.firstName || ""} ${bookingUser?.lastName || ""}`.trim() || "Booking customer";
+            const bookingValue = Number(comm.booking?.totalPrice || comm.amount || 0);
+            const sharePercentage =
+                bookingValue > 0 ? Number(((comm.commissionAmount / bookingValue) * 100).toFixed(2)) : 0;
+
+            return {
+                ...comm,
+                sourceUserName,
+                bookingValue,
+                sharePercentage,
+            };
+        });
 
         return NextResponse.json({ commissions: commissionsWithSource }, { status: 200 });
     } catch (error: any) {

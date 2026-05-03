@@ -8,6 +8,13 @@ import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import { getClientAuthUser } from '@/lib/clientAuth';
+import {
+  formatUploadSize,
+  MAX_EVENT_GALLERY_IMAGES,
+  MAX_UPLOAD_FILE_SIZE_BYTES,
+  validateUploadFiles,
+} from '@/lib/uploadValidation';
 
 interface Event {
   locationLink: string | string[];
@@ -79,6 +86,22 @@ const EVENT_TYPES = [
   'Party'
 ];
 
+function buildUploadWarningMessage(uploadSummary?: {
+  failedFiles?: { fileName: string; reason: string }[];
+}) {
+  const failedFiles = uploadSummary?.failedFiles || [];
+  if (failedFiles.length === 0) return '';
+
+  const preview = failedFiles
+    .slice(0, 2)
+    .map((file) => `${file.fileName}: ${file.reason}`)
+    .join(' | ');
+
+  return failedFiles.length > 2
+    ? `${preview} | ${failedFiles.length - 2} more file(s) failed.`
+    : preview;
+}
+
 function EventsPage() {
   const [newInclude, setNewInclude] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -95,7 +118,7 @@ function EventsPage() {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [eventToDelete, setEventToDelete] = useState<Event | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
-  const { showSuccess, showError } = useToast();
+  const { showSuccess, showError, showWarning } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   const [lockedCountryId, setLockedCountryId] = useState<string>(''); // add this
   const [partnerLocationIds, setPartnerLocationIds] = useState<string[]>([]);
@@ -190,10 +213,8 @@ const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | nu
 
   useEffect(() => {
     try {
-      const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
-      if (!raw) return;
-      const val = raw.split('=')[1];
-      const userObj = JSON.parse(decodeURIComponent(val));
+      const userObj = getClientAuthUser();
+      if (!userObj) return;
   
       // Save cookie user for server calls
       setCookieUser({ id: userObj?.id, role: userObj?.role });
@@ -250,45 +271,7 @@ useEffect(() => {
   };
 
   useEffect(() => {
-    // Check authentication using the same methods as withAuth
-    let userData = null;
-
-    // Method 1: Check user cookie (primary for new auth)
-    const userCookie = document.cookie.split('; ').find(c => c.startsWith('user='));
-    if (userCookie) {
-      try {
-        const value = userCookie.split('=')[1];
-        userData = JSON.parse(decodeURIComponent(value));
-      } catch (error) {
-        console.error('Failed to parse user cookie:', error);
-      }
-    }
-
-    // Method 2: Check localStorage as fallback
-    if (!userData) {
-      const authData = localStorage.getItem('auth');
-      if (authData) {
-        try {
-          const parsed = JSON.parse(authData);
-          // Handle the custom auth format: { isAuthenticated, role, user: {...}, token }
-          if (parsed.isAuthenticated && parsed.user) {
-            userData = {
-              id: parsed.user.id,
-              role: parsed.role
-            };
-          } else {
-            // Try legacy format
-            const id = parsed?.user?.id || parsed?.id || '';
-            const role = parsed?.role || parsed?.user?.role || '';
-            if (id && role) {
-              userData = { id, role };
-            }
-          }
-        } catch (error) {
-          console.error('Failed to parse auth data:', error);
-        }
-      }
-    }
+    const userData = getClientAuthUser();
 
     if (userData && userData.id && userData.role) {
       setCurrentUser({ id: userData.id, role: userData.role });
@@ -635,18 +618,17 @@ locationId: singlePartnerLocationId || event.location?.id || '',
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      
-      // Validate file size (max 10MB)
-      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
-      if (file.size > MAX_FILE_SIZE) {
+
+      const validation = validateUploadFiles([file], { maxFiles: 1 });
+      if (validation.issues.length > 0) {
         showError(
-          'File size too large',
-          'Thumbnail image must be less than 10MB'
+          'Unsupported thumbnail image',
+          validation.issues[0]?.reason || `Thumbnail must be under ${formatUploadSize(MAX_UPLOAD_FILE_SIZE_BYTES)}.`
         );
-        e.target.value = ''; // Reset input
+        e.target.value = '';
         return;
       }
-      
+
       setImageFile(file);
       
       const previewUrl = URL.createObjectURL(file);
@@ -665,19 +647,27 @@ locationId: singlePartnerLocationId || event.location?.id || '',
   const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const files = Array.from(e.target.files);
-      
-      // Validate file sizes (max 10MB per file)
-      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
-      const invalidFiles = files.filter(file => file.size > MAX_FILE_SIZE);
-      if (invalidFiles.length > 0) {
+      const remainingSlots = MAX_EVENT_GALLERY_IMAGES - galleryPreviews.length;
+
+      if (remainingSlots <= 0 || files.length > remainingSlots) {
         showError(
-          'File size too large',
-          `Each image must be less than 10MB. ${invalidFiles.length} file(s) exceed this limit.`
+          'Too many gallery images',
+          `You can upload up to ${MAX_EVENT_GALLERY_IMAGES} gallery images. Remove an image before adding more.`
         );
-        e.target.value = ''; // Reset input
+        e.target.value = '';
         return;
       }
-      
+
+      const validation = validateUploadFiles(files, { maxFiles: files.length });
+      if (validation.issues.length > 0) {
+        showError(
+          'Unsupported gallery image',
+          validation.issues.map((issue) => `${issue.fileName}: ${issue.reason}`).join(' | ')
+        );
+        e.target.value = '';
+        return;
+      }
+
       setGalleryFiles(prev => [...prev, ...files]);
       const newPreviews = files.map(file => URL.createObjectURL(file));
       setGalleryPreviews(prev => [...prev, ...newPreviews]);
@@ -810,7 +800,9 @@ locationId: singlePartnerLocationId || event.location?.id || '',
         }
 
         if (imageFile) {
-          form.append('thumbnail', imageFile);
+          if (imageFile) {
+            form.append('thumbnail', imageFile);
+          }
         } else if (imagePreview && !imagePreview.startsWith('blob:')) {
           // Send existing thumbnail URL so server can preserve it
           form.append('imageUrl', imagePreview);
@@ -865,6 +857,12 @@ locationId: singlePartnerLocationId || event.location?.id || '',
         if (res.ok) {
           fetchEvents(currentPage, false);
           showSuccess('Event updated successfully!', 'The event has been updated and is now live.');
+          if ((result as any).uploadSummary?.failedFiles?.length > 0) {
+            showWarning(
+              'Event updated with upload warnings',
+              buildUploadWarningMessage((result as any).uploadSummary)
+            );
+          }
           setIsEditModalOpen(false);
           setImageFile(null);
           setImagePreview('');
@@ -873,7 +871,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
         }
       } else {
         // --- CREATE EVENT ---
-        if (imageFile) {
+        if (imageFile || galleryFiles.length > 0) {
           const form = new FormData();
           form.append('title', formData.title);
           form.append('description', formData.description);
@@ -908,7 +906,9 @@ if (uid && urole) {
   try { console.warn('[events] Missing userId/userRole for create'); } catch {}
 }
 
-          form.append('thumbnail', imageFile);
+          if (imageFile) {
+            form.append('thumbnail', imageFile);
+          }
           if (galleryFiles.length > 0) {
             galleryFiles.forEach(file => form.append('gallery', file));
           }
@@ -926,6 +926,12 @@ if (uid && urole) {
           if (res.ok) {
             fetchEvents(currentPage, false);
             showSuccess('Event created successfully!', 'The new event has been created and is now live.');
+            if ((result as any).uploadSummary?.failedFiles?.length > 0) {
+              showWarning(
+                'Event created with upload warnings',
+                buildUploadWarningMessage((result as any).uploadSummary)
+              );
+            }
             setIsAddModalOpen(false);
             setImageFile(null);
             setImagePreview('');
@@ -1107,7 +1113,58 @@ body: JSON.stringify({
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading events...</div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            <div className="sm:hidden divide-y divide-gray-200">
+              {filteredEvents.length === 0 ? (
+                <div className="p-6 text-center text-gray-500">No events found</div>
+              ) : (
+                filteredEvents.map((event) => (
+                  <div key={event.id} className="px-4 py-4">
+                    <div className="flex items-start gap-3">
+                      <img
+                        className="h-16 w-16 rounded-lg object-cover flex-shrink-0"
+                        src={(event as any).thumbnailUrl || event.imageUrl || '/placeholder-image.jpg'}
+                        alt={event.title}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-gray-900 truncate">{event.title}</p>
+                            <p className="text-xs text-gray-500 truncate">{event.location.name}, {event.country.name}</p>
+                          </div>
+                          <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${event.status === 'ACTIVE' ? 'bg-green-100 text-green-800' : event.status === 'INACTIVE' ? 'bg-red-100 text-red-800' : 'bg-yellow-100 text-yellow-800'}`}>
+                            {event.status}
+                          </span>
+                        </div>
+                        <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                          <span>{CURRENCY_SYMBOL}{event.price}</span>
+                          <span>{event.type || 'N/A'}</span>
+                          <span>{event.maxParticipants} capacity</span>
+                        </div>
+                        <div className="mt-3 flex justify-end">
+                          <button
+                            onClick={() => handleEdit(event)}
+                            className="text-indigo-600 hover:text-indigo-900 mr-4"
+                          >
+                            <Edit className="h-5 w-5" />
+                          </button>
+                          {currentUser?.role === 'ADMIN' && (
+                            <button
+                              onClick={() => handleDeleteClick(event)}
+                              className="text-red-600 hover:text-red-900"
+                            >
+                              <Trash2 className="h-5 w-5" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+          <div className="hidden sm:block overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -1247,6 +1304,7 @@ body: JSON.stringify({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

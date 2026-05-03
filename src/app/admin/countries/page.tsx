@@ -276,7 +276,66 @@ function CountriesPage() {
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading countries...</div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="sm:hidden divide-y divide-gray-200">
+            {filteredCountries.length === 0 ? (
+              <div className="p-6 text-center text-gray-500">No countries found</div>
+            ) : (
+              filteredCountries.map((country) => (
+                <div key={country.id} className="px-4 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center min-w-0">
+                      <div className="h-10 w-10 flex-shrink-0">
+                        {country.imageUrl ? (
+                          <img
+                            className="h-10 w-10 rounded-full object-cover"
+                            src={country.imageUrl}
+                            alt={country.name}
+                            onError={(e) => {
+                              (e.target as HTMLImageElement).style.display = 'none';
+                            }}
+                          />
+                        ) : (
+                          <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
+                            <span className="text-xs text-gray-500 font-medium">
+                              {country.name.charAt(0).toUpperCase()}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      <div className="ml-3 min-w-0">
+                        <div className="text-sm font-medium text-gray-900 truncate">
+                          {country.name}
+                        </div>
+                        {country.tagline && (
+                          <div className="text-xs text-gray-500 truncate">{country.tagline}</div>
+                        )}
+                        <div className="mt-1 text-xs text-gray-500">
+                          {country.experienceCount} experiences
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => handleEdit(country)}
+                        className="text-indigo-600 hover:text-indigo-900"
+                      >
+                        <Edit className="h-5 w-5" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(country.id)}
+                        className="text-red-600 hover:text-red-900"
+                      >
+                        <Trash2 className="h-5 w-5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden sm:block overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -350,6 +409,7 @@ function CountriesPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

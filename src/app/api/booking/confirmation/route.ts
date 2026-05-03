@@ -27,6 +27,16 @@ export async function GET(request: Request) {
       console.log('[confirmation API] Found booking:', booking ? `${booking.id} (status: ${booking.status})` : 'null');
     } else if (orderId) {
       console.log('[confirmation API] Searching by orderId:', orderId);
+      booking = await prisma.booking.findFirst({
+        where: { razorpayOrderId: String(orderId) },
+        include: { payment: true, experience: true, event: true, package: true, user: true },
+      });
+      console.log('[confirmation API] Found booking via stored order id:', booking ? `${booking.id} (status: ${booking.status})` : 'null');
+
+      if (booking) {
+        return NextResponse.json(booking);
+      }
+
       // try to fetch razorpay order and read receipt which we used to store booking id
       try {
         if (!razorpay) {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
+import { clearClientAuth, getClientAuthUser, syncLegacyAuthFromProfile } from '@/lib/clientAuth';
 
 
 interface AuthState {
@@ -11,7 +12,7 @@ interface AuthState {
     name: string;
     email: string;
     role: string;
-    approvalStatus?: string;
+    approvalStatus?: string | null;
   };
 }
 
@@ -43,24 +44,22 @@ const withAuth = <P extends object>(
     const adminRoles = ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'];
 
     useEffect(() => {
-      // Only check auth when NextAuth session status is determined
-      if (status !== 'loading') {
+      const fallbackUser = getClientAuthUser({ sessionUser: session?.user || null });
+
+      // Prefer the resolved NextAuth state, but don't block forever if we already
+      // have legacy/cookie auth available and NextAuth is slow to hydrate.
+      if (status !== 'loading' || fallbackUser) {
         checkAuth();
+        return;
       }
+
+      const timeoutId = window.setTimeout(() => {
+        checkAuth();
+      }, 1500);
+
+      return () => window.clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [session, status]);
-
-    const getCookieValue = (name: string): string | null => {
-      if (typeof document === 'undefined') return null;
-
-      const value = `; ${document.cookie}`;
-      const parts = value.split(`; ${name}=`);
-      if (parts.length === 2) {
-        const cookieValue = parts.pop()?.split(';').shift();
-        return cookieValue ? decodeURIComponent(cookieValue) : null;
-      }
-      return null;
-    };
 
     const hasRequiredRole = (user: NonNullable<AuthState['user']>): boolean => {
       const userRole = user.role;
@@ -85,58 +84,39 @@ const withAuth = <P extends object>(
 
     const checkAuth = async () => {
       try {
-        let userData: AuthState['user'] | null = null;
-
-        // Method 1: Check NextAuth session first
-        if (session?.user) {
-          userData = {
-            id: session.user.id,
-            name: session.user.name || '',
-            email: session.user.email || '',
-            role: session.user.role || 'CUSTOMER',
-            approvalStatus: session.user.approvalStatus,
-          };
-        }
-
-        // Method 2: Check for user data in cookie
-        if (!userData) {
-          const userCookie = getCookieValue('user');
-          if (userCookie) {
-            try {
-              userData = JSON.parse(userCookie);
-            } catch (parseError) {
-              console.error('Failed to parse user cookie:', parseError);
-            }
-          }
-        }
-
-        // Method 3: Check localStorage as fallback
-        if (!userData) {
-          const authData = localStorage.getItem('auth');
-          if (authData) {
-            try {
-              const parsed = JSON.parse(authData);
-              // Handle the custom auth format: { isAuthenticated, role, user: {...}, token }
-              if (parsed.isAuthenticated && parsed.user) {
-                userData = {
-                  id: parsed.user.id,
-                  name: parsed.user.name,
-                  email: parsed.user.email,
-                  role: parsed.role,
-                  approvalStatus: parsed.user.approvalStatus // Assuming localized auth stores this too, but if not, logic might fail safely (undefined !== APPROVED)
-                };
-              }
-            } catch (parseError) {
-              console.error('Failed to parse auth data:', parseError);
-              localStorage.removeItem('auth');
-            }
-          }
-        }
+        let userData = getClientAuthUser({ sessionUser: session?.user || null });
+        const shouldRefreshLegacyState = !session?.user;
 
         // Check if user is authenticated
         if (!userData) {
           redirectToLogin();
           return;
+        }
+
+        if (shouldRefreshLegacyState) {
+          try {
+            const res = await fetch('/api/account/profile', {
+              cache: 'no-store',
+              credentials: 'same-origin',
+            });
+
+            if (res.ok) {
+              const profile = await res.json();
+              const refreshedAuth = syncLegacyAuthFromProfile(profile);
+
+              if (refreshedAuth?.user) {
+                userData = {
+                  id: refreshedAuth.user.id,
+                  name: refreshedAuth.user.name,
+                  email: refreshedAuth.user.email,
+                  role: refreshedAuth.role || 'CUSTOMER',
+                  approvalStatus: refreshedAuth.user.approvalStatus || undefined,
+                };
+              }
+            }
+          } catch (refreshError) {
+            console.error('Failed to refresh legacy auth state:', refreshError);
+          }
         }
 
         // Check role-based access
@@ -160,8 +140,7 @@ const withAuth = <P extends object>(
 
     const redirectToLogin = () => {
       // Clean up any invalid auth data
-      localStorage.removeItem('auth');
-      document.cookie = 'user=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;';
+      clearClientAuth();
 
       setAuthState({
         isAuthenticated: false,

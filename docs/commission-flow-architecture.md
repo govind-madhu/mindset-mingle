@@ -1,222 +1,205 @@
-# Mindset Mingle — Commission Flow (Geo Hierarchy)
+# Mindset Mingle - Commission Flow (Geo Hierarchy)
 
-This document specifies how commissions are calculated and recorded when a booking is confirmed.
+This document explains how commissions are calculated and recorded after a booking is confirmed.
 
-The commission chain is **geo-based** (not creator-based):
+The current flow is geo-based, not creator-chain based:
 
-- **Host → Location Partner → Country Head → Admin**
-- With fallbacks when a role is not configured for the booking’s location/country.
+- `Host -> Location Head -> Country Head -> Admin`
+- If a level is missing, the amount falls through to the next available level.
 
----
+## 1. Role Flow
 
-## 1. Overview
+### 1.1 Roles involved
+- `Host`: the owner of the experience or event that received the booking
+- `Location Head`: the user linked by `Location.locationHeadId`
+- `Country Head`: the user linked by `Country.countryHeadId`
+- `Admin`: the first user whose role is `ADMIN`
 
-### 1.1 Roles
-- **Host**: the experience/event host generating the booking.
-- **Location Partner**: the partner assigned at the **Location** level (`Location.locationHeadId`).
-- **Country Head**: assigned at the **Country** level (`Country.countryHeadId`).
-- **Admin**: top-level recipient (first user with `role.name === "ADMIN"`).
+### 1.2 What each percentage means in the current implementation
+The current code uses percentages in two slightly different ways:
 
-### 1.2 Meaning of `commissionPercentage` (child-driven cascade)
-`commissionPercentage` represents **the portion of a tier’s earned amount that moves upward** to the next tier.
+- `Host.commissionPercentage` = the share the host keeps from the booking total
+- `Location Head.commissionPercentage` = the portion of the location-level gross that moves upward
+- `Country Head.commissionPercentage` = the portion of the country-level gross that moves upward
 
-Concretely:
-- **Host %** decides what portion of the **booking total** moves upward into the upline pool.
-- **Location Partner %** decides what portion of the **Location Partner’s earned amount** moves upward to Country Head (or Admin if Country Head missing).
-- **Country Head %** decides what portion of the **Country Head’s earned amount** moves upward to Admin.
+That means:
 
-This ensures no double counting: every upstream cut is a subset of the tier below it.
+1. The host keeps their configured share first.
+2. The remaining amount becomes the upline pool.
+3. That pool is then passed up through Location Head, Country Head, and Admin according to each upstream percentage.
 
----
+## 2. System References
 
-## 2. Data Model & System References
+### 2.1 Main fields
+- `User.commissionPercentage`
+- `Location.locationHeadId`
+- `Country.countryHeadId`
+- `Commission.bookingId`
+- `Commission.userId`
+- `Commission.amount`
+- `Commission.commissionAmount`
+- `Commission.roleLevel`
+- `Commission.sourceUserId`
+- `Commission.status`
 
-### 2.1 Key fields (Prisma)
-- **User**
-  - `commissionPercentage: Float @default(0)`
-  - `role` (via `Role.name`) — used to locate the Admin
+### 2.2 Main code paths
+- Calculation: [src/lib/commissionCalculation.ts](D:/side-pani/mindset-mingle/src/lib/commissionCalculation.ts)
+- Trigger after payment verification: [src/app/api/order/verify/route.ts](D:/side-pani/mindset-mingle/src/app/api/order/verify/route.ts)
+- Frontend user view: [src/app/account/commissions/page.tsx](D:/side-pani/mindset-mingle/src/app/account/commissions/page.tsx)
+- User commission API: [src/app/api/commissions/route.ts](D:/side-pani/mindset-mingle/src/app/api/commissions/route.ts)
+- Admin commission view: [src/app/admin/commissions/page.tsx](D:/side-pani/mindset-mingle/src/app/admin/commissions/page.tsx)
 
-- **Location**
-  - `locationHeadId` → Location Partner user id (nullable)
+## 3. Geo Resolution Rules
 
-- **Country**
-  - `countryHeadId` → Country Head user id (nullable)
+For each confirmed booking:
 
-- **Commission** (ledger table)
-  - `bookingId`: booking that generated the commission
-  - `userId`: commission recipient
-  - `amount`: booking total amount (reference)
-  - `commissionAmount`: **net** commission retained by `userId`
-  - `sourceUserId`: the Host who generated the booking
-  - `status`: payout workflow state (e.g. `PENDING`)
-
-### 2.2 Code entry points
-- **Calculation**: `src/lib/commissionCalculation.ts` → `calculateAndDistributeCommissions`
-- **Invocation**: `src/app/api/order/verify/route.ts` (after booking is confirmed)
-
----
-
-## 3. Geo Resolution & Fallback Rules
-
-For a booking, the system resolves geo context as follows:
-
-- **Location**:
-  - `booking.experience.location` OR `booking.event.location`
-- **Country**:
-  - `booking.experience.country` OR `booking.event.location.country`
+- `Location` comes from:
+  - `booking.experience.location`, or
+  - `booking.event.location`
+- `Country` comes from:
+  - `booking.experience.country`, or
+  - `booking.event.location.country`
 
 From that geo scope:
-- **Location Partner** = `Location.locationHeadId` (if present)
-- **Country Head** = `Country.countryHeadId` (if present)
-- **Admin** = first `User` where `role.name === "ADMIN"` (required)
 
-### 3.1 Recipient selection for the Host upline pot
-The Host’s upline pot is paid to the first configured tier:
+- `Location Head` = `Location.locationHeadId`
+- `Country Head` = `Country.countryHeadId`
+- `Admin` = first user with role `ADMIN`
 
-1. If **Location Partner exists** → Location Partner receives the Host upline pot.
-2. Else if **Country Head exists** → Country Head receives the Host upline pot.
-3. Else → Admin receives the Host upline pot.
+## 4. Calculation Logic
 
----
-
-## 4. Calculation Rules (Formulas)
-
-### 4.1 Definitions
 Let:
-- \(T\) = booking total amount
-- \(p_H\) = Host commission percentage
-- \(p_{LP}\) = Location Partner commission percentage
-- \(p_{CH}\) = Country Head commission percentage
 
-Percentages are treated within \([0, 100]\).
+- `T` = booking total amount
+- `pH` = host commission percentage
+- `pL` = location head commission percentage
+- `pC` = country head commission percentage
 
-### 4.2 Host upline pot
-\[
-U_H = T \times \frac{p_H}{100}
-\]
+All percentages are clamped to `0..100`.
 
-If \(U_H \le 0\), no commission records are created.
+### 4.1 Host share
 
-### 4.3 Case A — Location Partner present
-Location Partner gross:
-\[
-G_{LP} = U_H
-\]
+The host keeps:
 
-#### A1 — Country Head present
-Location Partner pays Country Head:
-\[
-G_{CH} = G_{LP} \times \frac{p_{LP}}{100}
-\]
-Location Partner net:
-\[
-N_{LP} = G_{LP} - G_{CH}
-\]
+`hostNet = T * pH / 100`
 
-Country Head pays Admin:
-\[
-G_{Admin} = G_{CH} \times \frac{p_{CH}}{100}
-\]
-Country Head net:
-\[
-N_{CH} = G_{CH} - G_{Admin}
-\]
+The remaining amount becomes the upline pool:
 
-Admin net:
-\[
-N_{Admin} = G_{Admin}
-\]
+`uplinePool = T - hostNet`
 
-#### A2 — Country Head missing
-Location Partner pays Admin directly:
-\[
-G_{Admin} = G_{LP} \times \frac{p_{LP}}{100}
-\]
-\[
-N_{LP} = G_{LP} - G_{Admin}
-\]
-\[
-N_{Admin} = G_{Admin}
-\]
+The host always gets a `HOST` commission row when `hostNet > 0`.
 
-### 4.4 Case B — Location Partner missing, Country Head present
-\[
-G_{CH} = U_H
-\]
-\[
-G_{Admin} = G_{CH} \times \frac{p_{CH}}{100}
-\]
-\[
-N_{CH} = G_{CH} - G_{Admin}
-\]
-\[
-N_{Admin} = G_{Admin}
-\]
+### 4.2 If a Location Head exists
 
-### 4.5 Case C — Location Partner and Country Head missing
-\[
-N_{Admin} = U_H
-\]
+The Location Head receives the upline pool as their gross amount:
 
----
+`locationGross = uplinePool`
 
-## 5. Recording Commission Rows
+The amount passed upward from Location Head is:
 
-For every recipient with a **net** amount \(> 0\), the system creates one `Commission` row:
+`locationUpAmount = locationGross * pL / 100`
 
-- `bookingId`: current booking
-- `userId`: the recipient for this tier
-- `amount`: booking total \(T\)
-- `commissionAmount`: recipient net amount (e.g. \(N_{LP}\), \(N_{CH}\), \(N_{Admin}\))
-- `sourceUserId`: the Host user id (`hostId`)
+If a Country Head exists:
+
+- `locationNet = locationGross - locationUpAmount`
+- `countryGross = locationUpAmount`
+
+Then the Country Head passes upward:
+
+`countryUpAmount = countryGross * pC / 100`
+
+So:
+
+- `countryNet = countryGross - countryUpAmount`
+- `adminNet = countryUpAmount`
+
+If a Country Head does not exist:
+
+- `locationNet = locationGross - locationUpAmount`
+- `adminNet = locationUpAmount`
+
+### 4.3 If Location Head is missing but Country Head exists
+
+- `countryGross = uplinePool`
+- `countryUpAmount = countryGross * pC / 100`
+- `countryNet = countryGross - countryUpAmount`
+- `adminNet = countryUpAmount`
+
+### 4.4 If both Location Head and Country Head are missing
+
+- `adminNet = uplinePool`
+
+## 5. Commission Rows Written
+
+For every recipient whose final net amount is greater than zero, one `Commission` row is created with:
+
+- `bookingId`: the confirmed booking
+- `userId`: the recipient
+- `amount`: the booking total
+- `commissionAmount`: the recipient's final net share
+- `roleLevel`: `HOST`, `SUBLOCATION_PARTNER`, `COUNTRY_HEAD`, or `ADMIN`
+- `sourceUserId`: the host who originated the booking
 - `status`: `PENDING`
 
-> A single booking can create multiple commission rows (one per tier).
+A single booking can create multiple commission rows.
 
----
+## 6. Frontend Visibility
 
-## 6. Worked Examples
+### 6.1 Host
+Hosts should see their payout rows in:
 
-### Example 1 — Location Partner and Country Head both present
-Booking total \(T = 1000\)  
-Host \(p_H = 10\%\)  
-Location Partner \(p_{LP} = 25\%\)  
-Country Head \(p_{CH} = 50\%\)
+- [account commissions page](D:/side-pani/mindset-mingle/src/app/account/commissions/page.tsx)
 
-- \(U_H = 1000 \times 0.10 = 100\)
-- \(G_{LP} = 100\)
-- \(G_{CH} = 100 \times 0.25 = 25\)
-- \(N_{LP} = 100 - 25 = 75\)
-- \(G_{Admin} = 25 \times 0.50 = 12.5\)
-- \(N_{CH} = 25 - 12.5 = 12.5\)
-- \(N_{Admin} = 12.5\)
+The API already filters commission rows by the logged-in user, so a host sees only their own commission entries.
 
-**Commission rows**:
-- Location Partner: **75**
-- Country Head: **12.5**
-- Admin: **12.5**
+### 6.2 Location Head / Country Head
+Location Heads and Country Heads also see their own rows on the same frontend page:
 
-### Example 2 — Location Partner missing, Country Head present
-Booking total \(T = 1000\)  
-Host \(p_H = 10\%\)  
-Country Head \(p_{CH} = 50\%\)
+- [account commissions page](D:/side-pani/mindset-mingle/src/app/account/commissions/page.tsx)
 
-- \(U_H = 100\)
-- Admin receives \(50\)
-- Country Head keeps \(50\)
+### 6.3 Admin
+Admins review the broader ledger from:
 
-### Example 3 — Both missing
-Booking total \(T = 1000\)  
-Host \(p_H = 10\%\)
+- [admin commissions page](D:/side-pani/mindset-mingle/src/app/admin/commissions/page.tsx)
 
-- \(U_H = 100\)
-- Admin receives **100**
+## 7. Worked Example
 
----
+Booking total: `1000`
 
-## 7. Operational Notes & Edge Cases
+- Host percentage = `20`
+- Location Head percentage = `25`
+- Country Head percentage = `50`
 
-- **Percentage range**: values are treated as clamped to \([0,100]\).
-- **0% at a tier**: means the tier passes **nothing** upward; they keep their gross.
-- **Admin missing**: calculation exits early (no rows written) and should not block booking confirmation.
-- **Rounding**: amounts are stored as `Float`; final payout rounding should be handled in payout processing.
+Step 1:
+
+- Host keeps `200`
+- Upline pool becomes `800`
+
+Step 2:
+
+- Location Head gross = `800`
+- Location Head passes up `200`
+- Location Head keeps `600`
+
+Step 3:
+
+- Country Head gross = `200`
+- Country Head passes up `100`
+- Country Head keeps `100`
+
+Step 4:
+
+- Admin keeps `100`
+
+Final rows:
+
+- Host: `200`
+- Location Head: `600`
+- Country Head: `100`
+- Admin: `100`
+
+## 8. Branch Review Note
+
+As of this review, there is no newer host commission-flow implementation sitting in another active branch.
+
+The only commission-related diff still ahead of `main` is in `origin/Dev-0.0.2`, and it affects the admin commission screen/API only, not the host commission calculation flow.

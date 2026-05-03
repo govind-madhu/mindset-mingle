@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getAppBaseUrl, getHdfcClient, getHdfcOrderStatus } from '@/lib/paymentGateway';
+import { calculateAndDistributeCommissions } from '@/lib/commissionCalculation';
 
 export const dynamic = 'force-dynamic';
 
@@ -159,7 +160,11 @@ async function processHdfcReturn(request: NextRequest) {
 
   const booking = await prisma.booking.findFirst({
     where: { razorpayOrderId: orderId },
-    include: { payment: true },
+    include: {
+      payment: true,
+      experience: { select: { hostId: true } },
+      event: { select: { hostId: true } },
+    },
   });
 
   if (!booking) {
@@ -224,6 +229,17 @@ async function processHdfcReturn(request: NextRequest) {
       razorpayOrderId: orderId,
     } as any,
   });
+
+  if (paymentResult === 'success') {
+    const hostId = booking.experience?.hostId || booking.event?.hostId || null;
+    const totalAmount = Number(booking.totalPrice || paidAmount || 0);
+
+    if (hostId && totalAmount > 0) {
+      calculateAndDistributeCommissions(booking.id, totalAmount, hostId).catch((error) => {
+        console.error('[hdfc-return] Commission calculation failed:', error);
+      });
+    }
+  }
 
   const redirectUrl = new URL(returnPath, appBase);
   redirectUrl.searchParams.set('bookingId', booking.id);

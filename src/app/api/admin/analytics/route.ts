@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import prisma from '@/lib/prisma';
 export const dynamic = "force-dynamic";
 
-
-const prisma = new PrismaClient();
+function getBookingRevenue(booking: { totalPrice?: number | null; payment?: { amount?: number | null; status?: string | null } | null }) {
+  const paymentAmount = Number(booking.payment?.amount || 0);
+  if (paymentAmount > 0) return paymentAmount;
+  return Number(booking.totalPrice || 0);
+}
 
 export async function GET(request: Request) {
   try {
@@ -123,7 +126,16 @@ export async function GET(request: Request) {
     const topExperiencesRaw = await prisma.experience.findMany({
       where: hasFilters ? { ...countryFilter, ...locationFilter, ...hostFilter } : {},
       include: {
-        bookings: true,
+        bookings: {
+          include: {
+            payment: {
+              select: {
+                amount: true,
+                status: true,
+              },
+            },
+          },
+        },
         reviews: true,
       }
     });
@@ -133,7 +145,7 @@ export async function GET(request: Request) {
         id: exp.id,
         title: exp.title,
         bookings: exp.bookings.length,
-        revenue: exp.bookings.reduce((sum: number, b: any) => sum + (b.totalPrice || 0), 0),
+        revenue: exp.bookings.reduce((sum: number, b: any) => sum + getBookingRevenue(b), 0),
         rating: exp.reviews.length ? (exp.reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / exp.reviews.length).toFixed(1) : 0
       }))
       .sort((a, b) => b.bookings - a.bookings)
@@ -143,7 +155,16 @@ export async function GET(request: Request) {
     const topEventsRaw = await prisma.event.findMany({
       where: hasFilters ? { ...countryFilter, ...locationFilter, ...eventHostFilter } : {},
       include: {
-        bookings: true,
+        bookings: {
+          include: {
+            payment: {
+              select: {
+                amount: true,
+                status: true,
+              },
+            },
+          },
+        },
         reviews: true,
       }
     });
@@ -153,7 +174,7 @@ export async function GET(request: Request) {
         id: ev.id,
         title: ev.title,
         bookings: ev.bookings.length,
-        revenue: ev.bookings.reduce((sum: number, b: any) => sum + (b.totalPrice || 0), 0),
+        revenue: ev.bookings.reduce((sum: number, b: any) => sum + getBookingRevenue(b), 0),
         rating: ev.reviews.length ? (ev.reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / ev.reviews.length).toFixed(1) : 0
       }))
       .sort((a, b) => b.bookings - a.bookings)

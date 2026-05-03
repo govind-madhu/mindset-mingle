@@ -9,37 +9,7 @@ import { useLogout } from '@/hooks/useLogout';
 import { useAuthSync } from '@/hooks/useAuthSync';
 import { createPortal } from 'react-dom';
 import Image from 'next/image';
-
-function getUserFromLocalStorage() {
-  if (typeof window === 'undefined') return null;
-  try {
-    const authData = localStorage.getItem('auth');
-    if (authData) {
-      const parsed = JSON.parse(authData);
-      if (!parsed.isAuthenticated || !parsed.user) return null;
-      return {
-        ...parsed.user,
-        role: parsed.role ?? parsed.user.role,
-      };
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-function getUserFromCookie() {
-  if (typeof document === 'undefined') return null;
-  const match = document.cookie.match(new RegExp('(^| )user=([^;]+)'));
-  if (match) {
-    try {
-      return JSON.parse(decodeURIComponent(match[2]));
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
+import { clearClientAuth, getClientAuthUser } from '@/lib/clientAuth';
 
 export default function Navigation() {
   const [isOpen, setIsOpen] = useState(false);
@@ -50,7 +20,7 @@ export default function Navigation() {
   const userMenuRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const logout = useLogout();
-  const { session, status, isLoading } = useAuthSync(); // Use our auth sync hook
+  const { session, isLoading } = useAuthSync();
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -69,32 +39,13 @@ export default function Navigation() {
   }, [isUserMenuOpen]);
 
   useEffect(() => {
-    // Check for user from multiple sources
-    const checkUser = () => {
-      // Priority: NextAuth session > localStorage > cookie
-      if (session?.user) {
-        setUser((prev: any) => {
-          // Only update if user actually changed to prevent infinite loop
-          if (JSON.stringify(prev) !== JSON.stringify(session.user)) {
-            return session.user;
-          }
-          return prev;
-        });
-      } else {
-        const localStorageUser = getUserFromLocalStorage();
-        const cookieUser = getUserFromCookie();
-        const newUser = localStorageUser || cookieUser;
-        setUser((prev: any) => {
-          // Only update if user actually changed to prevent infinite loop
-          if (JSON.stringify(prev) !== JSON.stringify(newUser)) {
-            return newUser;
-          }
-          return prev;
-        });
+    const nextUser = getClientAuthUser({ sessionUser: session?.user || null });
+    setUser((prev: any) => {
+      if (JSON.stringify(prev) !== JSON.stringify(nextUser)) {
+        return nextUser;
       }
-    };
-
-    checkUser();
+      return prev;
+    });
 
     // Check if animation has already played
     const animationPlayed = localStorage.getItem('logoAnimationPlayed');
@@ -102,10 +53,6 @@ export default function Navigation() {
       setHasAnimated(true);
       localStorage.setItem('logoAnimationPlayed', 'true');
     }
-
-    // Listen for auth changes less frequently to prevent performance issues
-    const interval = setInterval(checkUser, 3000); // Changed from 1000ms to 3000ms
-    return () => clearInterval(interval);
   }, [session]);
 
   // If there's no user, prefetch the login page to speed up navigation
@@ -121,13 +68,7 @@ export default function Navigation() {
     try {
       // Use our unified logout function (handles NextAuth signOut and localStorage)
       await logout();
-
-      // Force clear cookies manually
-      document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-      document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-
-      // Clear localStorage
-      localStorage.removeItem('auth');
+      clearClientAuth();
 
       // Reset component state
       setUser(null);
@@ -138,10 +79,7 @@ export default function Navigation() {
       window.location.href = '/';
     } catch (error) {
       console.error('Logout error:', error);
-      // Fallback: clear everything manually
-      localStorage.removeItem('auth');
-      document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-      document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      clearClientAuth();
       setUser(null);
       setIsUserMenuOpen(false);
       setIsOpen(false);
@@ -177,6 +115,10 @@ export default function Navigation() {
     setIsOpen(false);
     setIsUserMenuOpen(false);
   };
+
+  const canBecomeHost =
+    !user ||
+    (user.role === 'CUSTOMER' && user.approvalStatus !== 'APPROVED');
 
   // Filter menu items based on user role
   const userMenuItems = [
@@ -238,7 +180,7 @@ export default function Navigation() {
                             {item.name}
                           </button>
                         ))}
-                        {user.approvalStatus !== 'APPROVED' && (
+                        {canBecomeHost && user && (
                           <button
                             className="flex items-center gap-3 w-full text-left px-5 py-3 text-[#327d81] hover:bg-[#e6f7f7] font-semibold transition-colors text-base"
                             onClick={handleBecomeHostClick}
@@ -327,7 +269,7 @@ export default function Navigation() {
                 </div>
 
                 {/* Become a Host */}
-                {user.approvalStatus !== 'APPROVED' && (
+                {canBecomeHost && user && (
                   <button
                     className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
                     onClick={handleBecomeHostClick}

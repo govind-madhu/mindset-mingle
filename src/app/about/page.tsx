@@ -2,334 +2,281 @@
 
 import React from 'react';
 import Navigation from '@/components/Navigation';
-import { Users, Globe, Heart, Shield, Award, Star, MapPin, Phone, Mail, Clock } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
+import Image from 'next/image';
+import { Heart, Shield, Globe, Sparkles, MapPin, Mail, Phone, Clock, ArrowRight, Quote } from 'lucide-react';
+
+const values = [
+  {
+    icon: Heart,
+    title: 'Human connection',
+    description: 'Every experience starts with people, not listings. We highlight hosts, not just activities.'
+  },
+  {
+    icon: Shield,
+    title: 'Trust first',
+    description: 'Clear pricing, honest details, and no hidden steps. What you see is exactly what you get.'
+  },
+  {
+    icon: Globe,
+    title: 'Local culture',
+    description: 'Built around real places, real communities, and authentic stories - not tourist checklists.'
+  },
+  {
+    icon: Sparkles,
+    title: 'Memorable details',
+    description: "It's the little things that stay - the view, the conversation, the feeling."
+  }
+];
+
+const pillars = [
+  {
+    title: 'Curated discovery',
+    text: "We don't list everything - only what's worth your time."
+  },
+  {
+    title: 'Clear booking flow',
+    text: "Know what you're booking, who you're meeting, and what to expect - instantly."
+  },
+  {
+    title: 'Brand consistency',
+    text: 'From browsing to booking, everything feels simple, familiar, and human.'
+  }
+];
+
+const journey = [
+  {
+    year: 'Discover',
+    title: 'Find experiences that feel personal, not mass-made.',
+    description: 'Browse moments that feel grounded in the place, the people, and the culture.'
+  },
+  {
+    year: 'Connect',
+    title: 'Learn about the host, the story, and what makes it unique.',
+    description: 'Every listing should feel like an invitation, not just another card in a grid.'
+  },
+  {
+    year: 'Book',
+    title: 'Quick, clear, and secure - no confusion.',
+    description: 'Guests should always know what happens next, and why.'
+  },
+  {
+    year: 'Experience',
+    title: 'Show up, connect, and create memories that last.',
+    description: 'The point is not the booking. It is the feeling you take home.'
+  }
+];
 
 export default function AboutPage() {
-  const values = [
-    {
-      icon: Heart,
-      title: 'Authenticity',
-      description: 'We believe in genuine, local experiences that connect travelers with real communities.'
-    },
-    {
-      icon: Shield,
-      title: 'Trust & Safety',
-      description: 'Every experience is carefully vetted to ensure the highest standards of safety and quality.'
-    },
-    {
-      icon: Globe,
-      title: 'Cultural Exchange',
-      description: 'We promote meaningful cultural exchange between travelers and local communities.'
-    },
-    {
-      icon: Award,
-      title: 'Excellence',
-      description: 'We strive for excellence in every experience we curate and every service we provide.'
-    }
-  ];
-
-  const stats = [
-    { number: '500+', label: 'Unique Experiences' },
-    { number: '50+', label: 'Countries' },
-    { number: '10K+', label: 'Happy Travelers' },
-    { number: '200+', label: 'Local Partners' }
-  ];
-
-  const team = [
-    {
-      name: 'Sarah Johnson',
-      role: 'Founder & CEO',
-      image: 'https://images.unsplash.com/photo-1494790108755-2616b612b786?w=400&h=400&fit=crop&crop=face',
-      bio: 'Former travel blogger with 15+ years of experience in sustainable tourism.'
-    },
-    {
-      name: 'Michael Chen',
-      role: 'Head of Operations',
-      image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&h=400&fit=crop&crop=face',
-      bio: 'Expert in logistics and partner management with a passion for cultural experiences.'
-    },
-    {
-      name: 'Emma Rodriguez',
-      role: 'Creative Director',
-      image: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400&h=400&fit=crop&crop=face',
-      bio: 'Former art director who believes in the power of storytelling through travel.'
-    }
-  ];
-
   return (
     <>
       <Navigation />
-      <div className="min-h-screen bg-white pt-20 overflow-y-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Header */}
-          <section className="relative bg-gradient-to-br from-[#13294b] to-[#327d81] text-white rounded-xl mb-8">
-            <div className="absolute inset-0 bg-black/20 rounded-xl"></div>
-            <div className="relative p-8">
-              <div className="text-center">
-                <h1 className="text-4xl md:text-6xl font-bold mb-6">
-                  About MindsetMingle
-                </h1>
-                <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-gray-100">
-                  Connecting travelers with authentic local experiences that create lasting memories and meaningful connections.
-                </p>
-                <div className="flex justify-center">
-                  <div className="bg-white/10 backdrop-blur-sm rounded-full px-8 py-3 border border-white/20">
-                    <span className="text-lg">Since 2020</span>
+      <div className="min-h-screen overflow-y-auto bg-[#f7f6f2] pt-20">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <section className="overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_90px_rgba(19,41,75,0.12)]">
+            <div className="grid gap-0 lg:grid-cols-[1.05fr_0.95fr]">
+              <div className="flex items-center bg-[#f7f6f2] p-8 sm:p-10 lg:p-12">
+                <div className="max-w-2xl">
+                  <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#13294b]/10 bg-white px-4 py-2 text-sm font-medium text-[#13294b] shadow-sm">
+                    <Sparkles className="h-4 w-4 text-[#327d81]" />
+                    About Mindset Mingle
                   </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Stats Section */}
-          <section className="bg-white py-16 mb-8">
-            <div className="max-w-7xl mx-auto">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-                {stats.map((stat, index) => (
-                  <div key={index} className="text-center">
-                    <div className="text-4xl md:text-5xl font-bold text-[#327d81] mb-2">
-                      {stat.number}
-                    </div>
-                    <div className="text-gray-600 font-medium">
-                      {stat.label}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Our Story Section */}
-          <section className="bg-gray-50 py-20 mb-8 rounded-xl">
-            <div className="max-w-7xl mx-auto">
-              <div className="grid lg:grid-cols-2 gap-12 items-center">
-                <div>
-                  <h2 className="text-3xl md:text-4xl font-bold text-[#13294b] mb-6">
-                    Our Story
-                  </h2>
-                  <div className="space-y-4 text-gray-700 text-lg leading-relaxed">
-                    <p>
-                      MindsetMingle was born from a simple belief: that the best travel experiences happen when you connect with local people and their authentic way of life.
-                    </p>
-                    <p>
-                      Founded in 2020 by a group of passionate travelers and local experience enthusiasts, we set out to create a platform that would bridge the gap between curious travelers and the incredible local communities around the world.
-                    </p>
-                    <p>
-                      What started as a small collection of hand-picked experiences has grown into a global community of travelers, hosts, and local partners who share our vision of meaningful, sustainable tourism.
-                    </p>
-                  </div>
-                </div>
-                <div className="relative">
-                  <div className="aspect-square rounded-2xl overflow-hidden shadow-2xl">
-                    <Image
-                      src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=600&h=600&fit=crop"
-                      alt="Team collaboration"
-                      width={600}
-                      height={600}
-                      className="object-cover w-full h-full"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Mission Section */}
-          <section className="bg-white py-20 mb-8 rounded-xl">
-            <div className="max-w-7xl mx-auto">
-              <div className="text-center mb-16">
-                <h2 className="text-3xl md:text-4xl font-bold text-[#13294b] mb-6">
-                  Our Mission
-                </h2>
-                <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-                  To transform the way people travel by creating authentic connections between travelers and local communities, 
-                  while preserving cultural heritage and promoting sustainable tourism practices.
-                </p>
-              </div>
-              
-              <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-                {values.map((value, index) => (
-                  <div key={index} className="text-center p-6 rounded-xl bg-gray-50 hover:bg-white hover:shadow-lg transition-all duration-300">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-[#327d81] text-white rounded-full mb-4">
-                      <value.icon className="w-8 h-8" />
-                    </div>
-                    <h3 className="text-xl font-semibold text-[#13294b] mb-3">
-                      {value.title}
-                    </h3>
-                    <p className="text-gray-600">
-                      {value.description}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Team Section */}
-          <section className="bg-gray-50 py-20 mb-8 rounded-xl">
-            <div className="max-w-7xl mx-auto">
-              <div className="text-center mb-16">
-                <h2 className="text-3xl md:text-4xl font-bold text-[#13294b] mb-6">
-                  Meet Our Team
-                </h2>
-                <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-                  The passionate individuals behind MindsetMingle who are dedicated to creating extraordinary travel experiences.
-                </p>
-              </div>
-              
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {team.map((member, index) => (
-                  <div key={index} className="bg-white rounded-xl shadow-lg overflow-hidden hover:shadow-xl transition-shadow duration-300">
-                    <div className="aspect-square relative">
-                      <Image
-                        src={member.image}
-                        alt={member.name}
-                        width={400}
-                        height={400}
-                        className="object-cover w-full h-full"
-                      />
-                    </div>
-                    <div className="p-6">
-                      <h3 className="text-xl font-semibold text-[#13294b] mb-1">
-                        {member.name}
-                      </h3>
-                      <p className="text-[#327d81] font-medium mb-3">
-                        {member.role}
-                      </p>
-                      <p className="text-gray-600">
-                        {member.bio}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Contact Section */}
-          <section className="bg-white py-20 mb-8 rounded-xl">
-            <div className="max-w-7xl mx-auto">
-              <div className="grid lg:grid-cols-2 gap-12">
-                <div>
-                  <h2 className="text-3xl md:text-4xl font-bold text-[#13294b] mb-6">
-                    Get in Touch
-                  </h2>
-                  <p className="text-lg text-gray-600 mb-8">
-                    Have questions about our experiences or want to become a partner? We'd love to hear from you.
+                  <h1 className="max-w-xl text-4xl font-bold tracking-tight text-[#13294b] text-balance sm:text-5xl lg:text-6xl">
+                    Discover experiences you don&apos;t just visit - you live.
+                  </h1>
+                  <p className="mt-5 max-w-xl text-lg leading-8 text-gray-600 sm:text-xl">
+                    From hidden beaches to local stories, Mindset Mingle connects you with real people, real culture,
+                    and moments you won&apos;t find on Google.
                   </p>
-                  
-                  <div className="space-y-6">
-                    <div className="flex items-center space-x-4">
-                      <div className="w-12 h-12 bg-[#327d81] text-white rounded-full flex items-center justify-center">
-                        <MapPin className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-[#13294b]">Address</h3>
-                        <p className="text-gray-600">123 Travel Street, Adventure City, AC 12345</p>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center space-x-4">
-                      <div className="w-12 h-12 bg-[#327d81] text-white rounded-full flex items-center justify-center">
-                        <Phone className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-[#13294b]">Phone</h3>
-                        <p className="text-gray-600">+1 (555) 123-4567</p>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center space-x-4">
-                      <div className="w-12 h-12 bg-[#327d81] text-white rounded-full flex items-center justify-center">
-                        <Mail className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-[#13294b]">Email</h3>
-                        <p className="text-gray-600">hello@mindsetmingle.com</p>
-                      </div>
-                    </div>
-                    
-                    <div className="flex items-center space-x-4">
-                      <div className="w-12 h-12 bg-[#327d81] text-white rounded-full flex items-center justify-center">
-                        <Clock className="w-6 h-6" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-[#13294b]">Business Hours</h3>
-                        <p className="text-gray-600">Mon-Fri: 9AM-6PM (EST)</p>
-                      </div>
-                    </div>
+                  <div className="mt-8 flex flex-wrap gap-3">
+                    <Link
+                      href="/contact"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#13294b] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#0f223f]"
+                    >
+                      Talk to us
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                    <Link
+                      href="/events"
+                      className="inline-flex items-center gap-2 rounded-full border border-[#13294b]/10 bg-white px-5 py-3 text-sm font-semibold text-[#13294b] transition hover:bg-[#f1f4f7]"
+                    >
+                      Explore events
+                    </Link>
                   </div>
                 </div>
-                
-                <div className="bg-gray-50 rounded-xl p-8">
-                  <h3 className="text-2xl font-semibold text-[#13294b] mb-6">
-                    Send us a Message
-                  </h3>
-                  <form className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Name
-                      </label>
-                      <input
-                        type="text"
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#327d81] focus:border-transparent"
-                        placeholder="Your name"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Email
-                      </label>
-                      <input
-                        type="email"
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#327d81] focus:border-transparent"
-                        placeholder="your@email.com"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Message
-                      </label>
-                      <textarea
-                        rows={4}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#327d81] focus:border-transparent"
-                        placeholder="Tell us how we can help..."
-                      ></textarea>
-                    </div>
-                    <button
-                      type="submit"
-                      className="w-full bg-[#327d81] text-white py-3 px-6 rounded-lg font-semibold hover:bg-[#2a6a6d] transition-colors duration-300"
-                    >
-                      Send Message
-                    </button>
-                  </form>
-                </div>
+              </div>
+              <div className="relative min-h-[420px]">
+                <Image
+                  src="/images/best-tourist-attractions-goa.jpg"
+                  alt="Mindset Mingle travel experience backdrop"
+                  fill
+                  className="object-cover"
+                  priority
+                />
               </div>
             </div>
           </section>
 
-          {/* CTA Section */}
-          <section className="bg-gradient-to-r from-[#13294b] to-[#327d81] text-white py-16 rounded-xl">
-            <div className="max-w-7xl mx-auto text-center">
-              <h2 className="text-3xl md:text-4xl font-bold mb-6">
-                Ready to Start Your Journey?
-              </h2>
-              <p className="text-xl mb-8 text-gray-100 max-w-2xl mx-auto">
-                Join thousands of travelers who have discovered authentic experiences through MindsetMingle.
+          <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              { label: 'Focus', value: 'Real experiences, hosted by real people.' },
+              { label: 'Style', value: 'Simple, warm, and intentional - never cluttered.' },
+              { label: 'Tone', value: 'Human, honest, and welcoming.' },
+              { label: 'Promise', value: 'Easy booking. No confusion. No surprises.' },
+            ].map((item) => (
+              <div key={item.label} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-400">{item.label}</p>
+                <p className="mt-2 text-base font-semibold text-[#13294b]">{item.value}</p>
+              </div>
+            ))}
+          </section>
+
+          <section className="mt-8 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+            <div className="rounded-[2rem] border border-gray-100 bg-white p-8 shadow-sm">
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#327d81]">Why we exist</p>
+              <h2 className="mt-3 text-3xl font-bold text-[#13294b]">Travel shouldn&apos;t feel planned. It should feel discovered.</h2>
+              <div className="mt-6 space-y-4 text-base leading-8 text-gray-600">
+                <p>
+                  Most travel platforms show you places. We connect you to people, stories, and moments that make a place unforgettable.
+                </p>
+                <p>
+                  Mindset Mingle exists to bring back the human side of travel - where every experience feels personal, not packaged.
+                </p>
+                <p>
+                  We are building a connection platform powered by local experiences, not just another travel listing site.
+                </p>
+              </div>
+
+              <div className="mt-8 grid gap-3 sm:grid-cols-3">
+                {pillars.map((pillar) => (
+                  <div key={pillar.title} className="rounded-2xl bg-[#f7fafb] p-4">
+                    <h3 className="text-sm font-semibold text-[#13294b]">{pillar.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-gray-600">{pillar.text}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-8 rounded-2xl border border-teal-100 bg-[#f8fbfb] p-5">
+                <Quote className="h-6 w-6 text-[#327d81]" />
+                <p className="mt-3 text-base leading-7 text-gray-700">
+                  Good travel design should remove friction and leave room for anticipation.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-[2rem] bg-[#13294b] p-8 text-white shadow-xl">
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-white/70">How we think</p>
+              <div className="mt-6 space-y-5">
+                {values.map((value) => (
+                  <div key={value.title} className="rounded-2xl border border-white/10 bg-white/5 p-5">
+                    <div className="flex items-start gap-4">
+                      <div className="rounded-2xl bg-white/10 p-3">
+                        <value.icon className="h-5 w-5 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold">{value.title}</h3>
+                        <p className="mt-2 text-sm leading-7 text-white/75">{value.description}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="mt-8 rounded-[2rem] border border-gray-100 bg-white p-8 shadow-sm">
+            <div className="max-w-3xl">
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#327d81]">How it works</p>
+              <h2 className="mt-3 text-3xl font-bold text-[#13294b]">A clear flow from discovery to experience</h2>
+              <p className="mt-4 text-gray-600">
+                Short, simple, and built to read well on mobile without dragging the page down.
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link href="/experiences">
-                  <button className="bg-white text-[#327d81] px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors duration-300">
-                    Explore Experiences
-                  </button>
+            </div>
+            <div className="mt-8 hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-4">
+              {journey.map((step, index) => (
+                <div key={step.title} className="rounded-2xl bg-[#f7f6f2] p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-[0.2em] text-[#327d81]">{step.year}</span>
+                    <span className="text-xs text-gray-400">0{index + 1}</span>
+                  </div>
+                  <h3 className="mt-3 text-lg font-semibold text-[#13294b]">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-7 text-gray-600">{step.description}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="mt-8 grid gap-6 lg:grid-cols-[0.92fr_1.08fr]">
+            <div className="rounded-[2rem] bg-[#f7fafb] p-8">
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#327d81]">Contact</p>
+              <h2 className="mt-3 text-3xl font-bold text-[#13294b]">Let&apos;s make something memorable.</h2>
+              <p className="mt-4 text-gray-600">
+                Have a question, an idea, or want to host an experience? We&apos;re always open to conversations.
+              </p>
+
+              <div className="mt-6 space-y-4">
+                <div className="flex items-start gap-4">
+                  <div className="rounded-2xl bg-[#327d81] p-3 text-white">
+                    <MapPin className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#13294b]">Location</p>
+                    <p className="text-sm text-gray-600">Trivandrum, Kerala, India</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <div className="rounded-2xl bg-[#327d81] p-3 text-white">
+                    <Mail className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#13294b]">Email</p>
+                    <p className="text-sm text-gray-600">mindsetmingle@gmail.com</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <div className="rounded-2xl bg-[#327d81] p-3 text-white">
+                    <Phone className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#13294b]">Phone</p>
+                    <p className="text-sm text-gray-600">+91 80756 43571</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4">
+                  <div className="rounded-2xl bg-[#327d81] p-3 text-white">
+                    <Clock className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-[#13294b]">Hours</p>
+                    <p className="text-sm text-gray-600">Mon-Fri: 8AM-6PM IST</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-8">
+                <Link href="/contact" className="inline-flex items-center gap-2 rounded-full bg-[#327d81] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#2a6a6d]">
+                  Go to Contact
+                  <ArrowRight className="h-4 w-4" />
                 </Link>
-                <Link href="/partner">
-                  <button className="border-2 border-white text-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-[#327d81] transition-colors duration-300">
-                    Become a Partner
-                  </button>
-                </Link>
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-[2rem] bg-[#13294b] text-white shadow-xl">
+              <div className="p-8">
+                <p className="text-sm font-semibold uppercase tracking-[0.2em] text-white/70">Brand note</p>
+                <h2 className="mt-3 text-3xl font-bold">Built for real experiences. Not perfect ones.</h2>
+                <p className="mt-4 leading-8 text-white/80">
+                  Mindset Mingle isn&apos;t about polished travel - it&apos;s about meaningful moments.
+                  Every update we make is to keep things simple, human, and closer to real life.
+                </p>
+              </div>
+              <div className="relative h-[380px]">
+                <Image
+                  src="/images/image-processing20230424-2-2vpf98.jpg"
+                  alt="Mindset Mingle local travel backdrop"
+                  fill
+                  className="object-cover"
+                />
               </div>
             </div>
           </section>
@@ -337,4 +284,4 @@ export default function AboutPage() {
       </div>
     </>
   );
-} 
+}

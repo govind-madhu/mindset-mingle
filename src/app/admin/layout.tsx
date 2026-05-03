@@ -3,9 +3,10 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
 import { useLogout } from '@/hooks/useLogout';
 import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
+import { useAuthSync } from '@/hooks/useAuthSync';
+import { getClientAuthUser } from '@/lib/clientAuth';
 
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 import {
@@ -51,7 +52,7 @@ function AdminLayout({
   const [showSidebar, setShowSidebar] = useState(false);
   const [isClient, setIsClient] = useState(false);
   const [userRole, setUserRole] = useState<string | null>(null);
-  const { data: session, status } = useSession();
+  const { session } = useAuthSync();
   const logout = useLogout();
   const pathname = usePathname();
   const router = useRouter();
@@ -59,43 +60,7 @@ function AdminLayout({
   // Handle client-side initialization
   useEffect(() => {
     setIsClient(true);
-
-    // Get user role from NextAuth session or localStorage
-    let role = null;
-
-    // Method 1: Check NextAuth session (Google OAuth)
-    if (session?.user?.role) {
-      role = session.user.role;
-    }
-    // Method 2: Check for user data in cookie (fallback if not in session)
-    if (!role) {
-      // Helper to get cookie value (simple client-side impl)
-      const getCookie = (name: string) => {
-        const matches = document.cookie.match(new RegExp('(?:^|; )' + name.replace(/([\.$?*|{}\(\)\[\]\\\/\+^])/g, '\\$1') + '=([^;]*)'));
-        return matches ? decodeURIComponent(matches[1]) : undefined;
-      };
-      const userCookie = getCookie('user');
-      if (userCookie) {
-        try {
-          const parsed = JSON.parse(userCookie);
-          if (parsed.role) role = parsed.role;
-        } catch (e) {
-          console.error('Failed to parse user cookie in layout', e);
-        }
-      }
-    }
-
-    // Method 3: Check localStorage (custom email/password login)
-    if (!role) {
-      const authData = localStorage.getItem('auth');
-      if (authData) {
-        try {
-          role = JSON.parse(authData).role;
-        } catch {
-          role = null;
-        }
-      }
-    }
+    const role = getClientAuthUser({ sessionUser: session?.user || null })?.role || null;
 
     // Check if user has admin access
     const allowedRoles = ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'];
@@ -104,7 +69,7 @@ function AdminLayout({
     if (role) {
       fetchPendingCounts(role);
     }
-  }, [session, status]);
+  }, [session]);
 
   const [pendingCounts, setPendingCounts] = useState<{ experiences: number; hostApprovals: number }>({ experiences: 0, hostApprovals: 0 });
 

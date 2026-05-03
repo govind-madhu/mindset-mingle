@@ -2,24 +2,23 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useSession } from 'next-auth/react';
 import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
+import { useAuthSync } from '@/hooks/useAuthSync';
+import { getClientAuthUser } from '@/lib/clientAuth';
 
 import {
   Users,
   Calendar,
-  MapPin,
   TrendingUp,
-  Star,
   Activity,
-  ArrowUpRight,
-  ArrowDownRight,
-  RefreshCw
+  RefreshCw,
+  Sparkles,
+  Wallet
 } from 'lucide-react';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 function AdminDashboard() {
-  const { data: session, status } = useSession();
+  const { session, status } = useAuthSync();
   const router = useRouter();
   const [stats, setStats] = useState({
     totalUsers: 0,
@@ -40,27 +39,9 @@ function AdminDashboard() {
   const fetchStats = async () => {
     setRefreshing(true);
     try {
-      // Get user info from NextAuth session or localStorage
-      let userId = '';
-      let userRole = '';
-
-      if (session?.user?.id && session?.user?.role) {
-        userId = session.user.id;
-        userRole = session.user.role;
-      } else {
-        if (typeof window !== 'undefined') {
-          const authData = localStorage.getItem('auth');
-          if (authData) {
-            try {
-              const userData = JSON.parse(authData);
-              userId = userData.user?.id || '';
-              userRole = userData.role || '';
-            } catch (e) {
-              console.error('Error parsing auth data:', e);
-            }
-          }
-        }
-      }
+      const authUser = getClientAuthUser({ sessionUser: session?.user || null });
+      const userId = authUser?.id || '';
+      const userRole = authUser?.role || '';
 
       const params = new URLSearchParams();
       if (userId) params.append('userId', userId);
@@ -97,18 +78,7 @@ function AdminDashboard() {
   useEffect(() => {
     if (status === 'loading') return;
 
-    let userRole = null;
-    if (session?.user?.role) {
-      userRole = session.user.role;
-    } else {
-      const authStr = localStorage.getItem('auth');
-      if (authStr) {
-        try {
-          const auth = JSON.parse(authStr);
-          userRole = auth.role;
-        } catch (error) {}
-      }
-    }
+    const userRole = getClientAuthUser({ sessionUser: session?.user || null })?.role || null;
 
     if (!userRole) {
       router.push('/auth/login');
@@ -126,35 +96,52 @@ function AdminDashboard() {
   };
 
   return (
-    <div className="p-6">
+    <div className="p-4 sm:p-6">
+      <section className="mb-8 overflow-hidden rounded-[2rem] bg-gradient-to-r from-[#13294B] via-[#18345e] to-[#327D81] text-white shadow-[0_25px_70px_rgba(19,41,75,0.2)]">
+        <div className="flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm font-medium text-white/90 backdrop-blur">
+              <Sparkles className="h-4 w-4" />
+              Platform snapshot
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              {currentRole === 'HOST' ? 'Host Dashboard' : 'Admin Dashboard'}
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm text-white/80 sm:text-base">
+              A quick view of bookings, revenue, and what is moving through the platform right now.
+            </p>
+          </div>
+          <button
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="inline-flex items-center justify-center rounded-full bg-white/14 px-5 py-3 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-60"
+          >
+            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing...' : 'Refresh data'}
+          </button>
+        </div>
+      </section>
+
       <div className="mb-8 flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">
+          <h2 className="text-2xl font-bold text-gray-900">
             {currentRole === 'HOST' ? 'Host Dashboard' : 'Admin Dashboard'}
-          </h1>
+          </h2>
           <p className="text-gray-600">Welcome back! Here's what's happening with your platform.</p>
         </div>
-        <button
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="flex items-center px-4 py-2 bg-[#327D81] text-white rounded-md hover:bg-[#2a696d] disabled:opacity-50 transition-colors shadow-sm"
-        >
-          <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-          {refreshing ? 'Refreshing...' : 'Refresh'}
-        </button>
       </div>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         {/* Total Users - Hide for HOST */}
         {!['HOST', 'SUBLOCATION_PARTNER'].includes(currentRole as string) && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+          <div className="rounded-[1.5rem] border border-blue-100 bg-white p-6 shadow-[0_18px_45px_rgba(15,23,42,0.06)]">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-gray-500">Total Users</p>
-                <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.totalUsers}</p>
+                <p className="text-3xl font-semibold text-gray-900">{loading ? '...' : stats.totalUsers}</p>
               </div>
-              <div className="p-3 bg-blue-50 rounded-lg">
+              <div className="rounded-2xl bg-blue-50 p-3">
                 <Users className="h-6 w-6 text-blue-600" />
               </div>
             </div>
@@ -162,55 +149,69 @@ function AdminDashboard() {
         )}
 
         {/* Experience Bookings */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="rounded-[1.5rem] border border-emerald-100 bg-white p-6 shadow-[0_18px_45px_rgba(15,23,42,0.06)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-500">Experience Bookings</p>
-              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.experienceBookings}</p>
+              <p className="text-3xl font-semibold text-gray-900">{loading ? '...' : stats.experienceBookings}</p>
             </div>
-            <div className="p-3 bg-emerald-50 rounded-lg">
+            <div className="rounded-2xl bg-emerald-50 p-3">
               <Calendar className="h-6 w-6 text-emerald-600" />
             </div>
           </div>
         </div>
 
         {/* Event Bookings */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="rounded-[1.5rem] border border-indigo-100 bg-white p-6 shadow-[0_18px_45px_rgba(15,23,42,0.06)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-500">Event Bookings</p>
-              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : stats.eventBookings}</p>
+              <p className="text-3xl font-semibold text-gray-900">{loading ? '...' : stats.eventBookings}</p>
             </div>
-            <div className="p-3 bg-indigo-50 rounded-lg">
+            <div className="rounded-2xl bg-indigo-50 p-3">
               <Activity className="h-6 w-6 text-indigo-600" />
             </div>
           </div>
         </div>
 
         {/* Revenue */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+        <div className="rounded-[1.5rem] border border-amber-100 bg-white p-6 shadow-[0_18px_45px_rgba(15,23,42,0.06)]">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-medium text-gray-500">Total Revenue</p>
-              <p className="text-2xl font-semibold text-gray-900">{loading ? '...' : `${CURRENCY_SYMBOL}${stats.revenue.toLocaleString()}`}</p>
+              <p className="text-3xl font-semibold text-gray-900">{loading ? '...' : `${CURRENCY_SYMBOL}${stats.revenue.toLocaleString()}`}</p>
             </div>
-            <div className="p-3 bg-yellow-50 rounded-lg">
-              <TrendingUp className="h-6 w-6 text-yellow-600" />
+            <div className="rounded-2xl bg-amber-50 p-3">
+              <Wallet className="h-6 w-6 text-amber-600" />
             </div>
           </div>
         </div>
       </div>
 
-
-
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
         {/* Recent Bookings */}
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+        <div className="overflow-hidden rounded-[1.5rem] border border-gray-100 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.06)]">
+          <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
             <h2 className="text-lg font-semibold text-gray-900">Recent Bookings</h2>
             <button onClick={() => router.push('/admin/bookings')} className="text-sm text-blue-600 hover:text-blue-700 font-medium">View All</button>
           </div>
-          <div className="overflow-x-auto">
+          <div className="sm:hidden divide-y divide-gray-100">
+            {recentBookings.length > 0 ? recentBookings.map((booking) => (
+              <div key={booking.id} className="px-4 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-gray-900 truncate">{booking.user}</p>
+                    <p className="text-xs text-gray-500 truncate">{booking.experience}</p>
+                  </div>
+                  <p className="text-sm font-semibold text-blue-600 whitespace-nowrap">{CURRENCY_SYMBOL}{booking.amount.toLocaleString()}</p>
+                </div>
+              </div>
+            )) : (
+              <div className="px-4 py-10 text-center text-gray-400">No recent bookings</div>
+            )}
+          </div>
+
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left">
               <thead>
                 <tr className="bg-gray-50 text-xs uppercase text-gray-500 font-semibold">
@@ -237,12 +238,28 @@ function AdminDashboard() {
         </div>
 
         {/* Top Experiences */}
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center">
+        <div className="overflow-hidden rounded-[1.5rem] border border-gray-100 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.06)]">
+          <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
             <h2 className="text-lg font-semibold text-gray-900">Top Experiences</h2>
             <button onClick={() => router.push('/admin/experiences')} className="text-sm text-blue-600 hover:text-blue-700 font-medium">View All</button>
           </div>
-          <div className="overflow-x-auto">
+          <div className="sm:hidden divide-y divide-gray-100">
+            {topExperiences.length > 0 ? topExperiences.map((exp) => (
+              <div key={exp.id} className="px-4 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-gray-900 truncate">{exp.title}</p>
+                    <p className="text-xs text-gray-500">{exp.bookings} bookings</p>
+                  </div>
+                  <p className="text-sm font-semibold text-green-600 whitespace-nowrap">{CURRENCY_SYMBOL}{exp.revenue.toLocaleString()}</p>
+                </div>
+              </div>
+            )) : (
+              <div className="px-4 py-10 text-center text-gray-400">No experiences found</div>
+            )}
+          </div>
+
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left">
               <thead>
                 <tr className="bg-gray-50 text-xs uppercase text-gray-500 font-semibold">

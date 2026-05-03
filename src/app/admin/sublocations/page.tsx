@@ -48,7 +48,7 @@ function SubLocationsPage() {
   const [submitLoading, setSubmitLoading] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
   // Current user (from cookie) to lock country for COUNTRY_HEAD
-  const [currentUser, setCurrentUser] = useState<{ role?: string; locationCountryId?: string } | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ role?: string; locationCountryId?: string | null } | null>(null);
   const [errors, setErrors] = useState<{ name?: string; countryId?: string; description?: string }>({});
 
   // Function to show a message
@@ -94,7 +94,7 @@ function SubLocationsPage() {
     if (user) {
       setCurrentUser({ 
         role: user.role, 
-        locationCountryId: user.locationCountryId 
+        locationCountryId: user.locationCountryId ?? undefined
       });
     }
   }, []);
@@ -414,7 +414,40 @@ const lockedCountryId =
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading locations...</div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="sm:hidden divide-y divide-gray-200">
+            {filteredLocations.length === 0 ? (
+              <div className="p-6 text-center text-gray-500">No locations found</div>
+            ) : (
+              filteredLocations.map((location) => (
+                <div key={location.id} className="px-4 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-gray-900 truncate">{location.name}</p>
+                      <p className="text-xs text-gray-500 truncate">{location.countryName}</p>
+                      <p className="mt-1 text-xs text-gray-500">{location.experiences.length} experiences</p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        onClick={() => handleEdit(location)}
+                        className="text-indigo-600 hover:text-indigo-900"
+                      >
+                        <Edit className="h-5 w-5" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(location.id)}
+                        className="text-red-600 hover:text-red-900"
+                      >
+                        <Trash2 className="h-5 w-5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden sm:block overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -471,6 +504,7 @@ const lockedCountryId =
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

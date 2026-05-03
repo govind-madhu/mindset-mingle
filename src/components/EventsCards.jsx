@@ -2,25 +2,26 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   ChevronLeft,
   ChevronRight,
-  Calendar,
   MapPin,
   Ticket,
   Heart,
-  Users,
+  Calendar,
 } from "lucide-react";
 import Link from "next/link";
 import { useSession } from 'next-auth/react';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import DateRangePicker from "@/components/DateRangePicker";
+import { getClientAuthUser } from "@/lib/clientAuth";
 
 export default function EventsCarousel({ searchQuery }) {
   const { data: session, status } = useSession();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedDateFrom, setSelectedDateFrom] = useState("");
+  const [selectedDateTo, setSelectedDateTo] = useState("");
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [savedEvents, setSavedEvents] = useState({});
   const carouselRef = useRef(null);
-  const dateInputRef = useRef(null);
 
   useEffect(() => {
     const fetchEvents = async () => {
@@ -47,11 +48,8 @@ export default function EventsCarousel({ searchQuery }) {
   useEffect(() => {
     const checkAuthAndFetchSaved = async () => {
       try {
-        const auth = localStorage.getItem("auth");
-        const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
-        const hasNextAuthSession = session && session.user;
-        
-        if (!auth && !userCookie && !hasNextAuthSession) {
+        const authUser = getClientAuthUser({ sessionUser: session?.user || null });
+        if (!authUser) {
           setIsAuthenticated(false);
           return;
         }
@@ -123,23 +121,6 @@ export default function EventsCarousel({ searchQuery }) {
     }
   };
 
-  const openDatePicker = () => {
-    if (dateInputRef.current) {
-      if (typeof dateInputRef.current.showPicker === "function") {
-        dateInputRef.current.showPicker();
-      } else {
-        dateInputRef.current.click();
-      }
-    }
-  };
-
-  const formatDateLabel = (ymd) => {
-    if (!ymd) return "Select Date";
-    const [year, month, day] = ymd.split("-");
-    const date = new Date(year, month - 1, day);
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  };
-
   const formatEventDate = (iso) => {
     if (!iso) return "";
     const d = new Date(iso);
@@ -152,11 +133,25 @@ export default function EventsCarousel({ searchQuery }) {
     return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   };
 
+  const formatEventBadgeDate = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  };
+
   const filteredEvents = Array.isArray(events) ? events.filter((event) => {
-    if (selectedDate) {
+    if (selectedDateFrom || selectedDateTo) {
       const eventDate = new Date(event.dateTime);
-      const selected = new Date(selectedDate);
-      if (eventDate.toDateString() !== selected.toDateString()) return false;
+      if (selectedDateFrom) {
+        const from = new Date(selectedDateFrom);
+        from.setHours(0, 0, 0, 0);
+        if (eventDate < from) return false;
+      }
+      if (selectedDateTo) {
+        const to = new Date(selectedDateTo);
+        to.setHours(23, 59, 59, 999);
+        if (eventDate > to) return false;
+      }
     }
     if (searchQuery) {
       const location = event.location?.name || event.locationName || "";
@@ -165,38 +160,34 @@ export default function EventsCarousel({ searchQuery }) {
     return true;
   }) : [];
 
+  const sectionLocation = searchQuery || "Varkala";
   return (
     <div className="w-full bg-white px-4 md:px-12 py-8 overflow-hidden">
-      <div className="flex flex-col items-center mb-10">
-        <h2 className="text-2xl md:text-4xl font-bold text-[#13294B] mb-4">Happening Soon</h2>
-        <div className="bg-[#E1F3F5] px-6 py-2 rounded-full flex items-center gap-2">
-          <MapPin size={18} className="text-[#13294B]" />
-          <span className="text-[#13294B] font-semibold text-sm">
-            {searchQuery || "All Locations"}
-          </span>
+      <div className="mx-auto mb-8 max-w-4xl px-4 text-center">
+        <h2 className="text-3xl font-bold tracking-tight text-[#13294B] md:text-5xl">Happening Soon</h2>
+        <p className="mt-3 text-sm leading-6 text-gray-500 md:text-base">
+          Local experiences and small-group events that are coming up next.
+        </p>
+        <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#E1F3F5] px-5 py-2 text-sm font-semibold text-[#13294B]">
+          <MapPin size={16} className="text-[#13294B]" />
+          <span>{sectionLocation}</span>
         </div>
       </div>
 
-      <div className="flex justify-between items-center mb-6 px-4">
-        <div className="relative">
-          <button
-            onClick={openDatePicker}
-            className="flex items-center gap-2 px-5 py-2.5 bg-[#F3F4F6] rounded-2xl text-sm text-[#13294B] font-bold shadow-sm hover:bg-gray-200 transition-colors"
-          >
-            <Calendar size={18} className="text-[#334155]" />
-            {formatDateLabel(selectedDate)}
-            <ChevronRight size={16} className="rotate-90 text-[#334155]" />
-          </button>
-          <input
-            ref={dateInputRef}
-            type="date"
-            value={selectedDate}
-            onChange={(e) => setSelectedDate(e.target.value)}
-            className="absolute opacity-0 pointer-events-none"
-          />
-        </div>
-
-        <div className="flex gap-2">
+      <div className="flex flex-col gap-4 mb-6 px-4 lg:flex-row lg:items-center lg:justify-between">
+        <DateRangePicker
+          valueFrom={selectedDateFrom}
+          valueTo={selectedDateTo}
+          onApply={(from, to) => {
+            setSelectedDateFrom(from);
+            setSelectedDateTo(to);
+          }}
+          inlinePanel={false}
+          panelAlign="left"
+          emptyLabel="Select Date"
+          helperText="Find experiences by date"
+        />
+        <div className="flex gap-2 self-end lg:self-auto">
           <button
             onClick={() => scroll("left")}
             className="p-3 rounded-full bg-[#F3F4F6] hover:bg-gray-200 transition-colors text-[#13294B]"
@@ -214,7 +205,7 @@ export default function EventsCarousel({ searchQuery }) {
 
       <div
         ref={carouselRef}
-        className="flex overflow-x-auto gap-6 pb-6 scrollbar-hide snap-x snap-mandatory px-4"
+        className="flex min-h-[390px] overflow-x-auto gap-6 pb-6 scrollbar-hide snap-x snap-mandatory px-4"
         style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
       >
         {loading ? (
@@ -222,8 +213,8 @@ export default function EventsCarousel({ searchQuery }) {
             <div key={i} className="min-w-[280px] h-96 bg-gray-100 rounded-3xl animate-pulse" />
           ))
         ) : filteredEvents.length === 0 ? (
-          <div className="w-full text-center py-20 text-gray-500 font-medium">
-            No events available for this selection.
+          <div className="flex min-h-[360px] w-full items-center justify-center text-center text-gray-500 font-medium">
+            No upcoming events match this date range yet.
           </div>
         ) : (
           filteredEvents.map((event) => (
@@ -235,23 +226,33 @@ export default function EventsCarousel({ searchQuery }) {
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
+                <div className="absolute left-4 top-4 rounded-full bg-white/92 px-3 py-1 text-xs font-semibold text-[#13294B] shadow-sm">
+                  {formatEventBadgeDate(event.dateTime)}
+                </div>
+                <div className="absolute right-4 top-4 flex flex-col items-end gap-2">
+                  {event.availableSpots > 0 && event.availableSpots <= 5 ? (
+                    <div className="rounded-full bg-[#fff3e8] px-3 py-1 text-[11px] font-semibold text-[#b45309] shadow-sm">
+                      Few spots left
+                    </div>
+                  ) : null}
+                  {isAuthenticated && (
+                    <button
+                      onClick={(e) => toggleSave(event.id, e)}
+                      className="rounded-full bg-black/20 p-2 backdrop-blur-md"
+                    >
+                      <Heart
+                        size={24}
+                        fill={savedEvents[event.id] ? "#EF4444" : "none"}
+                        color={savedEvents[event.id] ? "#EF4444" : "#FFFFFF"}
+                      />
+                    </button>
+                  )}
+                </div>
                 <div className="absolute bottom-6 left-6 right-6">
                   <h3 className="text-white font-bold text-xl leading-tight">
                     {event.title}
                   </h3>
                 </div>
-                {isAuthenticated && (
-                  <button
-                    onClick={(e) => toggleSave(event.id, e)}
-                    className="absolute top-4 right-4 p-2 rounded-full bg-black/20 backdrop-blur-md"
-                  >
-                    <Heart
-                      size={24}
-                      fill={savedEvents[event.id] ? "#EF4444" : "none"}
-                      color={savedEvents[event.id] ? "#EF4444" : "#FFFFFF"}
-                    />
-                  </button>
-                )}
               </div>
 
               <div className="space-y-1.5 px-2">

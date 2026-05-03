@@ -5,6 +5,7 @@ import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { Calendar, MapPin, Clock, Users, ChevronDown, ChevronUp } from 'lucide-react';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import { getClientAuthUser } from '@/lib/clientAuth';
 
 export default function BookingsPage() {
   const [activeTab, setActiveTab] = useState('upcoming');
@@ -37,7 +38,19 @@ export default function BookingsPage() {
   const fetchBookings = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/bookings?view=my_bookings');
+      const authUser = getClientAuthUser();
+      const headers: HeadersInit = {};
+      if (authUser?.id) {
+        headers['x-user-id'] = authUser.id;
+      }
+      if (authUser?.role) {
+        headers['x-user-role'] = authUser.role;
+      }
+
+      const res = await fetch('/api/bookings?view=my_bookings', {
+        headers,
+        cache: 'no-store',
+      });
       if (!res.ok) throw new Error('Failed to fetch bookings');
       const data = await res.json();
 

@@ -7,6 +7,7 @@ import { useToast } from '@/components/ToastContainer';
 import { useSession } from 'next-auth/react';
 import BookingConfirmationModal from '@/components/BookingConfirmationModal';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import { getClientAuthUser } from "@/lib/clientAuth";
 
 export default function BookingBtn({
   amount = 0,
@@ -75,8 +76,8 @@ export default function BookingBtn({
       enrichedBookingData.customerName = enrichedBookingData.customerName || `${session.user.firstName || ''} ${session.user.lastName || ''}`.trim() || session.user.name;
       enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || session.user.email;
     } else {
-      // Fallback to cookie-based auth
-      const user = getUserFromCookie();
+      // Fallback to unified client auth
+      const user = getClientAuthUser();
       if (user) {
         enrichedBookingData.userId = user.id;
         enrichedBookingData.customerName = enrichedBookingData.customerName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.name;
@@ -142,24 +143,8 @@ export default function BookingBtn({
     rzp.open();
   };
 
-  const getUserFromCookie = () => {
-    try {
-      const match = document.cookie.match(/(?:^|; )user=([^;]+)/);
-      if (!match) return null;
-      return JSON.parse(decodeURIComponent(match[1]));
-    } catch (e) {
-      return null;
-    }
-  };
-
   const ensureLoggedIn = () => {
-    // Check NextAuth session first
-    if (session?.user) {
-      return true;
-    }
-
-    // Fallback to cookie check
-    const user = getUserFromCookie();
+    const user = getClientAuthUser({ sessionUser: session?.user || null });
     if (!user) {
       // redirect to login with next param
       const next = window.location.pathname + window.location.search;
@@ -227,8 +212,8 @@ export default function BookingBtn({
           enrichedBookingData.customerName = enrichedBookingData.customerName || `${session.user.firstName || ''} ${session.user.lastName || ''}`.trim() || session.user.name;
           enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || session.user.email;
         } else {
-          // Fallback to cookie-based auth
-          const user = getUserFromCookie();
+          // Fallback to unified client auth
+          const user = getClientAuthUser();
           if (user) {
             enrichedBookingData.userId = user.id;
             enrichedBookingData.customerName = enrichedBookingData.customerName || `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.name;

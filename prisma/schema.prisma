@@ -288,7 +288,6 @@ model Commission {
   commissionAmount Float
   payoutDate       DateTime?
   status           String
-  sourceUserId     String?
   booking          Booking   @relation(fields: [bookingId], references: [id])
   user             User      @relation(fields: [userId], references: [id])
 }

@@ -5,6 +5,41 @@ import { calculateAndDistributeCommissions } from "@/lib/commissionCalculation";
 
 export const dynamic = "force-dynamic";
 
+async function resolveAdminRequester(request: Request) {
+  const authUser = await getApiUser(request);
+  if (authUser?.role && ["ADMIN", "SUPER_ADMIN"].includes(authUser.role)) {
+    return authUser;
+  }
+
+  const headerUserId = request.headers.get("x-user-id");
+  const headerRole = request.headers.get("x-user-role");
+
+  if (!headerUserId || !headerRole || !["ADMIN", "SUPER_ADMIN"].includes(headerRole)) {
+    return null;
+  }
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: headerUserId },
+    select: {
+      id: true,
+      role: { select: { name: true } },
+      locationCountryId: true,
+      locationIds: true,
+    },
+  });
+
+  if (!dbUser || !dbUser.role?.name || !["ADMIN", "SUPER_ADMIN"].includes(dbUser.role.name)) {
+    return null;
+  }
+
+  return {
+    userId: dbUser.id,
+    role: dbUser.role.name,
+    locationCountryId: dbUser.locationCountryId || undefined,
+    locationIds: dbUser.locationIds || undefined,
+  };
+}
+
 /**
  * Admin utility endpoint:
  * Backfills commission rows for CONFIRMED bookings that have no Commission records yet.
@@ -15,7 +50,7 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   try {
-    const authUser = await getApiUser(req);
+    const authUser = await resolveAdminRequester(req);
     const requesterRole = authUser?.role;
 
     if (requesterRole !== "ADMIN" && requesterRole !== "SUPER_ADMIN") {

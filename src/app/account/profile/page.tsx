@@ -558,7 +558,7 @@ export default function ProfilePage() {
                           <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 mr-3" />
                           <div>
                             <p className="text-sm font-bold text-red-800">Application Rejected</p>
-                            <p className="text-xs text-red-600">Please review your details and re-apply.</p>
+                            <p className="text-xs text-red-600">Review your details, update what matters, and resubmit when ready.</p>
                           </div>
                         </div>
                         <button
@@ -573,7 +573,7 @@ export default function ProfilePage() {
                         <Clock className="w-5 h-5 text-amber-600 mt-0.5 mr-3" />
                         <div>
                           <p className="text-sm font-bold text-amber-800">Review Pending</p>
-                          <p className="text-xs text-amber-600">Admin is currently reviewing your registration.</p>
+                          <p className="text-xs text-amber-600">Your application is under review. We will email you once the decision is ready.</p>
                         </div>
                       </div>
                     )}

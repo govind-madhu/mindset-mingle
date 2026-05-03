@@ -4,6 +4,9 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Navigation from '@/components/Navigation';
+import DateRangePicker from '@/components/DateRangePicker';
+import { Search } from 'lucide-react';
+import { CURRENCY_SYMBOL } from '@/lib/constants';
 
 interface Event {
   id: string;
@@ -32,6 +35,9 @@ export default function EventsPage() {
   const [filterLoading, setFilterLoading] = useState(false);
   const [error, setError] = useState<string>('');
   const [activeType, setActiveType] = useState('All Types');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
   
   // Memoized type change handler to prevent unnecessary re-renders
   const handleTypeChange = React.useCallback((type: string) => {
@@ -42,7 +48,7 @@ export default function EventsPage() {
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-  
+
   // Scroll functionality
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
 
@@ -133,11 +139,23 @@ export default function EventsPage() {
   }, [events]);
 
   // Determine heading text - memoized to prevent unnecessary re-renders
-  const headingText = React.useMemo(() => {
-    return activeType === 'All Types'
-      ? `All Events (${events.length})`
-      : `${activeType} Events (${events.length})`;
-  }, [activeType, events.length]);
+  const filteredEvents = React.useMemo(() => {
+    return sortedEvents.filter((event) => {
+      const searchableText = [
+        event.title,
+        event.description,
+        event.location?.name || '',
+        event.host ? `${event.host.firstName || ''} ${event.host.lastName || ''}` : '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      const matchesSearch = !searchTerm.trim() || searchableText.includes(searchTerm.trim().toLowerCase());
+      const eventDate = new Date(event.dateTime).getTime();
+      const fromOk = !dateFrom || eventDate >= new Date(dateFrom).setHours(0, 0, 0, 0);
+      const toOk = !dateTo || eventDate <= new Date(dateTo).setHours(23, 59, 59, 999);
+      return fromOk && toOk && matchesSearch;
+    });
+  }, [sortedEvents, dateFrom, dateTo, searchTerm]);
 
   // Format date for display
   const formatEventDate = (dateString: string) => {
@@ -149,6 +167,10 @@ export default function EventsPage() {
       hour: '2-digit',
       minute: '2-digit'
     });
+  };
+
+  const isPastEvent = (dateString: string) => {
+    return new Date(dateString).getTime() < Date.now();
   };
 
   // Scroll functions
@@ -178,25 +200,27 @@ export default function EventsPage() {
         <Navigation />
         <div className="min-h-screen bg-white pt-20 overflow-y-auto">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            {/* Header */}
-            <section className="relative bg-gradient-to-br from-[#13294b] to-[#327d81] text-white rounded-xl mb-8">
-            <div className="absolute inset-0 bg-black/20 rounded-xl"></div>
-            <div className="relative p-8">
-              <div className="text-center">
-                <h1 className="text-4xl md:text-6xl font-bold mb-6">
-                  Discover Amazing Events
-                </h1>
-                <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-gray-100">
-                  Join local events and connect with communities around the world
-                </p>
-                <div className="flex justify-center">
-                  <div className="bg-white/10 backdrop-blur-sm rounded-full px-8 py-3 border border-white/20">
-                    <span className="text-lg">Join Now</span>
+            <section className="mb-8 overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_90px_rgba(19,41,75,0.12)]">
+              <div className="grid gap-0 lg:grid-cols-[1.05fr_0.95fr]">
+                <div className="relative min-h-[400px] overflow-hidden bg-[#13294b]">
+                  <div className="absolute inset-0 bg-gradient-to-r from-[#0c1f39] via-[#13294b] to-[#1e4f67]" />
+                  <div className="relative flex h-full items-end p-6 sm:p-8 lg:p-10">
+                    <div className="max-w-2xl">
+                      <div className="mb-4 h-10 w-44 animate-pulse rounded-full bg-white/15" />
+                      <div className="h-16 w-full max-w-[520px] animate-pulse rounded-2xl bg-white/15 sm:h-20" />
+                      <div className="mt-5 h-6 w-full max-w-[420px] animate-pulse rounded-xl bg-white/10" />
+                      <div className="mt-3 h-6 w-full max-w-[360px] animate-pulse rounded-xl bg-white/10" />
+                    </div>
                   </div>
                 </div>
+                <div className="bg-[#f7f6f2] p-6 sm:p-8 lg:p-10">
+                  <div className="h-4 w-32 animate-pulse rounded bg-[#d9e7ea]" />
+                  <div className="mt-4 h-10 w-full max-w-[420px] animate-pulse rounded-xl bg-[#d9e7ea]" />
+                  <div className="mt-4 h-5 w-full max-w-[420px] animate-pulse rounded-lg bg-[#e8eded]" />
+                  <div className="mt-3 h-5 w-full max-w-[360px] animate-pulse rounded-lg bg-[#e8eded]" />
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
 
             {/* Event Type Filter Skeleton */}
             <div className="mb-8">
@@ -264,28 +288,55 @@ export default function EventsPage() {
       <div className="min-h-screen bg-white pt-20 overflow-y-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Header */}
-          <section className="relative bg-gradient-to-br from-[#13294b] to-[#327d81] text-white rounded-xl mb-8">
-            <div className="absolute inset-0 bg-black/20 rounded-xl"></div>
-            <div className="relative p-8">
-              <div className="text-center">
-                <h1 className="text-4xl md:text-6xl font-bold mb-6">
-                  Discover Amazing Events
-                </h1>
-                <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-gray-100">
-                  Join local events and connect with communities around the world
-                </p>
-                <div className="flex justify-center">
-                  <div className="bg-white/10 backdrop-blur-sm rounded-full px-8 py-3 border border-white/20">
-                    <span className="text-lg">Join Now</span>
+          <section className="mb-8 overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_90px_rgba(19,41,75,0.12)]">
+            <div className="grid gap-0 lg:grid-cols-[1.05fr_0.95fr]">
+              <div className="relative min-h-[400px]">
+                <Image
+                  src="/images/experiencing-culture-indian-henna.jpg"
+                  alt="Mindset Mingle events backdrop"
+                  fill
+                  className="object-cover"
+                  priority
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#13294b]/92 via-[#13294b]/72 to-transparent" />
+                <div className="absolute inset-0 bg-black/20" />
+                <div className="relative flex h-full items-end p-6 sm:p-8 lg:p-10">
+                  <div className="max-w-2xl text-white">
+                    <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-black/20 px-4 py-2 text-sm font-medium text-white backdrop-blur">
+                      Events
+                    </div>
+                    <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+                      Find events worth planning around
+                    </h1>
+                    <p className="mt-5 max-w-3xl text-lg leading-8 text-white sm:text-xl">
+                      Use category, keyword, and date together to narrow the list without losing the story behind what is coming up.
+                    </p>
                   </div>
                 </div>
+              </div>
+              <div className="bg-[#f7f6f2] p-6 sm:p-8 lg:p-10">
+                <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#327d81]">Explore events</p>
+                <h2 className="mt-3 text-3xl font-bold text-[#13294b]">Events that feel easy to scan and worth showing up for</h2>
+                <p className="mt-4 text-gray-600">
+                  Filter by type, search by title or place, and keep the list focused on events that still feel local, clear, and personal.
+                </p>
               </div>
             </div>
           </section>
 
           {/* Event Type Filter */}
-          <div className="mb-8">
-            <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
+          <div className="mb-8 rounded-[1.75rem] border border-gray-100 bg-white p-5 shadow-sm">
+            <div className="mb-4 flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#327d81]">Filter</p>
+                <h2 className="mt-1 text-xl font-bold text-[#13294b]">
+                  {activeType === 'All Types' ? `All Events (${filteredEvents.length})` : `${activeType} Events (${filteredEvents.length})`}
+                </h2>
+              </div>
+              <p className="hidden text-sm text-gray-500 md:block">Use type, search, and date together to tighten the list without losing context.</p>
+            </div>
+
+            <div className="flex space-x-1 overflow-x-auto pb-2 sm:space-x-2">
               {eventTypes.map((type, index) => (
                 <button
                   key={type}
@@ -301,12 +352,46 @@ export default function EventsPage() {
                 </button>
               ))}
             </div>
+            <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+              <div className="relative max-w-md">
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="text"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search by event title or place"
+                  className="w-full rounded-full border border-gray-200 bg-[#f7f6f2] py-3 pl-11 pr-4 text-sm text-gray-700 outline-none transition focus:border-[#327d81] focus:bg-white"
+                />
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:justify-end">
+                <DateRangePicker
+                  valueFrom={dateFrom}
+                  valueTo={dateTo}
+                  onApply={(from: string, to: string) => {
+                    setDateFrom(from);
+                    setDateTo(to);
+                  }}
+                  inlinePanel={false}
+                  panelAlign="right"
+                  emptyLabel="Select Date"
+                  helperText="Find events by date"
+                />
+                {(dateFrom || dateTo || searchTerm) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFrom('');
+                      setDateTo('');
+                      setSearchTerm('');
+                    }}
+                    className="rounded-full border border-gray-200 px-4 py-3 text-sm font-medium text-gray-600 transition hover:border-[#327d81] hover:text-[#327d81]"
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
-
-          {/* Heading for selected type */}
-          <h3 className="text-lg sm:text-xl font-bold text-[#13294b] mb-3 sm:mb-4">
-            {headingText}
-          </h3>
 
           {/* Events Grid with Horizontal Scroll */}
           <div className="relative">
@@ -368,8 +453,11 @@ export default function EventsPage() {
                     </div>
                   ))}
                 </div>
-              ) : (
-                sortedEvents && sortedEvents.length > 0 && sortedEvents.map((event) => (
+              ) : filteredEvents && filteredEvents.length > 0 ? (
+                filteredEvents.map((event) => {
+                  const isPast = isPastEvent(event.dateTime);
+
+                  return (
                   <Link
                     key={event.id}
                     href={`/event/${event.id}`}
@@ -380,18 +468,18 @@ export default function EventsPage() {
                       {/* Image */}
                       <div className="relative h-48 overflow-hidden flex-shrink-0">
                         <Image
-                          src={event.imageUrl || "https://via.placeholder.com/400x300"}
+                          src={event.imageUrl || "/images/experiencing-culture-indian-henna.jpg"}
                           alt={event.title}
                           fill
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
                           onError={(e) => {
-                            (e.target as HTMLImageElement).src = "https://via.placeholder.com/400x300";
+                            (e.target as HTMLImageElement).src = "/images/experiencing-culture-indian-henna.jpg";
                           }}
                         />
                         {/* Price Badge */}
                         <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
                           <span className="text-[#327d81] font-semibold text-sm">
-                            ${event.price === 0 ? 'Free' : event.price}
+                            {event.price === 0 ? 'Free' : `${CURRENCY_SYMBOL}${event.price}`}
                           </span>
                         </div>
                         {/* Event Type Badge */}
@@ -404,6 +492,11 @@ export default function EventsPage() {
                         <div className="absolute bottom-3 left-3 bg-teal-50 text-teal-600 text-xs font-semibold px-2 py-0.5 rounded-full">
                           {event.status === 'ACTIVE' ? 'Active' : event.status}
                         </div>
+                        {isPast && (
+                          <div className="absolute bottom-3 right-3 bg-red-50 text-red-600 text-xs font-semibold px-2 py-0.5 rounded-full">
+                            Past Event
+                          </div>
+                        )}
                       </div>
 
                       {/* Content */}
@@ -443,7 +536,7 @@ export default function EventsPage() {
                         <div className="mt-auto pt-3 border-t border-gray-100">
                           <div className="flex items-center justify-between">
                             <span className="text-[#327d81] font-bold text-lg">
-                              ${event.price === 0 ? 'Free' : event.price}
+                              {event.price === 0 ? 'Free' : `${CURRENCY_SYMBOL}${event.price}`}
                             </span>
                             <span className="text-gray-500 text-sm">per person</span>
                           </div>
@@ -451,7 +544,17 @@ export default function EventsPage() {
                       </div>
                     </div>
                   </Link>
-                ))
+                  );
+                })
+              ) : (
+                <div className="flex min-h-[260px] w-full items-center justify-center rounded-[1.5rem] border border-dashed border-gray-200 bg-white text-center">
+                  <div className="max-w-md px-6">
+                    <h3 className="text-lg font-semibold text-[#13294b]">No events match this view</h3>
+                    <p className="mt-2 text-sm leading-6 text-gray-500">
+                      Try a broader date range, switch event type, or clear your search to see everything coming up.
+                    </p>
+                  </div>
+                </div>
               )}
               
               {/* Loading more indicator */}
@@ -521,8 +624,8 @@ export default function EventsPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
               </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No events found</h3>
-              <p className="text-gray-500">Check back later for new events!</p>
+              <h3 className="text-lg font-medium text-gray-900 mb-2">No events published yet</h3>
+              <p className="text-gray-500">Check back soon for the next round of local events and hosted moments.</p>
             </div>
           )}
         </div>

@@ -1,13 +1,10 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { getServerSession } from "next-auth/next";
 import { authOptions } from '@/lib/auth';
 import { cookies } from 'next/headers';
+import prisma from '@/lib/prisma';
 export const dynamic = "force-dynamic";
-
-
-const prisma = new PrismaClient();
 
 // Schema for creating a booking
 const createBookingSchema = z.object({
@@ -31,15 +28,24 @@ export async function GET(request: Request) {
     const session = await getServerSession(authOptions);
     if (session?.user?.id) {
       userId = session.user.id;
+      userRole = session.user.role || undefined;
     } else {
+      const headerUserId = request.headers.get('x-user-id') || undefined;
+      const headerUserRole = request.headers.get('x-user-role') || undefined;
+      if (headerUserId) {
+        userId = headerUserId;
+        userRole = headerUserRole || undefined;
+      }
+
       // Fallback to legacy auth methods
       // Try cookie auth
       const cookieStore = cookies();
       const userCookie = cookieStore.get('user');
-      if (userCookie) {
+      if (!userId && userCookie) {
         try {
           const user = JSON.parse(decodeURIComponent(userCookie.value));
           userId = user.id;
+          userRole = user.role || userRole;
         } catch { }
       }
 
@@ -66,7 +72,7 @@ export async function GET(request: Request) {
         where: { id: userId },
         include: { role: { select: { name: true } } },
       });
-      userRole = user?.role?.name;
+      userRole = user?.role?.name || userRole;
       userCountryId = user?.locationCountryId || undefined;
       userLocationIds = user?.locationIds || [];
     }

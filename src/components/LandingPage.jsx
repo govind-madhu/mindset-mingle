@@ -28,7 +28,10 @@ const headings = [
 ];
 
 export default function DiscoverPage({ onSearch }) {
-  const [query, setQuery] = useState("");
+  const availableLocations = ["Varkala"];
+  const [query, setQuery] = useState("Varkala");
+  const [isLocationDropdownOpen, setIsLocationDropdownOpen] = useState(false);
+  const locationLabel = "Varkala";
   const [currentHeadingIndex, setCurrentHeadingIndex] = useState(0);
   const [fadeIn, setFadeIn] = useState(true);
   const [imagePositions, setImagePositions] = useState([0, 1, 2, 3, 4, 5, 6]);
@@ -37,6 +40,7 @@ export default function DiscoverPage({ onSearch }) {
   const animationFrameRef = useRef();
   const animationStartTime = useRef();
   const isAnimatingRef = useRef(false);
+  const locationDropdownRef = useRef(null);
 
   // Responsive card positions
   const getCardPositions = () => {
@@ -139,15 +143,25 @@ export default function DiscoverPage({ onSearch }) {
     animationFrameRef.current = requestAnimationFrame(animate);
   };
   // add this effect below your useState declarations
-useEffect(() => {
-  const delayDebounce = setTimeout(() => {
-    // Always update parent, even if query is empty
-    handleSubmit(); 
-  }, 400);
+  useEffect(() => {
+    const delayDebounce = setTimeout(() => {
+      handleSubmit();
+    }, 400);
 
-  return () => clearTimeout(delayDebounce);
+    return () => clearTimeout(delayDebounce);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [query]);
+  }, [query]);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (locationDropdownRef.current && !locationDropdownRef.current.contains(event.target)) {
+        setIsLocationDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
 
 
@@ -181,12 +195,16 @@ useEffect(() => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imagePositions, cardTransforms, isMobile]);
 
-const handleSubmit = (e) => {
-  if (e && e.preventDefault) e.preventDefault();  // only call if it's an event
-  if (onSearch) {
-    onSearch(query.trim());
-  }
-};
+  const handleSubmit = (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (onSearch) {
+      onSearch(query.trim());
+    }
+  };
+
+  const filteredLocations = availableLocations.filter((location) =>
+    location.toLowerCase().includes(query.trim().toLowerCase())
+  );
 
   return (
     <div className="bg-gray-900 relative overflow-hidden pt-6 md:pt-10">
@@ -194,7 +212,7 @@ const handleSubmit = (e) => {
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
         style={{
-          backgroundImage: `url('/images/home_bg.png')`
+        backgroundImage: `url('/images/home_bg.png')`
         }}
       >
       </div>
@@ -232,7 +250,7 @@ const handleSubmit = (e) => {
               {headings[currentHeadingIndex].line2}
             </h1>
           </div>
-          <p style={{fontWeight:"500px"}} className="text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
+          <p style={{ fontWeight: 500 }} className="text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
             <span className="">
               Explore hidden gems, cultural experiences, and unforgettable adventures in your city.
             </span>
@@ -307,46 +325,79 @@ const handleSubmit = (e) => {
           })}
         </div>
 
-<div className="flex justify-center w-full px-4 mb-10  md:mb-16 mt-3 md:mt-2">  
- <div className="flex items-center w-full max-w-xl border border-white rounded-full shadow-lg bg-transparent p-1 md:p-1.5">
-        
-        {/* Map Icon */}
-        <span className="pl-2 md:pl-3 pr-2 text-white flex items-center flex-shrink-0">
-          <img
-            src="/images/bx_map.png"
-            alt="Map Icon"
-            className="h-4 w-4 md:h-5 md:w-5 object-contain"
-          />
-        </span> 
+<div className="flex justify-center w-full px-4 mb-10 md:mb-16 mt-3 md:mt-2">
+  <div ref={locationDropdownRef} className="relative w-full max-w-xl">
+    <div className="flex items-center w-full border border-white rounded-full shadow-lg bg-transparent p-1 md:p-1.5">
+      <span className="pl-2 md:pl-3 pr-2 text-white flex items-center flex-shrink-0">
+        <img
+          src="/images/bx_map.png"
+          alt="Map Icon"
+          className="h-4 w-4 md:h-5 md:w-5 object-contain"
+        />
+      </span>
 
-        {/* Input */}
-<input
-  type="text"
-  placeholder="Search your destination"
-  value={query}
-  onChange={(e) => {
-    const value = e.target.value;
-    setQuery(value.charAt(0).toUpperCase() + value.slice(1));
-  }}
-  className="flex-1 bg-transparent outline-none text-white placeholder-white text-sm md:text-base px-2 md:px-3 py-1.5 md:py-2 border-0 focus:ring-0 focus:outline-none min-w-0"
-/>
-
-
-
-        {/* (Optional) keep button for UX but no need to click */}
+      <div className="flex-1 min-w-0 flex items-center justify-between">
+        <input
+          type="text"
+          value={query}
+          onFocus={() => setIsLocationDropdownOpen(true)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setIsLocationDropdownOpen(true);
+          }}
+          placeholder="Search location"
+          className="flex-1 bg-transparent outline-none text-white placeholder-white/70 text-sm md:text-base px-2 md:px-3 py-1.5 md:py-2 border-0 focus:ring-0 focus:outline-none min-w-0"
+        />
         <button
           type="button"
-          onClick={handleSubmit}
-          className="flex items-center gap-2 bg-[#13294B] text-white font-medium px-4 md:px-5 py-2 rounded-full hover:bg-[#0f2140] transition"
+          onClick={() => setIsLocationDropdownOpen((prev) => !prev)}
+          className="text-white/90 pr-1"
+          aria-label="Toggle location dropdown"
         >
-          <img 
-            src="/images/iconoir_search.png" 
-            alt="Search Icon" 
-            className="h-4 w-4 md:h-5 md:w-5" 
-          />
-          <span className="text-sm md:text-base">Search</span>
+          <svg className={`w-4 h-4 ml-2 transition-transform ${isLocationDropdownOpen ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.51a.75.75 0 01-1.08 0l-4.25-4.51a.75.75 0 01.02-1.06z" clipRule="evenodd" />
+          </svg>
         </button>
       </div>
+
+      <button
+        type="button"
+        onClick={handleSubmit}
+        className="flex items-center gap-2 bg-[#13294B] text-white font-medium px-4 md:px-5 py-2 rounded-full hover:bg-[#0f2140] transition"
+      >
+        <img
+          src="/images/iconoir_search.png"
+          alt="Search Icon"
+          className="h-4 w-4 md:h-5 md:w-5"
+        />
+        <span className="text-sm md:text-base">Search</span>
+      </button>
+    </div>
+
+    {isLocationDropdownOpen && (
+      <div className="absolute top-full left-0 mt-2 w-full rounded-2xl border border-white/30 bg-[#13294B]/95 backdrop-blur-md shadow-xl overflow-hidden z-30">
+        {filteredLocations.length > 0 ? (
+          filteredLocations.map((location) => (
+            <button
+              key={location}
+              type="button"
+              onClick={() => {
+                setQuery(location);
+                setIsLocationDropdownOpen(false);
+              }}
+              className="w-full text-left px-4 py-3 text-white text-sm md:text-base hover:bg-white/10 transition-colors"
+            >
+              {location}
+            </button>
+          ))
+        ) : (
+          <div className="w-full px-4 py-3 text-white/80 text-sm md:text-base">
+            Currently not available
+          </div>
+        )}
+      </div>
+    )}
+  </div>
 </div>
 
 

@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useSession } from 'next-auth/react';
 import { Search, CreditCard, Calendar, CheckCircle, Clock, Eye, DollarSign, AlertCircle } from 'lucide-react';
 import withAuth, { withSuperAdminAuth } from '@/components/withAuth';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import { getClientAuthUser } from '@/lib/clientAuth';
 
 // 💡 Types
 type CommissionStatus = 'pending' | 'paid' | 'due';
@@ -25,6 +27,7 @@ type Commission = {
     amount: number;
   };
   commissionAmount: number;
+  sharePercentage: number;
   status: CommissionStatus;
   payoutDate: string | null;
   roleLevel?: string;
@@ -68,6 +71,7 @@ const getStatusConfig = (status: CommissionStatus) => {
 };
 
 function CommissionsPage() {
+  const { data: session, status } = useSession();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCommission, setSelectedCommission] = useState<Commission | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -76,24 +80,27 @@ function CommissionsPage() {
   const [statusFilter, setStatusFilter] = useState<'all' | CommissionStatus>('all');
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [backfilling, setBackfilling] = useState(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
   // Note: "tree" tab intentionally hidden for now
   const [activeTab, setActiveTab] = useState<'others' | 'admin'>('others');
 
   useEffect(() => {
-    // Get current user from cookie
-    const cookies = document.cookie.split(';');
-    const userCookie = cookies.find(c => c.trim().startsWith('user='));
-    if (userCookie) {
-      try {
-        const userData = JSON.parse(decodeURIComponent(userCookie.split('=')[1]));
-        setCurrentUser(userData);
-      } catch (error) {
-        console.error('Error parsing user cookie:', error);
-      }
+    if (status === 'loading') return;
+
+    const userData =
+      getClientAuthUser({ sessionUser: session?.user || null }) ||
+      getClientAuthUser();
+
+    if (!userData) {
+      setLoading(false);
+      setMessage({ type: 'error', text: 'Unable to load your admin session.' });
+      return;
     }
-    fetchCommissions();
-  }, []);
+
+    setCurrentUser(userData);
+    fetchCommissions(userData);
+  }, [session, status]);
 
   // Auto-hide messages after 3 seconds
   useEffect(() => {
@@ -105,18 +112,25 @@ function CommissionsPage() {
     }
   }, [message]);
 
-  const fetchCommissions = async () => {
+  const fetchCommissions = async (userContext = currentUser) => {
     try {
       setLoading(true);
-      const res = await fetch('/api/admin/commissions');
+      const res = await fetch('/api/admin/commissions', {
+        credentials: 'same-origin',
+        headers: userContext?.id && userContext?.role ? {
+          'x-user-id': userContext.id,
+          'x-user-role': userContext.role,
+        } : undefined,
+      });
       if (!res.ok) {
-        throw new Error('Failed to fetch commissions');
+        const errorText = await res.text().catch(() => '');
+        throw new Error(errorText || `Failed to fetch commissions (${res.status})`);
       }
       const data = await res.json();
       setCommissions(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Error fetching commissions:', error);
-      setMessage({ type: 'error', text: 'Failed to load commissions' });
+      setMessage({ type: 'error', text: error instanceof Error ? error.message : 'Failed to load commissions' });
       setCommissions([]);
     } finally {
       setLoading(false);
@@ -128,12 +142,19 @@ function CommissionsPage() {
       setUpdatingId(commissionId);
       const res = await fetch('/api/admin/commissions', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(currentUser?.id && currentUser?.role ? {
+            'x-user-id': currentUser.id,
+            'x-user-role': currentUser.role,
+          } : {}),
+        },
         body: JSON.stringify({ commissionId, status: newStatus }),
       });
 
       if (!res.ok) {
-        throw new Error('Failed to update commission status');
+        const errorText = await res.text().catch(() => '');
+        throw new Error(errorText || 'Failed to update commission status');
       }
 
       const updatedCommission = await res.json();
@@ -155,6 +176,51 @@ function CommissionsPage() {
       });
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleBackfillMissing = async () => {
+    if (!currentUser?.id || !currentUser?.role) {
+      setMessage({ type: 'error', text: 'Unable to resolve your admin session.' });
+      return;
+    }
+
+    try {
+      setBackfilling(true);
+      setMessage(null);
+
+      const res = await fetch('/api/admin/commissions/recalculate?limit=500', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'x-user-id': currentUser.id,
+          'x-user-role': currentUser.role,
+        },
+      });
+
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(payload?.error || 'Failed to backfill commissions');
+      }
+
+      const processed = Number(payload?.processed || 0);
+      const attempted = Number(payload?.attempted || 0);
+      const skipped = Number(payload?.skipped || 0);
+
+      setMessage({
+        type: 'success',
+        text: `Backfill complete: ${processed} processed, ${skipped} skipped from ${attempted} booking(s).`,
+      });
+
+      await fetchCommissions(currentUser);
+    } catch (error) {
+      console.error('Error backfilling commissions:', error);
+      setMessage({
+        type: 'error',
+        text: error instanceof Error ? error.message : 'Failed to backfill commissions',
+      });
+    } finally {
+      setBackfilling(false);
     }
   };
 
@@ -184,6 +250,7 @@ function CommissionsPage() {
 
   const dueCommissionsCount = displayedCommissions.filter((c) => c.status === 'due').length;
   const paidCommissionsCount = displayedCommissions.filter((c) => c.status === 'paid').length;
+  const totalBookingValue = displayedCommissions.reduce((sum, commission) => sum + Number(commission.booking.amount || 0), 0);
 
   if (loading) {
     return (
@@ -241,13 +308,24 @@ function CommissionsPage() {
             <p className="mt-1 text-sm text-gray-500">{getPageDescription()}</p>
           )}
         </div>
-        <button
-          onClick={fetchCommissions}
-          disabled={loading}
-          className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
-        >
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
+        <div className="flex flex-wrap gap-3">
+          {(currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN') && (
+            <button
+              onClick={handleBackfillMissing}
+              disabled={loading || backfilling}
+              className="inline-flex items-center px-4 py-2 border border-teal-600 rounded-md shadow-sm text-sm font-medium text-white bg-teal-600 hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-teal-500 disabled:opacity-50"
+            >
+              {backfilling ? 'Backfilling...' : 'Backfill missing'}
+            </button>
+          )}
+          <button
+            onClick={() => fetchCommissions(currentUser)}
+            disabled={loading || backfilling}
+            className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
+          >
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       <div className="border-b border-gray-200">
@@ -325,8 +403,8 @@ function CommissionsPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs font-medium text-indigo-600 uppercase tracking-wide">Total Amount</p>
-                    <p className="mt-1 text-2xl font-bold text-indigo-900">{CURRENCY_SYMBOL}{(totalPendingAmount + totalPaidAmount).toFixed(0)}</p>
+                    <p className="text-xs font-medium text-indigo-600 uppercase tracking-wide">Booking Value</p>
+                    <p className="mt-1 text-2xl font-bold text-indigo-900">{CURRENCY_SYMBOL}{totalBookingValue.toFixed(0)}</p>
                     <p className="text-xs text-indigo-700 mt-1">{displayedCommissions.length} total</p>
                   </div>
                 </div>
@@ -343,11 +421,16 @@ function CommissionsPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs font-medium text-purple-600 uppercase tracking-wide">Avg Commission</p>
+                    <p className="text-xs font-medium text-purple-600 uppercase tracking-wide">Avg Share</p>
                     <p className="mt-1 text-2xl font-bold text-purple-900">
-                      {CURRENCY_SYMBOL}{displayedCommissions.length > 0 ? ((totalPendingAmount + totalPaidAmount) / displayedCommissions.length).toFixed(0) : '0'}
+                      {displayedCommissions.length > 0
+                        ? `${(
+                            displayedCommissions.reduce((sum, commission) => sum + Number(commission.sharePercentage || 0), 0) /
+                            displayedCommissions.length
+                          ).toFixed(1)}%`
+                        : '0%'}
                     </p>
-                    <p className="text-xs text-purple-700 mt-1">per booking</p>
+                    <p className="text-xs text-purple-700 mt-1">per payout row</p>
                   </div>
                 </div>
               </div>
@@ -400,7 +483,41 @@ function CommissionsPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              <div className="sm:hidden divide-y divide-gray-100">
+                {filteredCommissions.map((commission) => (
+                  <div key={commission.id} className="px-4 py-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-gray-900 truncate">{commission.host.name}</p>
+                        <p className="text-xs text-gray-500 truncate">{commission.experience.title}</p>
+                        <p className="mt-1 text-xs text-gray-500">
+                          {new Date(commission.booking.date).toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' })}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                          <span>{CURRENCY_SYMBOL}{Number(commission.booking.amount || 0).toFixed(0)}</span>
+                          <span>{Number(commission.sharePercentage || 0).toFixed(1)}%</span>
+                          <span>{CURRENCY_SYMBOL}{Number(commission.commissionAmount || 0).toFixed(2)}</span>
+                        </div>
+                        <span className={`mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium ${getStatusConfig(commission.status).badgeClass}`}>
+                          {getStatusConfig(commission.status).label}
+                        </span>
+                      </div>
+                      <button
+                        onClick={() => {
+                          setSelectedCommission(commission);
+                          setIsModalOpen(true);
+                        }}
+                        className="text-indigo-600 hover:text-indigo-700 text-sm font-medium transition-colors duration-150 shrink-0"
+                      >
+                        View
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="min-w-full">
                   <thead>
                     <tr className="border-b border-gray-200">
@@ -417,7 +534,10 @@ function CommissionsPage() {
                         BOOKING AMOUNT
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        COMMISSION
+                        SHARE %
+                      </th>
+                      <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        EARNINGS
                       </th>
                       <th className="px-6 py-4 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                         STATUS
@@ -468,6 +588,11 @@ function CommissionsPage() {
                         </td>
                         <td className="px-6 py-4">
                           <div className="text-sm font-medium text-gray-900">
+                            {Number(commission.sharePercentage || 0).toFixed(2)}%
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <div className="text-sm font-medium text-gray-900">
                             {CURRENCY_SYMBOL}{Number(commission.commissionAmount || 0).toFixed(2)}
                           </div>
                         </td>
@@ -496,6 +621,7 @@ function CommissionsPage() {
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </div>
 
@@ -573,10 +699,20 @@ function CommissionsPage() {
                     {/* Commission Amount */}
                     <div className="space-y-2">
                       <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Commission Amount
+                        Earnings
                       </h3>
                       <p className="text-lg font-semibold text-indigo-600 mt-2">
                         {CURRENCY_SYMBOL}{selectedCommission.commissionAmount.toFixed(2)}
+                      </p>
+                    </div>
+
+                    {/* Share Percentage */}
+                    <div className="space-y-2">
+                      <h3 className="text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Share Percentage
+                      </h3>
+                      <p className="text-sm text-gray-900 mt-2 font-medium">
+                        {Number(selectedCommission.sharePercentage || 0).toFixed(2)}%
                       </p>
                     </div>
 

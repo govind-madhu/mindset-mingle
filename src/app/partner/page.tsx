@@ -1,75 +1,178 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import Navigation from '@/components/Navigation';
-import Footer from '@/components/Footer';
-import Image from 'next/image';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { useToast } from '@/components/ToastContainer';
 import {
-  Check,
-  ChevronRight,
-  ChevronLeft,
-  User,
-  MapPin,
-  Calendar,
-  FileText,
+  AlertCircle,
   Briefcase,
-  Users
+  Calendar,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  FileText,
+  MapPin,
+  User,
+  Users,
 } from 'lucide-react';
+import Navigation from '@/components/Navigation';
+import Footer from '@/components/Footer';
+import { useToast } from '@/components/ToastContainer';
 import { CURRENCY_SYMBOL } from '@/lib/constants';
+import { getClientAuthUser } from '@/lib/clientAuth';
 
 const steps = [
-  {
-    id: 1,
-    title: 'Profile',
-    description: 'Basic Info',
-    icon: User
-  },
-  {
-    id: 2,
-    title: 'Experience',
-    description: 'What you offer',
-    icon: Briefcase
-  },
-  {
-    id: 3,
-    title: 'Details',
-    description: 'Location & Time',
-    icon: MapPin
-  },
-  {
-    id: 4,
-    title: 'Review',
-    description: 'Final Check',
-    icon: FileText
-  },
+  { id: 1, title: 'Profile', description: 'Basic info', icon: User },
+  { id: 2, title: 'Experience', description: 'What you offer', icon: Briefcase },
+  { id: 3, title: 'Details', description: 'Location & time', icon: MapPin },
+  { id: 4, title: 'Review', description: 'Final check', icon: FileText },
 ];
 
-function getUser() {
-  if (typeof document === 'undefined') return null;
+const fieldClass =
+  'w-full rounded-xl border border-gray-200 bg-white px-4 py-3 outline-none transition-all focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20';
 
-  // Try getting from cookie
-  const match = document.cookie.match(new RegExp('(^| )user=([^;]+)'));
-  if (match) {
-    try {
-      return JSON.parse(decodeURIComponent(match[2]));
-    } catch {
-      // If cookie parsing fails, try localStorage
-    }
+type ApplicationStatus = 'PENDING' | 'REJECTED' | 'APPROVED' | null;
+
+type FormDataState = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  bio: string;
+  experience: string;
+  experienceTitle: string;
+  experienceDescription: string;
+  experienceType: string;
+  maxParticipants: string;
+  price: string;
+  website: string;
+  location: string;
+  address: string;
+  city: string;
+  country: string;
+  availability: string;
+  termsAccepted: boolean;
+};
+
+const initialFormData: FormDataState = {
+  firstName: '',
+  lastName: '',
+  email: '',
+  phone: '',
+  bio: '',
+  experience: '',
+  experienceTitle: '',
+  experienceDescription: '',
+  experienceType: '',
+  maxParticipants: '',
+  price: '',
+  website: '',
+  location: '',
+  address: '',
+  city: '',
+  country: '',
+  availability: '',
+  termsAccepted: false,
+};
+
+function StatusPanel({
+  status,
+  isReapplying,
+  onOpenProfile,
+  onOpenDashboard,
+}: {
+  status: ApplicationStatus;
+  isReapplying: boolean;
+  onOpenProfile: () => void;
+  onOpenDashboard: () => void;
+}) {
+  if (status === 'APPROVED') {
+    return (
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+            <Check className="h-6 w-6" />
+          </div>
+          <div className="flex-1">
+            <h2 className="text-xl font-semibold text-gray-900">You are already approved as a host</h2>
+            <p className="mt-2 text-sm leading-6 text-gray-600">
+              Your application is complete and your host access is live. Head to the dashboard to manage
+              your experiences and bookings.
+            </p>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={onOpenDashboard}
+                className="rounded-full bg-[#327d81] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2a6a6d]"
+              >
+                Open host dashboard
+              </button>
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                className="rounded-full border border-gray-300 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+              >
+                View profile
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
   }
 
-  // Fallback to localStorage
-  try {
-    const authData = localStorage.getItem('auth');
-    if (authData) {
-      const parsed = JSON.parse(authData);
-      return parsed.user || null;
-    }
-  } catch {
-    return null;
+  if (status === 'PENDING') {
+    return (
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+            <Clock className="h-6 w-6" />
+          </div>
+          <div className="flex-1">
+            <h2 className="text-xl font-semibold text-gray-900">Your host application is under review</h2>
+            <p className="mt-2 text-sm leading-6 text-gray-600">
+              We already have your submission. There is nothing else you need to do right now — we will
+              email you once the review is complete.
+            </p>
+            <div className="mt-4">
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                className="rounded-full bg-[#327d81] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2a6a6d]"
+              >
+                View profile
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === 'REJECTED') {
+    return (
+      <div className="rounded-2xl border border-red-200 bg-red-50 p-6">
+        <div className="flex items-start gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-700">
+            <AlertCircle className="h-6 w-6" />
+          </div>
+          <div className="flex-1">
+            <h2 className="text-xl font-semibold text-gray-900">Your previous application needs an update</h2>
+            <p className="mt-2 text-sm leading-6 text-gray-600">
+              Update the details below and resubmit. Once you apply again, your application goes back into
+              review and we will email you with the new decision.
+            </p>
+            {isReapplying && (
+              <p className="mt-3 text-sm font-medium text-red-700">
+                Reapplying is enabled now, so you can improve the details and send it back for review.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return null;
@@ -77,70 +180,49 @@ function getUser() {
 
 export default function PartnerPage() {
   const { data: session } = useSession();
-  const { showSuccess, showError, showInfo } = useToast();
-  const [currentStep, setCurrentStep] = useState(1);
-  const [formData, setFormData] = useState({
-    // Step 1
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
-    bio: '',
-    experience: '',
-    // Step 2
-    experienceTitle: '',
-    experienceDescription: '',
-    experienceType: '',
-    maxParticipants: '',
-    price: '',
-    website: '',
-    // Step 3
-    location: '',
-    address: '',
-    city: '',
-    country: '',
-    availability: '',
-    // Step 4
-    termsAccepted: false,
-  });
+  const { showError, showInfo, showSuccess } = useToast();
+  const router = useRouter();
 
+  const [currentStep, setCurrentStep] = useState(1);
+  const [formData, setFormData] = useState<FormDataState>(initialFormData);
+  const [applicationStatus, setApplicationStatus] = useState<ApplicationStatus>(null);
+  const [isReapplying, setIsReapplying] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState('');
-  const [isReapplying, setIsReapplying] = useState(false);
-  const router = useRouter();
+
+  const canEditApplication = applicationStatus !== 'PENDING' && applicationStatus !== 'APPROVED';
 
   useEffect(() => {
     const fetchUserProfile = async () => {
       try {
-        const res = await fetch('/api/account/profile');
-        if (res.ok) {
-          const userData = await res.json();
-          console.log('Fetched user profile for registration:', userData);
-          
-          setIsReapplying(userData.partner?.approvalStatus === 'REJECTED');
+        const res = await fetch('/api/account/profile', { cache: 'no-store' });
+        if (!res.ok) return;
 
-          setFormData(prev => ({
-            ...prev,
-            firstName: userData.firstName || prev.firstName,
-            lastName: userData.lastName || prev.lastName,
-            email: userData.email || prev.email,
-            phone: userData.phone || prev.phone,
-            bio: userData.bio || prev.bio,
-            // Pre-fill existing partner data if any
-            experience: userData.partner?.experienceBackground || prev.experience,
-            experienceTitle: userData.partner?.businessName || prev.experienceTitle,
-            experienceDescription: userData.partner?.description || prev.experienceDescription,
-            experienceType: userData.partner?.category || prev.experienceType,
-            maxParticipants: userData.partner?.maxParticipants?.toString() || prev.maxParticipants,
-            price: userData.partner?.pricing?.toString() || prev.price,
-            website: userData.partner?.website || prev.website,
-            location: userData.partner?.locationName || prev.location,
-            address: userData.partner?.address || prev.address,
-            city: userData.partner?.city || prev.city,
-            country: userData.partner?.country || prev.country,
-            availability: userData.partner?.availability || prev.availability,
-          }));
-        }
+        const userData = await res.json();
+        const partnerStatus = userData.partner?.approvalStatus || null;
+
+        setApplicationStatus(partnerStatus);
+        setIsReapplying(partnerStatus === 'REJECTED');
+        setFormData((prev) => ({
+          ...prev,
+          firstName: userData.firstName || prev.firstName,
+          lastName: userData.lastName || prev.lastName,
+          email: userData.email || prev.email,
+          phone: userData.phone || prev.phone,
+          bio: userData.bio || prev.bio,
+          experience: userData.partner?.experienceBackground || prev.experience,
+          experienceTitle: userData.partner?.businessName || prev.experienceTitle,
+          experienceDescription: userData.partner?.description || prev.experienceDescription,
+          experienceType: userData.partner?.category || prev.experienceType,
+          maxParticipants: userData.partner?.maxParticipants?.toString() || prev.maxParticipants,
+          price: userData.partner?.pricing?.toString() || prev.price,
+          website: userData.partner?.website || prev.website,
+          location: userData.partner?.locationName || prev.location,
+          address: userData.partner?.address || prev.address,
+          city: userData.partner?.city || prev.city,
+          country: userData.partner?.country || prev.country,
+          availability: userData.partner?.availability || prev.availability,
+        }));
       } catch (error) {
         console.error('Failed to fetch user profile:', error);
       }
@@ -149,24 +231,66 @@ export default function PartnerPage() {
     fetchUserProfile();
   }, []);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+  const requiredLabel = (label: string) => (
+    <>
+      {label} <span className="text-red-500">*</span>
+    </>
+  );
+
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
+    const { name } = e.target;
+    let { value } = e.target;
+
+    if (name === 'maxParticipants') {
+      value = value.replace(/[^\d]/g, '');
+    }
+
+    if (name === 'price') {
+      value = value.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+    }
+
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, checked } = e.target;
-    setFormData(prev => ({ ...prev, [name]: checked }));
+    setFormData((prev) => ({ ...prev, [name]: checked }));
   };
 
-  const nextStep = () => setCurrentStep(prev => Math.min(prev + 1, steps.length));
-  const prevStep = () => setCurrentStep(prev => Math.max(prev - 1, 1));
+  const nextStep = () => setCurrentStep((prev) => Math.min(prev + 1, steps.length));
+  const prevStep = () => setCurrentStep((prev) => Math.max(prev - 1, 1));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (applicationStatus === 'PENDING') {
+      showInfo('Application in Review', 'Your host application is already under review.');
+      return;
+    }
+
+    if (applicationStatus === 'APPROVED') {
+      showInfo('Already Approved', 'You are already approved as a host.');
+      router.push('/admin/dashboard');
+      return;
+    }
+
     if (!formData.termsAccepted) {
       showError('Required', 'You must accept the terms and conditions to proceed.');
+      return;
+    }
+
+    const maxParticipants = parseInt(formData.maxParticipants, 10);
+    const price = parseFloat(formData.price);
+
+    if (!Number.isFinite(maxParticipants) || maxParticipants < 1) {
+      showError('Invalid Participants', 'Max participants must be at least 1.');
+      return;
+    }
+
+    if (!Number.isFinite(price) || price < 0) {
+      showError('Invalid Price', 'Price per person must be 0 or more.');
       return;
     }
 
@@ -174,8 +298,7 @@ export default function PartnerPage() {
     setSubmitMessage('');
 
     try {
-      const user = getUser();
-      // Check both custom auth (cookie/localstorage) and next-auth session
+      const user = getClientAuthUser({ sessionUser: session?.user || null });
       const userId = user?.id || (session?.user as any)?.id;
 
       if (!userId) {
@@ -189,14 +312,14 @@ export default function PartnerPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: userId,
+          userId,
           businessName: formData.experienceTitle,
-          gstNumber: '', // Not collected in this form
+          gstNumber: '',
           website: formData.website,
           experienceBackground: formData.experience,
           description: formData.experienceDescription,
           category: formData.experienceType,
-          maxParticipants: formData.maxParticipants ? parseInt(formData.maxParticipants) : null,
+          maxParticipants,
           pricing: formData.price,
           locationName: formData.location,
           address: formData.address,
@@ -208,24 +331,40 @@ export default function PartnerPage() {
         }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        console.log('Partner created:', data);
-        // Show toast
-        showSuccess('Success', '🎉 Application submitted successfully! Redirecting...');
-        setSubmitMessage('🎉 Application submitted successfully!');
-        setTimeout(() => {
-          router.push('/account/profile');
-        }, 1500);
-      } else {
-        const errorData = await res.json();
-        showError('Submission Failed', errorData.error || 'Something went wrong');
-        setSubmitMessage(`❌ Error: ${errorData.error || 'Something went wrong'}`);
+      const data = await res.json();
+
+      if (!res.ok) {
+        if (data.code === 'APPLICATION_PENDING') {
+          setApplicationStatus('PENDING');
+          showInfo('Application in Review', data.error || 'Your application is already under review.');
+        } else if (data.code === 'HOST_ALREADY_APPROVED') {
+          setApplicationStatus('APPROVED');
+          showInfo('Already Approved', data.error || 'You are already approved as a host.');
+        } else {
+          showError('Submission Failed', data.error || 'Something went wrong');
+        }
+        setSubmitMessage(data.error || 'Something went wrong');
+        return;
       }
+
+      const successMessage =
+        data.message ||
+        (data.submissionType === 'resubmitted'
+          ? 'Application resubmitted successfully. It is back under review.'
+          : 'Application submitted successfully. We will email you once it has been reviewed.');
+
+      setApplicationStatus('PENDING');
+      setIsReapplying(false);
+      showSuccess('Application Submitted', successMessage);
+      setSubmitMessage(successMessage);
+
+      setTimeout(() => {
+        router.push('/account/profile');
+      }, 1500);
     } catch (err) {
       console.error('Submit error:', err);
       showError('Network Error', 'Please try again.');
-      setSubmitMessage('❌ Network error. Please try again.');
+      setSubmitMessage('Network error. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -241,83 +380,35 @@ export default function PartnerPage() {
             exit={{ opacity: 0, x: -20 }}
             className="space-y-6"
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">First Name</label>
-                <input
-                  type="text"
-                  name="firstName"
-                  value={formData.firstName}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                  placeholder="John"
-                  required
-                />
+                <label className="text-sm font-medium text-gray-700">{requiredLabel('First Name')}</label>
+                <input type="text" name="firstName" value={formData.firstName} onChange={handleInputChange} className={fieldClass} placeholder="John" required />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">Last Name</label>
-                <input
-                  type="text"
-                  name="lastName"
-                  value={formData.lastName}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                  placeholder="Doe"
-                  required
-                />
+                <label className="text-sm font-medium text-gray-700">{requiredLabel('Last Name')}</label>
+                <input type="text" name="lastName" value={formData.lastName} onChange={handleInputChange} className={fieldClass} placeholder="Doe" required />
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Email Address</label>
-              <input
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={handleInputChange}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                placeholder="john@example.com"
-                required
-              />
+              <label className="text-sm font-medium text-gray-700">{requiredLabel('Email Address')}</label>
+              <input type="email" name="email" value={formData.email} onChange={handleInputChange} className={fieldClass} placeholder="john@example.com" required />
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Phone Number</label>
-              <input
-                type="tel"
-                name="phone"
-                value={formData.phone}
-                onChange={handleInputChange}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                placeholder="+1 (555) 000-0000"
-                required
-              />
+              <label className="text-sm font-medium text-gray-700">{requiredLabel('Phone Number')}</label>
+              <input type="tel" name="phone" value={formData.phone} onChange={handleInputChange} className={fieldClass} placeholder="+91 98765 43210" required />
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Your Bio</label>
-              <textarea
-                name="bio"
-                value={formData.bio}
-                onChange={handleInputChange}
-                rows={4}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
-                placeholder="Tell us a bit about yourself..."
-                required
-              />
+              <label className="text-sm font-medium text-gray-700">{requiredLabel('Your Bio')}</label>
+              <textarea name="bio" value={formData.bio} onChange={handleInputChange} rows={4} className={`${fieldClass} resize-none`} placeholder="Tell us a bit about yourself..." required />
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Experience Background</label>
-              <textarea
-                name="experience"
-                value={formData.experience}
-                onChange={handleInputChange}
-                rows={4}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
-                placeholder="Share your experience in hosting or leading activities..."
-                required
-              />
+              <label className="text-sm font-medium text-gray-700">{requiredLabel('Experience Background')}</label>
+              <textarea name="experience" value={formData.experience} onChange={handleInputChange} rows={4} className={`${fieldClass} resize-none`} placeholder="Share your experience in hosting or guiding local experiences..." required />
             </div>
           </motion.div>
         );
@@ -330,41 +421,19 @@ export default function PartnerPage() {
             className="space-y-6"
           >
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Experience Title</label>
-              <input
-                type="text"
-                name="experienceTitle"
-                value={formData.experienceTitle}
-                onChange={handleInputChange}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                placeholder="e.g., Sunset Yoga in the Park"
-                required
-              />
+              <label className="text-sm font-medium text-gray-700">{requiredLabel('Experience Title')}</label>
+              <input type="text" name="experienceTitle" value={formData.experienceTitle} onChange={handleInputChange} className={fieldClass} placeholder="e.g. Sunrise yoga in Varkala" required />
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Description</label>
-              <textarea
-                name="experienceDescription"
-                value={formData.experienceDescription}
-                onChange={handleInputChange}
-                rows={6}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
-                placeholder="Describe what guests will do..."
-                required
-              />
+              <label className="text-sm font-medium text-gray-700">{requiredLabel('Description')}</label>
+              <textarea name="experienceDescription" value={formData.experienceDescription} onChange={handleInputChange} rows={6} className={`${fieldClass} resize-none`} placeholder="Describe what guests will do and why it feels special." required />
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Category</label>
+              <label className="text-sm font-medium text-gray-700">{requiredLabel('Category')}</label>
               <div className="relative">
-                <select
-                  name="experienceType"
-                  value={formData.experienceType}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none appearance-none bg-white"
-                  required
-                >
+                <select name="experienceType" value={formData.experienceType} onChange={handleInputChange} className={`${fieldClass} appearance-none`} required>
                   <option value="">Select a category</option>
                   <option value="food">Food & Cooking</option>
                   <option value="culture">Cultural Experience</option>
@@ -373,53 +442,30 @@ export default function PartnerPage() {
                   <option value="art">Art & Creativity</option>
                   <option value="other">Other</option>
                 </select>
-                <ChevronRight className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 rotate-90" />
+                <ChevronRight className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 rotate-90 text-gray-400" />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">Max Participants</label>
+                <label className="text-sm font-medium text-gray-700">{requiredLabel('Max Participants')}</label>
                 <div className="relative">
-                  <Users className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
-                    type="number"
-                    name="maxParticipants"
-                    value={formData.maxParticipants}
-                    onChange={handleInputChange}
-                    className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                    placeholder="10"
-                    required
-                  />
+                  <Users className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                  <input type="text" inputMode="numeric" name="maxParticipants" value={formData.maxParticipants} onChange={handleInputChange} className={`${fieldClass} pl-12`} placeholder="10" required />
                 </div>
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">Price per Person</label>
+                <label className="text-sm font-medium text-gray-700">{requiredLabel('Price per Person')}</label>
                 <div className="relative">
-                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">{CURRENCY_SYMBOL}</span>
-                  <input
-                    type="number"
-                    name="price"
-                    value={formData.price}
-                    onChange={handleInputChange}
-                    className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                    placeholder="0.00"
-                    required
-                  />
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-medium text-gray-400">{CURRENCY_SYMBOL}</span>
+                  <input type="text" inputMode="decimal" name="price" value={formData.price} onChange={handleInputChange} className={`${fieldClass} pl-10`} placeholder="0.00" required />
                 </div>
               </div>
             </div>
 
             <div className="space-y-2">
               <label className="text-sm font-medium text-gray-700">Website (Optional)</label>
-              <input
-                type="url"
-                name="website"
-                value={formData.website}
-                onChange={handleInputChange}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                placeholder="https://yourwebsite.com"
-              />
+              <input type="url" name="website" value={formData.website} onChange={handleInputChange} className={fieldClass} placeholder="https://yourwebsite.com" />
             </div>
           </motion.div>
         );
@@ -432,87 +478,43 @@ export default function PartnerPage() {
             className="space-y-6"
           >
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Location Name</label>
+              <label className="text-sm font-medium text-gray-700">{requiredLabel('Location Name')}</label>
               <div className="relative">
-                <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                <input
-                  type="text"
-                  name="location"
-                  value={formData.location}
-                  onChange={handleInputChange}
-                  className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                  placeholder="e.g., Central Park, My Studio"
-                  required
-                />
+                <MapPin className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                <input type="text" name="location" value={formData.location} onChange={handleInputChange} className={`${fieldClass} pl-12`} placeholder="e.g. Cliffside studio, Varkala beach road" required />
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Full Address</label>
-              <input
-                type="text"
-                name="address"
-                value={formData.address}
-                onChange={handleInputChange}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                placeholder="Street Address"
-                required
-              />
+              <label className="text-sm font-medium text-gray-700">{requiredLabel('Full Address')}</label>
+              <input type="text" name="address" value={formData.address} onChange={handleInputChange} className={fieldClass} placeholder="Street address" required />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">City</label>
-                <input
-                  type="text"
-                  name="city"
-                  value={formData.city}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                  placeholder="New York"
-                  required
-                />
+                <label className="text-sm font-medium text-gray-700">{requiredLabel('City')}</label>
+                <input type="text" name="city" value={formData.city} onChange={handleInputChange} className={fieldClass} placeholder="Trivandrum" required />
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">Country</label>
-                <input
-                  type="text"
-                  name="country"
-                  value={formData.country}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
-                  placeholder="USA"
-                  required
-                />
+                <label className="text-sm font-medium text-gray-700">{requiredLabel('Country')}</label>
+                <input type="text" name="country" value={formData.country} onChange={handleInputChange} className={fieldClass} placeholder="India" required />
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Availability Schedule</label>
+              <label className="text-sm font-medium text-gray-700">{requiredLabel('Availability Schedule')}</label>
               <div className="relative">
-                <Calendar className="absolute left-4 top-4 w-5 h-5 text-gray-400" />
-                <textarea
-                  name="availability"
-                  value={formData.availability}
-                  onChange={handleInputChange}
-                  rows={4}
-                  className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
-                  placeholder="e.g., Weekends 9AM-5PM, Mon-Fri After 6PM"
-                  required
-                />
+                <Calendar className="absolute left-4 top-4 h-5 w-5 text-gray-400" />
+                <textarea name="availability" value={formData.availability} onChange={handleInputChange} rows={4} className={`${fieldClass} resize-none pl-12`} placeholder="e.g. Fridays to Sundays, 7AM to 11AM" required />
               </div>
             </div>
           </motion.div>
         );
       case 4:
         return (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="space-y-6"
-          >
-            <div className="bg-gray-50 p-8 rounded-xl border border-gray-100">
-              <h3 className="text-xl font-semibold text-gray-900 mb-6">Review & Confirm</h3>
+          <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="space-y-6">
+            <div className="rounded-2xl border border-gray-100 bg-gray-50 p-8">
+              <h3 className="mb-6 text-xl font-semibold text-gray-900">Review & Confirm</h3>
 
               <div className="space-y-6">
                 <div className="flex border-b border-gray-200 pb-4">
@@ -531,14 +533,10 @@ export default function PartnerPage() {
                   </div>
                   <div className="w-2/3">
                     <p className="font-medium text-gray-900">{formData.experienceTitle}</p>
-                    <p className="text-sm text-gray-600 capitalize">{formData.experienceType}</p>
-                    <div className="flex gap-4 mt-2">
-                      <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full">
-                        {formData.maxParticipants} Guests
-                      </span>
-                      <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full text-nowrap">
-                        {CURRENCY_SYMBOL}{formData.price} / person
-                      </span>
+                    <p className="text-sm capitalize text-gray-600">{formData.experienceType || 'Category not selected'}</p>
+                    <div className="mt-2 flex gap-4">
+                      <span className="rounded-full bg-blue-100 px-2 py-1 text-xs text-blue-700">{formData.maxParticipants} guests</span>
+                      <span className="rounded-full bg-green-100 px-2 py-1 text-xs text-green-700">{CURRENCY_SYMBOL}{formData.price} / person</span>
                     </div>
                   </div>
                 </div>
@@ -556,23 +554,22 @@ export default function PartnerPage() {
               </div>
             </div>
 
-            <div className="flex items-start bg-white p-4 rounded-lg border border-gray-200">
-              <div className="flex items-center h-5">
-                <input
-                  type="checkbox"
-                  name="termsAccepted"
-                  checked={formData.termsAccepted}
-                  onChange={handleCheckboxChange}
-                  className="w-5 h-5 text-[#327d81] focus:ring-[#327d81] border-gray-300 rounded cursor-pointer"
-                  required
-                />
-              </div>
+            <div className="flex items-start rounded-xl border border-gray-200 bg-white p-4">
+              <input
+                type="checkbox"
+                name="termsAccepted"
+                checked={formData.termsAccepted}
+                onChange={handleCheckboxChange}
+                className="mt-0.5 h-5 w-5 rounded border-gray-300 text-[#327d81] focus:ring-[#327d81]"
+                required
+              />
               <div className="ml-3">
-                <label className="font-medium text-gray-900 cursor-pointer text-sm">
-                  I agree to the Terms of Service
+                <label className="text-sm font-medium text-gray-900">
+                  I agree to the Terms of Service <span className="text-red-500">*</span>
                 </label>
-                <p className="text-gray-500 text-xs mt-1">
-                  By submitting this application, you confirm that all provided information is accurate and you agree to adhere to our community guidelines.
+                <p className="mt-1 text-xs text-gray-500">
+                  By submitting this application, you confirm the information is accurate and that you
+                  agree to Mindset Mingle&apos;s host and community guidelines.
                 </p>
               </div>
             </div>
@@ -587,113 +584,130 @@ export default function PartnerPage() {
     <div className="min-h-screen bg-gray-50/50">
       <Navigation />
 
-      <main className="pt-28 pb-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-4xl mx-auto">
-          {/* Header */}
-          <div className="text-center mb-12">
-            <h1 className="text-4xl font-bold text-gray-900 mb-4">
-              {isReapplying ? 'Re-apply as a Host' : 'Become a Host'}
+      <main className="px-4 pb-20 pt-28 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-4xl">
+          <div className="mb-8 text-center">
+            <h1 className="mb-4 text-4xl font-bold text-gray-900">
+              {isReapplying ? 'Update and Re-apply as a Host' : 'Become a Host'}
             </h1>
-            <p className="text-lg text-gray-600 max-w-2xl mx-auto">
-              {isReapplying 
-                ? "Update your information and submit your application for review again. We're excited to have you back!"
-                : "Share your passion with the world. Create unique experiences and connect with travelers."}
+            <p className="mx-auto max-w-2xl text-lg text-gray-600">
+              {isReapplying
+                ? 'Refresh the details that matter, then send your host application back for review.'
+                : 'Share meaningful local experiences and connect guests with the human side of travel.'}
             </p>
           </div>
 
-          <div className="bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
-            {/* Progress Stepper */}
-            <div className="bg-gray-50/50 border-b border-gray-100 p-6 md:p-8">
-              <div className="flex justify-between items-center relative">
-                {/* Connection Line */}
-                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-full h-0.5 bg-gray-200 -z-10 hidden md:block" />
-
-                {steps.map((step) => {
-                  const Icon = step.icon;
-                  const isActive = step.id === currentStep;
-                  const isCompleted = step.id < currentStep;
-
-                  return (
-                    <div key={step.id} className="flex flex-col items-center relative bg-gray-50/50 px-2">
-                      <div
-                        className={`
-                          w-12 h-12 rounded-full flex items-center justify-center transition-all duration-300
-                          ${isActive ? 'bg-[#327d81] text-white shadow-lg scale-110' :
-                            isCompleted ? 'bg-[#327d81] text-white' : 'bg-white border-2 border-gray-200 text-gray-400'}
-                        `}
-                      >
-                        {isCompleted ? <Check className="w-6 h-6" /> : <Icon className="w-5 h-5" />}
-                      </div>
-                      <div className="mt-2 text-center hidden md:block">
-                        <p className={`text-sm font-medium ${isActive ? 'text-[#327d81]' : 'text-gray-500'}`}>
-                          {step.title}
-                        </p>
-                        <p className="text-xs text-gray-400">{step.description}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+          {applicationStatus && (
+            <div className="mb-8">
+              <StatusPanel
+                status={applicationStatus}
+                isReapplying={isReapplying}
+                onOpenProfile={() => router.push('/account/profile')}
+                onOpenDashboard={() => router.push('/admin/dashboard')}
+              />
             </div>
+          )}
 
-            {/* Form Content */}
-            <form onSubmit={handleSubmit} className="p-6 md:p-10">
-              <AnimatePresence mode="wait">
-                {renderStep()}
-              </AnimatePresence>
+          {canEditApplication && (
+            <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-xl">
+              <div className="border-b border-gray-100 bg-gray-50/70 p-6 md:p-8">
+                <div className="relative flex items-center justify-between">
+                  <div className="absolute left-0 top-1/2 hidden h-0.5 w-full -translate-y-1/2 bg-gray-200 md:block" />
 
-              {submitMessage && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={`mt-6 p-4 rounded-lg text-center text-sm font-medium ${submitMessage.includes('Error') ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'
-                    }`}
-                >
-                  {submitMessage}
-                </motion.div>
-              )}
+                  {steps.map((step) => {
+                    const Icon = step.icon;
+                    const isActive = step.id === currentStep;
+                    const isCompleted = step.id < currentStep;
 
-              {/* Navigation Buttons */}
-              <div className="mt-10 flex flex-col-reverse sm:flex-row justify-between gap-4 pt-6 border-t border-gray-100 transition-all">
-                {currentStep > 1 ? (
-                  <button
-                    type="button"
-                    onClick={prevStep}
-                    className="flex justify-center items-center gap-2 px-5 py-2.5 border border-gray-300 rounded-xl text-gray-700 font-medium hover:bg-gray-50 hover:border-gray-400 transition-all duration-200 w-full sm:w-auto"
-                    disabled={submitting}
-                  >
-                    <ChevronLeft className="w-5 h-5" />
-                    Back
-                  </button>
-                ) : (
-                  <div className="hidden sm:block"></div> /* Spacer */
-                )}
-
-                {currentStep < steps.length ? (
-                  <button
-                    type="button"
-                    onClick={nextStep}
-                    className="flex justify-center items-center gap-2 px-6 py-2.5 bg-[#327d81] text-white rounded-xl font-semibold shadow-lg hover:bg-[#2a6a6d] hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 w-full sm:w-auto"
-                    disabled={submitting}
-                  >
-                    Next Step
-                    <ChevronRight className="w-5 h-5" />
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    className="flex justify-center items-center gap-2 px-6 py-2.5 bg-[#327d81] text-white rounded-xl font-semibold shadow-lg hover:bg-[#2a6a6d] hover:shadow-xl hover:-translate-y-0.5 transition-all duration-200 disabled:opacity-70 disabled:hover:translate-y-0 w-full sm:w-auto"
-                    disabled={submitting}
-                  >
-                    {submitting ? 'Submitting...' : 'Submit Application'}
-                    {!submitting && <Check className="w-5 h-5" />}
-                  </button>
-                )}
+                    return (
+                      <div key={step.id} className="relative flex flex-col items-center bg-gray-50/70 px-2">
+                        <div
+                          className={`flex h-12 w-12 items-center justify-center rounded-full transition-all duration-300 ${
+                            isActive
+                              ? 'scale-110 bg-[#327d81] text-white shadow-lg'
+                              : isCompleted
+                                ? 'bg-[#327d81] text-white'
+                                : 'border-2 border-gray-200 bg-white text-gray-400'
+                          }`}
+                        >
+                          {isCompleted ? <Check className="h-6 w-6" /> : <Icon className="h-5 w-5" />}
+                        </div>
+                        <div className="mt-2 hidden text-center md:block">
+                          <p className={`text-sm font-medium ${isActive ? 'text-[#327d81]' : 'text-gray-500'}`}>{step.title}</p>
+                          <p className="text-xs text-gray-400">{step.description}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
-            </form>
-          </div>
+
+              <form onSubmit={handleSubmit} className="p-6 md:p-10">
+                {applicationStatus === 'REJECTED' && (
+                  <div className="mb-8 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                    This application was previously rejected. Update the details below and resubmit to send it
+                    back into review.
+                  </div>
+                )}
+
+                <AnimatePresence mode="wait">{renderStep()}</AnimatePresence>
+
+                {submitMessage && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className={`mt-6 rounded-lg p-4 text-center text-sm font-medium ${
+                      submitMessage.toLowerCase().includes('error') || submitMessage.toLowerCase().includes('network')
+                        ? 'bg-red-50 text-red-600'
+                        : 'bg-green-50 text-green-700'
+                    }`}
+                  >
+                    {submitMessage}
+                  </motion.div>
+                )}
+
+                <div className="mt-10 flex flex-col-reverse gap-4 border-t border-gray-100 pt-6 sm:flex-row sm:justify-between">
+                  {currentStep > 1 ? (
+                    <button
+                      type="button"
+                      onClick={prevStep}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 py-2.5 font-medium text-gray-700 transition-all duration-200 hover:border-gray-400 hover:bg-gray-50 sm:w-auto"
+                      disabled={submitting}
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                      Back
+                    </button>
+                  ) : (
+                    <div className="hidden sm:block" />
+                  )}
+
+                  {currentStep < steps.length ? (
+                    <button
+                      type="button"
+                      onClick={nextStep}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#327d81] px-6 py-2.5 font-semibold text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2a6a6d] hover:shadow-xl sm:w-auto"
+                      disabled={submitting}
+                    >
+                      Next Step
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#327d81] px-6 py-2.5 font-semibold text-white shadow-lg transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#2a6a6d] hover:shadow-xl disabled:opacity-70 disabled:hover:translate-y-0 sm:w-auto"
+                      disabled={submitting}
+                    >
+                      {submitting ? 'Submitting...' : isReapplying ? 'Resubmit Application' : 'Submit Application'}
+                      {!submitting && <Check className="h-5 w-5" />}
+                    </button>
+                  )}
+                </div>
+              </form>
+            </div>
+          )}
         </div>
       </main>
+
       <Footer />
     </div>
   );

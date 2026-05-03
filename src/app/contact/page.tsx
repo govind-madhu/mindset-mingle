@@ -2,8 +2,8 @@
 
 import React, { useState } from 'react';
 import Navigation from '@/components/Navigation';
-import { MapPin, Phone, Mail, Clock, Send, MessageSquare, Globe, Users, Instagram, Facebook } from 'lucide-react';
 import Image from 'next/image';
+import { MapPin, Phone, Mail, Clock, Send, MessageSquare, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ContactPage() {
@@ -18,7 +18,7 @@ export default function ContactPage() {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
+    setFormData((prev) => ({
       ...prev,
       [name]: value
     }));
@@ -27,338 +27,255 @@ export default function ContactPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    
-    // Simulate form submission
+
     setTimeout(() => {
       setIsSubmitting(false);
       setFormData({ name: '', email: '', subject: '', message: '' });
-      alert('Thank you for your message! We\'ll get back to you soon.');
+      alert("Thank you for your message! We'll get back to you soon.");
     }, 2000);
   };
 
   const contactInfo = [
     {
       icon: Phone,
-      title: 'Call Us',
-      details: '+1 (555) 123-4567',
-      description: 'Mon-Fri: 9AM-6PM (EST)'
+      title: 'Phone',
+      details: '+91 80756 43571',
+      description: 'Mon-Fri: 8AM-6PM IST'
     },
     {
       icon: Mail,
-      title: 'Email Us',
+      title: 'Email',
       details: 'mindsetmingle@gmail.com',
-      description: 'We\'ll respond within 24 hours'
+      description: 'We usually reply within 24 hours'
     },
     {
-      icon: Instagram,
-      title: 'Follow Us',
-      details: '@mindsetmingle',
-      description: 'Check out our latest experiences'
+      icon: MapPin,
+      title: 'Location',
+      details: 'Trivandrum, Kerala, India',
+      description: 'A local base for experiences, support, and host conversations'
     },
     {
-      icon: Facebook,
-      title: 'Connect With Us',
-      details: 'MindsetMingle',
-      description: 'Join our community'
+      icon: Clock,
+      title: 'Support hours',
+      details: 'Weekdays only',
+      description: 'Use the form anytime and we will respond during business hours'
     }
   ];
 
   const faqs = [
     {
       question: 'How do I book an experience?',
-      answer: 'Browse our experiences, select your preferred date and time, and complete the booking process. You\'ll receive a confirmation email with all the details.'
+      answer: 'Browse experiences, choose the one that fits your trip, and complete the booking flow. You will receive confirmation details after checkout.'
     },
     {
       question: 'What if I need to cancel my booking?',
-      answer: 'Most experiences can be cancelled up to 24 hours before the start time. Check the specific cancellation policy for your chosen experience.'
+      answer: 'Cancellation terms depend on the experience, so check the specific listing before booking.'
     },
     {
-      question: 'How do I become a partner?',
-      answer: 'We\'re always looking for amazing local hosts! Contact us through this form or visit our partner page to learn more about joining our community.'
+      question: 'How do I become a host?',
+      answer: 'You can reach out here or use the host flow on the site. We review host submissions before they go live.'
     },
     {
-      question: 'Are the experiences safe?',
-      answer: 'All our experiences are carefully vetted and our hosts are thoroughly background-checked. We prioritize your safety and satisfaction.'
+      question: 'Are the experiences reviewed?',
+      answer: 'Yes. We review hosts and experiences before they are listed so the platform stays trustworthy.'
     }
   ];
 
   return (
     <>
       <Navigation />
-      <div className="min-h-screen bg-white pt-20 overflow-y-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Header */}
-          <section className="relative bg-gradient-to-br from-[#13294b] to-[#327d81] text-white rounded-xl mb-8">
-            <div className="absolute inset-0 bg-black/20 rounded-xl"></div>
-            <div className="relative p-8">
-              <div className="text-center">
-                <h1 className="text-4xl md:text-6xl font-bold mb-6">
-                  Get in Touch
-                </h1>
-                <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-gray-100">
-                  Have questions about our experiences or want to become a partner? We'd love to hear from you.
-                </p>
-                <div className="flex justify-center">
-                  <div className="bg-white/10 backdrop-blur-sm rounded-full px-8 py-3 border border-white/20">
-                    <span className="text-lg">We're here to help</span>
+      <div className="min-h-screen overflow-y-auto bg-[#f7f6f2] pt-20">
+        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <section className="overflow-hidden rounded-[2rem] bg-white shadow-[0_30px_90px_rgba(19,41,75,0.12)]">
+            <div className="grid gap-0 lg:grid-cols-[0.92fr_1.08fr]">
+              <div className="relative min-h-[380px]">
+                <Image
+                  src="/images/image-processing20230424-2-2vpf98.jpg"
+                  alt="Mindset Mingle contact backdrop"
+                  fill
+                  className="object-cover"
+                  priority
+                />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#13294b]/88 via-[#13294b]/64 to-transparent" />
+                <div className="relative flex h-full items-end p-6 sm:p-8 lg:p-10">
+                  <div className="max-w-xl text-white">
+                    <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white/90 backdrop-blur">
+                      <Sparkles className="h-4 w-4" />
+                      Contact Mindset Mingle
+                    </div>
+                    <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+                      Let&apos;s keep the conversation going
+                    </h1>
+                    <p className="mt-5 max-w-3xl text-lg leading-8 text-white/88 sm:text-xl">
+                      Questions about an experience, a booking, or hosting with us? Reach out and we will point you in the right direction.
+                    </p>
                   </div>
                 </div>
               </div>
-            </div>
-          </section>
-
-          {/* Contact Info Grid */}
-          <section className="bg-white py-16 mb-8 rounded-xl">
-            <div className="max-w-7xl mx-auto">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-                {contactInfo.map((info, index) => (
-                  <div key={index} className="text-center p-6 rounded-xl bg-gray-50 hover:bg-white hover:shadow-lg transition-all duration-300">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-[#327d81] text-white rounded-full mb-4">
-                      <info.icon className="w-8 h-8" />
-                    </div>
-                    <h3 className="text-xl font-semibold text-[#13294b] mb-3">
-                      {info.title}
-                    </h3>
-                    <p className="text-[#327d81] font-medium mb-2">
-                      {info.details}
-                    </p>
-                    <p className="text-gray-600 text-sm">
-                      {info.description}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </section>
-
-          {/* Main Contact Section */}
-          <section className="bg-gray-50 py-20 mb-8 rounded-xl">
-            <div className="max-w-7xl mx-auto">
-              <div className="grid lg:grid-cols-2 gap-12 items-start">
-                {/* Contact Form */}
-                <div className="bg-white rounded-xl shadow-lg p-8">
-                  <h2 className="text-3xl font-bold text-[#13294b] mb-6">
-                    Send us a Message
-                  </h2>
-                  <form onSubmit={handleSubmit} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Name *
-                        </label>
-                        <input
-                          type="text"
-                          name="name"
-                          value={formData.name}
-                          onChange={handleInputChange}
-                          required
-                          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#327d81] focus:border-transparent transition-colors"
-                          placeholder="Your full name"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-2">
-                          Email *
-                        </label>
-                        <input
-                          type="email"
-                          name="email"
-                          value={formData.email}
-                          onChange={handleInputChange}
-                          required
-                          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#327d81] focus:border-transparent transition-colors"
-                          placeholder="your@email.com"
-                        />
-                      </div>
-                    </div>
-                    
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Subject *
-                      </label>
-                      <select
-                        name="subject"
-                        value={formData.subject}
-                        onChange={handleInputChange}
-                        required
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#327d81] focus:border-transparent transition-colors"
-                      >
-                        <option value="">Select a subject</option>
-                        <option value="general">General Inquiry</option>
-                        <option value="booking">Booking Question</option>
-                        <option value="partnership">Partnership</option>
-                        <option value="support">Technical Support</option>
-                        <option value="feedback">Feedback</option>
-                      </select>
-                    </div>
-                    
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Message *
-                      </label>
-                      <textarea
-                        name="message"
-                        value={formData.message}
-                        onChange={handleInputChange}
-                        required
-                        rows={6}
-                        className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#327d81] focus:border-transparent transition-colors resize-none"
-                        placeholder="Tell us how we can help you..."
-                      ></textarea>
-                    </div>
-                    
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="w-full bg-[#327d81] text-white py-4 px-6 rounded-lg font-semibold hover:bg-[#2a6a6d] transition-colors duration-300 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-                    >
-                      {isSubmitting ? (
-                        <>
-                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                          Sending...
-                        </>
-                      ) : (
-                        <>
-                          <Send className="w-5 h-5 mr-2" />
-                          Send Message
-                        </>
-                      )}
-                    </button>
-                  </form>
-                </div>
-
-                {/* Contact Details & Social Media */}
-                <div className="space-y-8">
-                  <div>
-                    <h2 className="text-3xl font-bold text-[#13294b] mb-6">
-                      Let's Connect
-                    </h2>
-                    <p className="text-lg text-gray-600 mb-8">
-                      Whether you're planning your next adventure or want to share your local expertise, we're here to help make it happen.
-                    </p>
-                    
-                    <div className="space-y-6">
-                      <div className="flex items-start space-x-4">
-                        <div className="w-12 h-12 bg-[#327d81] text-white rounded-full flex items-center justify-center flex-shrink-0">
-                          <Phone className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <h3 className="font-semibold text-[#13294b] mb-1">Phone Support</h3>
-                          <p className="text-gray-600">+1 (555) 123-4567</p>
-                          <p className="text-gray-500 text-sm">Available during business hours</p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-start space-x-4">
-                        <div className="w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-full flex items-center justify-center flex-shrink-0">
-                          <Instagram className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <h3 className="font-semibold text-[#13294b] mb-1">Follow Us on Instagram</h3>
-                          <a href="https://www.instagram.com/mindset_mingle/" target="_blank" rel="noopener noreferrer" className="text-[#327d81] hover:text-[#2a6a6d] font-medium">
-                            @mindsetmingle
-                          </a>
-                          <p className="text-gray-500 text-sm">Check out our latest experiences and behind-the-scenes</p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-start space-x-4">
-                        <div className="w-12 h-12 bg-blue-600 text-white rounded-full flex items-center justify-center flex-shrink-0">
-                          <Facebook className="w-6 h-6" />
-                        </div>
-                        <div>
-                          <h3 className="font-semibold text-[#13294b] mb-1">Connect on Facebook</h3>
-                          <a href="https://facebook.com/mindsetmingle" target="_blank" rel="noopener noreferrer" className="text-[#327d81] hover:text-[#2a6a6d] font-medium">
-                            MindsetMingle
-                          </a>
-                          <p className="text-gray-500 text-sm">Join our community and stay updated</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Social Media CTA */}
-                  <div className="bg-gradient-to-r from-[#13294b] to-[#327d81] rounded-xl p-6 text-white">
-                    <h3 className="text-xl font-semibold mb-3">Stay Connected</h3>
-                    <p className="text-gray-100 mb-4">Follow us on social media for the latest updates, travel tips, and exclusive offers!</p>
-                    <div className="flex space-x-4">
-                      <a 
-                        href="https://www.instagram.com/mindset_mingle/" 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg transition-colors duration-300 flex items-center"
-                      >
-                        <Instagram className="w-5 h-5 mr-2" />
-                        Instagram
-                      </a>
-                      <a 
-                        href="https://facebook.com/mindsetmingle" 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-lg transition-colors duration-300 flex items-center"
-                      >
-                        <Facebook className="w-5 h-5 mr-2" />
-                        Facebook
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* FAQ Section */}
-          <section className="bg-white py-20 mb-8 rounded-xl">
-            <div className="max-w-7xl mx-auto">
-              <div className="text-center mb-16">
-                <h2 className="text-3xl md:text-4xl font-bold text-[#13294b] mb-6">
-                  Frequently Asked Questions
-                </h2>
-                <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-                  Find quick answers to common questions about our experiences and services.
+              <div className="bg-[#f7f6f2] p-6 sm:p-8 lg:p-10">
+                <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#327d81]">What this page is for</p>
+                <h2 className="mt-3 text-3xl font-bold text-[#13294b]">Practical help without the support-ticket feel</h2>
+                <p className="mt-4 text-gray-600">
+                  Contact details, a simple form, and a few useful routes so guests and hosts can get where they need to go quickly.
                 </p>
               </div>
-              
-              <div className="grid md:grid-cols-2 gap-8">
-                {faqs.map((faq, index) => (
-                  <div key={index} className="bg-gray-50 rounded-xl p-6 hover:bg-white hover:shadow-lg transition-all duration-300">
-                    <h3 className="text-lg font-semibold text-[#13294b] mb-3">
-                      {faq.question}
-                    </h3>
-                    <p className="text-gray-600 leading-relaxed">
-                      {faq.answer}
-                    </p>
-                  </div>
-                ))}
-              </div>
             </div>
           </section>
 
-          {/* CTA Section */}
-          <section className="bg-gradient-to-r from-[#13294b] to-[#327d81] text-white py-16 rounded-xl">
-            <div className="max-w-7xl mx-auto text-center">
-              <h2 className="text-3xl md:text-4xl font-bold mb-6">
-                Ready to Start Your Journey?
-              </h2>
-              <p className="text-xl mb-8 text-gray-100 max-w-2xl mx-auto">
-                Join thousands of travelers who have discovered authentic experiences through MindsetMingle.
+          <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {contactInfo.map((info) => (
+              <div key={info.title} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+                <div className="mb-4 inline-flex rounded-2xl bg-[#327d81] p-3 text-white">
+                  <info.icon className="h-5 w-5" />
+                </div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-400">{info.title}</p>
+                <p className="mt-2 text-base font-semibold text-[#13294b]">{info.details}</p>
+                <p className="mt-2 text-sm leading-6 text-gray-600">{info.description}</p>
+              </div>
+            ))}
+          </section>
+
+          <section className="mt-8 grid gap-6 lg:grid-cols-[1.05fr_0.95fr]">
+            <div className="rounded-[2rem] border border-gray-100 bg-white p-8 shadow-sm">
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#327d81]">Send a message</p>
+              <h2 className="mt-3 text-3xl font-bold text-[#13294b]">Tell us what you need</h2>
+              <p className="mt-4 text-gray-600">
+                Ask a question, share an idea, or reach out about hosting. The form stays short so it remains useful on both desktop and mobile.
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <Link href="/experiences">
-                  <button className="bg-white text-[#327d81] px-8 py-3 rounded-lg font-semibold hover:bg-gray-100 transition-colors duration-300">
-                    Explore Experiences
-                  </button>
-                </Link>
-                <Link href="/about">
-                  <button className="border-2 border-white text-white px-8 py-3 rounded-lg font-semibold hover:bg-white hover:text-[#327d81] transition-colors duration-300">
-                    Learn More About Us
-                  </button>
-                </Link>
+
+              <form onSubmit={handleSubmit} className="mt-8 space-y-6">
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-gray-700">Name *</label>
+                    <input
+                      type="text"
+                      name="name"
+                      value={formData.name}
+                      onChange={handleInputChange}
+                      required
+                      className="w-full rounded-xl border border-gray-300 px-4 py-3 transition focus:border-[#327d81] focus:outline-none focus:ring-2 focus:ring-[#327d81]/20"
+                      placeholder="Your full name"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-2 block text-sm font-medium text-gray-700">Email *</label>
+                    <input
+                      type="email"
+                      name="email"
+                      value={formData.email}
+                      onChange={handleInputChange}
+                      required
+                      className="w-full rounded-xl border border-gray-300 px-4 py-3 transition focus:border-[#327d81] focus:outline-none focus:ring-2 focus:ring-[#327d81]/20"
+                      placeholder="your@email.com"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">Subject *</label>
+                  <select
+                    name="subject"
+                    value={formData.subject}
+                    onChange={handleInputChange}
+                    required
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 transition focus:border-[#327d81] focus:outline-none focus:ring-2 focus:ring-[#327d81]/20"
+                  >
+                    <option value="">Select a subject</option>
+                    <option value="general">General Inquiry</option>
+                    <option value="booking">Booking Question</option>
+                    <option value="partnership">Host / Partnership</option>
+                    <option value="support">Technical Support</option>
+                    <option value="feedback">Feedback</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">Message *</label>
+                  <textarea
+                    name="message"
+                    value={formData.message}
+                    onChange={handleInputChange}
+                    required
+                    rows={6}
+                    className="w-full resize-none rounded-xl border border-gray-300 px-4 py-3 transition focus:border-[#327d81] focus:outline-none focus:ring-2 focus:ring-[#327d81]/20"
+                    placeholder="Tell us how we can help..."
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="inline-flex w-full items-center justify-center rounded-full bg-[#327d81] px-6 py-4 text-sm font-semibold text-white transition hover:bg-[#2a6a6d] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <div className="mr-2 h-5 w-5 animate-spin rounded-full border-b-2 border-white" />
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="mr-2 h-5 w-5" />
+                      Send Message
+                    </>
+                  )}
+                </button>
+              </form>
+            </div>
+
+            <div className="space-y-6">
+              <div className="rounded-[2rem] bg-[#13294b] p-8 text-white shadow-xl">
+                <div className="flex items-start gap-4">
+                  <div className="rounded-2xl bg-white/10 p-3">
+                    <MessageSquare className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold uppercase tracking-[0.2em] text-white/65">Why contact us</p>
+                    <h2 className="mt-2 text-2xl font-bold">We keep support human and clear</h2>
+                    <p className="mt-3 leading-7 text-white/80">
+                      Whether you are planning your next adventure or want to host with us, we prefer short, direct answers and practical help.
+                    </p>
+                  </div>
+                </div>
               </div>
+
+              <div className="rounded-[2rem] border border-gray-100 bg-white p-8 shadow-sm">
+                <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#327d81]">Quick links</p>
+                <h3 className="mt-3 text-2xl font-bold text-[#13294b]">Keep exploring</h3>
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <Link href="/about" className="rounded-full bg-[#f7fafb] px-4 py-2 text-sm font-medium text-[#13294b] transition hover:bg-[#eaf2f3]">
+                    About Us
+                  </Link>
+                  <Link href="/events" className="rounded-full bg-[#f7fafb] px-4 py-2 text-sm font-medium text-[#13294b] transition hover:bg-[#eaf2f3]">
+                    Events
+                  </Link>
+                  <Link href="/experiences" className="rounded-full bg-[#f7fafb] px-4 py-2 text-sm font-medium text-[#13294b] transition hover:bg-[#eaf2f3]">
+                    Experiences
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section className="mt-8 rounded-[2rem] border border-gray-100 bg-white p-8 shadow-sm">
+            <div className="max-w-3xl">
+              <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#327d81]">FAQ</p>
+              <h2 className="mt-3 text-3xl font-bold text-[#13294b]">Frequently asked questions</h2>
+              <p className="mt-4 text-gray-600">
+                A few quick answers to help keep the contact flow short and useful.
+              </p>
+            </div>
+
+            <div className="mt-8 grid gap-4 md:grid-cols-2">
+              {faqs.map((faq) => (
+                <div key={faq.question} className="rounded-2xl bg-[#f7f6f2] p-5">
+                  <h3 className="text-lg font-semibold text-[#13294b]">{faq.question}</h3>
+                  <p className="mt-3 text-sm leading-7 text-gray-600">{faq.answer}</p>
+                </div>
+              ))}
             </div>
           </section>
         </div>
       </div>
     </>
   );
-} 
+}

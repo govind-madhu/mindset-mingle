@@ -30,30 +30,30 @@ export default function CommunityStats() {
   ];
 
   return (
-    <div className="min-h-screen py-16 px-4">
+    <section className="px-4 py-12 md:py-16">
       <div className="max-w-7xl mx-auto">
         {/* Header Section */}
-        <div className="text-center mb-16">
+        <div className="text-center mb-10 md:mb-14">
           <div className="inline-block">
-            <h2 className="text-4xl md:text-5xl font-bold text-[#13294B] mb-6 leading-tight">
+            <h2 className="text-3xl md:text-5xl font-bold text-[#13294B] mb-5 leading-tight">
               How It Works
             </h2>
-            <div className="h-1 w-20 bg-teal-400 mx-auto rounded-full mb-6"></div>
+            <div className="h-1 w-20 bg-teal-400 mx-auto rounded-full mb-5"></div>
           </div>
-          <p className="text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
+          <p className="text-base md:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
             Handpicked experiences that showcase the best of what our city has
             to offer.
           </p>
         </div>
 
         {/* Features Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 items-stretch">
           {features.map((feature, index) => (
             <div key={index} className="group relative flex">
               {/* Card */}
-              <div className="relative bg-white backdrop-blur-sm bg-opacity-90 rounded-3xl p-8 border border-gray-100 shadow-xl shadow-black/5 transition-all duration-700 ease-out hover:shadow-2xl hover:shadow-black/10 hover:-translate-y-2 hover:scale-105 flex flex-col w-full min-h-[380px]">
+              <div className="relative bg-white backdrop-blur-sm bg-opacity-90 rounded-3xl p-7 md:p-8 border border-gray-100 shadow-xl shadow-black/5 transition-all duration-700 ease-out hover:shadow-2xl hover:shadow-black/10 hover:-translate-y-2 hover:scale-105 flex flex-col w-full min-h-[280px] md:min-h-[340px]">
                 {/* Icon Container */}
-                <div className="relative mb-6 flex-shrink-0">
+                <div className="relative mb-5 flex-shrink-0">
                   <div
                     className={`w-16 h-16 mx-auto ${feature.bgColor} rounded-full flex items-center justify-center shadow-lg shadow-black/10 transform transition-all duration-500 group-hover:rotate-6 group-hover:scale-110`}
                   >
@@ -67,10 +67,10 @@ export default function CommunityStats() {
 
                 {/* Content */}
                 <div className="relative text-center flex flex-col flex-grow">
-                  <h3 className="text-xl md:text-2xl font-bold text-gray-800 mb-4 transition-colors duration-300 group-hover:text-gray-900">
+                  <h3 className="text-xl md:text-2xl font-bold text-gray-800 mb-3 transition-colors duration-300 group-hover:text-gray-900">
                     {feature.title}
                   </h3>
-                  <p className="text-gray-600 text-base leading-relaxed transition-colors duration-300 group-hover:text-gray-700 flex-grow flex items-center justify-center">
+                  <p className="text-gray-600 text-sm md:text-base leading-relaxed transition-colors duration-300 group-hover:text-gray-700 flex-grow flex items-center justify-center">
                     {feature.description}
                   </p>
                 </div>
@@ -82,6 +82,6 @@ export default function CommunityStats() {
           ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

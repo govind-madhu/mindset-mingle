@@ -7,6 +7,13 @@ import withAuth, { withHostOrAdminAuth } from '@/components/withAuth';
 import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import { getClientAuthUser } from '@/lib/clientAuth';
+import {
+  formatUploadSize,
+  MAX_EXPERIENCE_GALLERY_IMAGES,
+  MAX_UPLOAD_FILE_SIZE_BYTES,
+  validateUploadFiles,
+} from '@/lib/uploadValidation';
 
 interface Experience {
   id: string;
@@ -63,6 +70,22 @@ interface Host {
   lastName: string;
 }
 
+function buildUploadWarningMessage(uploadSummary?: {
+  failedFiles?: { fileName: string; reason: string }[];
+}) {
+  const failedFiles = uploadSummary?.failedFiles || [];
+  if (failedFiles.length === 0) return '';
+
+  const preview = failedFiles
+    .slice(0, 2)
+    .map((file) => `${file.fileName}: ${file.reason}`)
+    .join(' | ');
+
+  return failedFiles.length > 2
+    ? `${preview} | ${failedFiles.length - 2} more file(s) failed.`
+    : preview;
+}
+
 function ExperiencesPage() {
   const { data: session, status } = useSession();
   const [searchQuery, setSearchQuery] = useState('');
@@ -82,7 +105,7 @@ function ExperiencesPage() {
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [experienceToDelete, setExperienceToDelete] = useState<Experience | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
-  const { showSuccess, showError } = useToast();
+  const { showSuccess, showError, showWarning } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   const [lockedCountryId, setLockedCountryId] = useState<string>('');
   const [partnerLocationIds, setPartnerLocationIds] = useState<string[]>([]);
@@ -168,59 +191,63 @@ function ExperiencesPage() {
   const handleUpdateStatus = async (
     id: string,
     newStatus: string,
-    actionName: string,
+    successMessage: string,
+    failureMessage: string,
     newIsDeactivated?: boolean
   ) => {
     try {
       const expToUpdate = experiences.find(e => e.id === id);
       if (!expToUpdate) return;
 
-      const form = new FormData();
-      form.append('id', id);
-      form.append('status', newStatus);
-      if (newIsDeactivated !== undefined) {
-        form.append('isDeactivated', String(newIsDeactivated));
-      }
-      // Required fields for validation if backend is strict (sending existing values)
-      form.append('title', expToUpdate.title);
-      form.append('description', expToUpdate.description);
-      form.append('price', expToUpdate.price.toString());
-      form.append('hostId', expToUpdate.host.id);
-      form.append('countryId', expToUpdate.country.id);
-      form.append('locationId', expToUpdate.location.id);
+      const payload = {
+        title: expToUpdate.title,
+        description: expToUpdate.description,
+        shortDescription: expToUpdate.shortDescription,
+        price: expToUpdate.price,
+        category: expToUpdate.category || [],
+        language: (expToUpdate as any).language || 'English',
+        duration: (expToUpdate as any).duration || '2 hours',
+        maxParticipants: expToUpdate.maxParticipants,
+        includes: expToUpdate.includes || [],
+        highlights: expToUpdate.highlights || [],
+        hostId: expToUpdate.host.id,
+        countryId: expToUpdate.country.id,
+        locationId: expToUpdate.location.id,
+        imageUrl: expToUpdate.image || null,
+        paymentMethod: (expToUpdate as any).paymentMethod || 'BOTH',
+        status: newStatus,
+        ...(newIsDeactivated !== undefined ? { isDeactivated: newIsDeactivated } : {}),
+      };
 
-      // CRITICAL: Preserve these fields to prevent wiped data on approval
-      form.append('category', JSON.stringify(expToUpdate.category || []));
-      form.append('includes', JSON.stringify(expToUpdate.includes || []));
-      form.append('highlights', JSON.stringify(expToUpdate.highlights || []));
-      
-      // Filter out empty entries and the thumbnail to get gallery images to preserve
-      const galleryImages = (expToUpdate.images || []).filter(url => url && url !== expToUpdate.image);
-      form.append('existingImages', JSON.stringify(galleryImages));
-
-      const res = await fetch('/api/experiences/upload', {
+      const res = await fetch(`/api/experiences/${id}`, {
         method: 'PUT',
-        body: form,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
       });
 
+      const result = await res.json().catch(() => ({}));
+
       if (!res.ok) {
-        throw new Error(`Failed to ${actionName}`);
+        throw new Error(result.error || failureMessage);
       }
 
-      showSuccess(`Experience ${actionName} successfully`);
+      showSuccess(successMessage);
       fetchExperiences(false); // Refresh data
     } catch (error) {
       console.error(error);
-      showError(`Failed to ${actionName} experience`);
+      showError(
+        failureMessage,
+        error instanceof Error ? error.message : 'An unexpected error occurred while updating this experience.'
+      );
     }
   };
 
   const handleApprove = (id: string, title: string) => {
-    handleUpdateStatus(id, 'ACTIVE', 'approved');
+    handleUpdateStatus(id, 'ACTIVE', 'Experience approved successfully', 'Failed to approve experience');
   };
 
   const handleReject = (id: string, title: string) => {
-    handleUpdateStatus(id, 'REJECTED', 'rejected');
+    handleUpdateStatus(id, 'REJECTED', 'Experience rejected successfully', 'Failed to reject experience');
   };
 
 
@@ -275,28 +302,9 @@ function ExperiencesPage() {
   };
 
   useEffect(() => {
-    // Get user from NextAuth session or localStorage
-    let userId = '';
-    let userRole = '';
-
-    // Method 1: Check NextAuth session (Google OAuth)
-    if (session?.user) {
-      userId = session.user.id || '';
-      userRole = session.user.role || '';
-    }
-    // Method 2: Check localStorage (custom email/password login)
-    else {
-      const authData = localStorage.getItem('auth');
-      if (authData) {
-        try {
-          const userData = JSON.parse(authData);
-          userId = userData?.user?.id || userData?.id || '';
-          userRole = userData?.role || userData?.user?.role || '';
-        } catch {
-          // Ignore parse errors
-        }
-      }
-    }
+    const userData = getClientAuthUser({ sessionUser: session?.user || null });
+    const userId = userData?.id || '';
+    const userRole = userData?.role || '';
 
     if (userId && userRole) {
       setCurrentUser({ id: userId, role: userRole });
@@ -305,10 +313,8 @@ function ExperiencesPage() {
 
   useEffect(() => {
     try {
-      const raw = document.cookie.split('; ').find(c => c.startsWith('user='));
-      if (!raw) return;
-      const val = raw.split('=')[1];
-      const userObj = JSON.parse(decodeURIComponent(val));
+      const userObj = getClientAuthUser({ sessionUser: session?.user || null });
+      if (!userObj) return;
 
       // Save cookie user for fetches
       setCookieUser({ id: userObj?.id, role: userObj?.role });
@@ -681,20 +687,27 @@ function ExperiencesPage() {
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       const files = Array.from(e.target.files);
-      console.log('[DEBUG] Files selected:', files.length, files);
-      
-      // Validate file sizes (max 10MB per file)
-      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
-      const invalidFiles = files.filter(file => file.size > MAX_FILE_SIZE);
-      if (invalidFiles.length > 0) {
+      const remainingSlots = MAX_EXPERIENCE_GALLERY_IMAGES - imagePreviews.length;
+
+      if (remainingSlots <= 0 || files.length > remainingSlots) {
         showError(
-          'File size too large',
-          `Each image must be less than 10MB. ${invalidFiles.length} file(s) exceed this limit.`
+          'Too many gallery images',
+          `You can upload up to ${MAX_EXPERIENCE_GALLERY_IMAGES} gallery images. Remove an image before adding more.`
         );
-        e.target.value = ''; // Reset input
+        e.target.value = '';
         return;
       }
-      
+
+      const validation = validateUploadFiles(files, { maxFiles: files.length });
+      if (validation.issues.length > 0) {
+        showError(
+          'Unsupported gallery image',
+          validation.issues.map((issue) => `${issue.fileName}: ${issue.reason}`).join(' | ')
+        );
+        e.target.value = '';
+        return;
+      }
+
       setImageFiles(prev => {
         const newFiles = [...prev, ...files];
         console.log('[DEBUG] Updated imageFiles:', newFiles.length, newFiles);
@@ -729,18 +742,17 @@ function ExperiencesPage() {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
       console.log('[DEBUG] Thumbnail selected:', file.name, file.size, file);
-      
-      // Validate file size (max 10MB)
-      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
-      if (file.size > MAX_FILE_SIZE) {
+
+      const validation = validateUploadFiles([file], { maxFiles: 1 });
+      if (validation.issues.length > 0) {
         showError(
-          'File size too large',
-          'Thumbnail image must be less than 10MB'
+          'Unsupported thumbnail image',
+          validation.issues[0]?.reason || `Thumbnail must be under ${formatUploadSize(MAX_UPLOAD_FILE_SIZE_BYTES)}.`
         );
-        e.target.value = ''; // Reset input
+        e.target.value = '';
         return;
       }
-      
+
       setThumbnailFile(file);
       console.log('[DEBUG] Thumbnail file state updated');
 
@@ -840,13 +852,19 @@ function ExperiencesPage() {
             method: 'PUT',
             body: form,
           });
+          const result = await res.json();
           if (!res.ok) {
             setExperiences(originalExperiences);
-            const errorData = await res.json();
-            showError(errorData.error || 'Failed to update experience');
+            showError(result.error || 'Failed to update experience');
           } else {
-            await fetchExperiences(false);
-            showSuccess('Experience updated successfully');
+            showSuccess(result.message || 'Experience updated successfully');
+            if (result.uploadSummary?.failedFiles?.length > 0) {
+              showWarning(
+                'Experience updated with upload warnings',
+                buildUploadWarningMessage(result.uploadSummary)
+              );
+            }
+            void fetchExperiences(false);
             // Clear local image inputs after successful update
             setImageFiles([]);
             setImagePreviews([]);
@@ -886,8 +904,9 @@ function ExperiencesPage() {
             const errorData = await res.json();
             showError(errorData.error || 'Failed to update experience');
           } else {
+            showSuccess('Experience updated successfully');
             // Re-sync from server and clear local pending inputs after successful update
-            await fetchExperiences(false);
+            void fetchExperiences(false);
             setNewInclude('');
             setNewHighlight('');
           }
@@ -956,9 +975,16 @@ function ExperiencesPage() {
             method: 'POST',
             body: form,
           });
+          const result = await res.json();
           if (res.ok) {
             // Re-sync from server to ensure correct images and relationships
             await fetchExperiences(false);
+            if (result.uploadSummary?.failedFiles?.length > 0) {
+              showWarning(
+                'Experience created with upload warnings',
+                buildUploadWarningMessage(result.uploadSummary)
+              );
+            }
             // Clear local image inputs and pending fields
             setImageFiles([]);
             setImagePreviews([]);
@@ -969,8 +995,7 @@ function ExperiencesPage() {
           } else {
             setExperiences(prev => prev.filter(exp => exp.id !== tempId));
             setTotalExperiences(prev => prev - 1);
-            const errorData = await res.json();
-            showError(errorData.error || 'Failed to create experience');
+            showError(result.error || 'Failed to create experience');
           }
         } catch (err) {
           setExperiences(prev => prev.filter(exp => exp.id !== tempId));
@@ -1132,7 +1157,78 @@ function ExperiencesPage() {
               {loading ? (
                 <div className="p-6 text-center text-gray-500">Loading experiences...</div>
               ) : (
-                <div className="overflow-x-auto">
+                <>
+                  <div className="sm:hidden divide-y divide-gray-200">
+                    {paginatedExperiences.length === 0 ? (
+                      <div className="p-6 text-center text-gray-500">No experiences found</div>
+                    ) : (
+                      paginatedExperiences.map((experience) => (
+                        <div key={experience.id} className="px-4 py-4">
+                          <div className="flex items-start gap-3">
+                            <img
+                              className="h-16 w-16 rounded-lg object-cover flex-shrink-0"
+                              src={experience.image || '/placeholder-image.jpg'}
+                              alt={experience.title}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <h3 className="text-sm font-semibold text-gray-900 truncate">{experience.title}</h3>
+                                  <p className="mt-1 text-xs text-gray-500 truncate">
+                                    {experience.location?.name || '-'} • {experience.country?.name || '-'}
+                                  </p>
+                                </div>
+                                <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${experience.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
+                                  experience.status === 'INACTIVE' ? 'bg-gray-100 text-gray-800' :
+                                    experience.status === 'REJECTED' ? 'bg-red-100 text-red-800' :
+                                      'bg-yellow-100 text-yellow-800'
+                                  }`}>
+                                  {experience.status}
+                                </span>
+                              </div>
+                              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                                <span className="rounded-full bg-gray-100 px-2.5 py-1 font-medium text-gray-700">{experience.category}</span>
+                                <span>{CURRENCY_SYMBOL}{experience.price}</span>
+                              </div>
+                              <div className="mt-3 flex justify-end gap-3">
+                                <button
+                                  onClick={() => handleEdit(experience)}
+                                  className="text-indigo-600"
+                                >
+                                  <Edit className="h-5 w-5" />
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    handleUpdateStatus(
+                                      experience.id,
+                                      experience.status,
+                                      'Experience deactivated successfully',
+                                      'Failed to deactivate experience',
+                                      true
+                                    )
+                                  }
+                                  className="text-orange-500"
+                                  title="Deactivate"
+                                >
+                                  <Ban className="h-5 w-5" />
+                                </button>
+                                {currentUser?.role === 'ADMIN' && (
+                                  <button
+                                    onClick={() => handleDeleteClick(experience)}
+                                    className="text-red-600"
+                                  >
+                                    <Trash2 className="h-5 w-5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                <div className="hidden sm:block overflow-x-auto">
                   <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
@@ -1210,7 +1306,15 @@ function ExperiencesPage() {
                               <Edit className="h-5 w-5" />
                             </button>
                             <button
-                              onClick={() => handleUpdateStatus(experience.id, experience.status, 'deactivated', true)}
+                              onClick={() =>
+                                handleUpdateStatus(
+                                  experience.id,
+                                  experience.status,
+                                  'Experience deactivated successfully',
+                                  'Failed to deactivate experience',
+                                  true
+                                )
+                              }
                               className="text-orange-500 hover:text-orange-700 mr-4"
                               title="Deactivate"
                             >
@@ -1230,6 +1334,7 @@ function ExperiencesPage() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </div>
 
@@ -1292,7 +1397,15 @@ function ExperiencesPage() {
 
                     <div className="flex gap-3" onClick={(e) => e.stopPropagation()}>
                       <button
-                        onClick={() => handleUpdateStatus(experience.id, 'ACTIVE', 'restored', false)}
+                        onClick={() =>
+                          handleUpdateStatus(
+                            experience.id,
+                            'ACTIVE',
+                            'Experience restored successfully',
+                            'Failed to restore experience',
+                            false
+                          )
+                        }
                         className="w-full bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2"
                       >
                         <Check size={16} />
@@ -1514,7 +1627,13 @@ function ExperiencesPage() {
                     <button
                       onClick={() => {
                         if (viewingPendingExperience.isDeactivated) {
-                          handleUpdateStatus(viewingPendingExperience.id, 'ACTIVE', 'restored', false);
+                          handleUpdateStatus(
+                            viewingPendingExperience.id,
+                            'ACTIVE',
+                            'Experience restored successfully',
+                            'Failed to restore experience',
+                            false
+                          );
                         } else {
                           handleApprove(viewingPendingExperience.id, viewingPendingExperience.title);
                         }

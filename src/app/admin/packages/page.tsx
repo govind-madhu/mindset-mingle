@@ -620,7 +620,42 @@ function PackagesPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+          <div className="sm:hidden divide-y divide-gray-200">
+            {filteredPackages.map((pkg) => (
+              <div key={pkg.id} className="px-4 py-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-900 truncate">{pkg.name}</p>
+                    <p className="mt-1 text-xs text-gray-500 line-clamp-2">{pkg.description.substring(0, 80)}...</p>
+                    <p className="mt-2 text-xs text-gray-500 truncate">{pkg.experience.title}</p>
+                    <p className="text-xs text-gray-500 truncate">{pkg.experience.country.name}, {pkg.experience.location.name}</p>
+                    <div className="mt-2 flex items-center gap-3 text-xs text-gray-500">
+                      <span>{pkg.duration}</span>
+                      <span>Max {pkg.maxParticipants}</span>
+                      <span className="font-semibold text-gray-900">{CURRENCY_SYMBOL}{pkg.pricePerPerson.toLocaleString()}</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-2 shrink-0">
+                    <button
+                      onClick={() => handleEdit(pkg)}
+                      className="text-indigo-600 hover:text-indigo-900"
+                    >
+                      <Edit className="h-5 w-5" />
+                    </button>
+                    <button
+                      onClick={() => handleDeleteClick(pkg)}
+                      className="text-red-600 hover:text-red-900"
+                    >
+                      <Trash2 className="h-5 w-5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden sm:block overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -686,6 +721,7 @@ function PackagesPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

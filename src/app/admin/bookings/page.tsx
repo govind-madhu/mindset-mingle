@@ -89,7 +89,7 @@ function BookingsPage() {
     reason: '',
   });
 
-  const [currentUser, setCurrentUser] = useState<{ id: string; role: string; locationCountryId?: string; locationIds?: string[] } | null>(null);
+  const [currentUser, setCurrentUser] = useState<{ id: string; role: string; locationCountryId?: string | null; locationIds?: string[] } | null>(null);
 
   // Get current user from unified auth (supports both NextAuth and custom login)
   useEffect(() => {
@@ -262,6 +262,7 @@ function BookingsPage() {
       });
 
       if (response.ok) {
+        const updatedPayment = await response.json();
         // Update the local state
         setBookings(prevBookings =>
           prevBookings.map(booking =>
@@ -278,7 +279,10 @@ function BookingsPage() {
               : booking
           )
         );
-        setMessage({ type: 'success', text: `Payment status updated to ${newStatus}` });
+        setMessage({
+          type: 'success',
+          text: updatedPayment?.note || `Payment status updated to ${newStatus}`,
+        });
       } else {
         const error = await response.json();
         setMessage({ type: 'error', text: `Failed to update payment status: ${error.error}` });
@@ -378,7 +382,75 @@ function BookingsPage() {
         />
       </div>
       <div className="bg-white shadow-sm border border-gray-200 overflow-hidden rounded-xl">
-        <div className="overflow-x-auto">
+        <div className="sm:hidden divide-y divide-gray-200">
+          {filteredBookings.length === 0 ? (
+            <div className="px-4 py-12 text-center">
+              <Search className="mx-auto h-10 w-10 text-gray-400 mb-3" />
+              <p className="text-gray-500 font-medium">No bookings found</p>
+              <p className="text-gray-400 text-sm mt-1">
+                {searchQuery ? 'Try adjusting your search terms' : 'Bookings will appear here once customers make reservations'}
+              </p>
+            </div>
+          ) : (
+            filteredBookings.map((booking) => (
+              <button
+                key={booking.id}
+                type="button"
+                onClick={() => {
+                  setSelectedBooking(booking);
+                  setIsModalOpen(true);
+                }}
+                className="w-full text-left px-4 py-4 hover:bg-gray-50"
+              >
+                <div className="flex gap-3">
+                  <img
+                    className="h-16 w-16 rounded-xl object-cover ring-1 ring-gray-200 flex-shrink-0"
+                    src={getBookingImage(booking)}
+                    alt={getBookingTitle(booking)}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = "/images/experiences/placeholder.jpg";
+                    }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-gray-900 truncate">{getBookingTitle(booking)}</p>
+                        <p className="text-xs text-gray-500 truncate">
+                          {booking.user?.firstName} {booking.user?.lastName}
+                        </p>
+                      </div>
+                      <span className="text-sm font-bold text-gray-900 whitespace-nowrap">
+                        ${booking.totalPrice ?? booking.payment?.amount ?? 0}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-gray-500">
+                      {formatDate(booking.date)} • {booking.time} • {booking.participants} {booking.participants === 1 ? 'guest' : 'guests'}
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        booking.status === 'CONFIRMED'
+                          ? 'bg-green-100 text-green-700'
+                          : booking.status === 'CANCELLED'
+                            ? 'bg-red-100 text-red-700'
+                            : booking.status === 'COMPLETED'
+                              ? 'bg-blue-100 text-blue-700'
+                              : 'bg-yellow-100 text-yellow-700'
+                      }`}>
+                        {booking.status}
+                      </span>
+                      <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
+                        {getPaymentStatusDisplay(booking.payment?.status)}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-xs text-indigo-600">Tap for details and actions</p>
+                  </div>
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+
+        <div className="hidden sm:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 table-fixed">
             <thead className="bg-gradient-to-r from-gray-50 to-gray-100">
               <tr>

@@ -1035,7 +1035,101 @@ function UsersPage() {
             {loading ? (
               <div className="p-6 text-center text-gray-500">Loading users...</div>
             ) : (
-              <div className="overflow-hidden">
+              <div>
+                <div className="sm:hidden divide-y divide-gray-200">
+                  {filteredUsers.length === 0 ? (
+                    <div className="px-4 py-12 text-center text-gray-500">
+                      No users found
+                    </div>
+                  ) : (
+                    filteredUsers.map((user) => {
+                      const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
+                      return (
+                        <div key={user.id} className="px-4 py-4">
+                          <div className="flex items-start gap-3">
+                            <div className="flex-shrink-0 h-12 w-12">
+                              {user.profilePicture ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={user.profilePicture}
+                                  alt={`${user.firstName} ${user.lastName || ''}`.trim()}
+                                  className="h-12 w-12 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div className="h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center">
+                                  <span className="text-gray-500 font-medium text-sm">
+                                    {user.firstName?.charAt(0)}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <h3 className="text-sm font-semibold text-gray-900 truncate">
+                                    {`${user.firstName} ${user.lastName || ''}`.trim()}
+                                  </h3>
+                                  <p className="mt-1 flex items-center text-xs text-gray-500 truncate">
+                                    <Mail className="h-4 w-4 mr-1.5 text-gray-400 flex-shrink-0" />
+                                    {user.email}
+                                  </p>
+                                  {user.phone && (
+                                    <p className="mt-1 flex items-center text-xs text-gray-500 truncate">
+                                      <Phone className="h-4 w-4 mr-1.5 text-gray-400 flex-shrink-0" />
+                                      {user.phone}
+                                    </p>
+                                  )}
+                                </div>
+                                <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${user.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
+                                  user.status === 'INACTIVE' ? 'bg-red-100 text-red-800' :
+                                    'bg-gray-100 text-gray-800'
+                                  }`}>
+                                  {user.status || 'ACTIVE'}
+                                </span>
+                              </div>
+
+                              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                                <span className="rounded-full bg-gray-100 px-2.5 py-1 font-medium text-gray-700">{userRole}</span>
+                                <span>{user.commissionPercentage !== undefined ? `${Math.round(user.commissionPercentage)}% commission` : '0% commission'}</span>
+                                <span>Joined {new Date(user.createdAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' })}</span>
+                              </div>
+
+                              <div className="mt-3 flex items-center gap-2">
+                                <button
+                                  onClick={() => handleView(user)}
+                                  className="inline-flex items-center rounded-md border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700"
+                                >
+                                  <Eye className="h-4 w-4 mr-1" />
+                                  View
+                                </button>
+                                <button
+                                  onClick={() => handleEdit(user)}
+                                  disabled={!canModifyUser(userRole)}
+                                  className={`inline-flex items-center rounded-md px-3 py-1.5 text-xs font-medium ${canModifyUser(userRole) ? 'border border-indigo-200 text-indigo-700' : 'border border-gray-200 text-gray-400 cursor-not-allowed'}`}
+                                >
+                                  <Edit className="h-4 w-4 mr-1" />
+                                  Edit
+                                </button>
+                                {canDeleteUser() && (
+                                  <button
+                                    onClick={() => handleDeleteClick(user)}
+                                    className="inline-flex items-center rounded-md border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700"
+                                  >
+                                    <Trash2 className="h-4 w-4 mr-1" />
+                                    Delete
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <div className="hidden sm:block overflow-hidden">
                 <table className="w-full divide-y divide-gray-200 table-fixed">
                   <thead className="bg-gray-50">
                     <tr>
@@ -1161,6 +1255,7 @@ function UsersPage() {
                     )}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
           </div>
@@ -1216,7 +1311,68 @@ function UsersPage() {
             }
 
             return (
-              <div className="overflow-hidden">
+              <div>
+                <div className="sm:hidden divide-y divide-gray-200">
+                  {currentData.length === 0 ? (
+                    <div className="px-4 py-8 text-center text-gray-500">
+                      <div className="flex flex-col items-center justify-center">
+                        <svg className="h-10 w-10 text-gray-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p className="text-base font-medium text-gray-900">
+                          {emptyTitle}
+                        </p>
+                        <p className="text-sm text-gray-500">
+                          {emptyDesc}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    currentData.map((partner) => (
+                      <button
+                        key={partner.id}
+                        type="button"
+                        onClick={() => openHostModal(partner)}
+                        className="w-full text-left px-4 py-4 hover:bg-gray-50"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0 h-10 w-10">
+                            {partner.user?.profilePicture ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={partner.user.profilePicture}
+                                alt=""
+                                className="h-10 w-10 rounded-full object-cover"
+                              />
+                            ) : (
+                              <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center">
+                                <span className="text-gray-500 font-medium text-sm">
+                                  {partner.user?.firstName?.charAt(0)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-gray-900 truncate">
+                              {partner.user?.firstName} {partner.user?.lastName}
+                            </p>
+                            <p className="text-xs text-gray-500 truncate">{partner.user?.email}</p>
+                            <div className="mt-2 flex flex-wrap gap-2 text-xs text-gray-500">
+                              <span className="rounded-full bg-gray-100 px-2.5 py-1 font-medium text-gray-700">{partner.businessName || 'No business name'}</span>
+                              <span className="rounded-full bg-gray-100 px-2.5 py-1 font-medium text-gray-700">{partner.category || 'Uncategorized'}</span>
+                              <span className="rounded-full bg-gray-100 px-2.5 py-1 font-medium text-gray-700">{activeTab === 'approvals' ? 'Applied' : 'Joined'}: {new Date(partner.createdAt).toLocaleDateString()}</span>
+                            </div>
+                            {activeTab === 'approvals' && (
+                              <p className="mt-2 text-xs text-indigo-600">Tap to review and approve/reject</p>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+
+                <div className="hidden sm:block overflow-hidden">
                 <table className="w-full divide-y divide-gray-200 table-fixed">
                   <thead className="bg-gray-50">
                     <tr>
@@ -1342,6 +1498,7 @@ function UsersPage() {
                     )}
                   </tbody>
                 </table>
+                </div>
               </div>
             );
           })()}

@@ -2,6 +2,7 @@
 
 import { signOut, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { clearClientAuth } from "@/lib/clientAuth";
 
 export function useLogout() {
   const { data: session } = useSession();
@@ -17,14 +18,7 @@ export function useLogout() {
         });
       }
       
-      // Clear legacy auth from localStorage
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("auth");
-      }
-      
-      // Clear any auth cookies
-      document.cookie = 'user=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-      document.cookie = 'auth-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+      clearClientAuth();
       
       // Redirect to home page
       router.push('/');

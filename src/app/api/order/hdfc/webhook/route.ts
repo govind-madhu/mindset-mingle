@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { calculateAndDistributeCommissions } from '@/lib/commissionCalculation';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,11 @@ export async function POST(request: NextRequest) {
     // Find booking by order ID
     const booking = await prisma.booking.findFirst({
       where: { razorpayOrderId: order_id },
-      include: { payment: true },
+      include: {
+        payment: true,
+        experience: { select: { hostId: true } },
+        event: { select: { hostId: true } },
+      },
     });
 
     if (!booking) {
@@ -77,11 +82,11 @@ export async function POST(request: NextRequest) {
     const paymentStatusMap: Record<string, string> = {
       'CHARGED': 'PAID',
       'COD_INITIATED': 'PAID',
-      'AUTHENTICATION_FAILED': 'FAILED',
-      'AUTHORIZATION_FAILED': 'FAILED',
-      'JUSPAY_DECLINED': 'FAILED',
-      'CANCELLED': 'FAILED',
-      'USER_ABORTED': 'FAILED',
+      'AUTHENTICATION_FAILED': 'CANCELLED',
+      'AUTHORIZATION_FAILED': 'CANCELLED',
+      'JUSPAY_DECLINED': 'CANCELLED',
+      'CANCELLED': 'CANCELLED',
+      'USER_ABORTED': 'CANCELLED',
     };
 
     const bookingStatus = statusMap[status] || booking.status;
@@ -105,6 +110,17 @@ export async function POST(request: NextRequest) {
           ...(amount && { amount: Number(amount) }),
         } as any,
       });
+    }
+
+    if (bookingStatus === 'CONFIRMED') {
+      const hostId = booking.experience?.hostId || booking.event?.hostId || null;
+      const totalAmount = Number(booking.totalPrice || amount || booking.payment?.amount || 0);
+
+      if (hostId && totalAmount > 0) {
+        calculateAndDistributeCommissions(booking.id, totalAmount, hostId).catch((error) => {
+          console.error('[HDFC Webhook] Commission calculation failed:', error);
+        });
+      }
     }
 
     console.log('[HDFC Webhook] Updated:', {

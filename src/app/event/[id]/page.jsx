@@ -10,6 +10,7 @@ import Footer from "@/components/Footer";
 import BookingBtn from "@/components/BookingBtn";
 import { motion, AnimatePresence } from "framer-motion";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import { getClientAuthUser } from "@/lib/clientAuth";
 
 // Skeleton Loading Component
 const EventDetailSkeleton = () => {
@@ -211,18 +212,7 @@ export default function EventDetailPage() {
   const [showImageModal, setShowImageModal] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
 
-  
-  const getUserFromCookie = () => {
-    try {
-      if (typeof document === 'undefined') return null;
-      const match = document.cookie.match(/(?:^|; )user=([^;]+)/);
-      if (!match) return null;
-      return JSON.parse(decodeURIComponent(match[1]));
-    } catch (e) {
-      return null;
-    }
-  };
-  const user = getUserFromCookie();
+  const user = getClientAuthUser();
 
   let eventDate, formattedDate, formattedTime;
   let locationString = "";
@@ -305,9 +295,8 @@ export default function EventDetailPage() {
   useEffect(() => {
     const checkAuthAndSavedStatus = async () => {
       try {
-        const auth = localStorage.getItem("auth");
-        const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
-        if (!auth && !userCookie) {
+        const authUser = getClientAuthUser();
+        if (!authUser) {
           setIsAuthenticated(false);
           return;
         }
@@ -343,9 +332,8 @@ export default function EventDetailPage() {
 
   // Toggle save functionality
   const toggleSave = async () => {
-    const auth = localStorage.getItem("auth");
-    const userCookie = document.cookie.split("; ").find((row) => row.startsWith("user="));
-    if (!auth && !userCookie) {
+    const authUser = getClientAuthUser();
+    if (!authUser) {
       window.location.href = "/auth/login?callbackUrl=" + encodeURIComponent(window.location.pathname);
       return;
     }

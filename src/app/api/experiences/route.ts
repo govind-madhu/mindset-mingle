@@ -1,15 +1,82 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import prisma from '@/lib/prisma';
 export const dynamic = "force-dynamic";
-
-
-const prisma = new PrismaClient();
 
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
     const userRole = searchParams.get('userRole');
+    const view = searchParams.get('view');
+    const pageParam = searchParams.get('page');
+    const limitParam = searchParams.get('limit');
+    const shouldPaginate = Boolean(pageParam || limitParam);
+    const page = Math.max(parseInt(pageParam || '1', 10), 1);
+    const limit = Math.max(parseInt(limitParam || '10', 10), 1);
+
+    if (view === 'public') {
+      const publicExperiences = await prisma.experience.findMany({
+        where: {
+          status: 'ACTIVE',
+          isDeactivated: false,
+        },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          shortDescription: true,
+          price: true,
+          duration: true,
+          isFeatured: true,
+          location: {
+            select: {
+              name: true,
+            },
+          },
+          country: {
+            select: {
+              name: true,
+            },
+          },
+          media: {
+            select: {
+              url: true,
+            },
+            where: {
+              type: 'IMAGE',
+            },
+            take: 1,
+          },
+          reviews: {
+            select: {
+              rating: true,
+            },
+          },
+        },
+        orderBy: [
+          { isFeatured: 'desc' },
+          { createdAt: 'desc' },
+        ],
+      });
+
+      return NextResponse.json({
+        experiences: publicExperiences.map((exp) => ({
+          id: exp.id,
+          title: exp.title,
+          description: exp.shortDescription || exp.description,
+          price: exp.price,
+          locationName: exp.location?.name || '',
+          image: exp.media?.[0]?.url || '',
+          avgRating: exp.reviews.length > 0
+            ? exp.reviews.reduce((acc, review) => acc + review.rating, 0) / exp.reviews.length
+            : 0,
+          duration: exp.duration || 'Flexible',
+          isFeatured: exp.isFeatured,
+          country: exp.country ? { name: exp.country.name } : undefined,
+        })),
+        total: publicExperiences.length,
+      });
+    }
 
     // Build where clause based on user role
     let whereClause: any = {};
@@ -40,6 +107,10 @@ export async function GET(request: NextRequest) {
       }
     }
     // If no userId/userRole provided (home page), show all experiences
+
+    const total = await prisma.experience.count({
+      where: whereClause,
+    });
 
     const experiences = await prisma.experience.findMany({
       where: whereClause,
@@ -80,6 +151,12 @@ export async function GET(request: NextRequest) {
       orderBy: {
         createdAt: 'desc',
       },
+      ...(shouldPaginate
+        ? {
+            skip: (page - 1) * limit,
+            take: limit,
+          }
+        : {}),
     });
 
     const formatted = experiences.map(exp => ({
@@ -127,7 +204,13 @@ export async function GET(request: NextRequest) {
       updatedAt: exp.updatedAt,
     }));
 
-    return NextResponse.json(formatted);
+    return NextResponse.json({
+      experiences: formatted,
+      total,
+      page: shouldPaginate ? page : 1,
+      limit: shouldPaginate ? limit : formatted.length,
+      totalPages: shouldPaginate ? Math.max(Math.ceil(total / limit), 1) : 1,
+    });
   } catch (error) {
     console.error('Error fetching experiences:', error);
     return NextResponse.json({ error: 'Failed to fetch experiences' }, { status: 500 });

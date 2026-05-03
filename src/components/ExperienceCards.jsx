@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Heart, MapPin, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
 import { useSession } from 'next-auth/react';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import { getClientAuthUser } from "@/lib/clientAuth";
 
 // Simple hover effects CSS
 const animations = `
@@ -331,12 +332,8 @@ export default function ExperienceCards({ location = null }) {
   useEffect(() => {
     const checkAuthAndFetchFavorites = async () => {
       try {
-        // Check if user is authenticated (NextAuth session or legacy auth)
-        const auth = localStorage.getItem('auth');
-        const userCookie = document.cookie.split('; ').find(row => row.startsWith('user='));
-        const hasNextAuthSession = session && session.user;
-        
-        if (!auth && !userCookie && !hasNextAuthSession) {
+        const authUser = getClientAuthUser({ sessionUser: session?.user || null });
+        if (!authUser) {
           // User not authenticated
           setIsAuthenticated(false);
           return;
@@ -428,12 +425,8 @@ export default function ExperienceCards({ location = null }) {
   // Removed sorting state management for immediate response
 
   const toggleFavorite = async (id) => {
-    // Check authentication - check localStorage, cookie, and NextAuth session
-    const auth = localStorage.getItem('auth');
-    const userCookie = document.cookie.split('; ').find(row => row.startsWith('user='));
-    const hasNextAuthSession = session && session.user;
-    
-    if (!auth && !userCookie && !hasNextAuthSession) {
+    const authUser = getClientAuthUser({ sessionUser: session?.user || null });
+    if (!authUser) {
       window.location.href = '/auth/login?callbackUrl=' + encodeURIComponent(window.location.pathname);
       return;
     }

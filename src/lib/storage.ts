@@ -1,5 +1,7 @@
 import { Storage, Bucket } from '@google-cloud/storage';
 import { Readable } from 'stream';
+import fs from 'fs';
+import path from 'path';
 
 /**
  * Google Cloud Storage utility for image uploads
@@ -13,6 +15,41 @@ const GCS_CONFIG = {
 } as const;
 
 const BUCKET_NAME = process.env.GCS_BUCKET_NAME || '';
+
+function resolveServiceAccountCredentials(rawValue: string) {
+  const trimmed = rawValue.trim();
+
+  if (!trimmed) {
+    throw new Error('Empty GCP_SERVICE_ACCOUNT_KEY value');
+  }
+
+  if (trimmed.startsWith('{')) {
+    return JSON.parse(trimmed);
+  }
+
+  if (/^[A-Za-z]:[\\/]/.test(trimmed) || trimmed.startsWith('/') || trimmed.startsWith('.')) {
+    const resolvedPath = path.resolve(trimmed);
+    if (!fs.existsSync(resolvedPath)) {
+      throw new Error(`Service account file not found at ${resolvedPath}`);
+    }
+
+    const fileContents = fs.readFileSync(resolvedPath, 'utf8').trim();
+    return JSON.parse(fileContents);
+  }
+
+  try {
+    const decoded = Buffer.from(trimmed, 'base64').toString('utf8').trim();
+    if (decoded.startsWith('{')) {
+      return JSON.parse(decoded);
+    }
+  } catch (decodeError) {
+    console.warn('[GCS] Base64 decode attempt failed for service account key:', decodeError);
+  }
+
+  throw new Error(
+    'Unsupported GCP_SERVICE_ACCOUNT_KEY format. Provide raw JSON, base64 JSON, or a file path.'
+  );
+}
 
 // Initialize Storage client (singleton pattern)
 let storageInstance: Storage | null = null;
@@ -32,7 +69,7 @@ function getStorage(): Storage {
     
     if (serviceAccountKey) {
       try {
-        const credentials = JSON.parse(serviceAccountKey);
+        const credentials = resolveServiceAccountCredentials(serviceAccountKey);
         console.log('[GCS] Using service account from environment variable');
         storageInstance = new Storage({
           projectId: GCS_CONFIG.projectId,
@@ -40,7 +77,15 @@ function getStorage(): Storage {
         });
       } catch (err) {
         console.error('[GCS] Failed to parse GCP_SERVICE_ACCOUNT_KEY:', err);
-        throw new Error('Invalid GCP_SERVICE_ACCOUNT_KEY format');
+        if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+          console.log('[GCS] Falling back to GOOGLE_APPLICATION_CREDENTIALS file');
+          storageInstance = new Storage({
+            projectId: GCS_CONFIG.projectId,
+            keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
+          });
+        } else {
+          throw new Error('Invalid GCP_SERVICE_ACCOUNT_KEY format');
+        }
       }
     } else if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
       // Local development with key file
@@ -248,6 +293,7 @@ export function generateUploadFilename(prefix: string, originalName: string): st
  */
 export function isGCSConfigured(): boolean {
   const hasCredentials = Boolean(
+    process.env.GCP_SERVICE_ACCOUNT_KEY || // Raw JSON, base64, or path
     process.env.K_SERVICE || // Cloud Run (uses ADC)
     process.env.FUNCTION_TARGET || // Cloud Functions (uses ADC)
     process.env.GOOGLE_APPLICATION_CREDENTIALS // Local (uses key file)

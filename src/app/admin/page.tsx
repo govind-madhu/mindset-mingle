@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import { getClientAuthUser } from '@/lib/clientAuth';
 import {
   Users,
   Globe,
@@ -26,16 +27,7 @@ function AdminDashboard() {
   const [role, setRole] = useState<string | null>(null);
 
   useEffect(() => {
-    // Determine role from localStorage auth (HOC enforces authorization)
-    try {
-      const authData = localStorage.getItem('auth');
-      if (authData) {
-        const parsed = JSON.parse(authData);
-        setRole(parsed.role || null);
-      }
-    } catch {
-      setRole(null);
-    }
+    setRole(getClientAuthUser()?.role || null);
 
     // Fetch analytics overview from API
     const fetchStats = async () => {
