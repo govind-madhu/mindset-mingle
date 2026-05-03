@@ -635,18 +635,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
-      
-      // Validate file size (max 10MB)
-      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
-      if (file.size > MAX_FILE_SIZE) {
-        showError(
-          'File size too large',
-          'Thumbnail image must be less than 10MB'
-        );
-        e.target.value = ''; // Reset input
-        return;
-      }
-      
+
       setImageFile(file);
       
       const previewUrl = URL.createObjectURL(file);
@@ -665,19 +654,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
   const handleGalleryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
       const files = Array.from(e.target.files);
-      
-      // Validate file sizes (max 10MB per file)
-      const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB in bytes
-      const invalidFiles = files.filter(file => file.size > MAX_FILE_SIZE);
-      if (invalidFiles.length > 0) {
-        showError(
-          'File size too large',
-          `Each image must be less than 10MB. ${invalidFiles.length} file(s) exceed this limit.`
-        );
-        e.target.value = ''; // Reset input
-        return;
-      }
-      
+
       setGalleryFiles(prev => [...prev, ...files]);
       const newPreviews = files.map(file => URL.createObjectURL(file));
       setGalleryPreviews(prev => [...prev, ...newPreviews]);
@@ -1906,7 +1883,7 @@ body: JSON.stringify({
                           className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 file:cursor-pointer cursor-pointer"
                         />
                         <p className="text-xs text-gray-500 mt-1">
-                          PNG, JPG, GIF up to 10MB
+                          PNG, JPG, GIF
                         </p>
                       </div>
                     </div>
@@ -1944,7 +1921,7 @@ body: JSON.stringify({
                           onChange={handleGalleryChange}
                           className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 file:cursor-pointer cursor-pointer"
                         />
-                        <p className="text-xs text-gray-500 mt-1">You can add multiple images. PNG, JPG, GIF up to 10MB each</p>
+                        <p className="text-xs text-gray-500 mt-1">You can add multiple images. PNG, JPG, GIF</p>
                       </div>
                     </div>
                   </div>

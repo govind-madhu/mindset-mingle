@@ -40,7 +40,15 @@ function getConfirmationState(booking, payment, paymentResult) {
     };
   }
 
-  if (paymentResult === 'success' || booking?.status === 'CONFIRMED' || payment?.status === 'PAID') {
+  if (normalizedPaymentStatus === 'PAID_ADVANCE') {
+    return {
+      title: 'Advance Payment Received!',
+      description: 'Your booking is confirmed. You have paid the advance amount — the remaining balance is due before the event.',
+      tone: 'advance',
+    };
+  }
+
+  if (paymentResult === 'success' || booking?.status === 'CONFIRMED' || normalizedPaymentStatus === 'PAID') {
     return {
       title: 'Booking Confirmed!',
       description: 'Your experience has been successfully booked. An email confirmation is on its way.',
@@ -73,19 +81,24 @@ export default async function ConfirmationPage({ searchParams }) {
       });
     } else if (orderId) {
       try {
-        if (!razorpay) {
-          throw new Error('Razorpay is not configured for order lookup');
-        }
-        const rOrder = await razorpay.orders.fetch(orderId);
-        const receipt = rOrder?.receipt;
-        if (receipt) {
-          booking = await prisma.booking.findUnique({
-            where: { id: String(receipt) },
-            include: { payment: true, experience: true, event: true, package: true, user: true },
-          });
+        // Look up booking directly by the gateway order ID stored in razorpayOrderId
+        booking = await prisma.booking.findFirst({
+          where: { razorpayOrderId: String(orderId) },
+          include: { payment: true, experience: true, event: true, package: true, user: true },
+        });
+        // Fallback: try Razorpay receipt lookup if configured and DB lookup missed
+        if (!booking && razorpay) {
+          const rOrder = await razorpay.orders.fetch(orderId);
+          const receipt = rOrder?.receipt;
+          if (receipt) {
+            booking = await prisma.booking.findUnique({
+              where: { id: String(receipt) },
+              include: { payment: true, experience: true, event: true, package: true, user: true },
+            });
+          }
         }
       } catch (e) {
-        errorDetails = `Failed to fetch Razorpay order: ${e.message}`;
+        errorDetails = `Failed to fetch order: ${e?.message || e?.toString() || 'unknown error'}`;
       }
     } else {
       errorDetails = 'No bookingId or orderId provided in URL parameters';
@@ -105,6 +118,8 @@ export default async function ConfirmationPage({ searchParams }) {
   }
 
   const payment = booking.payment || null;
+  const gatewayOrderNumber = booking.razorpayOrderId || payment?.razorpayOrderId || orderId || null;
+  const receiptUrl = `/api/bookings/${booking.id}/receipt`;
   const confirmationState = getConfirmationState(booking, payment, paymentResult);
 
   return (
@@ -113,11 +128,13 @@ export default async function ConfirmationPage({ searchParams }) {
 
         {/* Status Header */}
         <div className="text-center bg-white rounded-3xl p-10 shadow-sm border border-gray-100 flex flex-col justify-center items-center">
-          <div className={`flex items-center justify-center h-20 w-20 rounded-full mb-5 ring-8 ${confirmationState.tone === 'success' ? 'bg-emerald-50 ring-emerald-50/50' : confirmationState.tone === 'cancelled' ? 'bg-red-50 ring-red-50/50' : 'bg-amber-50 ring-amber-50/50'}`}>
+          <div className={`flex items-center justify-center h-20 w-20 rounded-full mb-5 ring-8 ${confirmationState.tone === 'success' ? 'bg-emerald-50 ring-emerald-50/50' : confirmationState.tone === 'cancelled' ? 'bg-red-50 ring-red-50/50' : confirmationState.tone === 'advance' ? 'bg-blue-50 ring-blue-50/50' : 'bg-amber-50 ring-amber-50/50'}`}>
             {confirmationState.tone === 'success' ? (
               <CheckCircle2 className="h-10 w-10 text-emerald-500" />
             ) : confirmationState.tone === 'cancelled' ? (
               <XCircle className="h-10 w-10 text-red-500" />
+            ) : confirmationState.tone === 'advance' ? (
+              <CheckCircle2 className="h-10 w-10 text-blue-500" />
             ) : (
               <Clock className="h-10 w-10 text-amber-500" />
             )}
@@ -184,28 +201,33 @@ export default async function ConfirmationPage({ searchParams }) {
 
               {payment ? (
                 <div className="space-y-6">
-                  <div className={`flex items-center justify-between p-5 rounded-2xl border ${confirmationState.tone === 'success' ? 'bg-emerald-50 border-emerald-100' : confirmationState.tone === 'cancelled' ? 'bg-red-50 border-red-100' : 'bg-amber-50 border-amber-100'}`}>
+                  <div className={`flex items-center justify-between p-5 rounded-2xl border ${confirmationState.tone === 'success' ? 'bg-emerald-50 border-emerald-100' : confirmationState.tone === 'cancelled' ? 'bg-red-50 border-red-100' : confirmationState.tone === 'advance' ? 'bg-blue-50 border-blue-100' : 'bg-amber-50 border-amber-100'}`}>
                     <div className="flex items-center gap-4">
                       <div className="w-10 h-10 bg-white shadow-sm rounded-full flex items-center justify-center">
                         {confirmationState.tone === 'success' ? (
                           <CheckCircle2 className="w-6 h-6 text-emerald-500" />
                         ) : confirmationState.tone === 'cancelled' ? (
                           <XCircle className="w-6 h-6 text-red-500" />
+                        ) : confirmationState.tone === 'advance' ? (
+                          <CheckCircle2 className="w-6 h-6 text-blue-500" />
                         ) : (
                           <Clock className="w-6 h-6 text-amber-500" />
                         )}
                       </div>
                       <div>
-                        <p className={`font-bold ${confirmationState.tone === 'success' ? 'text-emerald-900' : confirmationState.tone === 'cancelled' ? 'text-red-900' : 'text-amber-900'}`}>
-                          {confirmationState.tone === 'success' ? 'Payment Successful' : confirmationState.tone === 'cancelled' ? 'Payment Cancelled' : 'Payment Pending'}
+                        <p className={`font-bold ${confirmationState.tone === 'success' ? 'text-emerald-900' : confirmationState.tone === 'cancelled' ? 'text-red-900' : confirmationState.tone === 'advance' ? 'text-blue-900' : 'text-amber-900'}`}>
+                          {confirmationState.tone === 'success' ? 'Payment Successful' : confirmationState.tone === 'cancelled' ? 'Payment Cancelled' : confirmationState.tone === 'advance' ? 'Advance Paid' : 'Payment Pending'}
                         </p>
-                        <p className={`text-sm font-medium ${confirmationState.tone === 'success' ? 'text-emerald-700' : confirmationState.tone === 'cancelled' ? 'text-red-700' : 'text-amber-700'}`}>
-                          {confirmationState.tone === 'success' ? `Transaction completed via ${payment.paymentMethod}` : confirmationState.tone === 'cancelled' ? 'No amount was captured for this booking' : `Awaiting final status from ${payment.paymentMethod}`}
+                        <p className={`text-sm font-medium ${confirmationState.tone === 'success' ? 'text-emerald-700' : confirmationState.tone === 'cancelled' ? 'text-red-700' : confirmationState.tone === 'advance' ? 'text-blue-700' : 'text-amber-700'}`}>
+                          {confirmationState.tone === 'success' ? `Transaction completed via ${payment.paymentMethod}` : confirmationState.tone === 'cancelled' ? 'No amount was captured for this booking' : confirmationState.tone === 'advance' ? `Advance received via ${payment.paymentMethod} — remaining balance due` : `Awaiting final status from ${payment.paymentMethod}`}
                         </p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className={`text-3xl font-black ${confirmationState.tone === 'success' ? 'text-emerald-900' : confirmationState.tone === 'cancelled' ? 'text-red-900' : 'text-amber-900'}`}>{CURRENCY_SYMBOL}{payment.amount}</p>
+                      <p className={`text-3xl font-black ${confirmationState.tone === 'success' ? 'text-emerald-900' : confirmationState.tone === 'cancelled' ? 'text-red-900' : confirmationState.tone === 'advance' ? 'text-blue-900' : 'text-amber-900'}`}>{CURRENCY_SYMBOL}{payment.amount}</p>
+                      {confirmationState.tone === 'advance' && payment.remainingAmount > 0 && (
+                        <p className="text-sm font-medium text-blue-600 mt-1">{CURRENCY_SYMBOL}{payment.remainingAmount} remaining</p>
+                      )}
                     </div>
                   </div>
 
@@ -217,6 +239,20 @@ export default async function ConfirmationPage({ searchParams }) {
                     <div className="space-y-1">
                       <div className="text-gray-500 font-medium">Transaction Time</div>
                       <div className="font-bold text-gray-900 text-base">{payment.createdAt ? new Date(payment.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}</div>
+                    </div>
+                    {payment.razorpayPaymentId && (
+                      <div className="space-y-1 sm:col-span-2">
+                        <div className="text-gray-500 font-medium">HDFC Transaction ID</div>
+                        <div className="font-mono font-bold text-gray-900 text-sm tracking-wide">{payment.razorpayPaymentId}</div>
+                      </div>
+                    )}
+                    <div className="space-y-1 sm:col-span-2">
+                      <div className="text-gray-500 font-medium">Order Number</div>
+                      <div className="font-mono font-bold text-gray-900 text-base break-all">{gatewayOrderNumber || '—'}</div>
+                    </div>
+                    <div className="space-y-1 sm:col-span-2">
+                      <div className="text-gray-500 font-medium">Amount</div>
+                      <div className="font-bold text-gray-900 text-base">{CURRENCY_SYMBOL}{payment.amount}</div>
                     </div>
                   </div>
 
@@ -265,6 +301,11 @@ export default async function ConfirmationPage({ searchParams }) {
                   <span className="font-mono text-xs bg-gray-50 p-2.5 rounded-lg border border-gray-100 text-gray-700 break-all">{booking.id}</span>
                 </div>
 
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-gray-500 text-sm font-medium">Order Number</span>
+                  <span className="font-mono text-xs bg-gray-50 p-2.5 rounded-lg border border-gray-100 text-gray-700 break-all">{gatewayOrderNumber || '—'}</span>
+                </div>
+
                 {booking.totalPrice && (
                   <div className="pt-5 border-t border-gray-100 mt-2">
                     <div className="flex justify-between items-center bg-[#EDFBFB] p-4 rounded-xl">
@@ -273,6 +314,17 @@ export default async function ConfirmationPage({ searchParams }) {
                     </div>
                   </div>
                 )}
+
+                <div className="pt-4 border-t border-gray-100 mt-2">
+                  <a
+                    href={receiptUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center justify-center w-full px-4 py-2.5 rounded-xl bg-gray-900 text-white text-sm font-bold hover:bg-gray-800 transition-colors"
+                  >
+                    View / Print Receipt
+                  </a>
+                </div>
               </div>
             </div>
 
@@ -307,7 +359,7 @@ export default async function ConfirmationPage({ searchParams }) {
 
         {/* Support Footer */}
         <div className="text-center pt-8 pb-4">
-          <p className="text-sm font-medium text-gray-500">Need help with this booking? Contact us at <a href="mailto:support@mindsetmingle.com" className="text-[#327D81] font-bold hover:underline">support@mindsetmingle.com</a></p>
+          <p className="text-sm font-medium text-gray-500">Need help with this booking? Contact us at <a href="mailto:mindsetmingle@gmail.com" className="text-[#327D81] font-bold hover:underline">mindsetmingle@gmail.com</a></p>
           <p className="mt-2 text-xs font-bold text-gray-400 uppercase tracking-widest">Mindset Mingle</p>
         </div>
 

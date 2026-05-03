@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { buildNotificationData, sendBookingConfirmedNotification, sendBookingCancelledNotification, sendCancellationRequestedNotification } from '@/lib/bookingNotifications';
 export const dynamic = "force-dynamic";
 
 
@@ -251,6 +252,31 @@ export async function PATCH(
         },
       },
     });
+
+    // Send booking status notifications
+    if (completeBooking) {
+      try {
+        const notifData = buildNotificationData(completeBooking as any);
+        const newStatus = (updateData.status || '').toUpperCase();
+        if (newStatus === 'CONFIRMED') {
+          sendBookingConfirmedNotification(notifData).catch(err =>
+            console.error('[admin/bookings] Confirmed notification failed:', err)
+          );
+        } else if (status === 'CANCELLATION_REQUESTED' && !existingBooking.cancellationRequested) {
+          const reason = body.cancellationReason || existingBooking.userCancellationReason || existingBooking.cancellationReason || undefined;
+          sendCancellationRequestedNotification(notifData, reason).catch(err =>
+            console.error('[admin/bookings] Cancellation-requested notification failed:', err)
+          );
+        } else if (newStatus === 'CANCELLED') {
+          const reason = body.cancellationReason || body.rejectionReason || undefined;
+          sendBookingCancelledNotification(notifData, reason).catch(err =>
+            console.error('[admin/bookings] Cancelled notification failed:', err)
+          );
+        }
+      } catch (notifErr) {
+        console.error('[admin/bookings] Failed to send notification:', notifErr);
+      }
+    }
 
     return NextResponse.json(completeBooking);
   } catch (error) {

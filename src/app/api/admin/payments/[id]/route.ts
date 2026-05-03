@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { getHdfcClient, getRazorpayClient } from '@/lib/paymentGateway';
+import { buildNotificationData, sendPaymentStatusNotification } from '@/lib/bookingNotifications';
 export const dynamic = "force-dynamic";
 
 
@@ -229,6 +230,18 @@ export async function PATCH(
         },
       },
     });
+
+    // Send payment status notification
+    try {
+      const notifData = buildNotificationData(updatedPayment.booking as any);
+      // override payment status with the one we just set
+      notifData.paymentStatus = normalizedStatus;
+      sendPaymentStatusNotification(notifData).catch(err =>
+        console.error('[admin/payments] Payment notification failed:', err)
+      );
+    } catch (notifErr) {
+      console.error('[admin/payments] Failed to build payment notification:', notifErr);
+    }
 
     return NextResponse.json(updatedPayment);
   } catch (error) {

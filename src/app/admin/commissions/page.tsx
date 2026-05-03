@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { Search, CreditCard, Calendar, CheckCircle, Clock, Eye, DollarSign, AlertCircle } from 'lucide-react';
 import withAuth, { withSuperAdminAuth } from '@/components/withAuth';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import { useToast } from '@/components/ToastContainer';
 
 // 💡 Types
 type CommissionStatus = 'pending' | 'paid' | 'due';
@@ -68,6 +69,7 @@ const getStatusConfig = (status: CommissionStatus) => {
 };
 
 function CommissionsPage() {
+  const { showSuccess, showError } = useToast();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCommission, setSelectedCommission] = useState<Commission | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -133,26 +135,35 @@ function CommissionsPage() {
       });
 
       if (!res.ok) {
-        throw new Error('Failed to update commission status');
+        const errorData = await res.json().catch(() => null);
+        throw new Error(errorData?.error || 'Failed to update commission status');
       }
 
       const updatedCommission = await res.json();
 
-      // Update the commissions list
-      setCommissions(commissions.map(c =>
-        c.id === commissionId ? updatedCommission : c
-      ));
+      // Update table row immediately using latest state.
+      setCommissions((prev) =>
+        prev.map((c) => (c.id === commissionId ? updatedCommission : c))
+      );
+
+      // Update open modal details immediately if it is the same commission.
+      setSelectedCommission((prev) =>
+        prev && prev.id === commissionId ? updatedCommission : prev
+      );
 
       setMessage({
         type: 'success',
         text: `Commission status updated to ${newStatus}`
       });
+      showSuccess('Status updated', `Commission marked as ${newStatus}.`);
     } catch (error) {
       console.error('Error updating commission:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Failed to update commission status';
       setMessage({
         type: 'error',
-        text: 'Failed to update commission status'
+        text: errorMessage
       });
+      showError('Update failed', errorMessage);
     } finally {
       setUpdatingId(null);
     }

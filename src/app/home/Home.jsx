@@ -7,7 +7,7 @@ import CommunitySection from '@/components/BottomPage';
 import Footer from '@/components/Footer';
 
 export default function HomePage() {
-  const [searchQuery, setSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState("Varkala");
 
   return (
     <div className="bg-white min-h-screen flex flex-col">

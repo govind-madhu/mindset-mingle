@@ -39,17 +39,14 @@ export default function BookingBtn({
     const bookingId = params.get('bookingId');
     const orderId = params.get('orderId');
     const paymentResult = params.get('paymentResult');
+    const paymentStatus = String(params.get('paymentStatus') || '').toUpperCase();
 
-    if (paymentGateway !== 'HDFC' || (!bookingId && !orderId) || !paymentResult) {
+    const isCancelled = paymentResult === 'cancelled' || /CANCEL|ABORT|FAIL|DECLIN|AUTHENTICATION_FAILED|AUTHORIZATION_FAILED/.test(paymentStatus);
+    const isSuccess = paymentResult === 'success' || /CHARGED|CAPTURED|COD_INITIATED/.test(paymentStatus);
+
+    if (paymentGateway !== 'HDFC' || (!paymentResult && !paymentStatus)) {
       return;
     }
-
-    setConfirmationData({
-      bookingId: bookingId || null,
-      orderId: orderId || null,
-    });
-    setConfirmationResult(paymentResult);
-    setShowConfirmationModal(true);
 
     const cleanedParams = new URLSearchParams(window.location.search);
     ['bookingId', 'orderId', 'paymentGateway', 'paymentResult', 'paymentStatus'].forEach((key) => {
@@ -59,16 +56,36 @@ export default function BookingBtn({
     const nextUrl = `${window.location.pathname}${cleanedParams.toString() ? `?${cleanedParams.toString()}` : ''}${window.location.hash || ''}`;
     window.history.replaceState({}, '', nextUrl);
 
-    if (paymentResult === 'success') {
+    if (isSuccess) {
+      setConfirmationData({
+        bookingId: bookingId || null,
+        orderId: orderId || null,
+      });
+      setConfirmationResult('success');
+      setShowConfirmationModal(true);
       toast.showSuccess('Payment successful', 'Your booking is confirmed');
-    } else if (paymentResult === 'cancelled') {
-      toast.showError('Payment cancelled', 'Your booking is cancelled');
+    } else if (isCancelled) {
+      // For cancelled payments, stay on current page and only show toast.
+      // Do not show the cancelled confirmation screen.
+      toast.showError('Payment cancelled', 'Payment was cancelled. Please try again.');
+    } else {
+      setConfirmationData({
+        bookingId: bookingId || null,
+        orderId: orderId || null,
+      });
+      setConfirmationResult(paymentResult || 'pending');
+      setShowConfirmationModal(true);
     }
   }, [toast]);
 
-  const openRazorpay = (ord, kId) => {
+  const openRazorpay = (ord, kId, selectedOption = null, selectedPayNowAmount = null) => {
     // Ensure we have user information in bookingData for verification
     let enrichedBookingData = { ...bookingData };
+    const resolvedOption = selectedOption || localPaymentOption || controlledPaymentOption || 'full';
+
+    enrichedBookingData.paymentOption = resolvedOption;
+    enrichedBookingData.payNowAmount = Number(selectedPayNowAmount ?? computePayNowAmount(resolvedOption));
+    enrichedBookingData.totalAmount = Number(amount) || 0;
 
     if (session?.user?.id) {
       enrichedBookingData.userId = session.user.id;
@@ -221,6 +238,11 @@ export default function BookingBtn({
         // Ensure we have user information in bookingData
         let enrichedBookingData = { ...bookingData };
         enrichedBookingData.returnTo = `${window.location.pathname}${window.location.search}`;
+        enrichedBookingData.paymentOption = optToUse;
+        enrichedBookingData.payNowAmount = Number(payNow);
+        enrichedBookingData.totalAmount = Number(amount) || 0;
+        // Pass advancePercent so server-side validation uses the same rate
+        enrichedBookingData.advancePercent = Number(advancePercent) || 0.15;
 
         if (session?.user?.id) {
           enrichedBookingData.userId = session.user.id;
@@ -283,9 +305,9 @@ export default function BookingBtn({
 
         // reuse top-level openRazorpay helper; if script isn't loaded, set pending and request script
         if (scriptLoaded) {
-          openRazorpay(order, keyId);
+          openRazorpay(order, keyId, optToUse, payNow);
         } else {
-          setPendingRazorpay({ order, keyId });
+          setPendingRazorpay({ order, keyId, selectedOption: optToUse, selectedPayNowAmount: payNow });
           setScriptRequested(true);
         }
       } catch (err) {
@@ -315,7 +337,7 @@ export default function BookingBtn({
               try {
                 const { order, keyId } = pendingRazorpay;
                 // use the same helper to open checkout which handles verification and toasts
-                openRazorpay(order, keyId);
+                openRazorpay(order, keyId, pendingRazorpay.selectedOption, pendingRazorpay.selectedPayNowAmount);
               } catch (e) {
                 console.error(e);
                 toast.showError('Failed to open checkout');

@@ -55,7 +55,8 @@ export async function GET(request: Request) {
       booking: {
         id: c.booking.id,
         date: c.booking.date.toISOString().split('T')[0],
-        amount: c.booking.totalPrice ?? 0
+        // Commission.amount is the canonical base amount for this commission row.
+        amount: c.amount ?? c.booking.totalPrice ?? 0
       },
       commissionAmount: c.commissionAmount,
       status: c.status.toLowerCase(),
@@ -149,7 +150,8 @@ export async function PATCH(request: Request) {
       booking: {
         id: updatedCommission.booking.id,
         date: updatedCommission.booking.date.toISOString().split('T')[0],
-        amount: updatedCommission.booking.totalPrice ?? 0
+        // Keep PATCH response shape consistent with GET behavior.
+        amount: updatedCommission.amount ?? updatedCommission.booking.totalPrice ?? 0
       },
       commissionAmount: updatedCommission.commissionAmount,
       status: updatedCommission.status.toLowerCase(),

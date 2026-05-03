@@ -15,6 +15,7 @@ export async function GET(request: NextRequest) {
     const sortBy = searchParams.get('sortBy') || 'dateTime';
     const sortOrder = searchParams.get('sortOrder') || 'asc';
     const filter = searchParams.get('filter') || '';
+    const includePast = searchParams.get('includePast') === 'true';
 
     console.log('Query params:', { page, limit, sortBy, sortOrder, filter });
 
@@ -35,9 +36,9 @@ export async function GET(request: NextRequest) {
 
     const where: any = {};
     
-    // If we have upcoming events, filter by them. 
-    // Otherwise, show all events (possibly past ones) so the UI isn't empty.
-    if (upcomingCount > 0) {
+    // If includePast=true, always return all events.
+    // Otherwise keep current behavior: prefer recent/future events.
+    if (!includePast && upcomingCount > 0) {
       where.dateTime = {
         gte: sevenDaysAgo
       };

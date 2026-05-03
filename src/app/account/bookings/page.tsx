@@ -1,12 +1,47 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { Calendar, MapPin, Clock, Users, ChevronDown, ChevronUp } from 'lucide-react';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
+import { useToast } from '@/components/ToastContainer';
+
+const getRemainingAmountDue = (booking: any) => {
+  const total = Number(booking?.totalPrice || 0);
+  const paid = Number(booking?.payment?.amount || 0);
+  const explicitRemaining = Number(booking?.payment?.remainingAmount || 0);
+
+  if (explicitRemaining > 0) return explicitRemaining;
+
+  const computedRemaining = total - paid;
+  return computedRemaining > 0 ? computedRemaining : 0;
+};
+
+const canPayRemainingNow = (booking: any) => {
+  // Show Pay Remaining button if:
+  // - Total price is set
+  // - Some amount has been paid (payment.amount > 0)
+  // - Balance remains (getRemainingAmountDue > 0)
+  // - Payment is not already fully paid or cancelled
+  const paymentStatus = String(booking?.payment?.status || '').toUpperCase();
+  const paidAmount = Number(booking?.payment?.amount || 0);
+  const totalPrice = Number(booking?.totalPrice || 0);
+  const remaining = getRemainingAmountDue(booking);
+
+  // Show if: partial payment made AND balance remains AND not fully paid/cancelled
+  return (
+    totalPrice > 0 &&
+    paidAmount > 0 &&
+    remaining > 0 &&
+    paymentStatus !== 'PAID' &&
+    paymentStatus !== 'CANCELLED'
+  );
+};
 
 export default function BookingsPage() {
+  const toast = useToast();
+  const paymentToastHandledRef = useRef(false);
   const [activeTab, setActiveTab] = useState('upcoming');
   const [bookings, setBookings] = useState<{ upcoming: any[]; past: any[]; cancelled: any[] }>({ upcoming: [], past: [], cancelled: [] });
   const [loading, setLoading] = useState(true);
@@ -18,6 +53,7 @@ export default function BookingsPage() {
   const [selectedBooking, setSelectedBooking] = useState<any>(null);
   const [rescheduleDate, setRescheduleDate] = useState<Date | null>(null);
   const [processing, setProcessing] = useState(false);
+  const [payingBookingId, setPayingBookingId] = useState<string | null>(null);
 
   // Cancellation Modal State
   const [cancellationModalOpen, setCancellationModalOpen] = useState(false);
@@ -37,30 +73,45 @@ export default function BookingsPage() {
   const fetchBookings = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/bookings?view=my_bookings');
+      const res = await fetch(`/api/bookings?view=my_bookings&t=${Date.now()}`, {
+        cache: 'no-store',
+      });
       if (!res.ok) throw new Error('Failed to fetch bookings');
       const data = await res.json();
+      const allBookings = Array.isArray(data) ? data : [];
 
-      console.log('[bookings-page] Fetched bookings:', data);
+      console.log('[bookings-page] Fetched bookings:', allBookings);
 
       // Split into upcoming, past and cancelled
       const now = new Date();
       now.setHours(0, 0, 0, 0); // Set to start of today for proper comparison
 
-      const cancelled = data.filter((b: any) => b.status === 'CANCELLED');
+      const sortByLatest = (items: any[]) =>
+        [...items].sort((a, b) => {
+          const aCreated = new Date(a?.createdAt || 0).getTime();
+          const bCreated = new Date(b?.createdAt || 0).getTime();
+          return bCreated - aCreated;
+        });
 
-      const upcoming = data.filter((b: any) => {
+      const cancelled = sortByLatest(allBookings.filter((b: any) => b.status === 'CANCELLED'));
+
+      const upcoming = sortByLatest(allBookings.filter((b: any) => {
         const bookingDate = new Date(b.date);
+        if (Number.isNaN(bookingDate.getTime())) {
+          // Avoid dropping malformed records from UI
+          return b.status !== 'CANCELLED';
+        }
         bookingDate.setHours(0, 0, 0, 0);
         // Include CANCELLATION_REQUESTED in upcoming if date is future
         return bookingDate >= now && b.status !== 'CANCELLED';
-      });
+      }));
 
-      const past = data.filter((b: any) => {
+      const past = sortByLatest(allBookings.filter((b: any) => {
         const bookingDate = new Date(b.date);
+        if (Number.isNaN(bookingDate.getTime())) return false;
         bookingDate.setHours(0, 0, 0, 0);
         return bookingDate < now && b.status !== 'CANCELLED';
-      });
+      }));
 
       console.log('[bookings-page] Processed bookings:', { upcoming: upcoming.length, past: past.length, cancelled: cancelled.length });
       setBookings({ upcoming, past, cancelled });
@@ -75,6 +126,79 @@ export default function BookingsPage() {
   useEffect(() => {
     fetchBookings();
   }, [fetchBookings]);
+
+  // Auto-refetch bookings after payment is completed
+  // This handles the case when user returns from payment gateway
+  useEffect(() => {
+    // Check if there are any search params that indicate payment completion
+    const searchParams = new URLSearchParams(window.location.search);
+    const paymentResult = searchParams.get('paymentResult');
+    const bookingId = searchParams.get('bookingId');
+    const orderId = searchParams.get('orderId');
+    const paymentGateway = searchParams.get('paymentGateway');
+    const paymentStatus = String(searchParams.get('paymentStatus') || '');
+
+    const hasGatewayCallback = Boolean(
+      paymentGateway === 'HDFC' && (paymentResult || paymentStatus || bookingId || orderId)
+    );
+
+    if (!hasGatewayCallback) {
+      paymentToastHandledRef.current = false;
+      return;
+    }
+
+    if (paymentToastHandledRef.current) return;
+
+    paymentToastHandledRef.current = true;
+
+    const normalizedStatus = paymentStatus.toUpperCase();
+    const isCancelled =
+      paymentResult === 'cancelled' ||
+      /CANCEL|ABORT|FAIL|DECLIN|AUTHENTICATION_FAILED|AUTHORIZATION_FAILED/.test(normalizedStatus);
+    const isSuccess = paymentResult === 'success' || /CHARGED|CAPTURED|COD_INITIATED/.test(normalizedStatus);
+
+    console.log('[bookings-page] Payment callback received, refreshing bookings...', {
+      paymentResult,
+      paymentStatus,
+      bookingId,
+      orderId,
+      isCancelled,
+      isSuccess,
+    });
+
+    // Clean up URL params immediately to avoid duplicate toast on re-render/navigation.
+    const cleanedUrl = new URL(window.location.href);
+    cleanedUrl.searchParams.delete('paymentResult');
+    cleanedUrl.searchParams.delete('bookingId');
+    cleanedUrl.searchParams.delete('orderId');
+    cleanedUrl.searchParams.delete('paymentStatus');
+    cleanedUrl.searchParams.delete('paymentGateway');
+    if (cleanedUrl.toString() !== window.location.href) {
+      window.history.replaceState({}, '', cleanedUrl.toString());
+    }
+
+    if (isCancelled) {
+      toast.showError('Payment cancelled', 'Payment was cancelled. No amount was charged.');
+    } else if (isSuccess) {
+      toast.showSuccess('Payment successful', 'Your payment has been completed successfully.');
+    }
+    
+    // Give backend a moment to process the payment verification
+    const timer = setTimeout(async () => {
+      // Force-sync latest payment status from gateway for HDFC callbacks.
+      if (bookingId) {
+        try {
+          await fetch(`/api/bookings/${bookingId}/payment-status`, { method: 'POST' });
+        } catch (syncErr) {
+          console.warn('[bookings-page] Failed to sync payment status from callback:', syncErr);
+        }
+      }
+
+      fetchBookings();
+    }, 1000);
+
+    return () => clearTimeout(timer);
+  }, [fetchBookings, toast]);
 
   const handleCancelBooking = (booking: any) => {
     setSelectedBookingForCancel(booking);
@@ -117,6 +241,26 @@ export default function BookingsPage() {
     const date = new Date(booking.date);
     setRescheduleDate(isNaN(date.getTime()) ? new Date() : date);
     setRescheduleModalOpen(true);
+  };
+
+  const handlePayFullAmount = async (booking: any) => {
+    if (!booking?.id || payingBookingId) return;
+
+    try {
+      setPayingBookingId(booking.id);
+      const res = await fetch(`/api/bookings/${booking.id}/pay-remaining`, { method: 'POST' });
+      const data = await res.json();
+
+      if (!res.ok || !data.redirectUrl) {
+        throw new Error(data?.error || 'Failed to initiate full payment');
+      }
+
+      window.location.href = data.redirectUrl;
+    } catch (err: any) {
+      alert(err.message || 'Failed to initiate full payment');
+    } finally {
+      setPayingBookingId(null);
+    }
   };
 
   const submitReschedule = async (e: React.FormEvent) => {
@@ -205,6 +349,31 @@ export default function BookingsPage() {
     }
   };
 
+  const getPaymentStatusColor = (status: string) => {
+    const normalizedStatus = status?.toUpperCase();
+    switch (normalizedStatus) {
+      case 'PAID':
+        return 'bg-green-100 text-green-800 border-green-200';
+      case 'PAID_ADVANCE':
+        return 'bg-purple-100 text-purple-800 border-purple-200';
+      case 'PARTIALLY_PAID':
+        return 'bg-purple-100 text-purple-800 border-purple-200';
+      case 'PENDING':
+        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
+      case 'CANCELLED':
+        return 'bg-red-100 text-red-800 border-red-200';
+      default:
+        return 'bg-gray-100 text-gray-800 border-gray-200';
+    }
+  };
+
+  const isAdvancePaid = (booking: any) => canPayRemainingNow(booking);
+
+  const formatAmount = (amount: any) => {
+    const value = Number(amount || 0);
+    return `${CURRENCY_SYMBOL}${value.toLocaleString('en-IN')}`;
+  };
+
   return (
     <div>
       <div className="md:flex md:items-center md:justify-between mb-6">
@@ -250,7 +419,22 @@ export default function BookingsPage() {
 
       {/* Bookings List */}
       <div className="mt-6 px-4 md:px-6 pb-8">
-        {bookings[activeTab as keyof typeof bookings].length === 0 ? (
+        {loading ? (
+          <div className="space-y-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="bg-white shadow-sm border border-gray-200 rounded-lg p-6 animate-pulse">
+                <div className="flex items-center space-x-4">
+                  <div className="rounded-lg bg-gray-200 h-14 w-14 shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 bg-gray-200 rounded w-3/4" />
+                    <div className="h-3 bg-gray-200 rounded w-1/2" />
+                  </div>
+                  <div className="h-6 bg-gray-200 rounded w-20" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : bookings[activeTab as keyof typeof bookings].length === 0 ? (
           <div className="text-center py-12">
             <Calendar className="mx-auto h-12 w-12 text-gray-400" />
             <h3 className="mt-2 text-sm font-medium text-gray-900">No bookings</h3>
@@ -276,7 +460,10 @@ export default function BookingsPage() {
                       Date
                     </th>
                     <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                      Status
+                      Booking Status
+                    </th>
+                    <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                      Payment Status
                     </th>
                     <th scope="col" className="px-6 py-4 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider w-16">
                       {/* Expand */}
@@ -306,7 +493,7 @@ export default function BookingsPage() {
                         </td>
                         <td className="px-6 py-5 whitespace-nowrap">
                           <span
-                            className={`inline-flex px-3 py-1 text-xs leading-5 font-semibold rounded-full ${booking.cancellationRequested ? 'bg-orange-100 text-orange-800 border-orange-200' : getStatusColor(
+                            className={`inline-flex w-fit px-3 py-1 text-xs leading-5 font-semibold rounded-full ${booking.cancellationRequested ? 'bg-orange-100 text-orange-800 border-orange-200' : getStatusColor(
                               booking.status
                             )}`}
                           >
@@ -314,6 +501,13 @@ export default function BookingsPage() {
                               ? 'Cancellation Requested'
                               : booking.status.charAt(0).toUpperCase() + booking.status.slice(1).toLowerCase()
                             )}
+                          </span>
+                        </td>
+                        <td className="px-6 py-5 whitespace-nowrap">
+                          <span
+                            className={`inline-flex w-fit px-3 py-1 text-xs leading-5 font-semibold rounded-full border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}
+                          >
+                            {booking.payment?.status || 'PENDING'}
                           </span>
                         </td>
                         <td className="px-6 py-5 whitespace-nowrap text-center">
@@ -328,63 +522,122 @@ export default function BookingsPage() {
                       </tr>
                       {expandedBookings.has(booking.id) && (
                         <tr key={`${booking.id}-details`}>
-                          <td colSpan={4} className="px-0 py-0">
+                          <td colSpan={5} className="px-0 py-0">
                             <div className="bg-gradient-to-r from-blue-50 to-gray-50 border-t border-blue-100">
                               <div className="px-6 py-6">
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                  <div className="space-y-4">
-                                    <div>
-                                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                                        <MapPin className="mr-1.5 h-4 w-4 text-gray-400" />
-                                        Location
-                                      </dt>
-                                      <dd className="mt-1 text-sm text-gray-900">
-                                        {booking.experience?.location || booking.event?.location?.name || 'Location not specified'}
-                                      </dd>
-                                    </div>
-                                    <div>
-                                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                                        <Clock className="mr-1.5 h-4 w-4 text-gray-400" />
-                                        Time
-                                      </dt>
-                                      <dd className="mt-1 text-sm text-gray-900">
-                                        {booking.time || 'Time not specified'}
-                                      </dd>
-                                    </div>
-                                  </div>
-                                  <div className="space-y-4">
-                                    <div>
-                                      <dt className="text-sm font-medium text-gray-500 flex items-center">
-                                        <Users className="mr-1.5 h-4 w-4 text-gray-400" />
-                                        Participants
-                                      </dt>
-                                      <dd className="mt-1 text-sm text-gray-900">
-                                        {booking.participants}
-                                      </dd>
-                                    </div>
-                                    {booking.totalPrice && (
-                                      <div>
-                                        <dt className="text-sm font-medium text-gray-500">
-                                          Total Price
-                                        </dt>
-                                        <dd className="mt-1 text-sm text-gray-900">
-                                          {CURRENCY_SYMBOL}{booking.totalPrice}
-                                        </dd>
+                                <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
+                                  <div className="md:col-span-8 space-y-4">
+                                    <div className="rounded-xl border border-gray-200 bg-white/70 p-4">
+                                      <p className="text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-3">Trip Details</p>
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                                        <div>
+                                          <p className="text-xs font-medium text-gray-500 flex items-center">
+                                            <MapPin className="mr-1.5 h-4 w-4 text-gray-400" />
+                                            Location
+                                          </p>
+                                          <p className="mt-1 text-sm font-semibold text-gray-900">
+                                            {booking.experience?.location || booking.event?.location?.name || 'Location not specified'}
+                                          </p>
+                                        </div>
+                                        <div>
+                                          <p className="text-xs font-medium text-gray-500 flex items-center">
+                                            <Clock className="mr-1.5 h-4 w-4 text-gray-400" />
+                                            Time
+                                          </p>
+                                          <p className="mt-1 text-sm font-semibold text-gray-900">
+                                            {booking.time || 'Time not specified'}
+                                          </p>
+                                        </div>
+                                        <div>
+                                          <p className="text-xs font-medium text-gray-500 flex items-center">
+                                            <Users className="mr-1.5 h-4 w-4 text-gray-400" />
+                                            Participants
+                                          </p>
+                                          <p className="mt-1 text-sm font-semibold text-gray-900">{booking.participants}</p>
+                                        </div>
+                                        <div>
+                                          <p className="text-xs font-medium text-gray-500">Booked On</p>
+                                          <p className="mt-1 text-sm font-semibold text-gray-900">
+                                            {new Date(booking.createdAt).toLocaleDateString('en-US', {
+                                              year: 'numeric',
+                                              month: 'short',
+                                              day: 'numeric'
+                                            })}
+                                          </p>
+                                        </div>
                                       </div>
-                                    )}
+                                    </div>
+
+                                    <div className="rounded-xl border border-gray-200 bg-white/70 p-4">
+                                      <p className="text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-3">Payment Details</p>
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                                        <div>
+                                          <p className="text-xs font-medium text-gray-500">Total Price</p>
+                                          <p className="mt-1 text-sm font-semibold text-gray-900">{formatAmount(booking.totalPrice)}</p>
+                                        </div>
+                                        <div>
+                                          <p className="text-xs font-medium text-gray-500">Amount Paid</p>
+                                          <p className="mt-1 text-sm font-semibold text-gray-900">{formatAmount(booking.payment?.amount)}</p>
+                                        </div>
+                                        {isAdvancePaid(booking) && (
+                                          <div>
+                                            <p className="text-xs font-medium text-blue-600">Remaining Amount</p>
+                                            <p className="mt-1 text-sm font-bold text-blue-700">{formatAmount(getRemainingAmountDue(booking))}</p>
+                                          </div>
+                                        )}
+                                        <div>
+                                          <p className="text-xs font-medium text-gray-500">Booking Status</p>
+                                          <div className="mt-1">
+                                            <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-md border ${getStatusColor(booking.status)}`}>
+                                              {booking.cancellationRequested ? 'Cancellation Requested' : (booking.status.charAt(0).toUpperCase() + booking.status.slice(1).toLowerCase())}
+                                            </span>
+                                          </div>
+                                        </div>
+                                        <div>
+                                          <p className="text-xs font-medium text-gray-500">Payment Status</p>
+                                          <div className="mt-1">
+                                            <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-md border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}>
+                                              {booking.payment?.status || 'PENDING'}
+                                            </span>
+                                          </div>
+                                        </div>
+                                        <div>
+                                          <p className="text-xs font-medium text-gray-500">Payment Method</p>
+                                          <p className="mt-1 text-sm font-semibold text-gray-900 uppercase">{booking.payment?.paymentMethod || 'N/A'}</p>
+                                        </div>
+                                        <div className="sm:col-span-2">
+                                          <p className="text-xs font-medium text-gray-500">Booking ID</p>
+                                          <p className="mt-1 text-sm font-semibold text-gray-900 break-all">{booking.id}</p>
+                                        </div>
+                                      </div>
+                                    </div>
                                   </div>
-                                  <div className="flex flex-col justify-center">
-                                    <div className="space-y-2">
-                                      <ActionButtons 
-                                        activeTab={activeTab} 
-                                        booking={booking} 
-                                        processing={processing} 
-                                        onReschedule={openRescheduleModal}
-                                        onCancel={handleCancelBooking}
-                                      />
+
+                                  <div className="md:col-span-4">
+                                    <div className="rounded-xl border border-gray-200 bg-white/80 p-4 md:sticky md:top-4">
+                                      <p className="text-[11px] font-bold text-gray-500 uppercase tracking-widest mb-3">Actions</p>
+                                      <div className="space-y-2">
+                                        <ActionButtons 
+                                          activeTab={activeTab} 
+                                          booking={booking} 
+                                          processing={processing} 
+                                          payingBookingId={payingBookingId}
+                                          onReschedule={openRescheduleModal}
+                                          onCancel={handleCancelBooking}
+                                          onPayFullAmount={handlePayFullAmount}
+                                        />
+                                      </div>
                                     </div>
                                   </div>
                                 </div>
+                                {(booking.userCancellationReason || booking.cancellationReason) && (
+                                  <div className="mt-5 p-3 bg-red-50 rounded-xl border border-red-100">
+                                    <p className="text-[11px] font-bold text-red-500 uppercase tracking-widest mb-1">Cancellation Detail</p>
+                                    <p className="text-sm text-red-700">
+                                      {booking.userCancellationReason || booking.cancellationReason}
+                                    </p>
+                                  </div>
+                                )}
                               </div>
                             </div>
                           </td>
@@ -407,17 +660,24 @@ export default function BookingsPage() {
                     className="p-5 flex flex-col gap-3"
                     onClick={() => toggleBookingExpansion(booking.id)}
                   >
-                    <div className="flex justify-between items-start">
+                    <div className="flex justify-between items-start gap-3">
                       <h3 className="text-base font-bold text-gray-900 leading-tight pr-4">
                         {booking.experience?.title || booking.event?.title || 'Experience/Event'}
                       </h3>
-                      <span
-                        className={`shrink-0 inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wider ${booking.cancellationRequested ? 'bg-orange-100 text-orange-800' : getStatusColor(
-                          booking.status
-                        )}`}
-                      >
-                        {booking.cancellationRequested ? 'Requested' : booking.status}
-                      </span>
+                      <div className="shrink-0 flex flex-col items-end gap-1">
+                        <span
+                          className={`inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wider ${booking.cancellationRequested ? 'bg-orange-100 text-orange-800' : getStatusColor(
+                            booking.status
+                          )}`}
+                        >
+                          {`Booking: ${booking.cancellationRequested ? 'Requested' : booking.status}`}
+                        </span>
+                        <span
+                          className={`inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wider border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}
+                        >
+                          {`Payment: ${booking.payment?.status || 'PENDING'}`}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-gray-500">
@@ -437,7 +697,7 @@ export default function BookingsPage() {
 
                     <div className="pt-2 flex items-center justify-between">
                       <div className="text-sm font-black text-gray-900">
-                        {booking.totalPrice}
+                        Total: {formatAmount(booking.totalPrice)}
                       </div>
                       <div className="flex items-center gap-1 text-blue-600 text-xs font-bold">
                         {expandedBookings.has(booking.id) ? 'Show less' : 'View details'}
@@ -471,6 +731,38 @@ export default function BookingsPage() {
                             </p>
                           </div>
                         </div>
+                        <div className="flex items-start gap-3">
+                          <Users className="w-4 h-4 text-gray-400 mt-0.5" />
+                          <div>
+                            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest leading-none mb-1">Participants</p>
+                            <p className="text-sm font-semibold text-gray-700">
+                              {booking.participants}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="p-3 bg-white rounded-xl border border-gray-200">
+                          <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Payment Summary</p>
+                          <div className="space-y-2.5 text-xs text-gray-700">
+                            <p>Total Price: <span className="font-semibold">{formatAmount(booking.totalPrice)}</span></p>
+                            <p>Amount Paid: <span className="font-semibold">{formatAmount(booking.payment?.amount)}</span></p>
+                            {isAdvancePaid(booking) && (
+                              <p className="text-blue-700">Remaining: <span className="font-semibold">{formatAmount(getRemainingAmountDue(booking))}</span></p>
+                            )}
+                            <p>Method: <span className="font-semibold uppercase">{booking.payment?.paymentMethod || 'N/A'}</span></p>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-gray-600">Booking Status:</span>
+                              <span className={`inline-flex px-2 py-1 text-[10px] font-bold rounded border ${getStatusColor(booking.status)}`}>
+                                {booking.cancellationRequested ? 'Cancellation Requested' : (booking.status.charAt(0).toUpperCase() + booking.status.slice(1).toLowerCase())}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-gray-600">Payment Status:</span>
+                              <span className={`inline-flex px-2 py-1 text-[10px] font-bold rounded border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}>
+                                {booking.payment?.status || 'PENDING'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
                       {(booking.userCancellationReason || booking.cancellationReason) && (
@@ -487,8 +779,10 @@ export default function BookingsPage() {
                           activeTab={activeTab} 
                           booking={booking} 
                           processing={processing} 
+                          payingBookingId={payingBookingId}
                           onReschedule={openRescheduleModal}
                           onCancel={handleCancelBooking}
+                          onPayFullAmount={handlePayFullAmount}
                           isMobile={true}
                         />
                       </div>
@@ -664,10 +958,23 @@ export default function BookingsPage() {
   );
 }
 
-const ActionButtons = ({ activeTab, booking, processing, onReschedule, onCancel, isMobile = false }: any) => {
+const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onReschedule, onCancel, onPayFullAmount, isMobile = false }: any) => {
+  const hasPendingFullPayment = canPayRemainingNow(booking);
+  const remainingAmount = getRemainingAmountDue(booking);
+
   if (activeTab === 'upcoming') {
     return (
       <div className={`flex ${isMobile ? 'flex-row gap-3' : 'flex-col space-y-2'}`}>
+        {hasPendingFullPayment && (
+          <button
+            type="button"
+            onClick={() => onPayFullAmount(booking)}
+            disabled={processing || payingBookingId === booking.id || booking.cancellationRequested || booking.status === 'COMPLETED'}
+            className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-semibold rounded-xl text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none disabled:opacity-50 transition-colors`}
+          >
+            {payingBookingId === booking.id ? 'Redirecting...' : `Pay Remaining ${CURRENCY_SYMBOL}${remainingAmount.toLocaleString('en-IN')}`}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => onReschedule(booking)}
