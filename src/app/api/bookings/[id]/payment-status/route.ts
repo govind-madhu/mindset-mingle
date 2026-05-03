@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { cookies } from 'next/headers';
 import { authOptions } from '@/lib/auth';
+import { buildHdfcGatewayResponseSnapshot } from '@/lib/hdfcOrderStatusLog';
 import prisma from '@/lib/prisma';
 import { getHdfcClient, getHdfcOrderStatus } from '@/lib/paymentGateway';
 
@@ -192,6 +193,17 @@ export async function POST(
           booking.payment?.amount
         );
 
+    const gatewayResponseSnapshot = buildHdfcGatewayResponseSnapshot({
+      source: 'payment_status_refresh',
+      orderId,
+      txnId: gatewayResponse?.txn_id ? String(gatewayResponse.txn_id) : null,
+      status: gatewayStatus || null,
+      amount: gatewayResponse?.txn_amount || gatewayResponse?.amount,
+      statusCandidates: statusCandidates as Record<string, unknown>,
+      orderStatusResponse: gatewayResponse as Record<string, unknown>,
+      existingGatewayResponse: booking.payment?.gatewayResponse,
+    });
+
     await prisma.booking.update({
       where: { id: booking.id },
       data: {
@@ -209,12 +221,7 @@ export async function POST(
         refunded: false,
         razorpayOrderId: orderId,
         remainingAmount,
-        gatewayResponse: {
-          source: 'payment_status_refresh',
-          orderId,
-          rawResponse: gatewayResponse || null,
-          capturedAt: new Date().toISOString(),
-        },
+        gatewayResponse: gatewayResponseSnapshot,
         ...(gatewayResponse?.txn_id ? { razorpayPaymentId: gatewayResponse.txn_id } : {}),
       } as any,
       create: {
@@ -225,12 +232,7 @@ export async function POST(
         refunded: false,
         razorpayOrderId: orderId,
         remainingAmount,
-        gatewayResponse: {
-          source: 'payment_status_refresh',
-          orderId,
-          rawResponse: gatewayResponse || null,
-          capturedAt: new Date().toISOString(),
-        },
+        gatewayResponse: gatewayResponseSnapshot,
         ...(gatewayResponse?.txn_id ? { razorpayPaymentId: gatewayResponse.txn_id } : {}),
       } as any,
     });

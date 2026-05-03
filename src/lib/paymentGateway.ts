@@ -70,11 +70,12 @@ export interface HdfcSessionResponse {
 export interface HdfcOrderStatusResponse {
   order_id: string;
   status: string;
-  amount: string;
-  currency: string;
+  amount?: string | number;
+  currency?: string;
   txn_id?: string;
-  txn_amount?: string;
+  txn_amount?: string | number;
   date_created?: string;
+  [key: string]: unknown;
 }
 
 export function getHdfcClient(): HdfcConfig {

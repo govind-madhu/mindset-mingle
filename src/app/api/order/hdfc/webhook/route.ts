@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { buildHdfcGatewayResponseSnapshot } from '@/lib/hdfcOrderStatusLog';
 import prisma from '@/lib/prisma';
 import { buildNotificationData, sendBookingCancelledNotification } from '@/lib/bookingNotifications';
 
@@ -275,6 +276,8 @@ export async function POST(request: NextRequest) {
     const existingPaymentType = (booking.payment as any)?.paymentType || 'FULL';
     const existingPaid = Number(booking.payment?.amount || 0);
     const existingStatus = String(booking.payment?.status || '').toUpperCase();
+    const hasCapturedPaymentBeforeCurrentAttempt =
+      existingPaid > 0 && ['PAID', 'PAID_ADVANCE', 'PARTIALLY_PAID'].includes(existingStatus);
     const hasAdvanceAlreadyPaid =
       existingPaymentType === 'ADVANCE' &&
       existingPaid > 0 &&
@@ -295,11 +298,13 @@ export async function POST(request: NextRequest) {
     let remainingAmount = Number(((booking.payment as any)?.remainingAmount ?? Math.max(totalPrice - existingPaid, 0)));
 
     if (paymentResult === 'success') {
+      const resolvedIncomingAmount = normalizedAmount > 0 ? normalizedAmount : existingPaid;
+      const shouldAccumulate = !isDuplicateTxn && hasCapturedPaymentBeforeCurrentAttempt;
       const tentativePaid = isDuplicateTxn
         ? existingPaid
-        : existingPaid > 0
-          ? existingPaid + normalizedAmount
-          : normalizedAmount;
+        : shouldAccumulate
+          ? existingPaid + resolvedIncomingAmount
+          : resolvedIncomingAmount;
       paidAmount = totalPrice > 0 ? Math.min(totalPrice, tentativePaid) : tentativePaid;
       remainingAmount = totalPrice > 0 ? Math.max(0, Number((totalPrice - paidAmount).toFixed(2))) : 0;
 
@@ -317,9 +322,16 @@ export async function POST(request: NextRequest) {
         bookingStatus = booking.status === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING';
         paymentStatus = existingStatus === 'PARTIALLY_PAID' ? 'PARTIALLY_PAID' : 'PAID_ADVANCE';
       }
+    } else {
+      // Indeterminate/pending result — preserve advance-paid state if applicable
+      paidAmount = existingPaid;
+      if (hasAdvanceAlreadyPaid) {
+        bookingStatus = booking.status === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING';
+        paymentStatus = existingStatus === 'PARTIALLY_PAID' ? 'PARTIALLY_PAID' : 'PAID_ADVANCE';
+      }
     }
 
-    const gatewayResponseSnapshot = {
+    const gatewayResponseSnapshot = buildHdfcGatewayResponseSnapshot({
       source: 'webhook',
       orderId: order_id,
       txnId: txn_id || null,
@@ -327,8 +339,8 @@ export async function POST(request: NextRequest) {
       amount: amountRaw || null,
       eventName: eventNameRaw || null,
       rawPayload: payload,
-      capturedAt: new Date().toISOString(),
-    };
+      existingGatewayResponse: booking.payment?.gatewayResponse,
+    });
 
     await prisma.booking.update({
       where: { id: booking.id },
