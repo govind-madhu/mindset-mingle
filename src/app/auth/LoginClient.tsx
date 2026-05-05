@@ -136,7 +136,8 @@ export default function LoginClient() {
         if (authData.role === 'HOST' && authData.user.approvalStatus !== 'APPROVED') {
           return false;
         }
-        if (authData.role === 'CUSTOMER' && (isAdminPath(targetNext) || isPartnerPath(targetNext))) {
+        // Customers should be able to access the host application flow under /partner.
+        if (authData.role === 'CUSTOMER' && isAdminPath(targetNext)) {
           return false;
         }
         if (!adminRoles.includes(authData.role) && isAdminPath(targetNext)) {
