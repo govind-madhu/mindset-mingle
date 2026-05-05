@@ -570,12 +570,15 @@ export default function ExperienceCards({ location = null }) {
   };
 
   return (
-    <div className="relative w-full bg-white px-4 md:px-12 py-8 overflow-hidden">
+    <div
+      id="featured-experiences"
+      className="relative w-full bg-white px-4 md:px-12 py-8 overflow-hidden scroll-mt-24"
+    >
       <style dangerouslySetInnerHTML={{ __html: animations }} />
       
       {/* Heading */}
-      <h3 className="text-lg sm:text-3xl font-bold text-[#13294B] mb-3 text-center">Features Tours & Experiences</h3>
-      <p className='text-center text-[#13294B] text-gray-600 text-sm mb-4'>Handpicked experiences that showcase the best of what our city has to offer.</p>
+      <h3 className="text-lg sm:text-3xl font-bold text-[#13294B] mb-3 text-center">Featured Experiences</h3>
+      <p className='text-center text-[#13294B] text-gray-600 text-sm mb-4'>Curated experiences hosted by locals.</p>
 
       {/* Category Filter Pills */}
       <CategoryFilter 

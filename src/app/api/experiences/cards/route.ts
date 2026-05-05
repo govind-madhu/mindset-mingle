@@ -15,6 +15,10 @@ export async function GET(req: NextRequest) {
     const sublocation = searchParams.get('sublocation'); // Secondary location filter
     const includes = searchParams.get('includes');
     const category = searchParams.get('category');
+    const search = searchParams.get('search')?.trim() || '';
+    const minPrice = Number(searchParams.get('minPrice') || 0);
+    const maxPriceRaw = searchParams.get('maxPrice');
+    const maxPrice = maxPriceRaw ? Number(maxPriceRaw) : null;
 
     const where: any = {
       status: 'ACTIVE',
@@ -68,59 +72,33 @@ export async function GET(req: NextRequest) {
           }
         }
       ];
-      console.log('Filtering by category:', category);
     }
-
-    console.log('=== API FILTERING DEBUG ===');
-    console.log('Location parameter received:', location);
-    console.log('Location parameter type:', typeof location);
-    console.log('Location parameter length:', location?.length || 'N/A');
-    console.log('Sublocation parameter received:', sublocation);
-    console.log('Includes parameter received:', includes);
-
-    // Test query to see if Mumbai experiences exist at all
-    if (location && location !== 'All') {
-      console.log('✅ FILTERING BY LOCATION:', location);
-
-      // Test query to check if any experiences exist for this location
-      const testQuery = await prisma.experience.findMany({
-        where: {
+    if (search) {
+      const existingConditions = where.AND || [];
+      where.AND = [
+        ...existingConditions,
+        {
           OR: [
-            { location: { name: { contains: location, mode: 'insensitive' } } },
-            { country: { name: { contains: location, mode: 'insensitive' } } },
-          ]
+            { title: { contains: search, mode: 'insensitive' } },
+            { description: { contains: search, mode: 'insensitive' } },
+            { shortDescription: { contains: search, mode: 'insensitive' } },
+            { location: { name: { contains: search, mode: 'insensitive' } } },
+            { country: { name: { contains: search, mode: 'insensitive' } } },
+          ],
         },
-        select: { id: true, title: true, location: { select: { name: true } }, country: { select: { name: true } } },
-        take: 5
-      });
-      console.log(`Test query for "${location}" found ${testQuery.length} experiences:`, testQuery);
-
-      // Additional test - check all experiences to see what locations exist
-      const allLocations = await prisma.experience.findMany({
-        select: { id: true, title: true, location: { select: { name: true } }, country: { select: { name: true } } },
-        take: 10
-      });
-      console.log('Sample of all experiences in database:', allLocations);
-    } else {
-      console.log('❌ NO LOCATION FILTER - SHOWING ALL EXPERIENCES');
+      ];
     }
 
-    console.log('Final where clause:', JSON.stringify(where, null, 2));
-
-    // Get total count for pagination with the same filters
-    console.log('=== DATABASE QUERY ===');
-    console.log('Querying with where clause:', JSON.stringify(where, null, 2));
+    const gte = Number.isFinite(minPrice) ? Math.max(0, minPrice) : 0;
+    const lte = maxPrice != null && Number.isFinite(maxPrice) ? Math.max(gte, maxPrice) : undefined;
+    if (gte > 0 || lte != null) {
+      where.price = {
+        ...(gte > 0 ? { gte } : {}),
+        ...(lte != null ? { lte } : {}),
+      };
+    }
 
     const total = await prisma.experience.count({ where });
-    console.log('Total count result:', total);
-
-    // Fetch paginated experiences
-    console.log('Executing findMany query with pagination:', {
-      skip: (page - 1) * limit,
-      take: limit,
-      page,
-      limit
-    });
 
     const experiences = await prisma.experience.findMany({
       where,
@@ -139,24 +117,6 @@ export async function GET(req: NextRequest) {
       skip: (page - 1) * limit,
       take: limit,
     });
-
-    console.log('Raw experiences from database:', experiences.length);
-
-    console.log('=== QUERY RESULTS ===');
-    console.log('Total experiences found:', total);
-    console.log('Raw experiences fetched:', experiences.length);
-    console.log('Sample experience locations:', experiences.slice(0, 3).map(exp => ({
-      id: exp.id,
-      title: exp.title,
-      location: exp.location?.name,
-      country: exp.country?.name
-    })));
-
-    if (location && location !== 'All') {
-      console.log(`✅ Successfully filtered to show only ${location} experiences`);
-    } else {
-      console.log('✅ Showing all experiences (no location filter)');
-    }
 
     const formattedExperiences = experiences.map(exp => ({
       id: exp.id,
@@ -182,6 +142,9 @@ export async function GET(req: NextRequest) {
       experiences: formattedExperiences,
       total,
       totalPages: Math.ceil(total / limit),
+      page,
+      limit,
+      hasMore: page * limit < total,
     });
   } catch (error) {
     console.error('Error fetching experiences for cards:', error);

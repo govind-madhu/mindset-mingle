@@ -444,7 +444,7 @@ Note: This link will expire in 24 hours for security reasons.
 If you didn't request this account, please ignore this email or contact our support team.
 
 &copy; ${new Date().getFullYear()} Mindset Mingle. All rights reserved.
-Discover Amazing Local Tours & Activities`,
+`,
       });
     } catch (e) {
       console.warn('[POST /api/admin/users] Failed to send user addition email:', e);
