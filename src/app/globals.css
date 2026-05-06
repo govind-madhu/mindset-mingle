@@ -367,3 +367,67 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   background-color: #e5e7eb !important;
   color: #475569 !important;
 }
+
+/* Price range slider thumb */
+input[type='range'].price-range-min,
+input[type='range'].price-range-max {
+  vertical-align: middle;
+}
+
+input[type='range'].price-range-min::-webkit-slider-runnable-track,
+input[type='range'].price-range-max::-webkit-slider-runnable-track {
+  -webkit-appearance: none;
+  height: 8px;
+  border-radius: 9999px;
+  background: transparent;
+}
+input[type='range'].price-range-min::-moz-range-track,
+input[type='range'].price-range-max::-moz-range-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+input[type='range'].price-range-min::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #327d81;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 6px rgba(50, 125, 129, 0.5);
+  cursor: pointer;
+  margin-top: -5px;
+}
+input[type='range'].price-range-min::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #327d81;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 6px rgba(50, 125, 129, 0.5);
+  cursor: pointer;
+}
+
+input[type='range'].price-range-max::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #13294b;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 6px rgba(19, 41, 75, 0.5);
+  cursor: pointer;
+  margin-top: -5px;
+}
+input[type='range'].price-range-max::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #13294b;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 6px rgba(19, 41, 75, 0.5);
+  cursor: pointer;
+}

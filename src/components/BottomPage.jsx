@@ -30,19 +30,18 @@ export default function CommunityStats() {
   ];
 
   return (
-    <div className="min-h-screen py-16 px-4">
+    <div className="px-4 py-12 sm:py-16">
       <div className="max-w-7xl mx-auto">
         {/* Header Section */}
-        <div className="text-center mb-16">
+        <div className="mb-10 text-center sm:mb-12">
           <div className="inline-block">
             <h2 className="text-4xl md:text-5xl font-bold text-[#13294B] mb-6 leading-tight">
-              How It Works
+              The MiMi Method
             </h2>
             <div className="h-1 w-20 bg-teal-400 mx-auto rounded-full mb-6"></div>
           </div>
           <p className="text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Handpicked experiences that showcase the best of what our city has
-            to offer.
+            Handpicked experiences that showcase the best of what a place has to offer.
           </p>
         </div>
 
