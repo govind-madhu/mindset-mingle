@@ -22,7 +22,7 @@ const cardLabels = {
 };
 
 const headings = [
-  { line1: "Discover Amazing Local", line2: "Tours & Activities" },
+  { line1: "Discover local experiences ", line2: "worth remembering" },
   { line1: "Connect with Local Cultural", line2: "Experts" },
   { line1: "Experience Authentic Local", line2: "Adventures" },
   { line1: "Immerse Yourself in Local", line2: "Traditions" }
@@ -253,10 +253,10 @@ const handleSubmit = (e) => {
           </div>
           <p style={{fontWeight:"500px"}} className="text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
             <span className="">
-              Explore hidden gems, cultural experiences, and unforgettable adventures in your city.
+            Join intimate events and year-round experiences to connect with locals, <br />
             </span>
             <span className="">
-              Book with local experts and create memories that last a lifetime.
+            meet curious travelers, and drive social impact.
             </span>
           </p>
         </div>

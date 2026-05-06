@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import { date } from 'zod';
+import { endOfDay, parseISO, startOfDay } from 'date-fns';
 import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
 export const dynamic = "force-dynamic";
 
@@ -20,11 +20,29 @@ export async function GET(request: NextRequest) {
     const page = parseInt(searchParams.get('page') || '1');
     const limit = parseInt(searchParams.get('limit') || '50');
     const type = searchParams.get('type') || '';
+    const search = (searchParams.get('search') || searchParams.get('q') || '').trim();
+    const freeOnlyRaw = searchParams.get('freeOnly');
+    const freeOnly =
+      freeOnlyRaw === '1' ||
+      freeOnlyRaw === 'true' ||
+      String(freeOnlyRaw || '').toLowerCase() === 'yes';
+    const minPriceRaw = searchParams.get('minPrice');
+    const maxPriceRaw = searchParams.get('maxPrice');
+    const minPrice = minPriceRaw != null && minPriceRaw !== '' ? Number(minPriceRaw) : NaN;
+    const maxPrice = maxPriceRaw != null && maxPriceRaw !== '' ? Number(maxPriceRaw) : NaN;
+    const dateFromStr = (searchParams.get('dateFrom') || '').trim();
+    const dateToStr = (searchParams.get('dateTo') || '').trim();
 
     const skip = (page - 1) * limit;
+    const isScopedUser = Boolean(userRole && userId);
 
     // Build where clause based on user role
     const where: any = {};
+
+    // Public marketing list: only active events
+    if (!isScopedUser) {
+      where.status = 'ACTIVE';
+    }
 
     // Role-based filtering
     if (userRole && userId) {
@@ -57,8 +75,65 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    if (type) {
-      where.type = type;
+    // Match single or comma-separated types (e.g. "Music, Workshop")
+    if (type && type.trim()) {
+      const t = type.trim();
+      where.OR = [
+        { type: { equals: t, mode: 'insensitive' } },
+        { type: { startsWith: `${t},`, mode: 'insensitive' } },
+        { type: { startsWith: `${t}, `, mode: 'insensitive' } },
+        { type: { endsWith: `,${t}`, mode: 'insensitive' } },
+        { type: { endsWith: `, ${t}`, mode: 'insensitive' } },
+        { type: { contains: `, ${t},`, mode: 'insensitive' } },
+        { type: { contains: `,${t},`, mode: 'insensitive' } },
+      ];
+    }
+
+    if (search) {
+      const prevAnd = Array.isArray(where.AND) ? where.AND : [];
+      where.AND = [
+        ...prevAnd,
+        {
+          OR: [
+            { title: { contains: search, mode: 'insensitive' } },
+            { description: { contains: search, mode: 'insensitive' } },
+            { venue: { contains: search, mode: 'insensitive' } },
+            { location: { name: { contains: search, mode: 'insensitive' } } },
+          ],
+        },
+      ];
+    }
+
+    if (freeOnly) {
+      where.price = 0;
+    } else {
+      const priceClause: { gte?: number; lte?: number } = {};
+      if (Number.isFinite(minPrice) && minPrice > 0) priceClause.gte = minPrice;
+      if (Number.isFinite(maxPrice) && maxPrice >= 0) priceClause.lte = maxPrice;
+      if (Object.keys(priceClause).length > 0) {
+        where.price = priceClause;
+      }
+    }
+
+    if (dateFromStr || dateToStr) {
+      const range: { gte?: Date; lte?: Date } = {};
+      if (dateFromStr) {
+        try {
+          range.gte = startOfDay(parseISO(dateFromStr));
+        } catch {
+          /* ignore invalid */
+        }
+      }
+      if (dateToStr) {
+        try {
+          range.lte = endOfDay(parseISO(dateToStr));
+        } catch {
+          /* ignore invalid */
+        }
+      }
+      if (range.gte || range.lte) {
+        where.dateTime = range;
+      }
     }
 
     // Fetch events with complete related data
@@ -93,9 +168,9 @@ export async function GET(request: NextRequest) {
           select: { id: true, url: true, type: true, eventId: true }
         }
       },
-      orderBy: {
-        createdAt: 'desc'
-      },
+      orderBy: isScopedUser
+        ? { createdAt: 'desc' }
+        : { dateTime: 'asc' },
       skip,
       take: limit
     });
@@ -161,14 +236,18 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const hasNext = page < totalPages;
+
     return NextResponse.json({
       events: transformedEvents,
+      hasMore: hasNext,
       pagination: {
         page,
         limit,
         total,
-        totalPages: Math.ceil(total / limit),
-        hasNext: page < Math.ceil(total / limit),
+        totalPages,
+        hasNext,
         hasPrev: page > 1
       }
     });

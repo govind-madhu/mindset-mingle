@@ -1,266 +1,287 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import Navigation from '@/components/Navigation';
-import { Heart } from 'lucide-react';
+import Footer from '@/components/Footer';
+import {
+  MapPin,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  X,
+  SlidersHorizontal,
+  Star,
+} from 'lucide-react';
+import { CURRENCY_SYMBOL } from '@/lib/constants';
 
-interface Experience {
+const ACCENT = '#13294B';
+const TEAL = '#327d81';
+const PRICE_CAP = 1_00_000;
+const PAGE_SIZE = 12;
+const FALLBACK_IMAGE = '/images/experiences/placeholder.jpg';
+
+type ExperienceRecord = {
   id: string;
   title: string;
   description: string;
   price: number;
-  locationName: string;
-  image: string;
-  avgRating: number;
-  duration: string;
+  image?: string;
+  category?: string[] | string;
   isFeatured?: boolean;
-  country?: {
-    name: string;
-  };
-  packages?: Array<{
-    id: string;
-    name: string;
-    pricePerPerson: number;
-    duration: string;
-  }>;
+  rating?: number;
+  reviewCount?: number;
+  location?: { id: string; name: string } | null;
+  country?: { id: string; name: string } | null;
+};
+
+type ExperiencesApiPayload = {
+  experiences?: ExperienceRecord[];
+  total?: number;
+  totalPages?: number;
+  hasMore?: boolean;
+};
+
+type ExperienceFilters = {
+  category: string;
+  location: string;
+  search: string;
+  priceMin: number;
+  priceMax: number;
+};
+
+function normalizeCategoryList(exp: ExperienceRecord): string[] {
+  if (Array.isArray(exp.category)) return exp.category.filter(Boolean);
+  if (typeof exp.category === 'string' && exp.category.trim()) return [exp.category.trim()];
+  return [];
+}
+
+function formatPrice(price: number): string {
+  if (price === 0) return 'Free';
+  return `${CURRENCY_SYMBOL}${Number(price).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+}
+
+function getImage(exp: ExperienceRecord): string {
+  const image = exp.image?.trim();
+  return image || FALLBACK_IMAGE;
+}
+
+function buildQuery(page: number, limit: number, f: ExperienceFilters): URLSearchParams {
+  const qs = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (f.category !== 'All') qs.set('category', f.category);
+  if (f.location !== 'All Locations') qs.set('location', f.location);
+  if (f.search.trim()) qs.set('search', f.search.trim());
+
+  if (f.priceMin > 0) qs.set('minPrice', String(f.priceMin));
+  if (f.priceMax < PRICE_CAP) qs.set('maxPrice', String(f.priceMax));
+
+  return qs;
 }
 
 export default function ExperiencesPage() {
-  const [experiences, setExperiences] = useState<Experience[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>('');
-  const [activeCountry, setActiveCountry] = useState('All Countries');
+  const [experiences, setExperiences] = useState<ExperienceRecord[]>([]);
+  const [total, setTotal] = useState(0);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [filterLoading, setFilterLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error, setError] = useState('');
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [favorites, setFavorites] = useState<{[key: string]: boolean}>({});
 
-  // Fetch experiences from API
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [activeLocation, setActiveLocation] = useState('All Locations');
+  const [categoryPills, setCategoryPills] = useState<string[]>(['All']);
+  const [locationPills, setLocationPills] = useState<string[]>(['All Locations']);
+
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [priceMin, setPriceMin] = useState(0);
+  const [priceMax, setPriceMax] = useState(PRICE_CAP);
+  const [debouncedPriceMin, setDebouncedPriceMin] = useState(0);
+  const [debouncedPriceMax, setDebouncedPriceMax] = useState(PRICE_CAP);
+  const [activePriceHandle, setActivePriceHandle] = useState<'min' | 'max'>('max');
+
+  const categoryScrollRef = React.useRef<HTMLDivElement>(null);
+  const locationScrollRef = React.useRef<HTMLDivElement>(null);
+
+  const filters = useMemo<ExperienceFilters>(
+    () => ({
+      category: activeCategory,
+      location: activeLocation,
+      search: debouncedSearch,
+      priceMin: debouncedPriceMin,
+      priceMax: debouncedPriceMax,
+    }),
+    [activeCategory, activeLocation, debouncedSearch, debouncedPriceMin, debouncedPriceMax]
+  );
+
   useEffect(() => {
-    const fetchExperiences = async () => {
-      try {
-        setLoading(true);
-        const countryParam = activeCountry === 'All Countries' ? '' : activeCountry;
-        const response = await fetch(`/api/experiences?page=1&limit=12&country=${countryParam}`);
-        
-        if (!response.ok) {
-          throw new Error('Failed to fetch experiences');
-        }
-        
-        const data = await response.json();
-        console.log('API Response:', data);
-        setExperiences(data.experiences || data);
-        setHasMore(data.hasMore !== undefined ? data.hasMore : (data.experiences || data).length === 12);
-        setPage(1);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'An error occurred');
-      } finally {
-        setLoading(false);
-      }
-    };
+    const t = setTimeout(() => setDebouncedSearch(searchInput.trim()), 350);
+    return () => clearTimeout(t);
+  }, [searchInput]);
 
-    fetchExperiences();
-  }, [activeCountry]);
-
-  // Fetch user's saved experiences on mount
   useEffect(() => {
-    const fetchFavorites = async () => {
+    const t = setTimeout(() => {
+      setDebouncedPriceMin(priceMin);
+      setDebouncedPriceMax(priceMax);
+    }, 350);
+    return () => clearTimeout(t);
+  }, [priceMin, priceMax]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
       try {
-        // Check if user is authenticated before fetching favorites
-        const auth = localStorage.getItem('auth');
-        const userCookie = document.cookie.split('; ').find(row => row.startsWith('user='));
-        
-        if (!auth && !userCookie) {
-          // User not authenticated, don't fetch favorites
-          return;
+        const [expRes, locRes] = await Promise.all([
+          fetch('/api/experiences/cards?page=1&limit=200'),
+          fetch('/api/locations'),
+        ]);
+
+        if (expRes.ok) {
+          const data: ExperiencesApiPayload = await expRes.json();
+          const list = Array.isArray(data.experiences) ? data.experiences : [];
+          const categories = new Set<string>();
+          for (const exp of list) {
+            for (const c of normalizeCategoryList(exp)) categories.add(c);
+          }
+          if (!cancelled) setCategoryPills(['All', ...Array.from(categories)]);
         }
 
-        const res = await fetch('/api/account/saved');
-        if (res.ok) {
-          const saved = await res.json();
-          const favMap: {[key: string]: boolean} = {};
-          saved.forEach((exp: any) => { favMap[exp.id] = true; });
-          setFavorites(favMap);
+        if (locRes.ok) {
+          const locations = await locRes.json();
+          const names = Array.isArray(locations)
+            ? locations.map((l: { name?: string }) => l?.name).filter((name: unknown): name is string => Boolean(name))
+            : [];
+          if (!cancelled) setLocationPills(['All Locations', ...names]);
         }
-      } catch (err) {
-        // Optionally handle error
+      } catch {
+        if (!cancelled) {
+          setCategoryPills(['All']);
+          setLocationPills(['All Locations']);
+        }
       }
+    })();
+    return () => {
+      cancelled = true;
     };
-    fetchFavorites();
   }, []);
 
-  // Toggle favorite function
-  const toggleFavorite = async (id: string) => {
-    // Check authentication - check both localStorage and cookie
-    const auth = localStorage.getItem('auth');
-    const userCookie = document.cookie.split('; ').find(row => row.startsWith('user='));
-    
-    if (!auth && !userCookie) {
-      // User is not logged in, redirect to login page
-      window.location.href = '/auth/login';
-      return;
-    }
+  const fetchPage = useCallback(
+    async (pageNum: number, mode: 'replace' | 'append', f: ExperienceFilters) => {
+      const qs = buildQuery(pageNum, PAGE_SIZE, f);
+      const response = await fetch(`/api/experiences/cards?${qs.toString()}`);
+      if (!response.ok) throw new Error('Failed to fetch experiences');
 
-    // Optimistically update UI
-    setFavorites((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+      const data: ExperiencesApiPayload = await response.json();
+      const list = Array.isArray(data.experiences) ? data.experiences : [];
+      const totalCount = typeof data.total === 'number' ? data.total : list.length;
+      const nextHasMore = typeof data.hasMore === 'boolean' ? data.hasMore : pageNum * PAGE_SIZE < totalCount;
 
-    if (!favorites[id]) {
-      // Add to saved experiences
-      await fetch('/api/account/saved', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ experienceId: id }),
-      });
-    } else {
-      // Remove from saved experiences
-      await fetch('/api/account/saved', {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ experienceId: id }),
-      });
-    }
-
-    // Fetch updated saved experiences and update favorites state
-    try {
-      const res = await fetch('/api/account/saved');
-      if (res.ok) {
-        const saved = await res.json();
-        const favMap: {[key: string]: boolean} = {};
-        saved.forEach((exp: any) => { favMap[exp.id] = true; });
-        setFavorites(favMap);
+      if (mode === 'replace') {
+        setExperiences(list);
+        setTotal(totalCount);
+      } else {
+        setExperiences((prev) => {
+          const seen = new Set(prev.map((e) => e.id));
+          const merged = [...prev];
+          for (const item of list) {
+            if (!seen.has(item.id)) {
+              seen.add(item.id);
+              merged.push(item);
+            }
+          }
+          return merged;
+        });
       }
-    } catch (err) {
-      // Optionally handle error
-    }
-  };
+      setPage(pageNum);
+      setHasMore(nextHasMore);
+    },
+    []
+  );
 
-  // Load more experiences
-  const loadMoreExperiences = async () => {
-    if (loadingMore || !hasMore) return;
-    
-    try {
-      setLoadingMore(true);
-      const nextPage = page + 1;
-      const countryParam = activeCountry === 'All Countries' ? '' : activeCountry;
-      const response = await fetch(`/api/experiences?page=${nextPage}&limit=12&country=${countryParam}`);
-      
-      if (response.ok) {
-        const data = await response.json();
-        const newExperiences = data.experiences || data;
-        
-        if (newExperiences.length > 0) {
-          setExperiences(prev => [...prev, ...newExperiences]);
-          setPage(nextPage);
-          setHasMore(data.hasMore !== undefined ? data.hasMore : newExperiences.length === 12);
-        } else {
-          setHasMore(false);
+  useEffect(() => {
+    let cancelled = false;
+    const run = async () => {
+      const firstLoad = initialLoading;
+      try {
+        if (firstLoad) setInitialLoading(true);
+        else setFilterLoading(true);
+        setError('');
+        await fetchPage(1, 'replace', filters);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Something went wrong');
+        }
+      } finally {
+        if (!cancelled) {
+          setInitialLoading(false);
+          setFilterLoading(false);
         }
       }
-    } catch (error) {
-      console.error('Error loading more experiences:', error);
+    };
+    run();
+    return () => {
+      cancelled = true;
+    };
+  }, [filters, fetchPage, initialLoading]);
+
+  const loadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    try {
+      setLoadingMore(true);
+      await fetchPage(page + 1, 'append', filters);
+    } catch {
+      setHasMore(false);
     } finally {
       setLoadingMore(false);
     }
   };
 
-  // Get unique countries from experiences
-  const countries = React.useMemo(() => {
-    const countrySet = new Set<string>();
-    countrySet.add('All Countries');
-    
-    experiences.forEach(exp => {
-      if (exp.country?.name) {
-        countrySet.add(exp.country.name);
-      }
-    });
-    
-    return Array.from(countrySet);
-  }, [experiences]);
+  const hasExtraFilters = debouncedPriceMin > 0 || debouncedPriceMax < PRICE_CAP;
 
-  // Sort experiences: featured first, then by price
-  const sortedExperiences = React.useMemo(() => {
-    return [...experiences].sort((a, b) => {
-      if (a.isFeatured && !b.isFeatured) return -1;
-      if (!a.isFeatured && b.isFeatured) return 1;
-      return a.price - b.price;
-    });
-  }, [experiences]);
+  const resetAllFilters = () => {
+    setActiveCategory('All');
+    setActiveLocation('All Locations');
+    setSearchInput('');
+    setDebouncedSearch('');
+    setPriceMin(0);
+    setPriceMax(PRICE_CAP);
+    setDebouncedPriceMin(0);
+    setDebouncedPriceMax(PRICE_CAP);
+  };
 
-  // Determine heading text
-  const headingText = activeCountry === 'All Countries'
-    ? `All Experiences (${experiences.length})`
-    : `Experiences in ${activeCountry} (${experiences.length})`;
+  const scrollFilters = (ref: React.RefObject<HTMLDivElement | null>, dir: 'left' | 'right') => {
+    const el = ref.current;
+    if (!el) return;
+    el.scrollBy({ left: dir === 'left' ? -220 : 220, behavior: 'smooth' });
+  };
 
-  if (loading) {
+  const onPriceMinChange = (v: number) => setPriceMin(Math.min(Math.max(0, v), priceMax));
+  const onPriceMaxChange = (v: number) => setPriceMax(Math.max(Math.min(PRICE_CAP, v), priceMin));
+
+  const minTrackPct = (priceMin / PRICE_CAP) * 100;
+  const maxTrackPct = (priceMax / PRICE_CAP) * 100;
+  const headingText = `Experiences · ${total} listed${debouncedSearch ? ` · "${debouncedSearch}"` : ''}`;
+
+  if (initialLoading) {
     return (
       <>
         <Navigation />
-        <div className="min-h-screen bg-white pt-20 overflow-y-auto">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-            {/* Header */}
-            <section className="relative bg-gradient-to-br from-[#13294b] to-[#327d81] text-white rounded-xl mb-8">
-            <div className="absolute inset-0 bg-black/20 rounded-xl"></div>
-            <div className="relative p-8">
-              <div className="text-center">
-                <h1 className="text-4xl md:text-6xl font-bold mb-6">
-                  Discover Unique Experiences
-                </h1>
-                <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-gray-100">
-                  Connect with local hosts and immerse yourself in authentic experiences around the world
-                </p>
-                <div className="flex justify-center">
-                  <div className="bg-white/10 backdrop-blur-sm rounded-full px-8 py-3 border border-white/20">
-                    <span className="text-lg">Explore Now</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-            {/* Country Filter Skeleton */}
-            <div className="mb-8">
-              <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <div key={index} className="h-8 bg-gray-200 rounded-full w-20 animate-pulse"></div>
-                ))}
-              </div>
-            </div>
-
-            {/* Heading Skeleton */}
-            <div className="h-8 bg-gray-200 rounded w-64 mb-6 animate-pulse"></div>
-
-            {/* Experiences Grid Skeleton */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {Array.from({ length: 8 }).map((_, index) => (
-                <div key={index} className="bg-white rounded-xl shadow-md overflow-hidden border border-gray-100 h-full flex flex-col animate-pulse">
-                  {/* Image Skeleton */}
-                  <div className="relative h-48 overflow-hidden flex-shrink-0 bg-gray-200"></div>
-                  
-                  {/* Content Skeleton */}
-                  <div className="p-4 flex flex-col flex-grow">
-                    <div className="h-6 bg-gray-200 rounded mb-2"></div>
-                    <div className="h-4 bg-gray-200 rounded mb-1"></div>
-                    <div className="h-4 bg-gray-200 rounded mb-1"></div>
-                    <div className="h-4 bg-gray-200 rounded mb-3 w-3/4"></div>
-                    
-                    {/* Location and Duration Skeleton */}
-                    <div className="flex items-center gap-2 mb-4">
-                      <div className="h-4 bg-gray-200 rounded w-24"></div>
-                      <div className="h-4 bg-gray-200 rounded w-16"></div>
-                    </div>
-
-                    {/* Bottom Section Skeleton */}
-                    <div className="mt-auto pt-3 border-t border-gray-100">
-                      <div className="flex items-center justify-between">
-                        <div className="h-6 bg-gray-200 rounded w-16"></div>
-                        <div className="h-4 bg-gray-200 rounded w-20"></div>
-                      </div>
-                    </div>
+        <div className="flex min-h-screen flex-col bg-white pt-20">
+          <div className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+            <div className="mb-6 h-36 animate-pulse rounded-2xl bg-gray-100" />
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-lg">
+                  <div className="aspect-[4/3] bg-gray-200" />
+                  <div className="space-y-3 p-5">
+                    <div className="h-5 w-3/4 rounded bg-gray-200" />
+                    <div className="h-4 w-full rounded bg-gray-200" />
                   </div>
                 </div>
               ))}
@@ -275,8 +296,16 @@ export default function ExperiencesPage() {
     return (
       <>
         <Navigation />
-        <div className="flex items-center justify-center min-h-screen pt-20">
-          <div className="text-red-500">{error}</div>
+        <div className="flex min-h-screen flex-col items-center justify-center bg-white px-4 pt-24">
+          <p className="text-center text-red-600">{error}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-4 rounded-xl px-4 py-2 text-sm font-semibold text-white"
+            style={{ backgroundColor: TEAL }}
+          >
+            Retry
+          </button>
         </div>
       </>
     );
@@ -285,171 +314,204 @@ export default function ExperiencesPage() {
   return (
     <>
       <Navigation />
-      <div className="min-h-screen bg-white pt-20 overflow-y-auto">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Header - Always visible */}
-          <section className="relative bg-gradient-to-br from-[#13294b] to-[#327d81] text-white rounded-xl mb-8">
-            <div className="absolute inset-0 bg-black/20 rounded-xl"></div>
-            <div className="relative p-8">
-              <div className="text-center">
-                <h1 className="text-4xl md:text-6xl font-bold mb-6">
-                  Discover Unique Experiences
+      <div className="flex min-h-screen flex-col bg-white pt-20">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 pt-6 sm:px-6 sm:pt-8 lg:px-8">
+          <div className="mb-8 overflow-hidden rounded-2xl border border-gray-100 bg-gradient-to-br from-slate-50 via-white to-teal-50/40 shadow-sm shadow-black/[0.04]">
+            <div className="flex flex-col gap-5 p-5 sm:p-6 md:flex-row md:items-center md:justify-between md:gap-8">
+              <div className="min-w-0 md:max-w-md">
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl" style={{ color: ACCENT }}>
+                  Experiences
                 </h1>
-                <p className="text-xl md:text-2xl mb-8 max-w-3xl mx-auto text-gray-100">
-                  Connect with local hosts and immerse yourself in authentic experiences around the world
-                </p>
-                <div className="flex justify-center">
-                  <div className="bg-white/10 backdrop-blur-sm rounded-full px-8 py-3 border border-white/20">
-                    <span className="text-lg">Explore Now</span>
+                <div className="mt-2 h-1 w-16 rounded-full bg-teal-400" />
+                <p className="mt-3 text-sm leading-relaxed text-gray-600">{headingText}</p>
+              </div>
+              <div className="relative w-full shrink-0 md:max-w-md">
+                <label htmlFor="experience-search" className="sr-only">
+                  Search experiences
+                </label>
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" aria-hidden />
+                <input
+                  id="experience-search"
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search experiences, locations..."
+                  autoComplete="off"
+                  className="w-full rounded-full border border-gray-200 bg-white py-3 pl-12 pr-11 text-sm text-gray-900 shadow-inner shadow-black/[0.03] outline-none ring-0 transition placeholder:text-gray-400 focus:border-teal-300 focus:ring-2 focus:ring-teal-500/25"
+                />
+                {searchInput ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchInput('')}
+                    className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
+                    aria-label="Clear search"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="space-y-4 border-t border-gray-100/80 bg-white/60 px-5 py-4 sm:px-6">
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => scrollFilters(categoryScrollRef, 'left')} className="hidden shrink-0 rounded-full border border-gray-200 bg-white p-2 text-gray-600 shadow-sm hover:bg-gray-50 sm:inline-flex" aria-label="Scroll categories left"><ChevronLeft className="h-4 w-4" /></button>
+                <div ref={categoryScrollRef} className="flex min-w-0 flex-1 flex-wrap gap-2 sm:flex-nowrap sm:overflow-x-auto sm:pb-0.5 sm:scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+                  {categoryPills.map((category) => (
+                    <button key={category} type="button" onClick={() => setActiveCategory(category)} disabled={filterLoading} className={`shrink-0 rounded-full border-2 px-4 py-2 text-sm font-semibold transition-all duration-300 ${activeCategory === category ? 'border-[#13294B] bg-[#13294B] text-white shadow-md' : 'border-transparent bg-gray-100/90 text-gray-700 hover:border-gray-200 hover:bg-gray-100'} ${filterLoading ? 'pointer-events-none opacity-60' : ''}`}>{category}</button>
+                  ))}
+                </div>
+                <button type="button" onClick={() => scrollFilters(categoryScrollRef, 'right')} className="hidden shrink-0 rounded-full border border-gray-200 bg-white p-2 text-gray-600 shadow-sm hover:bg-gray-50 sm:inline-flex" aria-label="Scroll categories right"><ChevronRight className="h-4 w-4" /></button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => scrollFilters(locationScrollRef, 'left')} className="hidden shrink-0 rounded-full border border-gray-200 bg-white p-2 text-gray-600 shadow-sm hover:bg-gray-50 sm:inline-flex" aria-label="Scroll locations left"><ChevronLeft className="h-4 w-4" /></button>
+                <div ref={locationScrollRef} className="flex min-w-0 flex-1 flex-wrap gap-2 sm:flex-nowrap sm:overflow-x-auto sm:pb-0.5 sm:scrollbar-hide" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}>
+                  {locationPills.map((location) => (
+                    <button key={location} type="button" onClick={() => setActiveLocation(location)} disabled={filterLoading} className={`shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-all duration-300 ${activeLocation === location ? 'border-teal-600 bg-teal-50 text-teal-700 shadow-sm' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'} ${filterLoading ? 'pointer-events-none opacity-60' : ''}`}>{location}</button>
+                  ))}
+                </div>
+                <button type="button" onClick={() => scrollFilters(locationScrollRef, 'right')} className="hidden shrink-0 rounded-full border border-gray-200 bg-white p-2 text-gray-600 shadow-sm hover:bg-gray-50 sm:inline-flex" aria-label="Scroll locations right"><ChevronRight className="h-4 w-4" /></button>
+              </div>
+            </div>
+          </div>
+
+          <section className="mb-8 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-sm font-bold" style={{ color: ACCENT }}>
+                <SlidersHorizontal className="h-4 w-4 text-teal-600" aria-hidden />
+                Filters
+              </div>
+              {hasExtraFilters || searchInput ? (
+                <button type="button" onClick={resetAllFilters} className="text-xs font-semibold text-teal-700 underline-offset-2 hover:underline">
+                  Clear all filters
+                </button>
+              ) : null}
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-12">
+              <div className="flex flex-col gap-4 lg:col-span-8">
+                <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">Pricing</span>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between text-xs font-medium text-gray-600">
+                    <span>Min {formatPrice(priceMin)}</span>
+                    <span>Max {formatPrice(priceMax)}</span>
+                  </div>
+                  <div className="relative h-8">
+                    <div className="absolute left-0 right-0 top-1/2 h-2 -translate-y-1/2 rounded-full bg-gray-200" />
+                    <div className="absolute top-1/2 h-2 -translate-y-1/2 rounded-full bg-teal-400/80" style={{ left: `${minTrackPct}%`, width: `${Math.max(0, maxTrackPct - minTrackPct)}%` }} />
+                    <input
+                      type="range"
+                      min={0}
+                      max={PRICE_CAP}
+                      step={500}
+                      value={priceMin}
+                      onPointerDown={() => setActivePriceHandle('min')}
+                      onFocus={() => setActivePriceHandle('min')}
+                      onChange={(e) => onPriceMinChange(Number(e.target.value))}
+                      className={`price-range-min absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent ${
+                        activePriceHandle === 'min' ? 'z-[3]' : 'z-[2]'
+                      }`}
+                      aria-label="Minimum price"
+                    />
+                    <input
+                      type="range"
+                      min={0}
+                      max={PRICE_CAP}
+                      step={500}
+                      value={priceMax}
+                      onPointerDown={() => setActivePriceHandle('max')}
+                      onFocus={() => setActivePriceHandle('max')}
+                      onChange={(e) => onPriceMaxChange(Number(e.target.value))}
+                      className={`price-range-max absolute inset-0 h-full w-full cursor-pointer appearance-none bg-transparent ${
+                        activePriceHandle === 'max' ? 'z-[3]' : 'z-[2]'
+                      }`}
+                      aria-label="Maximum price"
+                    />
                   </div>
                 </div>
+              </div>
+
+              <div className="hidden rounded-xl border border-dashed border-gray-200 bg-slate-50/50 p-4 text-xs leading-relaxed text-gray-600 lg:col-span-4 lg:block">
+                <p className="font-semibold text-gray-800">How it works</p>
+                <ul className="mt-2 list-inside list-disc space-y-1">
+                  <li>Search works across title, description, location and country.</li>
+                  <li>Category and location chips narrow results instantly.</li>
+                  <li>Amount bar filters from {CURRENCY_SYMBOL}0 up to {CURRENCY_SYMBOL}{PRICE_CAP.toLocaleString('en-IN')}.</li>
+                </ul>
               </div>
             </div>
           </section>
 
-          {/* Country Filter */}
-          <div className="mb-8">
-            <div className="flex space-x-1 sm:space-x-2 overflow-x-auto mb-4 scrollbar-hide">
-              {countries.map((country, index) => (
-                <button
-                  key={country}
-                  onClick={() => setActiveCountry(country)}
-                  className={`px-2.5 py-1 rounded-full text-xs sm:text-sm font-medium transition-all duration-300 transform hover:scale-105 whitespace-nowrap ${
-                    activeCountry === country
-                      ? 'bg-[#327d81] text-white shadow-lg'
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                  style={{ animationDelay: `${index * 100}ms` }}
-                >
-                  {country}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Heading for selected country */}
-          <h3 className="text-lg sm:text-xl font-bold text-[#13294b] mb-3 sm:mb-4">
-            {headingText}
-          </h3>
-
-          {/* Experiences Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {sortedExperiences && sortedExperiences.length > 0 && sortedExperiences.map((experience) => (
-              <Link
-                key={experience.id}
-                href={`/experiences/${experience.id}`}
-                className="group block h-full"
-              >
-                <div className="bg-white rounded-xl shadow-md overflow-hidden transition-all duration-300 group-hover:shadow-xl group-hover:-translate-y-1 border border-gray-100 h-full flex flex-col">
-                  {/* Image */}
-                  <div className="relative h-48 overflow-hidden flex-shrink-0">
-                    <Image
-                      src={experience.image || "https://via.placeholder.com/400x300"}
-                      alt={experience.title}
-                      fill
-                      className="object-cover group-hover:scale-105 transition-transform duration-300"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = "https://via.placeholder.com/400x300";
-                      }}
-                    />
-                    {/* Price Badge */}
-                    <div className="absolute top-3 right-3 bg-white/90 backdrop-blur-sm rounded-full px-3 py-1">
-                      <span className="text-[#327d81] font-semibold text-sm">
-                        ${experience.price}
-                      </span>
-                    </div>
-                    {/* Rating Badge */}
-                    <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-sm rounded-full px-2 py-1 flex items-center">
-                      <span className="text-yellow-400 text-sm">★</span>
-                      <span className="text-gray-700 text-sm ml-1 font-medium">
-                        {experience.avgRating?.toFixed(1) || '4.5'}
-                      </span>
-                    </div>
-                    {/* Featured Badge */}
-                    {experience.isFeatured && (
-                      <span className="absolute bottom-3 left-3 bg-[#327d81] text-white text-xs font-semibold px-2 py-0.5 rounded-full">
-                        Popular
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Content */}
-                  <div className="p-4 flex flex-col flex-grow">
-                    <h3 className="text-lg font-semibold text-[#13294b] mb-2 line-clamp-2 group-hover:text-[#327d81] transition-colors">
-                      {experience.title}
-                    </h3>
-                    <p className="text-gray-600 text-sm mb-3 line-clamp-3 flex-grow">
-                      {experience.description}
-                    </p>
-                    {/* Packages Dropdown */}
-                    {experience.packages && experience.packages.length > 0 && (
-                      <div className="mb-3">
-                        <label className="block text-xs font-medium text-gray-700 mb-1">Packages:</label>
-                        <select className="w-full border rounded px-2 py-1 text-sm">
-                          {experience.packages.map(pkg => (
-                            <option key={pkg.id} value={pkg.id}>
-                              {pkg.name} ({pkg.duration}) - ${pkg.pricePerPerson}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
-                    {/* Location and Duration */}
-                    <div className="flex items-center gap-2 text-gray-500 text-sm mb-4">
-                      <div className="flex items-center flex-1 min-w-0">
-                        <svg className="w-4 h-4 mr-1 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                        </svg>
-                        <span className="truncate">{experience.locationName}</span>
-                      </div>
-                      <span className="bg-[#327d81]/10 text-[#327d81] px-2 py-0.5 rounded-full text-xs flex-shrink-0">
-                        {experience.duration}
-                      </span>
-                    </div>
-
-                    {/* Bottom Section */}
-                    <div className="mt-auto pt-3 border-t border-gray-100">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[#327d81] font-bold text-lg">
-                          ${experience.price}
-                        </span>
-                        <span className="text-gray-500 text-sm">per person</span>
-                      </div>
-                    </div>
+          {filterLoading ? (
+            <div className="grid grid-cols-1 gap-6 opacity-70 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="animate-pulse overflow-hidden rounded-3xl border border-gray-100 bg-white">
+                  <div className="aspect-[4/3] bg-gray-200" />
+                  <div className="space-y-3 p-5">
+                    <div className="h-5 w-2/3 rounded bg-gray-200" />
+                    <div className="h-4 w-full rounded bg-gray-200" />
                   </div>
                 </div>
-              </Link>
-            ))}
-          </div>
+              ))}
+            </div>
+          ) : experiences.length === 0 ? (
+            <div className="rounded-3xl border border-dashed border-gray-200 bg-gray-50/80 py-16 text-center">
+              <MapPin className="mx-auto mb-4 h-14 w-14 text-gray-300" aria-hidden />
+              <h3 className="text-lg font-semibold text-gray-900">No experiences match</h3>
+              <p className="mt-2 text-gray-500">Try changing filters or clearing search.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {experiences.map((exp) => (
+                <Link key={exp.id} href={`/experiences/${exp.id}`} className="group flex h-full flex-col overflow-hidden rounded-3xl border border-gray-100 bg-white shadow-xl shadow-black/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl hover:shadow-black/10">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden">
+                    <Image src={getImage(exp)} alt={exp.title} fill className="object-cover transition duration-500 group-hover:scale-105" sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" />
+                    <div className="absolute right-3 top-3 rounded-full bg-white/95 px-3 py-1 text-xs font-bold shadow backdrop-blur-sm" style={{ color: TEAL }}>
+                      {formatPrice(exp.price)}
+                    </div>
+                    {exp.isFeatured ? (
+                      <span className="absolute left-3 top-3 rounded-full bg-[#13294B]/90 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm">
+                        Featured
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-1 flex-col p-5">
+                    <h2 className="mb-2 line-clamp-2 text-lg font-bold text-gray-900 transition group-hover:opacity-90" style={{ color: ACCENT }}>
+                      {exp.title}
+                    </h2>
+                    <p className="mb-4 line-clamp-2 flex-1 text-sm leading-relaxed text-gray-600">{exp.description}</p>
+                    <div className="mt-auto space-y-2 border-t border-gray-100 pt-4 text-sm text-gray-600">
+                      <div className="flex items-center gap-2">
+                        <MapPin className="h-4 w-4 shrink-0 text-teal-600" aria-hidden />
+                        <span className="truncate">
+                          {exp.location?.name || 'Location TBA'}
+                          {exp.country?.name ? `, ${exp.country.name}` : ''}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-xs font-semibold" style={{ color: TEAL }}>
+                          <Star className="h-3.5 w-3.5" aria-hidden />
+                          {Number(exp.rating || 0).toFixed(1)} ({exp.reviewCount || 0})
+                        </span>
+                        <span className="text-xs font-medium text-gray-400">View details →</span>
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
 
-          {/* Load More Button */}
-          {hasMore && (
-            <div className="text-center mt-8">
-              <button
-                onClick={loadMoreExperiences}
-                disabled={loadingMore}
-                className="bg-[#327d81] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#2a6b6f] transition-colors disabled:opacity-50"
-              >
-                {loadingMore ? 'Loading...' : 'Load More Experiences'}
+          {hasMore && experiences.length > 0 ? (
+            <div className="mt-12 text-center">
+              <button type="button" onClick={loadMore} disabled={loadingMore} className="inline-flex min-w-[200px] items-center justify-center rounded-xl px-8 py-3 text-sm font-semibold text-white shadow-lg transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50" style={{ backgroundColor: TEAL }}>
+                {loadingMore ? 'Loading...' : 'Load more'}
               </button>
             </div>
-          )}
-
-          {/* Empty State */}
-          {experiences.length === 0 && !loading && (
-            <div className="text-center py-12">
-              <div className="text-gray-400 mb-4">
-                <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                </svg>
-              </div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No experiences found</h3>
-              <p className="text-gray-500">Check back later for new experiences!</p>
-            </div>
-          )}
-        </div>
+          ) : null}
+        </main>
+        <Footer />
       </div>
     </>
   );
-} 
+}
