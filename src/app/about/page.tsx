@@ -103,6 +103,12 @@ export default function AboutPage() {
                     >
                       Explore events
                     </Link>
+                    <Link
+                      href="/experiences"
+                      className="inline-flex items-center gap-2 rounded-full border border-[#13294b]/10 bg-white px-5 py-3 text-sm font-semibold text-[#13294b] transition hover:bg-[#f1f4f7]"
+                    >
+                      Explore experiences
+                    </Link>
                   </div>
                 </div>
               </div>

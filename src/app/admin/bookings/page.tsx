@@ -11,6 +11,7 @@ import {
   CheckCircle,
   XCircle,
 } from "lucide-react";
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 type BookingStatus = "PENDING" | "CONFIRMED" | "CANCELLED" | "COMPLETED" | "CANCELLATION_REQUESTED";
 type PaymentStatus = "PENDING" | "PAID" | "REFUNDED" | "pending" | "paid" | "refunded";
@@ -423,7 +424,7 @@ function BookingsPage() {
 
                             <div className="mt-2 flex flex-wrap items-center gap-2">
                               <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
-                                ${booking.totalPrice ?? booking.payment?.amount ?? 0}
+                                {CURRENCY_SYMBOL}{booking.totalPrice ?? booking.payment?.amount ?? 0}
                               </span>
 
                               {booking.cancellationRequested ? (
@@ -643,7 +644,7 @@ function BookingsPage() {
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap">
                       <div className="text-sm font-bold text-gray-900">
-                        ${booking.totalPrice ?? booking.payment?.amount ?? 0}
+                        {CURRENCY_SYMBOL}{booking.totalPrice ?? booking.payment?.amount ?? 0}
                       </div>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap">
@@ -843,7 +844,7 @@ function BookingsPage() {
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Amount</h3>
                   <p className="mt-1 text-sm text-gray-900">
-                    ${selectedBooking.totalPrice ?? selectedBooking.payment?.amount ?? 0}
+                    {CURRENCY_SYMBOL}{selectedBooking.totalPrice ?? selectedBooking.payment?.amount ?? 0}
                   </p>
                 </div>
                 <div>

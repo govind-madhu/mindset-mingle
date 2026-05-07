@@ -1,6 +1,7 @@
 "use client"
 import Navigation from "@/components/Navigation";
 import React, { useState, useEffect } from "react";
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 // Custom animations
 const animations = `
@@ -85,7 +86,7 @@ export default function HomeExplorePage() {
         cta: 'Book Experience',
         rating: exp.avgRating || 0,
         reviews: exp.reviewCount || 0,
-        price: exp.price === 0 ? 'Free' : `$${exp.price}`,
+        price: exp.price === 0 ? 'Free' : `${CURRENCY_SYMBOL}${exp.price}`,
         location: exp.locationName || `${exp.location?.name}, ${exp.country?.name}`,
         duration: exp.duration,
         image: exp.imageUrl
@@ -97,7 +98,7 @@ export default function HomeExplorePage() {
         cta: 'Join Event',
         rating: 4.5, // Default rating for events
         reviews: 0, // Default reviews for events
-        price: event.price === 0 ? 'Free' : `$${event.price}`,
+        price: event.price === 0 ? 'Free' : `${CURRENCY_SYMBOL}${event.price}`,
         location: event.location?.name || 'Location TBD',
         duration: '2-3 hours', // Default duration for events
         image: event.imageUrl

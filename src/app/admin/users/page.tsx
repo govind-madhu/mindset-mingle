@@ -94,7 +94,7 @@ function UsersPage() {
     phone: '',
     role: 'CUSTOMER',
     password: '',
-    commissionPercentage: 0,
+    commissionPercentage: '' as number | string,
     status: 'ACTIVE',
   });
   const [formErrors, setFormErrors] = useState<{
@@ -320,7 +320,7 @@ function UsersPage() {
   const handleAdd = () => {
     setIsAddModalOpen(true);
     const defaultRole = 'HOST';
-    setFormData({ firstName: '', lastName: '', email: '', phone: '', role: defaultRole, password: '', commissionPercentage: 0, status: 'ACTIVE' });
+    setFormData({ firstName: '', lastName: '', email: '', phone: '', role: defaultRole, password: '', commissionPercentage: '', status: 'ACTIVE' });
     // reset assignment state
     setSelectedCountryId('');
     setSelectedLocationIds([]);
@@ -365,7 +365,7 @@ function UsersPage() {
       phone: user.phone || '',
       role: userRole,
       password: '',
-      commissionPercentage: typeof user.commissionPercentage === 'number' ? user.commissionPercentage : 0,
+      commissionPercentage: typeof user.commissionPercentage === 'number' ? user.commissionPercentage : '',
       status: user.status || 'ACTIVE',
     });
     // If editing a Location Head or Country Head, prefill stored assignment
@@ -717,7 +717,7 @@ function UsersPage() {
           setProfileFile(null);
           setProfilePreview('');
           setFormSubmitError(null);
-          setFormData({ firstName: '', lastName: '', email: '', phone: '', role: 'CUSTOMER', password: '', commissionPercentage: 0, status: 'ACTIVE' });
+          setFormData({ firstName: '', lastName: '', email: '', phone: '', role: 'CUSTOMER', password: '', commissionPercentage: '', status: 'ACTIVE' });
           showMessage('success', 'User created successfully');
         }
       } catch (err) {
@@ -1726,8 +1726,8 @@ function UsersPage() {
 
       {
         (isAddModalOpen || isEditModalOpen) && (
-          <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4">
-            <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+          <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-start justify-center px-4 pt-[128px] pb-8 overflow-y-auto">
+            <div className="bg-white rounded-lg p-6 w-full max-w-md">
               <h2 className="text-lg font-medium mb-4">
                 {isEditModalOpen ? 'Edit User' : 'Add User'}
               </h2>
@@ -1848,11 +1848,16 @@ function UsersPage() {
                       step={0.01}
                       value={formData.commissionPercentage}
                       onChange={(e) => {
-                        const val = e.target.value === '' ? 0 : Number(e.target.value);
+                        const raw = e.target.value;
+                        if (raw === '') {
+                          setFormData({ ...formData, commissionPercentage: '' });
+                          return;
+                        }
+                        const val = Number(raw);
                         const bounded = Math.max(0, Math.min(100, isNaN(val) ? 0 : val));
                         setFormData({ ...formData, commissionPercentage: bounded });
                       }}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       placeholder="e.g. 10"
                     />
                   </div>
@@ -2333,9 +2338,9 @@ function UsersPage() {
       {/* Action Confirmation Modal */}
       {
         actionConfirmation && actionConfirmation.isOpen && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] px-4">
             <div className="bg-white rounded-lg shadow-xl w-full max-w-md animate-scale-in">
-              <div className="p-6">
+              <div className="p-4 sm:p-6">
                 <div className="flex items-center mb-4">
                   <div className={`mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full ${actionConfirmation.action === 'APPROVED' ? 'bg-green-100' : 'bg-red-100'
                     }`}>
@@ -2378,7 +2383,7 @@ function UsersPage() {
                               prev ? { ...prev, commissionPercentage: e.target.value } : null
                             )
                           }
-                          className="w-full pl-3 pr-8 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                          className="w-full pl-3 pr-8 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                         />
                         <span className="absolute inset-y-0 right-3 flex items-center text-gray-400 text-sm pointer-events-none">%</span>
                       </div>

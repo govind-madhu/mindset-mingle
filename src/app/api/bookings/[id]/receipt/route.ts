@@ -48,7 +48,7 @@ export async function GET(
 
     const payment = booking.payment;
     const amount = Number(payment?.amount ?? booking.totalPrice ?? 0);
-    const currency = 'INR';
+    const currency = '₹';
     const orderNumber = booking.razorpayOrderId || payment?.razorpayOrderId || 'N/A';
     const receiptNumber = buildReceiptNumber(booking.id, payment?.createdAt || booking.createdAt);
 
@@ -73,7 +73,7 @@ export async function GET(
       return NextResponse.json(payload);
     }
 
-    const amountText = `${currency} ${amount.toFixed(2)}`;
+    const amountText = `${currency}${amount.toFixed(2)}`;
     const paymentDateText = new Date(payload.paymentDate).toLocaleString('en-IN');
 
     const html = `<!doctype html>

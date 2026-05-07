@@ -704,12 +704,7 @@ export default function ExperienceCards({ location = null }) {
           </div>
         )}
 
-        {/* Info */}
-        {!loading && !paginationLoading && totalExperiences > 0 && (
-          <div className="text-center mt-4 text-sm text-gray-600">
-            Showing {((currentPage - 1) * ITEMS_PER_PAGE) + 1} to {Math.min(currentPage * ITEMS_PER_PAGE, totalExperiences)} of {totalExperiences} experiences
-          </div>
-        )}
+
       </>
     </div>
   );

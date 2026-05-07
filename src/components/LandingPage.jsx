@@ -248,7 +248,17 @@ const handleSubmit = (e) => {
               {headings[currentHeadingIndex].line2}
             </h1>
           </div>
-          <p style={{fontWeight:"500px"}} className="text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
+          {/* Mobile subtitle: 2 lines, big + small */}
+          <div className="flex flex-col items-center gap-0.5 md:hidden px-6">
+            <p className="text-sm text-white text-center leading-snug">
+              Join intimate events and year-round experiences
+            </p>
+            <p className="text-xs text-white/80 text-center leading-snug">
+              connect with locals, meet travelers &amp; drive social impact.
+            </p>
+          </div>
+          {/* Desktop subtitle: original layout */}
+          <p style={{fontWeight:"500px"}} className="hidden md:block text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
             <span className="">
             Join intimate events and year-round experiences to connect with locals, <br />
             </span>
