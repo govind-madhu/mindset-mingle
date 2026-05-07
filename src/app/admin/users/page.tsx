@@ -920,13 +920,13 @@ function UsersPage() {
         </div>
       )}
 
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold text-gray-900">Users & Approvals</h1>
-        <div className="flex space-x-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <button
             onClick={handleRefresh}
             disabled={refreshing || loadingPendingHosts}
-            className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex w-full items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto"
           >
             <RefreshCw className={`h-5 w-5 mr-2 ${refreshing || loadingPendingHosts ? 'animate-spin' : ''}`} />
             {refreshing || loadingPendingHosts ? 'Refreshing...' : 'Refresh'}
@@ -935,7 +935,7 @@ function UsersPage() {
           {activeTab === 'users' && (
             <button
               onClick={handleAdd}
-              className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+              className="inline-flex w-full items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 sm:w-auto"
             >
               <Plus className="h-5 w-5 mr-2" />
               Add User
@@ -946,7 +946,7 @@ function UsersPage() {
 
       {currentUserRole === 'ADMIN' && (
         <div className="border-b border-gray-200">
-          <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+          <nav className="-mb-px flex gap-6 overflow-x-auto whitespace-nowrap pb-1" aria-label="Tabs">
             <button
               onClick={() => setActiveTab('users')}
               className={`${activeTab === 'users'
@@ -1036,7 +1036,128 @@ function UsersPage() {
               <div className="p-6 text-center text-gray-500">Loading users...</div>
             ) : (
               <div className="overflow-hidden">
-                <table className="w-full divide-y divide-gray-200 table-fixed">
+                {/* Mobile & Tablet card list */}
+                <div className="lg:hidden">
+                  {filteredUsers.length === 0 ? (
+                    <div className="px-4 py-10 text-center text-gray-500">No users found</div>
+                  ) : (
+                    <ul className="divide-y divide-gray-200">
+                      {filteredUsers.map((user) => {
+                        const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
+                        const canModify = canModifyUser(userRole);
+                        const canDelete = canDeleteUser();
+                        const fullName = `${user.firstName} ${user.lastName || ''}`.trim();
+
+                        return (
+                          <li key={user.id} className="p-4">
+                            <div className="flex items-start gap-3">
+                              <div className="flex-shrink-0 h-12 w-12">
+                                {user.profilePicture ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={user.profilePicture}
+                                    alt={fullName}
+                                    className="h-12 w-12 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center">
+                                    <span className="text-gray-600 font-semibold">
+                                      {user.firstName?.charAt(0)}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-semibold text-gray-900 truncate">
+                                      {fullName}
+                                    </div>
+                                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                        {userRole}
+                                      </span>
+                                      <span
+                                        className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${user.status === 'ACTIVE'
+                                            ? 'bg-green-100 text-green-800'
+                                            : user.status === 'INACTIVE'
+                                              ? 'bg-red-100 text-red-800'
+                                              : 'bg-gray-100 text-gray-800'
+                                          }`}
+                                      >
+                                        {user.status || 'ACTIVE'}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      onClick={() => handleView(user)}
+                                      className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-gray-700 hover:bg-gray-50"
+                                      title="View user"
+                                    >
+                                      <Eye className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                      onClick={() => handleEdit(user)}
+                                      disabled={!canModify}
+                                      className={`inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 ${canModify
+                                          ? 'text-indigo-700 hover:bg-indigo-50'
+                                          : 'text-gray-400 cursor-not-allowed'
+                                        }`}
+                                      title={canModify ? 'Edit user' : 'Cannot edit this user'}
+                                    >
+                                      <Edit className="h-4 w-4" />
+                                    </button>
+                                    {canDelete && (
+                                      <button
+                                        onClick={() => handleDeleteClick(user)}
+                                        className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-red-700 hover:bg-red-50"
+                                        title="Delete user"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="mt-3 space-y-2">
+                                  <div className="text-sm text-gray-900 flex items-center min-w-0">
+                                    <Mail className="h-4 w-4 mr-2 text-gray-400 flex-shrink-0" />
+                                    <span className="truncate text-sm" title={user.email}>
+                                      {user.email}
+                                    </span>
+                                  </div>
+                                  {user.phone && (
+                                    <div className="text-sm text-gray-700 flex items-center min-w-0">
+                                      <Phone className="h-4 w-4 mr-2 text-gray-400 flex-shrink-0" />
+                                      <span className="truncate text-sm">{user.phone}</span>
+                                    </div>
+                                  )}
+                                  <div className="flex flex-wrap gap-4 text-xs text-gray-600">
+                                    <div>
+                                      <span className="font-medium text-gray-700">Commission:</span>{' '}
+                                      {user.commissionPercentage !== undefined ? `${Math.round(user.commissionPercentage)}%` : '0%'}
+                                    </div>
+                                    <div>
+                                      <span className="font-medium text-gray-700">Joined:</span>{' '}
+                                      {new Date(user.createdAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' })}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden lg:block">
+                  <table className="w-full divide-y divide-gray-200 table-fixed">
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="w-[15%] px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
@@ -1160,7 +1281,8 @@ function UsersPage() {
                       ))
                     )}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -1217,7 +1339,129 @@ function UsersPage() {
 
             return (
               <div className="overflow-hidden">
-                <table className="w-full divide-y divide-gray-200 table-fixed">
+                {/* Mobile & Tablet card list */}
+                <div className="lg:hidden">
+                  {currentData.length === 0 ? (
+                    <div className="px-4 py-10 text-center text-gray-500">
+                      <div className="flex flex-col items-center justify-center">
+                        <svg className="h-12 w-12 text-gray-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p className="text-base font-medium text-gray-900">{emptyTitle}</p>
+                        <p className="text-sm text-gray-500">{emptyDesc}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <ul className="divide-y divide-gray-200">
+                      {currentData.map((partner) => {
+                        const fullName = `${partner.user?.firstName || ''} ${partner.user?.lastName || ''}`.trim();
+                        const showActions = activeTab === 'approvals';
+
+                        return (
+                          <li
+                            key={partner.id}
+                            className="p-4"
+                            onClick={() => openHostModal(partner)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') openHostModal(partner);
+                            }}
+                          >
+                            <div className="flex items-start gap-3">
+                              <div className="flex-shrink-0 h-12 w-12">
+                                {partner.user?.profilePicture ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={partner.user.profilePicture}
+                                    alt=""
+                                    className="h-12 w-12 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center">
+                                    <span className="text-gray-600 font-semibold">
+                                      {partner.user?.firstName?.charAt(0)}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-semibold text-gray-900 truncate">
+                                      {fullName || 'Applicant'}
+                                    </div>
+                                    <div className="mt-1 text-sm text-gray-700 font-medium truncate" title={partner.businessName || ''}>
+                                      {partner.businessName || '—'}
+                                    </div>
+                                    {partner.website && (
+                                      <a
+                                        href={partner.website}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-1 inline-block text-xs text-indigo-600 hover:text-indigo-900 truncate max-w-full"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        {partner.website}
+                                      </a>
+                                    )}
+                                  </div>
+
+                                  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-50 text-blue-700">
+                                    {partner.category || 'Uncategorized'}
+                                  </span>
+                                </div>
+
+                                <div className="mt-3 space-y-1">
+                                  <div className="text-sm text-gray-700 truncate" title={partner.user?.email}>
+                                    {partner.user?.email || '—'}
+                                  </div>
+                                  {partner.user?.phone && (
+                                    <div className="text-xs text-gray-500 truncate">
+                                      {partner.user.phone}
+                                    </div>
+                                  )}
+                                  <div className="text-xs text-gray-500">
+                                    {activeTab === 'approvals' ? 'Applied' : 'Joined'}{' '}
+                                    {new Date(partner.createdAt).toLocaleDateString()}
+                                  </div>
+                                </div>
+
+                                {showActions && (
+                                  <div className="mt-4 flex gap-2">
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        confirmHostAction(partner.id, 'APPROVED');
+                                      }}
+                                      className="flex-1 text-white bg-green-600 hover:bg-green-700 px-3 py-2 rounded-md text-sm transition-colors shadow-sm"
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        confirmHostAction(partner.id, 'REJECTED');
+                                      }}
+                                      className="flex-1 text-white bg-red-600 hover:bg-red-700 px-3 py-2 rounded-md text-sm transition-colors shadow-sm"
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden lg:block">
+                  <table className="w-full divide-y divide-gray-200 table-fixed">
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="w-[20%] px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applicant</th>
@@ -1341,7 +1585,8 @@ function UsersPage() {
                       ))
                     )}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               </div>
             );
           })()}

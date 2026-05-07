@@ -81,6 +81,7 @@ function CommissionsPage() {
   const [currentUser, setCurrentUser] = useState<any>(null);
   // Note: "tree" tab intentionally hidden for now
   const [activeTab, setActiveTab] = useState<'others' | 'admin'>('others');
+  const activeTabIndex = activeTab === 'others' ? 0 : 1;
 
   useEffect(() => {
     // Get current user from cookie
@@ -245,7 +246,7 @@ function CommissionsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">{getPageTitle()}</h1>
           {getPageDescription() && (
@@ -255,23 +256,29 @@ function CommissionsPage() {
         <button
           onClick={fetchCommissions}
           disabled={loading}
-          className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 sm:w-auto"
         >
           {loading ? 'Refreshing...' : 'Refresh'}
         </button>
       </div>
 
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+      {/* Tabs (segmented, mobile-friendly) */}
+      <div>
+        <nav className="relative grid w-full grid-cols-2 rounded-xl bg-gray-100 p-1" aria-label="Tabs">
+          <div
+            aria-hidden="true"
+            className="absolute top-1 bottom-1 left-1 w-1/2 rounded-lg bg-white shadow-sm transition-transform duration-200 ease-out"
+            style={{ transform: `translateX(${activeTabIndex * 100}%)` }}
+          />
           <button
             onClick={() => setActiveTab('others')}
-            className={`${activeTab === 'others' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+            className={`${activeTab === 'others' ? 'text-indigo-600' : 'text-gray-600 hover:text-gray-900'} relative z-10 w-full rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:text-sm`}
           >
             Partner Payouts
           </button>
           <button
             onClick={() => setActiveTab('admin')}
-            className={`${activeTab === 'admin' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'} whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+            className={`${activeTab === 'admin' ? 'text-indigo-600' : 'text-gray-600 hover:text-gray-900'} relative z-10 w-full rounded-lg px-3 py-2 text-xs font-medium transition-colors sm:text-sm`}
           >
             Admin Payouts
           </button>
@@ -411,7 +418,85 @@ function CommissionsPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="overflow-hidden">
+                {/* Mobile & Tablet card list */}
+                <div className="lg:hidden">
+                  <ul className="divide-y divide-gray-200">
+                    {filteredCommissions.map((commission) => {
+                      const statusConfig = getStatusConfig(commission.status);
+                      const StatusIcon = statusConfig.icon;
+                      const canEditStatus = currentUser?.role === 'ADMIN' || currentUser?.role === 'COUNTRY_HEAD';
+
+                      return (
+                        <li key={commission.id} className="p-4">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-sm font-semibold text-gray-900 truncate">
+                                {commission.host.name}
+                              </div>
+                              <div className="mt-0.5 text-xs text-gray-500 truncate">
+                                {commission.host.email}
+                              </div>
+                              <div className="mt-2 text-sm text-gray-900">
+                                {commission.experience.title}
+                              </div>
+                              <div className="mt-1 text-xs text-gray-500">
+                                {new Date(commission.booking.date).toLocaleDateString('en-IN', {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric'
+                                })}
+                              </div>
+
+                              <div className="mt-2 flex flex-wrap items-center gap-2">
+                                <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                  Booking {CURRENCY_SYMBOL}{Number(commission.booking.amount || 0).toFixed(0)}
+                                </span>
+                                <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-indigo-100 text-indigo-800">
+                                  Commission {CURRENCY_SYMBOL}{Number(commission.commissionAmount || 0).toFixed(2)}
+                                </span>
+                                {!canEditStatus && (
+                                  <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium ${statusConfig.badgeClass}`}>
+                                    <StatusIcon className="h-3.5 w-3.5" />
+                                    {statusConfig.label}
+                                  </span>
+                                )}
+                              </div>
+
+                              {canEditStatus && (
+                                <div className="mt-3">
+                                  <select
+                                    value={commission.status}
+                                    onChange={(e) => handleStatusChange(commission.id, e.target.value as CommissionStatus)}
+                                    disabled={updatingId === commission.id}
+                                    className="block w-full px-3 py-2 text-xs border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 bg-white"
+                                  >
+                                    <option value="pending">Pending</option>
+                                    <option value="due">Due</option>
+                                    <option value="paid">Paid</option>
+                                  </select>
+                                </div>
+                              )}
+                            </div>
+
+                            <button
+                              onClick={() => {
+                                setSelectedCommission(commission);
+                                setIsModalOpen(true);
+                              }}
+                              className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                            >
+                              View
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden lg:block overflow-x-auto">
                 <table className="min-w-full">
                   <thead>
                     <tr className="border-b border-gray-200">
@@ -506,6 +591,7 @@ function CommissionsPage() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </div>
             )}
           </div>

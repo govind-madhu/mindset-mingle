@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useLogout } from '@/hooks/useLogout';
 import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
+import Navigation from '@/components/Navigation';
 
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 import {
@@ -151,25 +152,26 @@ function AdminLayout({
 
   return (
     <div className="min-h-screen bg-gray-100">
-      {/* Mobile sidebar */}
-      {isClient && showSidebar && !sidebarOpen && (
-        <div className="lg:hidden">
-          <button
-            type="button"
-            className="fixed top-4 left-4 z-40 p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
-            onClick={() => setSidebarOpen(true)}
-          >
-            <Menu className="h-6 w-6" />
-          </button>
-        </div>
-      )}
+      {/* Main site header */}
+      <Navigation />
 
       {/* Sidebar */}
       {isClient && showSidebar && (
-        <div
-          className={`fixed inset-y-0 left-0 z-30 w-64 bg-white shadow-lg transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-            } lg:translate-x-0 transition-transform duration-200 ease-in-out`}
-        >
+        <>
+          {/* Mobile backdrop (click to close) */}
+          {sidebarOpen && (
+            <button
+              type="button"
+              className="lg:hidden fixed inset-0 z-20 bg-black/30"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Close sidebar backdrop"
+            />
+          )}
+
+          <div
+            className={`fixed top-16 bottom-0 left-0 z-30 w-64 bg-white shadow-lg transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+              } lg:top-0 lg:inset-y-0 lg:translate-x-0 transition-transform duration-200 ease-in-out`}
+          >
           <div className="flex items-center justify-between h-16 px-4 border-b">
             <div>
               <h1 className="text-xl font-semibold text-gray-900">Admin Dashboard</h1>
@@ -243,27 +245,46 @@ function AdminLayout({
               </button>
             </div>
           </nav>
-        </div>
+          </div>
+        </>
       )}
 
       {/* Main content */}
-      <div className={isClient && showSidebar ? "lg:pl-64 pt-16 lg:pt-0" : "pt-16 lg:pt-0"}>
+      {/* Keep content below the main site header on all breakpoints */}
+      <div className={isClient && showSidebar ? "lg:pl-64 pt-16" : "pt-16"}>
         {/* Top header bar */}
         {isClient && showSidebar && (
-          <div className="bg-white shadow-sm border-b border-gray-200">
+          <div className="sticky top-16 z-20 border-b border-gray-200 bg-white/80 backdrop-blur">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="flex justify-between items-center h-16">
-                <div className="flex items-center">
-                  <h2 className="text-lg font-medium text-gray-900">
+              <div className="flex items-center justify-between h-14">
+                <div className="flex items-center gap-3 min-w-0">
+                  {/* Mobile sidebar toggle (never overlays content) */}
+                  <button
+                    type="button"
+                    className="lg:hidden inline-flex items-center justify-center rounded-md p-2 text-gray-700 hover:bg-white hover:text-gray-900 ring-1 ring-inset ring-gray-200 bg-white/70"
+                    onClick={() => setSidebarOpen((v) => !v)}
+                    aria-label={sidebarOpen ? 'Close admin menu' : 'Open admin menu'}
+                  >
+                    {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                  </button>
+
+                  <div className="min-w-0">
+                  <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                    Admin Panel
+                  </div>
+                  <div className="text-base font-semibold text-gray-900 leading-tight truncate">
                     {userRole === 'ADMIN' && 'System Administration'}
                     {userRole === 'COUNTRY_HEAD' && 'Country Management'}
                     {userRole === 'SUBLOCATION_PARTNER' && 'Location Management'}
                     {userRole === 'HOST' && 'Host Dashboard'}
-                  </h2>
+                  </div>
+                  </div>
                 </div>
-                <div className="flex items-center space-x-4">
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    {userRole?.replace('_', ' ')}
+
+                <div className="flex items-center gap-3">
+                  <span className="hidden sm:inline-block h-5 w-px bg-gray-200" />
+                  <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-200">
+                    {userRole?.replaceAll('_', ' ')}
                   </span>
                 </div>
               </div>

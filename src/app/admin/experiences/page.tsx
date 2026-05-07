@@ -8,6 +8,38 @@ import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
+const normalizeCategories = (category: unknown): string[] => {
+  if (Array.isArray(category)) {
+    return category.map(String).map(s => s.trim()).filter(Boolean);
+  }
+  if (typeof category === 'string') {
+    return category
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+  if (category == null) return [];
+  return [String(category)].map(s => s.trim()).filter(Boolean);
+};
+
+const CategoryPills = ({ category }: { category: unknown }) => {
+  const categories = normalizeCategories(category);
+  if (categories.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {categories.map((cat) => (
+        <span
+          key={cat}
+          className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800"
+        >
+          {cat}
+        </span>
+      ))}
+    </div>
+  );
+};
+
 interface Experience {
   id: string;
   title: string;
@@ -139,6 +171,7 @@ function ExperiencesPage() {
   }>({});
 
   const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'deactivated'>('all');
+  const activeTabIndex = activeTab === 'all' ? 0 : activeTab === 'pending' ? 1 : 2;
 
   // Hardcoded pending experiences state
   const [viewingPendingExperience, setViewingPendingExperience] = useState<any | null>(null);
@@ -1010,7 +1043,7 @@ function ExperiencesPage() {
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">
             {currentUser?.role === 'COUNTRY_HEAD' ? 'Country Experiences' :
@@ -1035,36 +1068,42 @@ function ExperiencesPage() {
         </div>
         <button
           onClick={handleAdd}
-          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 flex items-center"
+          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 inline-flex w-full items-center justify-center sm:w-auto"
         >
           <Plus className="h-4 w-4 mr-2" />
           Add Experience
         </button>
       </div>
 
-      <div className="border-b border-gray-200 mb-6">
-        <nav className="-mb-px flex space-x-8">
+      <div className="mb-6">
+        <nav className="relative grid w-full grid-cols-3 rounded-xl bg-gray-100 p-1">
+          {/* Sliding active background */}
+          <div
+            aria-hidden="true"
+            className="absolute top-1 bottom-1 left-1 w-1/3 rounded-lg bg-white shadow-sm transition-transform duration-200 ease-out"
+            style={{ transform: `translateX(${activeTabIndex * 100}%)` }}
+          />
           <button
             onClick={() => setActiveTab('all')}
             className={`${activeTab === 'all'
-              ? 'border-indigo-500 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+              ? 'text-indigo-600'
+              : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm`}
           >
-            All Experiences
+            All
           </button>
-          {currentUser && ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(currentUser.role) && (
+          {currentUser && ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(currentUser.role) ? (
             <>
               <button
                 onClick={() => setActiveTab('pending')}
                 className={`${activeTab === 'pending'
-                  ? 'border-indigo-500 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                  } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+                  ? 'text-indigo-600'
+                  : 'text-gray-600 hover:text-gray-900'
+                  } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5 sm:px-3 sm:text-sm sm:gap-2`}
               >
-                Pending Approvals
+                Pending
                 {derivedPendingExperiences.length > 0 && (
-                  <span className="ml-2 bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs">
+                  <span className="bg-indigo-100 text-indigo-700 py-0.5 px-2 rounded-full text-xs font-semibold">
                     {derivedPendingExperiences.length}
                   </span>
                 )}
@@ -1072,16 +1111,38 @@ function ExperiencesPage() {
               <button
                 onClick={() => setActiveTab('deactivated')}
                 className={`${activeTab === 'deactivated'
-                  ? 'border-indigo-500 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                  } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+                  ? 'text-indigo-600'
+                  : 'text-gray-600 hover:text-gray-900'
+                  } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5 sm:px-3 sm:text-sm sm:gap-2`}
               >
-                Deactivated
+                <span className="sm:hidden">Deact.</span>
+                <span className="hidden sm:inline">Deactivated</span>
                 {derivedDeactivatedExperiences.length > 0 && (
-                  <span className="ml-2 bg-gray-100 text-gray-600 py-0.5 px-2 rounded-full text-xs">
+                  <span className="bg-gray-200 text-gray-700 py-0.5 px-2 rounded-full text-xs font-semibold">
                     {derivedDeactivatedExperiences.length}
                   </span>
                 )}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => setActiveTab('pending')}
+                className="relative z-10 rounded-lg px-3 py-2 text-sm font-medium text-gray-400 cursor-not-allowed"
+                disabled
+                aria-disabled="true"
+                title="Not available for your role"
+              >
+                Pending
+              </button>
+              <button
+                onClick={() => setActiveTab('deactivated')}
+                className="relative z-10 rounded-lg px-3 py-2 text-sm font-medium text-gray-400 cursor-not-allowed"
+                disabled
+                aria-disabled="true"
+                title="Not available for your role"
+              >
+                Deactivated
               </button>
             </>
           )}
@@ -1109,8 +1170,95 @@ function ExperiencesPage() {
               {loading ? (
                 <div className="p-6 text-center text-gray-500">Loading experiences...</div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
+                <div className="overflow-hidden">
+                  {/* Mobile & Tablet card list */}
+                  <div className="lg:hidden">
+                    {paginatedExperiences.length === 0 ? (
+                      <div className="px-4 py-10 text-center text-gray-500">No experiences found</div>
+                    ) : (
+                      <ul className="divide-y divide-gray-200">
+                        {paginatedExperiences.map((experience) => {
+                          return (
+                            <li key={experience.id} className="p-4">
+                              <div className="flex items-start gap-3">
+                                <div className="flex-shrink-0 h-12 w-12">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    className="h-12 w-12 rounded-full object-cover"
+                                    src={experience.image || '/placeholder-image.jpg'}
+                                    alt={experience.title}
+                                  />
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                      <div className="text-sm font-semibold text-gray-900 truncate">
+                                        {experience.title}
+                                      </div>
+                                      <div className="mt-1 text-sm text-gray-600 truncate">
+                                        {experience.location?.name || '-'}
+                                        <span className="text-gray-400"> · </span>
+                                        {experience.country?.name || '-'}
+                                      </div>
+                                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                                        <CategoryPills category={experience.category} />
+                                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                          {CURRENCY_SYMBOL}{experience.price}
+                                        </span>
+                                        <span
+                                          className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${experience.status === 'ACTIVE'
+                                            ? 'bg-green-100 text-green-800'
+                                            : experience.status === 'INACTIVE'
+                                              ? 'bg-gray-100 text-gray-800'
+                                              : experience.status === 'REJECTED'
+                                                ? 'bg-red-100 text-red-800'
+                                                : 'bg-yellow-100 text-yellow-800'
+                                            }`}
+                                        >
+                                          {experience.status}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        onClick={() => handleEdit(experience)}
+                                        className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-indigo-700 hover:bg-indigo-50"
+                                        title="Edit"
+                                      >
+                                        <Edit className="h-4 w-4" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleUpdateStatus(experience.id, experience.status, 'deactivated', true)}
+                                        className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-orange-600 hover:bg-orange-50"
+                                        title="Deactivate"
+                                      >
+                                        <Ban className="h-4 w-4" />
+                                      </button>
+                                      {currentUser?.role === 'ADMIN' && (
+                                        <button
+                                          onClick={() => handleDeleteClick(experience)}
+                                          className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-red-700 hover:bg-red-50"
+                                          title="Delete"
+                                        >
+                                          <Trash2 className="h-4 w-4" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+
+                  {/* Desktop table */}
+                  <div className="hidden lg:block overflow-x-auto">
+                    <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -1139,6 +1287,7 @@ function ExperiencesPage() {
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center">
                               <div className="h-10 w-10 flex-shrink-0">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   className="h-10 w-10 rounded-full object-cover"
                                   src={experience.image || '/placeholder-image.jpg'}
@@ -1160,9 +1309,7 @@ function ExperiencesPage() {
                             <div className="text-sm text-gray-500">{experience.country?.name || '-'}</div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
-                            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                              {experience.category}
-                            </span>
+                            <CategoryPills category={experience.category} />
                           </td>
                           {/* <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                           {formatExperienceDate(experience.experienceDate)}
@@ -1205,7 +1352,8 @@ function ExperiencesPage() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>
@@ -1251,9 +1399,7 @@ function ExperiencesPage() {
 
                   <div className="p-5">
                     <div className="flex items-start justify-between mb-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                        {experience.category}
-                      </span>
+                      <CategoryPills category={experience.category} />
                       <span className="text-xs text-gray-500">
                         Updated: {new Date(experience.updatedAt).toLocaleDateString()}
                       </span>
@@ -1312,9 +1458,7 @@ function ExperiencesPage() {
 
                   <div className="p-5">
                     <div className="flex items-start justify-between mb-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                        {experience.category}
-                      </span>
+                      <CategoryPills category={experience.category} />
                       <span className="text-xs text-gray-500">
                         Submitted: {new Date(experience.createdAt).toLocaleDateString()}
                       </span>
@@ -1379,9 +1523,9 @@ function ExperiencesPage() {
                   <X size={20} />
                 </button>
                 <div className="absolute bottom-4 left-4">
-                  <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-white/90 text-gray-900 shadow-sm backdrop-blur-sm">
-                    {viewingPendingExperience.category}
-                  </span>
+                  <div className="bg-white/90 text-gray-900 shadow-sm backdrop-blur-sm px-3 py-2 rounded-full">
+                    <CategoryPills category={viewingPendingExperience.category} />
+                  </div>
                 </div>
               </div>
 

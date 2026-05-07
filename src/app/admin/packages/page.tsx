@@ -563,20 +563,20 @@ function PackagesPage() {
         </div>
       )}
 
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold text-gray-900">Experience Packages</h1>
-        <div className="flex space-x-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3">
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex w-full items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto"
           >
             <RefreshCw className={`h-5 w-5 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </button>
           <button
             onClick={handleAdd}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+            className="inline-flex w-full items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 sm:w-auto"
           >
             <Plus className="h-5 w-5 mr-2" />
             Add Package
@@ -620,7 +620,82 @@ function PackagesPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-hidden">
+            {/* Mobile & Tablet card list */}
+            <div className="lg:hidden">
+              <ul className="divide-y divide-gray-200">
+                {filteredPackages.map((pkg) => (
+                  <li key={pkg.id} className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-shrink-0 h-12 w-12">
+                        <div className="h-12 w-12 rounded-full bg-indigo-100 flex items-center justify-center">
+                          <Package className="h-5 w-5 text-indigo-600" />
+                        </div>
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-gray-900 truncate">
+                              {pkg.name}
+                            </div>
+                            <div className="mt-1 text-sm text-gray-600 truncate">
+                              {pkg.experience?.title || '-'}
+                            </div>
+                            <div className="mt-1 text-sm text-gray-500 truncate">
+                              {pkg.experience?.country?.name || '-'}
+                              <span className="text-gray-400"> · </span>
+                              {pkg.experience?.location?.name || '-'}
+                            </div>
+
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                <Clock className="h-3.5 w-3.5 mr-1" />
+                                {pkg.duration}
+                              </span>
+                              <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                <Users className="h-3.5 w-3.5 mr-1" />
+                                Max {pkg.maxParticipants}
+                              </span>
+                              <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                {CURRENCY_SYMBOL}{pkg.pricePerPerson.toLocaleString()}
+                                <span className="ml-1 font-normal text-green-700">/person</span>
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => handleEdit(pkg)}
+                              className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-indigo-700 hover:bg-indigo-50"
+                              title="Edit"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteClick(pkg)}
+                              className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-red-700 hover:bg-red-50"
+                              title="Delete"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {pkg.description && (
+                          <div className="mt-2 text-xs text-gray-500 line-clamp-2">
+                            {pkg.description}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -685,6 +760,7 @@ function PackagesPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </div>

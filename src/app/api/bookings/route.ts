@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/prisma';
+import type { Prisma } from '@prisma/client';
 export const dynamic = "force-dynamic";
 
 // Schema for creating a booking
@@ -148,7 +149,37 @@ export async function GET(request: Request) {
     console.log('[bookings] User info:', { userId, userRole, userCountryId, userLocationIds });
     console.log('[bookings] Query where clause:', where);
 
-    const bookings = await prisma.booking.findMany({
+    type BookingWithRelations = Prisma.BookingGetPayload<{
+      include: {
+        experience: {
+          select: {
+            id: true;
+            title: true;
+            price: true;
+            countryId: true;
+            locationId: true;
+            location: { select: { name: true; countryId: true } };
+            media: { where: { type: 'IMAGE' }; select: { url: true }; take: 1 };
+            reviews: { select: { rating: true } };
+          };
+        };
+        event: {
+          select: {
+            id: true;
+            title: true;
+            price: true;
+            imageUrl: true;
+            thumbnailUrl: true;
+            locationId: true;
+            location: { select: { name: true; countryId: true } };
+          };
+        };
+        user: { select: { id: true; firstName: true; lastName: true; email: true } };
+        payment: { select: { id: true; amount: true; status: true; paymentMethod: true; razorpayOrderId: true; createdAt: true } };
+      };
+    }>;
+
+    const bookings: BookingWithRelations[] = await prisma.booking.findMany({
       where,
       include: {
         experience: {
@@ -198,8 +229,6 @@ export async function GET(request: Request) {
             amount: true,
             status: true,
             paymentMethod: true,
-            paymentType: true,
-            remainingAmount: true,
             razorpayOrderId: true,
             createdAt: true,
           },
@@ -214,16 +243,18 @@ export async function GET(request: Request) {
     console.log('[bookings] Found bookings:', bookings.length, bookings.map(b => ({ id: b.id, userId: b.userId, status: b.status, experienceTitle: b.experience?.title })));
 
     // Transform for frontend
-    const formatted = bookings.map(b => ({
+    const formatted = bookings.map((b) => ({
       ...b,
-      experience: b.experience && {
+      experience: b.experience
+        ? {
         ...b.experience,
         imageUrl: b.experience.media[0]?.url ?? '',
         location: b.experience.location?.name ?? '',
         rating: b.experience.reviews.length
-          ? b.experience.reviews.reduce((a, r) => a + r.rating, 0) / b.experience.reviews.length
+          ? b.experience.reviews.reduce((a: number, r: { rating: number }) => a + r.rating, 0) / b.experience.reviews.length
           : 0
       }
+        : null
     }));
 
     return NextResponse.json(formatted);
