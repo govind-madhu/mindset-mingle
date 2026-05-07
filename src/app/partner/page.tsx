@@ -104,6 +104,8 @@ export default function PartnerPage() {
     termsAccepted: false,
   });
 
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [termsError, setTermsError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState('');
   const [isReapplying, setIsReapplying] = useState(false);
@@ -150,23 +152,63 @@ export default function PartnerPage() {
   }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    const value = name === 'phone' ? e.target.value.replace(/[^\d+\-\s()]/g, '') : e.target.value;
     setFormData(prev => ({ ...prev, [name]: value }));
+    if (fieldErrors[name]) {
+      setFieldErrors(prev => { const next = { ...prev }; delete next[name]; return next; });
+    }
   };
 
   const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, checked } = e.target;
     setFormData(prev => ({ ...prev, [name]: checked }));
+    if (name === 'termsAccepted' && checked) {
+      setTermsError('');
+    }
   };
 
-  const nextStep = () => setCurrentStep(prev => Math.min(prev + 1, steps.length));
-  const prevStep = () => setCurrentStep(prev => Math.max(prev - 1, 1));
+  const validateStep = (step: number): boolean => {
+    const errors: Record<string, string> = {};
+
+    if (step === 1) {
+      if (!formData.firstName.trim()) errors.firstName = 'First name is required.';
+      if (!formData.lastName.trim()) errors.lastName = 'Last name is required.';
+      if (!formData.email.trim()) errors.email = 'Email address is required.';
+      if (!formData.phone.trim()) errors.phone = 'Phone number is required.';
+      if (!formData.bio.trim()) errors.bio = 'Bio is required.';
+      if (!formData.experience.trim()) errors.experience = 'Experience background is required.';
+    }
+
+    if (step === 3) {
+      if (!formData.location.trim()) errors.location = 'Location name is required.';
+      if (!formData.city.trim()) errors.city = 'City is required.';
+      if (!formData.country.trim()) errors.country = 'Country is required.';
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const nextStep = () => {
+    if (validateStep(currentStep)) {
+      setFieldErrors({});
+      setTermsError('');
+      setCurrentStep(prev => Math.min(prev + 1, steps.length));
+    }
+  };
+
+  const prevStep = () => {
+    setFieldErrors({});
+    setTermsError('');
+    setCurrentStep(prev => Math.max(prev - 1, 1));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!formData.termsAccepted) {
-      showError('Required', 'You must accept the terms and conditions to proceed.');
+      setTermsError('You must accept the terms to proceed.');
       return;
     }
 
@@ -243,81 +285,87 @@ export default function PartnerPage() {
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">First Name</label>
+                <label className="text-sm font-medium text-gray-700">First Name <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   name="firstName"
                   value={formData.firstName}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                  className={`w-full px-4 py-3 rounded-lg border transition-all outline-none focus:ring-2 ${fieldErrors.firstName ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : 'border-gray-200 focus:border-[#327d81] focus:ring-[#327d81]/20'}`}
                   placeholder="John"
-                  required
                 />
+                {fieldErrors.firstName && <p className="text-xs text-red-500 mt-1">{fieldErrors.firstName}</p>}
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">Last Name</label>
+                <label className="text-sm font-medium text-gray-700">Last Name <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   name="lastName"
                   value={formData.lastName}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                  className={`w-full px-4 py-3 rounded-lg border transition-all outline-none focus:ring-2 ${fieldErrors.lastName ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : 'border-gray-200 focus:border-[#327d81] focus:ring-[#327d81]/20'}`}
                   placeholder="Doe"
-                  required
                 />
+                {fieldErrors.lastName && <p className="text-xs text-red-500 mt-1">{fieldErrors.lastName}</p>}
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Email Address</label>
+              <label className="text-sm font-medium text-gray-700">Email Address <span className="text-red-500">*</span></label>
               <input
                 type="email"
                 name="email"
                 value={formData.email}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                className={`w-full px-4 py-3 rounded-lg border transition-all outline-none focus:ring-2 ${fieldErrors.email ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : 'border-gray-200 focus:border-[#327d81] focus:ring-[#327d81]/20'}`}
                 placeholder="john@example.com"
-                required
               />
+              {fieldErrors.email && <p className="text-xs text-red-500 mt-1">{fieldErrors.email}</p>}
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Phone Number</label>
+              <label className="text-sm font-medium text-gray-700">Phone Number <span className="text-red-500">*</span></label>
               <input
                 type="tel"
                 name="phone"
                 value={formData.phone}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                onKeyDown={(e) => {
+                  if (!/[\d+\-\s()]/.test(e.key) && !['Backspace', 'Delete', 'Tab', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+                    e.preventDefault();
+                  }
+                }}
+                inputMode="numeric"
+                className={`w-full px-4 py-3 rounded-lg border transition-all outline-none focus:ring-2 ${fieldErrors.phone ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : 'border-gray-200 focus:border-[#327d81] focus:ring-[#327d81]/20'}`}
                 placeholder="+1 (555) 000-0000"
-                required
               />
+              {fieldErrors.phone && <p className="text-xs text-red-500 mt-1">{fieldErrors.phone}</p>}
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Your Bio</label>
+              <label className="text-sm font-medium text-gray-700">Your Bio <span className="text-red-500">*</span></label>
               <textarea
                 name="bio"
                 value={formData.bio}
                 onChange={handleInputChange}
                 rows={4}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
+                className={`w-full px-4 py-3 rounded-lg border transition-all outline-none resize-none focus:ring-2 ${fieldErrors.bio ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : 'border-gray-200 focus:border-[#327d81] focus:ring-[#327d81]/20'}`}
                 placeholder="Tell us a bit about yourself..."
-                required
               />
+              {fieldErrors.bio && <p className="text-xs text-red-500 mt-1">{fieldErrors.bio}</p>}
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Experience Background</label>
+              <label className="text-sm font-medium text-gray-700">Experience Background <span className="text-red-500">*</span></label>
               <textarea
                 name="experience"
                 value={formData.experience}
                 onChange={handleInputChange}
                 rows={4}
-                className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
+                className={`w-full px-4 py-3 rounded-lg border transition-all outline-none resize-none focus:ring-2 ${fieldErrors.experience ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : 'border-gray-200 focus:border-[#327d81] focus:ring-[#327d81]/20'}`}
                 placeholder="Share your experience in hosting or leading activities..."
-                required
               />
+              {fieldErrors.experience && <p className="text-xs text-red-500 mt-1">{fieldErrors.experience}</p>}
             </div>
           </motion.div>
         );
@@ -338,7 +386,6 @@ export default function PartnerPage() {
                 onChange={handleInputChange}
                 className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
                 placeholder="e.g., Sunset Yoga in the Park"
-                required
               />
             </div>
 
@@ -351,7 +398,6 @@ export default function PartnerPage() {
                 rows={6}
                 className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
                 placeholder="Describe what guests will do..."
-                required
               />
             </div>
 
@@ -363,7 +409,6 @@ export default function PartnerPage() {
                   value={formData.experienceType}
                   onChange={handleInputChange}
                   className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none appearance-none bg-white"
-                  required
                 >
                   <option value="">Select a category</option>
                   <option value="food">Food & Cooking</option>
@@ -389,7 +434,6 @@ export default function PartnerPage() {
                     onChange={handleInputChange}
                     className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
                     placeholder="10"
-                    required
                   />
                 </div>
               </div>
@@ -404,7 +448,6 @@ export default function PartnerPage() {
                     onChange={handleInputChange}
                     className="w-full pl-10 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
                     placeholder="0.00"
-                    required
                   />
                 </div>
               </div>
@@ -432,7 +475,7 @@ export default function PartnerPage() {
             className="space-y-6"
           >
             <div className="space-y-2">
-              <label className="text-sm font-medium text-gray-700">Location Name</label>
+              <label className="text-sm font-medium text-gray-700">Location Name <span className="text-red-500">*</span></label>
               <div className="relative">
                 <MapPin className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                 <input
@@ -440,11 +483,11 @@ export default function PartnerPage() {
                   name="location"
                   value={formData.location}
                   onChange={handleInputChange}
-                  className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                  className={`w-full pl-12 pr-4 py-3 rounded-lg border transition-all outline-none focus:ring-2 ${fieldErrors.location ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : 'border-gray-200 focus:border-[#327d81] focus:ring-[#327d81]/20'}`}
                   placeholder="e.g., Central Park, My Studio"
-                  required
                 />
               </div>
+              {fieldErrors.location && <p className="text-xs text-red-500 mt-1">{fieldErrors.location}</p>}
             </div>
 
             <div className="space-y-2">
@@ -456,34 +499,33 @@ export default function PartnerPage() {
                 onChange={handleInputChange}
                 className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
                 placeholder="Street Address"
-                required
               />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">City</label>
+                <label className="text-sm font-medium text-gray-700">City <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   name="city"
                   value={formData.city}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                  className={`w-full px-4 py-3 rounded-lg border transition-all outline-none focus:ring-2 ${fieldErrors.city ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : 'border-gray-200 focus:border-[#327d81] focus:ring-[#327d81]/20'}`}
                   placeholder="New York"
-                  required
                 />
+                {fieldErrors.city && <p className="text-xs text-red-500 mt-1">{fieldErrors.city}</p>}
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium text-gray-700">Country</label>
+                <label className="text-sm font-medium text-gray-700">Country <span className="text-red-500">*</span></label>
                 <input
                   type="text"
                   name="country"
                   value={formData.country}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none"
+                  className={`w-full px-4 py-3 rounded-lg border transition-all outline-none focus:ring-2 ${fieldErrors.country ? 'border-red-500 focus:border-red-500 focus:ring-red-200' : 'border-gray-200 focus:border-[#327d81] focus:ring-[#327d81]/20'}`}
                   placeholder="USA"
-                  required
                 />
+                {fieldErrors.country && <p className="text-xs text-red-500 mt-1">{fieldErrors.country}</p>}
               </div>
             </div>
 
@@ -498,7 +540,6 @@ export default function PartnerPage() {
                   rows={4}
                   className="w-full pl-12 pr-4 py-3 rounded-lg border border-gray-200 focus:border-[#327d81] focus:ring-2 focus:ring-[#327d81]/20 transition-all outline-none resize-none"
                   placeholder="e.g., Weekends 9AM-5PM, Mon-Fri After 6PM"
-                  required
                 />
               </div>
             </div>
@@ -556,7 +597,7 @@ export default function PartnerPage() {
               </div>
             </div>
 
-            <div className="flex items-start bg-white p-4 rounded-lg border border-gray-200">
+            <div className={`flex items-start bg-white p-4 rounded-lg border transition-all ${termsError ? 'border-red-500' : 'border-gray-200'}`}>
               <div className="flex items-center h-5">
                 <input
                   type="checkbox"
@@ -564,16 +605,16 @@ export default function PartnerPage() {
                   checked={formData.termsAccepted}
                   onChange={handleCheckboxChange}
                   className="w-5 h-5 text-[#327d81] focus:ring-[#327d81] border-gray-300 rounded cursor-pointer"
-                  required
                 />
               </div>
               <div className="ml-3">
                 <label className="font-medium text-gray-900 cursor-pointer text-sm">
-                  I agree to the Terms of Service
+                  I agree to the Terms of Service <span className="text-red-500">*</span>
                 </label>
                 <p className="text-gray-500 text-xs mt-1">
                   By submitting this application, you confirm that all provided information is accurate and you agree to adhere to our community guidelines.
                 </p>
+                {termsError && <p className="text-xs text-red-500 mt-1">{termsError}</p>}
               </div>
             </div>
           </motion.div>

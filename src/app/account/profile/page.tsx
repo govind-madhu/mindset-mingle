@@ -276,6 +276,7 @@ export default function ProfilePage() {
           city: updated.partner?.city || '',
           country: updated.partner?.country || '',
           availability: updated.partner?.availability || '',
+          approvalStatus: updated.partner?.approvalStatus || '',
         };
         setUserData(info);
         setEditedData(info);
@@ -303,10 +304,8 @@ export default function ProfilePage() {
     );
   }
 
-  // Only treat user as Host based on role, not partner existence.
-  // (Prevents accidentally-created partner rows from enabling host/approval UI.)
-  const isHost = userData?.role === 'HOST';
-  const isApprovedHost = isHost && userData?.approvalStatus === 'APPROVED';
+  const isHost = userData?.role === 'HOST' || !!userData?.hasPartner;
+  const isApprovedHost = userData?.role === 'HOST' && userData?.approvalStatus === 'APPROVED';
 
   return (
     <div className="min-h-screen bg-gray-50/50">
@@ -345,7 +344,24 @@ export default function ProfilePage() {
 
             {/* Main Info */}
             <div className="flex-1 text-center sm:text-left min-w-0">
-              <h1 className={`font-bold text-gray-900 transition-all duration-300 truncate ${scrolled ? 'text-xl sm:text-2xl' : 'text-3xl'}`}>{userData?.name}</h1>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                <h1 className={`font-bold text-gray-900 transition-all duration-300 truncate ${scrolled ? 'text-xl sm:text-2xl' : 'text-3xl'}`}>{userData?.name}</h1>
+                {isApprovedHost && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-500 text-white">
+                    <Check className="w-3 h-3" /> Host
+                  </span>
+                )}
+                {userData?.hasPartner && userData.approvalStatus === 'PENDING' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200">
+                    <Clock className="w-3 h-3" /> Application Pending
+                  </span>
+                )}
+                {userData?.hasPartner && userData.approvalStatus === 'REJECTED' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 border border-red-200">
+                    <AlertCircle className="w-3 h-3" /> Application Rejected
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-1 text-gray-500">
                 {!scrolled && (
                   <>
@@ -501,8 +517,21 @@ export default function ProfilePage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="grid grid-cols-1 lg:grid-cols-3 gap-8"
+              className="space-y-6"
             >
+              {/* Application Status Banner */}
+              {userData?.approvalStatus && userData.approvalStatus !== 'APPROVED' && (
+                <div className={`rounded-2xl border p-4 flex items-center gap-3 ${userData.approvalStatus === 'REJECTED' ? 'bg-red-50 border-red-100' : 'bg-amber-50 border-amber-100'}`}>
+                  <StatusBadge status={userData.approvalStatus} />
+                  <p className={`text-sm ${userData.approvalStatus === 'REJECTED' ? 'text-red-700' : 'text-amber-700'}`}>
+                    {userData.approvalStatus === 'REJECTED'
+                      ? 'Your host application was rejected. You can update your details and re-apply.'
+                      : 'Your host application is under review. We\'ll notify you once it\'s approved.'}
+                  </p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Left Col: Main Business Info */}
               <div className="lg:col-span-2 space-y-8">
 
@@ -600,6 +629,7 @@ export default function ProfilePage() {
                 </div>
               </div>
 
+              </div>
             </motion.div>
           )}
         </AnimatePresence>

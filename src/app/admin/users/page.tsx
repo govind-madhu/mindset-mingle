@@ -85,6 +85,7 @@ function UsersPage() {
     partnerId: string;
     action: 'APPROVED' | 'REJECTED';
     loading: boolean;
+    commissionPercentage: string;
   } | null>(null);
   const [formData, setFormData] = useState({
     firstName: '',
@@ -791,21 +792,27 @@ function UsersPage() {
       isOpen: true,
       partnerId,
       action,
-      loading: false
+      loading: false,
+      commissionPercentage: '',
     });
   };
 
   const executeHostAction = async () => {
     if (!actionConfirmation) return;
 
-    const { partnerId, action } = actionConfirmation;
+    const { partnerId, action, commissionPercentage } = actionConfirmation;
     setActionConfirmation(prev => prev ? { ...prev, loading: true } : null);
+
+    const parsedCommission = commissionPercentage !== '' ? parseFloat(commissionPercentage) : undefined;
 
     try {
       const res = await fetch(`/api/admin/host-approvals/${partnerId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: action }),
+        body: JSON.stringify({
+          status: action,
+          ...(action === 'APPROVED' && parsedCommission !== undefined && { commissionPercentage: parsedCommission }),
+        }),
       });
 
       if (res.ok) {
@@ -2345,12 +2352,39 @@ function UsersPage() {
                   <h3 className="text-lg font-medium text-gray-900 mb-2">
                     {actionConfirmation.action === 'APPROVED' ? 'Approve Application' : 'Reject Application'}
                   </h3>
-                  <p className="text-sm text-gray-500 mb-6">
+                  <p className="text-sm text-gray-500 mb-4">
                     Are you sure you want to {actionConfirmation.action.toLowerCase()} this host application?
                     {actionConfirmation.action === 'APPROVED'
                       ? ' This will upgrade the user to Host role and grant them access to host features.'
                       : ' The user will be notified and can re-apply later.'}
                   </p>
+                  {actionConfirmation.action === 'APPROVED' && (
+                    <div className="mb-6 text-left">
+                      <label htmlFor="commissionPercentage" className="block text-sm font-medium text-gray-700 mb-1">
+                        Commission Percentage
+                        <span className="ml-1 text-xs font-normal text-gray-400">(optional)</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="commissionPercentage"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          placeholder="e.g. 10"
+                          value={actionConfirmation.commissionPercentage}
+                          onChange={(e) =>
+                            setActionConfirmation(prev =>
+                              prev ? { ...prev, commissionPercentage: e.target.value } : null
+                            )
+                          }
+                          className="w-full pl-3 pr-8 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500"
+                        />
+                        <span className="absolute inset-y-0 right-3 flex items-center text-gray-400 text-sm pointer-events-none">%</span>
+                      </div>
+                      <p className="mt-1 text-xs text-gray-400">Leave blank to use the default commission rate.</p>
+                    </div>
+                  )}
                 </div>
                 <div className="flex space-x-3">
                   <button
