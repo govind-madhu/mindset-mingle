@@ -38,6 +38,7 @@ interface Package {
 function PackagesPage() {
   const [packages, setPackages] = useState<Package[]>([]);
   const [experiences, setExperiences] = useState<Experience[]>([]);
+  const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -86,6 +87,43 @@ function PackagesPage() {
     setTimeout(() => setMessage(null), 5000);
   };
 
+  useEffect(() => {
+    // Match the auth discovery logic used by Experiences/Events
+    let userData: any = null;
+
+    // Method 1: cookie (primary for new auth)
+    const userCookie = document.cookie.split('; ').find(c => c.startsWith('user='));
+    if (userCookie) {
+      try {
+        const value = userCookie.split('=')[1];
+        userData = JSON.parse(decodeURIComponent(value));
+      } catch {}
+    }
+
+    // Method 2: localStorage fallback
+    if (!userData) {
+      const authData = localStorage.getItem('auth');
+      if (authData) {
+        try {
+          const parsed = JSON.parse(authData);
+          if (parsed?.isAuthenticated && parsed?.user) {
+            userData = { id: parsed.user.id, role: parsed.role };
+          } else {
+            const id = parsed?.user?.id || parsed?.id || '';
+            const role = parsed?.role || parsed?.user?.role || '';
+            if (id && role) userData = { id, role };
+          }
+        } catch {}
+      }
+    }
+
+    if (userData?.id && userData?.role) {
+      setCurrentUser({ id: String(userData.id), role: String(userData.role) });
+    } else {
+      setCurrentUser(null);
+    }
+  }, []);
+
   const fetchPackages = async (page = currentPage, showLoading = true) => {
     if (showLoading) {
       setRefreshing(true);
@@ -94,6 +132,10 @@ function PackagesPage() {
       const params = new URLSearchParams();
       params.append('page', page.toString());
       params.append('limit', itemsPerPage.toString());
+      if (currentUser?.role && currentUser.role !== 'ADMIN') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
 
       const res = await fetch(`/api/admin/packages?${params.toString()}`);
       const data = await res.json();
@@ -133,7 +175,13 @@ function PackagesPage() {
 
   const fetchExperiences = async () => {
     try {
-      const res = await fetch('/api/admin/experiences/list');
+      const params = new URLSearchParams();
+      if (currentUser?.role && currentUser.role !== 'ADMIN') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      const qs = params.toString();
+      const res = await fetch(`/api/admin/experiences/list${qs ? `?${qs}` : ''}`);
       const data = await res.json();
 
       // Handle both array and error responses
@@ -153,13 +201,15 @@ function PackagesPage() {
   };
 
   useEffect(() => {
+    if (!currentUser) return;
     fetchPackages(1);
     fetchExperiences();
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
+    if (!currentUser) return;
     fetchPackages(currentPage, false);
-  }, [currentPage]);
+  }, [currentPage, currentUser]);
 
   const filteredPackages = Array.isArray(packages) ? packages.filter(pkg =>
     pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -213,7 +263,12 @@ function PackagesPage() {
     setSubmitLoading(true);
     
     try {
-      const res = await fetch(`/api/admin/packages/${packageToDelete.id}`, {
+      const params = new URLSearchParams();
+      if (currentUser?.id && currentUser?.role) {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      const res = await fetch(`/api/admin/packages/${packageToDelete.id}?${params.toString()}`, {
         method: 'DELETE',
       });
       
@@ -335,10 +390,15 @@ function PackagesPage() {
       showMessage('success', 'Package updated successfully');
       
       try {
-        const res = await fetch(`/api/admin/packages/${selectedPackage.id}`, {
+        const params = new URLSearchParams();
+        if (currentUser?.id && currentUser?.role) {
+          params.append('userId', currentUser.id);
+          params.append('userRole', currentUser.role);
+        }
+        const res = await fetch(`/api/admin/packages/${selectedPackage.id}?${params.toString()}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(submitData),
+          body: JSON.stringify({ ...submitData, userId: currentUser?.id, userRole: currentUser?.role }),
         });
         if (!res.ok) {
           // Revert optimistic update on error

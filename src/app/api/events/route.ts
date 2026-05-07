@@ -416,6 +416,7 @@ export async function POST(request: NextRequest) {
       locationId,
       imageUrl: imageUrl || null,
       thumbnailUrl: thumbnailUrl || null,
+      createdById: userId || null,
       status: 'ACTIVE',
       venue: venue || null,
       locationLink: locationLink || null,

@@ -205,6 +205,12 @@ export default function BookingBtn({
     return Math.ceil(total);
   };
 
+  const resolveSelectedOption = () => {
+    if (paymentMethod === 'FULL') return 'full';
+    if (paymentMethod === 'ADVANCE') return 'advance';
+    return (localPaymentOption || controlledPaymentOption || 'advance');
+  };
+
   const startPayment = (opt) => {
     // ensure user is logged in before starting payment
     if (typeof window !== 'undefined') {
@@ -257,8 +263,6 @@ export default function BookingBtn({
             enrichedBookingData.customerEmail = enrichedBookingData.customerEmail || user.email;
           }
         }
-
-        console.log('[booking] Sending order with enriched booking data:', enrichedBookingData);
 
         // Call the existing Next.js API route which creates a Razorpay order
         const res = await fetch("/api/order", {
@@ -319,11 +323,9 @@ export default function BookingBtn({
     })();
   };
 
-  const payNowAmount = computePayNowAmount(
-    paymentMethod === 'FULL' ? 'full' :
-      paymentMethod === 'ADVANCE' ? 'advance' :
-        (localPaymentOption || controlledPaymentOption || "full")
-  );
+  const selectedOption = resolveSelectedOption();
+  const payNowAmount = computePayNowAmount(selectedOption);
+  const remainingAmount = Math.max(0, Number(amount || 0) - Number(payNowAmount || 0));
 
   return (
     <div className="relative">
@@ -371,7 +373,7 @@ export default function BookingBtn({
                 {localPaymentOption === 'advance' && <div className="w-2.5 h-2.5 rounded-full bg-[#327D81]" />}
               </div>
               <span className={`font-semibold ${localPaymentOption === "advance" ? "text-gray-900" : "text-gray-600"}`}>
-                Advance Payment <span className="text-xs font-semibold text-gray-400">({Math.round(Number(advancePercent) * 100)}%)</span>
+                Advance (pay now) <span className="text-xs font-semibold text-gray-400">({Math.round(Number(advancePercent) * 100)}%)</span>
               </span>
             </div>
             <div className="font-bold text-[#13294B] text-lg">{formatINR(computePayNowAmount("advance"))}</div>
@@ -434,7 +436,7 @@ export default function BookingBtn({
           >
             <div className="flex items-center justify-between">
               <div>
-                Advance Payment <span className="text-xs text-gray-500">
+                Advance (pay now) <span className="text-xs text-gray-500">
                   ({Math.round(Number(advancePercent) * 100)}%)</span>
               </div>
               <div className="font-semibold">{formatINR(computePayNowAmount("advance"))}</div>

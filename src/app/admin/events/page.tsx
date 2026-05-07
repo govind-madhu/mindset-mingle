@@ -584,7 +584,12 @@ locationId: singlePartnerLocationId || event.location?.id || '',
     
     setSubmitLoading(true);
     try {
-      const res = await fetch(`/api/events/${eventToDelete.id}`, {
+      const params = new URLSearchParams();
+      if (currentUser?.id && currentUser?.role) {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      const res = await fetch(`/api/events/${eventToDelete.id}?${params.toString()}`, {
         method: 'DELETE',
       });
       
@@ -782,6 +787,12 @@ locationId: singlePartnerLocationId || event.location?.id || '',
         form.append('includes', JSON.stringify(formData.includes));
         form.append('paymentMethod', formData.paymentMethod);
         form.append('status', formData.status);
+        const uid = cookieUser?.id || currentUser?.id;
+        const urole = cookieUser?.role || currentUser?.role;
+        if (uid && urole) {
+          form.append('userId', uid);
+          form.append('userRole', urole);
+        }
         // Add dateRanges for multiple selection
         if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
           form.append('dateRanges', JSON.stringify([{ start: formData.startDate, end: formData.endDate }]));
