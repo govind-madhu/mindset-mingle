@@ -103,6 +103,7 @@ export async function POST(request: NextRequest) {
         hostId,
         countryId,
         locationId,
+        createdById: userId || null,
         status: (status as any) || 'ACTIVE',
         isDeactivated: isDeactivated || false,
       },
@@ -207,6 +208,8 @@ export async function PUT(request: NextRequest) {
 
     // Extract form fields
     const id = formData.get('id') as string;
+    const userId = (formData.get('userId') as string) || '';
+    const userRole = (formData.get('userRole') as string) || '';
     const title = formData.get('title') as string;
     const description = formData.get('description') as string;
     const shortDescription = formData.get('shortDescription') as string;
@@ -276,6 +279,37 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({
         error: 'ID, title, description, price, hostId, countryId, and locationId are required'
       }, { status: 400 });
+    }
+
+    // AuthZ: only ADMIN or creator/host can update (including deactivate/status changes)
+    const cookie = request.cookies.get('user')?.value;
+    const cookieUser = (() => {
+      if (!cookie) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(cookie));
+        return { id: parsed?.id ? String(parsed.id) : null, role: parsed?.role ? String(parsed.role) : null };
+      } catch {
+        return null;
+      }
+    })();
+    const effectiveUserId = userId || cookieUser?.id || null;
+    const effectiveUserRole = userRole || cookieUser?.role || null;
+    if (!effectiveUserId || !effectiveUserRole) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const existingExperience = await prisma.experience.findUnique({
+      where: { id },
+      select: { id: true, hostId: true, createdById: true },
+    });
+    if (!existingExperience) {
+      return NextResponse.json({ error: 'Experience not found' }, { status: 404 });
+    }
+    if (effectiveUserRole !== 'ADMIN') {
+      const creatorId = (existingExperience as any).createdById || existingExperience.hostId || null;
+      if (!creatorId || creatorId !== effectiveUserId) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     // Handle image deletions

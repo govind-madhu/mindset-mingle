@@ -101,6 +101,7 @@ export async function POST(request: NextRequest) {
       ageLimit: ageLimit ? parseInt(ageLimit) : null,
       status: 'ACTIVE',
       includes,
+      createdById: userId || null,
     };
 
     // Handle date ranges or single dateTime
@@ -227,6 +228,8 @@ export async function PUT(request: NextRequest) {
     
     // Extract form fields
     const id = formData.get('id') as string;
+    const userId = (formData.get('userId') as string) || '';
+    const userRole = (formData.get('userRole') as string) || '';
     const title = formData.get('title') as string;
     const description = formData.get('description') as string;
     const dateTime = formData.get('dateTime') as string;
@@ -316,6 +319,37 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ 
         error: 'ID, title, description, (dateTime or dateRanges), hostId, countryId, and locationId are required' 
       }, { status: 400 });
+    }
+
+    // AuthZ: only ADMIN or creator/host can update
+    const cookie = request.cookies.get('user')?.value;
+    const cookieUser = (() => {
+      if (!cookie) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(cookie));
+        return { id: parsed?.id ? String(parsed.id) : null, role: parsed?.role ? String(parsed.role) : null };
+      } catch {
+        return null;
+      }
+    })();
+    const effectiveUserId = userId || cookieUser?.id || null;
+    const effectiveUserRole = userRole || cookieUser?.role || null;
+    if (!effectiveUserId || !effectiveUserRole) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const existingEvent = await prisma.event.findUnique({
+      where: { id: parseInt(id, 10) },
+      select: { id: true, hostId: true, createdById: true },
+    });
+    if (!existingEvent) {
+      return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    }
+    if (effectiveUserRole !== 'ADMIN') {
+      const creatorId = (existingEvent as any).createdById || existingEvent.hostId || null;
+      if (!creatorId || creatorId !== effectiveUserId) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     // Determine price based on isPaid flag

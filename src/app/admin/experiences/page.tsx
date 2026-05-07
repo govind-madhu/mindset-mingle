@@ -228,6 +228,12 @@ function ExperiencesPage() {
       form.append('category', JSON.stringify(expToUpdate.category || []));
       form.append('includes', JSON.stringify(expToUpdate.includes || []));
       form.append('highlights', JSON.stringify(expToUpdate.highlights || []));
+
+      // Auth context for server-side authorization
+      if (currentUser?.id && currentUser?.role) {
+        form.append('userId', currentUser.id);
+        form.append('userRole', currentUser.role);
+      }
       
       // Filter out empty entries and the thumbnail to get gallery images to preserve
       const galleryImages = (expToUpdate.images || []).filter(url => url && url !== expToUpdate.image);
@@ -671,7 +677,12 @@ function ExperiencesPage() {
     showSuccess('Experience deleted successfully');
 
     try {
-      const res = await fetch(`/api/experiences/${experienceToDelete.id}`, {
+      const params = new URLSearchParams();
+      if (currentUser?.id && currentUser?.role) {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      const res = await fetch(`/api/experiences/${experienceToDelete.id}?${params.toString()}`, {
         method: 'DELETE',
       });
       if (!res.ok) {

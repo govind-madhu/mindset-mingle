@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 export const dynamic = "force-dynamic";
@@ -7,9 +7,50 @@ export const dynamic = "force-dynamic";
 const prisma = new PrismaClient();
 
 // GET /api/admin/packages
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const packages = await prisma.experiencePackage.findMany({
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('userId');
+    const userRole = searchParams.get('userRole');
+    const pageParam = searchParams.get('page');
+    const limitParam = searchParams.get('limit');
+
+    const page = pageParam ? Math.max(1, Number(pageParam) || 1) : null;
+    const limit = limitParam ? Math.max(1, Math.min(100, Number(limitParam) || 10)) : null;
+
+    // Mirror the role-based filtering used in `/api/experiences`,
+    // but applied through the `experience` relation.
+    let whereClause: any = {};
+
+    if (userId && userRole && userRole !== 'ADMIN') {
+      if (userRole === 'COUNTRY_HEAD') {
+        const country = await prisma.country.findFirst({
+          where: { countryHeadId: userId },
+          select: { id: true },
+        });
+        if (country) {
+          whereClause = { experience: { countryId: country.id } };
+        } else {
+          // No assigned country -> no packages
+          whereClause = { id: '__nope__' };
+        }
+      } else if (userRole === 'SUBLOCATION_PARTNER') {
+        const location = await prisma.location.findFirst({
+          where: { locationHeadId: userId },
+          select: { id: true },
+        });
+        if (location) {
+          whereClause = { experience: { locationId: location.id } };
+        } else {
+          whereClause = { id: '__nope__' };
+        }
+      } else if (userRole === 'HOST') {
+        whereClause = { experience: { hostId: userId } };
+      }
+    }
+
+    const baseQuery = {
+      where: whereClause,
       include: {
         experience: {
           select: {
@@ -31,8 +72,32 @@ export async function GET() {
       orderBy: {
         createdAt: 'desc',
       },
-    });
+    } as const;
 
+    // If pagination params are present, return a paginated shape.
+    // Otherwise, keep legacy array response for compatibility.
+    if (page && limit) {
+      const [total, packages] = await Promise.all([
+        prisma.experiencePackage.count({ where: (baseQuery as any).where }),
+        prisma.experiencePackage.findMany({
+          ...(baseQuery as any),
+          skip: (page - 1) * limit,
+          take: limit,
+        }),
+      ]);
+
+      return NextResponse.json({
+        packages,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
+      });
+    }
+
+    const packages = await prisma.experiencePackage.findMany(baseQuery as any);
     return NextResponse.json(packages);
   } catch (error) {
     console.error('Error fetching packages:', error);
