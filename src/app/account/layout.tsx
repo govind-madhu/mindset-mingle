@@ -65,12 +65,12 @@ export default function AccountLayout({
       icon: Calendar,
       description: 'Your saved events and favorites'
     },
-    {
-      name: 'Commissions',
-      href: '/account/commissions',
-      icon: Banknote,
-      description: 'View your earnings'
-    },
+    // {
+    //   name: 'Commissions',
+    //   href: '/account/commissions',
+    //   icon: Banknote,
+    //   description: 'View your earnings'
+    // },
     // {
     //   name: 'Settings',
     //   href: '/account/settings',

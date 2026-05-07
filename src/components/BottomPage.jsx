@@ -9,21 +9,21 @@ export default function BottomPage() {
       title: "Explore Unique Experiences",
       description:
         "Browse handpicked events, activities, and experiences created to help you discover something different.",
-      image: "/images/Rectangle 1.png",
+      image: "/images/Landing-page-img1.jpeg",
     },
     {
       icon: Users,
       title: "Meet the People Behind Them",
       description:
         "Connect with hosts, creators, artists, and local experts who bring each experience to life.",
-      image: "/images/Rectangle 1 (1).png",
+      image: "/images/Landing-page-img2.jpeg",
     },
     {
       icon: Heart,
       title: "Make It Memorable",
       description:
         "Step beyond the usual plans and create stories, moments, and connections you will actually remember.",
-      image: "/images/Rectangle 1 (2).png",
+      image: "/images/Landing-page-img3.jpeg",
     },
   ];
 
@@ -62,7 +62,7 @@ export default function BottomPage() {
                   </p>
                 </div>
 
-                <div className="relative w-full h-48 mt-auto rounded-2xl overflow-hidden">
+                <div className="relative w-full h-72 mt-auto rounded-2xl overflow-hidden">
                   <Image
                     src={feature.image}
                     alt={feature.title}
