@@ -238,7 +238,7 @@ export default function Navigation() {
                             {item.name}
                           </button>
                         ))}
-                        {user.approvalStatus !== 'APPROVED' && (
+                        {user.approvalStatus !== 'APPROVED' && !['ADMIN', 'SUPER_ADMIN'].includes(user.role) && (
                           <button
                             className="flex items-center gap-3 w-full text-left px-5 py-3 text-[#327d81] hover:bg-[#e6f7f7] font-semibold transition-colors text-base"
                             onClick={handleBecomeHostClick}
@@ -327,7 +327,7 @@ export default function Navigation() {
                 </div>
 
                 {/* Become a Host */}
-                {user.approvalStatus !== 'APPROVED' && (
+                {user.approvalStatus !== 'APPROVED' && !['ADMIN', 'SUPER_ADMIN'].includes(user.role) && (
                   <button
                     className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
                     onClick={handleBecomeHostClick}
