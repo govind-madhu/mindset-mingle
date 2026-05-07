@@ -113,6 +113,8 @@ function ExperiencesPage() {
   const [selectedExperience, setSelectedExperience] = useState<Experience | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [experienceToDelete, setExperienceToDelete] = useState<Experience | null>(null);
+  const [isDeactivateModalOpen, setIsDeactivateModalOpen] = useState(false);
+  const [experienceToDeactivate, setExperienceToDeactivate] = useState<Experience | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
   const { showSuccess, showError } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
@@ -694,6 +696,28 @@ function ExperiencesPage() {
     setExperienceToDelete(null);
   };
 
+  const handleDeactivateClick = (experience: Experience) => {
+    setExperienceToDeactivate(experience);
+    setIsDeactivateModalOpen(true);
+  };
+
+  const handleDeactivateCancel = () => {
+    setIsDeactivateModalOpen(false);
+    setExperienceToDeactivate(null);
+  };
+
+  const handleDeactivateConfirm = async () => {
+    if (!experienceToDeactivate) return;
+    setSubmitLoading(true);
+    try {
+      await handleUpdateStatus(experienceToDeactivate.id, experienceToDeactivate.status, 'deactivated', true);
+      setIsDeactivateModalOpen(false);
+      setExperienceToDeactivate(null);
+    } finally {
+      setSubmitLoading(false);
+    }
+  };
+
   const addInclude = () => {
     if (newInclude.trim()) {
       setFormData(prev => ({
@@ -1230,7 +1254,7 @@ function ExperiencesPage() {
                                         <Edit className="h-4 w-4" />
                                       </button>
                                       <button
-                                        onClick={() => handleUpdateStatus(experience.id, experience.status, 'deactivated', true)}
+                                        onClick={() => handleDeactivateClick(experience)}
                                         className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-orange-600 hover:bg-orange-50"
                                         title="Deactivate"
                                       >
@@ -1334,7 +1358,7 @@ function ExperiencesPage() {
                               <Edit className="h-5 w-5" />
                             </button>
                             <button
-                              onClick={() => handleUpdateStatus(experience.id, experience.status, 'deactivated', true)}
+                              onClick={() => handleDeactivateClick(experience)}
                               className="text-orange-500 hover:text-orange-700 mr-4"
                               title="Deactivate"
                             >
@@ -1687,6 +1711,47 @@ function ExperiencesPage() {
                     className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {submitLoading ? 'Deleting...' : 'Delete'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      }
+
+      {/* Deactivate Confirmation Modal */}
+      {
+        isDeactivateModalOpen && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+              <div className="p-6">
+                <div className="flex items-center mb-4">
+                  <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-orange-100">
+                    <Ban className="h-6 w-6 text-orange-600" />
+                  </div>
+                </div>
+                <div className="text-center">
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">
+                    Deactivate Experience
+                  </h3>
+                  <p className="text-sm text-gray-500 mb-4">
+                    Are you sure you want to deactivate "{experienceToDeactivate?.title}"? You can reactivate it later from the Deactivated tab.
+                  </p>
+                </div>
+                <div className="flex space-x-3">
+                  <button
+                    onClick={handleDeactivateCancel}
+                    disabled={submitLoading}
+                    className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleDeactivateConfirm}
+                    disabled={submitLoading}
+                    className="flex-1 px-4 py-2 text-sm font-medium text-white bg-orange-600 border border-transparent rounded-md hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {submitLoading ? 'Deactivating...' : 'Deactivate'}
                   </button>
                 </div>
               </div>
