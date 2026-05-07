@@ -114,6 +114,7 @@ const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | nu
   
   // Tab state for filtering events
   const [activeTab, setActiveTab] = useState<'all' | 'upcoming' | 'completed'>('all');
+  const activeTabIndex = activeTab === 'all' ? 0 : activeTab === 'upcoming' ? 1 : 2;
   
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -980,7 +981,7 @@ body: JSON.stringify({
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">
             {currentUser?.role === 'COUNTRY_HEAD' ? 'Country Events' : 
@@ -1005,7 +1006,7 @@ body: JSON.stringify({
         </div>
         <button
           onClick={handleAdd}
-          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 flex items-center"
+          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 inline-flex w-full items-center justify-center sm:w-auto"
         >
           <Plus className="h-4 w-4 mr-2" />
           Add Event
@@ -1013,35 +1014,39 @@ body: JSON.stringify({
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-gray-200 mb-6">
-        <nav className="-mb-px flex space-x-8">
+      <div className="mb-6">
+        <nav className="relative grid w-full grid-cols-3 rounded-xl bg-gray-100 p-1">
+          {/* Sliding active background */}
+          <div
+            aria-hidden="true"
+            className="absolute top-1 bottom-1 left-1 w-1/3 rounded-lg bg-white shadow-sm transition-transform duration-200 ease-out"
+            style={{ transform: `translateX(${activeTabIndex * 100}%)` }}
+          />
           <button
             onClick={() => {
               setActiveTab('all');
               setCurrentPage(1);
             }}
-            className={`${
-              activeTab === 'all'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+            className={`${activeTab === 'all'
+              ? 'text-indigo-600'
+              : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm`}
           >
-            All Events
+            All
           </button>
           <button
             onClick={() => {
               setActiveTab('upcoming');
               setCurrentPage(1);
             }}
-            className={`${
-              activeTab === 'upcoming'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+            className={`${activeTab === 'upcoming'
+              ? 'text-indigo-600'
+              : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5 sm:px-3 sm:text-sm sm:gap-2`}
           >
             Upcoming
             {upcomingEventsCount > 0 && (
-              <span className="ml-2 bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs">
+              <span className="bg-indigo-100 text-indigo-700 py-0.5 px-2 rounded-full text-xs font-semibold">
                 {upcomingEventsCount}
               </span>
             )}
@@ -1051,15 +1056,14 @@ body: JSON.stringify({
               setActiveTab('completed');
               setCurrentPage(1);
             }}
-            className={`${
-              activeTab === 'completed'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+            className={`${activeTab === 'completed'
+              ? 'text-indigo-600'
+              : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5 sm:px-3 sm:text-sm sm:gap-2`}
           >
-            Completed
+            Done
             {completedEventsCount > 0 && (
-              <span className="ml-2 bg-gray-100 text-gray-600 py-0.5 px-2 rounded-full text-xs">
+              <span className="bg-gray-200 text-gray-700 py-0.5 px-2 rounded-full text-xs font-semibold">
                 {completedEventsCount}
               </span>
             )}
@@ -1084,7 +1088,101 @@ body: JSON.stringify({
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading events...</div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-hidden">
+            {/* Mobile & Tablet card list */}
+            <div className="lg:hidden">
+              {isLoadingPage ? (
+                <div className="p-6 text-center text-gray-500">Loading...</div>
+              ) : filteredEvents.length === 0 ? (
+                <div className="px-4 py-10 text-center text-gray-500">No events found</div>
+              ) : (
+                <ul className="divide-y divide-gray-200">
+                  {filteredEvents.map((event) => {
+                    const types = event.type ? event.type.split(',').map(t => t.trim()).filter(Boolean) : [];
+
+                    return (
+                      <li key={event.id} className="p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0 h-12 w-12">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              className="h-12 w-12 rounded-full object-cover"
+                              src={(event as any).thumbnailUrl || event.imageUrl || '/placeholder-image.jpg'}
+                              alt={event.title}
+                            />
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="text-sm font-semibold text-gray-900 truncate">
+                                  {event.title}
+                                </div>
+                                <div className="mt-1 text-sm text-gray-600 truncate">
+                                  {event.location?.name || '-'}
+                                  <span className="text-gray-400"> · </span>
+                                  {event.country?.name || '-'}
+                                </div>
+                                <div className="mt-1 text-xs text-gray-500">
+                                  {formatEventDateTime(event.dateTime)}
+                                </div>
+
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                  {types.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {types.map((t, i) => (
+                                        <span
+                                          key={`${t}-${i}`}
+                                          className={`px-2 inline-flex text-[10px] leading-4 font-semibold rounded-full ${i === 0 ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}`}
+                                        >
+                                          {t}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                    {CURRENCY_SYMBOL}{event.price}
+                                  </span>
+                                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                                    event.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
+                                    event.status === 'INACTIVE' ? 'bg-red-100 text-red-800' :
+                                    'bg-yellow-100 text-yellow-800'
+                                  }`}>
+                                    {event.status}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() => handleEdit(event)}
+                                  className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-indigo-700 hover:bg-indigo-50"
+                                  title="Edit"
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </button>
+                                {currentUser?.role === 'ADMIN' && (
+                                  <button
+                                    onClick={() => handleDeleteClick(event)}
+                                    className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-red-700 hover:bg-red-50"
+                                    title="Delete"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -1223,6 +1321,7 @@ body: JSON.stringify({
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </div>

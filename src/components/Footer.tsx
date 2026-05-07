@@ -43,7 +43,7 @@ export default function Footer() {
         <div>
           <h3 className="font-semibold mb-4 text-gray-900">Company</h3>
           <ul className="space-y-3 text-sm text-gray-600">
-          <Link href="/contact" className="hover:text-[#0077b6] transition-colors">
+          <Link href="/about" className="hover:text-[#0077b6] transition-colors">
             About Us
           </Link>
           </ul>
