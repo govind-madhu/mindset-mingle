@@ -46,6 +46,9 @@ const isBetweenDates = (current, start, end) => {
   return currentValue >= min && currentValue <= max;
 };
 
+const today = new Date();
+today.setHours(0, 0, 0, 0);
+
 export default function DateRangeSelector({ fromDate, toDate, onApply, onClear }) {
   const [tempStartDate, setTempStartDate] = useState(parseYmd(fromDate));
   const [tempEndDate, setTempEndDate] = useState(parseYmd(toDate));
@@ -93,6 +96,10 @@ export default function DateRangeSelector({ fromDate, toDate, onApply, onClear }
   const pendingEndDate = tempStartDate && !tempEndDate ? hoverDate : null;
 
   const getDayClassName = (date) => {
+    const isPast = date < today;
+
+    if (isPast) return "event-range-day event-range-day--past";
+
     if (isBetweenDates(date, tempStartDate, pendingEndDate)) {
       return "event-range-day event-range-day--preview";
     }
@@ -143,6 +150,7 @@ export default function DateRangeSelector({ fromDate, toDate, onApply, onClear }
                 selectsRange
                 startDate={tempStartDate}
                 endDate={tempEndDate}
+                minDate={today}
                 onChange={(dates) => {
                   const [start, end] = dates;
                   setTempStartDate(start);
