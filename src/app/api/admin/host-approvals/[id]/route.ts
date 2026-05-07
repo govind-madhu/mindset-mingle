@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getApiUser } from '@/lib/apiAuth';
+import { PartnerStatus } from '@prisma/client';
 
 export const dynamic = "force-dynamic";
 
@@ -17,9 +18,9 @@ export async function PUT(
 
         const partnerId = params.id;
         const body = await request.json() as { status: string; commissionPercentage?: number };
-        const { status, commissionPercentage } = body;
+        const { status: rawStatus, commissionPercentage } = body;
 
-        if (!['APPROVED', 'REJECTED'].includes(status)) {
+        if (!['APPROVED', 'REJECTED'].includes(rawStatus)) {
             return NextResponse.json({ error: 'Invalid status' }, { status: 400 });
         }
 
@@ -29,6 +30,8 @@ export async function PUT(
         ) {
             return NextResponse.json({ error: 'commissionPercentage must be a number between 0 and 100' }, { status: 400 });
         }
+
+        const status = rawStatus as PartnerStatus;
 
         // Start transaction
         const result = await prisma.$transaction(async (tx) => {
@@ -40,7 +43,7 @@ export async function PUT(
             });
 
             // If approved, update user role to HOST and optionally set commission
-            if (status === 'APPROVED') {
+            if (status === PartnerStatus.APPROVED) {
                 const hostRole = await tx.role.findUnique({
                     where: { name: 'HOST' }
                 });
