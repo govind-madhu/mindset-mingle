@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Mail, ArrowLeft, CheckCircle } from 'lucide-react';
 
-export default function ForgotPasswordPage() {
+function ForgotPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialEmail = searchParams.get('email') || '';
@@ -259,5 +259,21 @@ export default function ForgotPasswordPage() {
         <p>© 2024 Mindset Mingle. All rights reserved.</p>
       </div>
     </div>
+  );
+}
+
+function ForgotPasswordFallback() {
+  return (
+    <div className="min-h-screen bg-white flex items-center justify-center px-4">
+      <div className="text-slate-500 text-sm">Loading...</div>
+    </div>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={<ForgotPasswordFallback />}>
+      <ForgotPasswordForm />
+    </Suspense>
   );
 }
