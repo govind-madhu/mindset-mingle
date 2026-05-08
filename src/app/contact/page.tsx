@@ -81,7 +81,7 @@ export default function ContactPage() {
     },
   ];
 
-  const faqs = [
+  const faqs: { question: string; answer: React.ReactNode }[] = [
     {
       question: 'How do I book an experience?',
       answer:
@@ -94,8 +94,18 @@ export default function ContactPage() {
     },
     {
       question: 'How do I become a partner?',
-      answer:
-        'Use this form or reach out by email—we are always looking for passionate local hosts.',
+      answer: (
+        <>
+          Use this form or reach out by email—we are always looking for passionate{' '}
+          <Link
+            href="/partners"
+            className="font-semibold text-teal-700 underline decoration-teal-400 underline-offset-4 hover:decoration-teal-600"
+          >
+            local hosts
+          </Link>
+          .
+        </>
+      ),
     },
     {
       question: 'Are experiences safe?',

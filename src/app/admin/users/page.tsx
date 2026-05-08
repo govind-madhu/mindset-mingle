@@ -18,6 +18,23 @@ interface User {
   createdAt: string;
   profilePicture?: string;
   status?: string;
+  partner?: { approvalStatus: string } | null;
+}
+
+/** Status column: Partner host approval overrides account status while PENDING / REJECTED. */
+function getDisplayStatusBadge(user: User): { label: string; className: string } {
+  const approval = user.partner?.approvalStatus;
+  if (approval === 'PENDING') {
+    return { label: 'PENDING', className: 'bg-amber-100 text-amber-800' };
+  }
+  if (approval === 'REJECTED') {
+    return { label: 'REJECTED', className: 'bg-red-100 text-red-800' };
+  }
+
+  const s = user.status || 'ACTIVE';
+  if (s === 'ACTIVE') return { label: 'ACTIVE', className: 'bg-green-100 text-green-800' };
+  if (s === 'INACTIVE') return { label: 'INACTIVE', className: 'bg-red-100 text-red-800' };
+  return { label: s, className: 'bg-gray-100 text-gray-800' };
 }
 
 interface Partner {
@@ -1050,6 +1067,7 @@ function UsersPage() {
                   ) : (
                     <ul className="divide-y divide-gray-200">
                       {filteredUsers.map((user) => {
+                        const statusBadge = getDisplayStatusBadge(user);
                         const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
                         const canModify = canModifyUser(userRole);
                         const canDelete = canDeleteUser();
@@ -1086,14 +1104,9 @@ function UsersPage() {
                                         {userRole}
                                       </span>
                                       <span
-                                        className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${user.status === 'ACTIVE'
-                                            ? 'bg-green-100 text-green-800'
-                                            : user.status === 'INACTIVE'
-                                              ? 'bg-red-100 text-red-800'
-                                              : 'bg-gray-100 text-gray-800'
-                                          }`}
+                                        className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusBadge.className}`}
                                       >
-                                        {user.status || 'ACTIVE'}
+                                        {statusBadge.label}
                                       </span>
                                     </div>
                                   </div>
@@ -1184,7 +1197,9 @@ function UsersPage() {
                         </td>
                       </tr>
                     ) : (
-                      filteredUsers.map((user) => (
+                      filteredUsers.map((user) => {
+                        const statusBadge = getDisplayStatusBadge(user);
+                        return (
                         <tr key={user.id}>
                           <td className="px-3 py-4">
                             <div className="flex items-center min-w-0">
@@ -1231,11 +1246,8 @@ function UsersPage() {
                             </div>
                           </td>
                           <td className="px-3 py-4">
-                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${user.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
-                              user.status === 'INACTIVE' ? 'bg-red-100 text-red-800' :
-                                'bg-gray-100 text-gray-800'
-                              }`}>
-                              {user.status || 'ACTIVE'}
+                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusBadge.className}`}>
+                              {statusBadge.label}
                             </span>
                           </td>
                           <td className="px-3 py-4 whitespace-nowrap">
@@ -1285,7 +1297,8 @@ function UsersPage() {
                             })()}
                           </td>
                         </tr>
-                      ))
+                      );
+                      })
                     )}
                   </tbody>
                   </table>

@@ -3,6 +3,7 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Mail, ArrowLeft, CheckCircle } from 'lucide-react';
 
 function ForgotPasswordForm() {
@@ -58,8 +59,15 @@ function ForgotPasswordForm() {
         {/* Header with Logo */}
         <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
           <div className="flex justify-center mb-6">
-            <Link href="/" className="text-slate-900 text-2xl font-bold">
-              🧠 Mindset Mingle
+            <Link href="/" className="flex items-center">
+              <Image
+                src="/images/logo/mindset-mingle.webp"
+                alt="MindsetMingle"
+                width={160}
+                height={40}
+                style={{ height: 'auto' }}
+                priority
+              />
             </Link>
           </div>
         </div>
@@ -112,7 +120,7 @@ function ForgotPasswordForm() {
 
         {/* Footer */}
         <div className="text-center text-xs text-slate-500 mt-4">
-          <p>© 2024 Mindset Mingle. All rights reserved.</p>
+          <p>© 2026 Mindset Mingle. All rights reserved.</p>
         </div>
       </div>
     );
@@ -124,8 +132,15 @@ function ForgotPasswordForm() {
         {/* Header with Logo */}
         <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
           <div className="flex justify-center mb-6">
-            <Link href="/" className="text-slate-900 text-2xl font-bold">
-              🧠 Mindset Mingle
+            <Link href="/" className="flex items-center">
+              <Image
+                src="/images/logo/mindset-mingle.webp"
+                alt="MindsetMingle"
+                width={160}
+                height={40}
+                style={{ height: 'auto' }}
+                priority
+              />
             </Link>
           </div>
         </div>
@@ -167,7 +182,7 @@ function ForgotPasswordForm() {
 
         {/* Footer */}
         <div className="text-center text-xs text-slate-500 mt-4">
-          <p>© 2024 Mindset Mingle. All rights reserved.</p>
+          <p>© 2026 Mindset Mingle. All rights reserved.</p>
         </div>
       </div>
     );
@@ -178,8 +193,15 @@ function ForgotPasswordForm() {
       {/* Header with Logo */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
         <div className="flex justify-center mb-6">
-          <Link href="/" className="text-slate-900 text-2xl font-bold">
-            🧠 Mindset Mingle
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/images/logo/mindset-mingle.webp"
+              alt="MindsetMingle"
+              width={160}
+              height={40}
+              style={{ height: 'auto' }}
+              priority
+            />
           </Link>
         </div>
         <h2 className="text-center text-3xl font-bold text-slate-900">
@@ -256,7 +278,7 @@ function ForgotPasswordForm() {
 
       {/* Footer */}
       <div className="text-center text-xs text-slate-500 mt-4">
-        <p>© 2024 Mindset Mingle. All rights reserved.</p>
+        <p>© 2026 Mindset Mingle. All rights reserved.</p>
       </div>
     </div>
   );

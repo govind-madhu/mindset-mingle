@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Eye, EyeOff, CheckCircle, XCircle, Lock, ArrowLeft } from 'lucide-react';
 
 export default function ResetPasswordClient() {
@@ -117,8 +118,15 @@ export default function ResetPasswordClient() {
     return (
       <div className="min-h-screen bg-white flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
         <div className="flex justify-center mb-6">
-          <Link href="/" className="text-slate-900 text-2xl font-bold">
-            🧠 Mindset Mingle
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/images/logo/mindset-mingle.webp"
+              alt="MindsetMingle"
+              width={160}
+              height={40}
+              style={{ height: 'auto' }}
+              priority
+            />
           </Link>
         </div>
         <div className="text-center">
@@ -136,8 +144,15 @@ export default function ResetPasswordClient() {
         {/* Header with Logo */}
         <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
           <div className="flex justify-center mb-6">
-            <Link href="/" className="text-slate-900 text-2xl font-bold">
-              🧠 Mindset Mingle
+            <Link href="/" className="flex items-center">
+              <Image
+                src="/images/logo/mindset-mingle.webp"
+                alt="MindsetMingle"
+                width={160}
+                height={40}
+                style={{ height: 'auto' }}
+                priority
+              />
             </Link>
           </div>
         </div>
@@ -171,7 +186,7 @@ export default function ResetPasswordClient() {
 
         {/* Footer */}
         <div className="text-center text-xs text-slate-500 mt-4">
-          <p>© 2024 Mindset Mingle. All rights reserved.</p>
+          <p>© 2026 Mindset Mingle. All rights reserved.</p>
         </div>
       </div>
     );
@@ -182,8 +197,15 @@ export default function ResetPasswordClient() {
       {/* Header with Logo */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
         <div className="flex justify-center mb-6">
-          <Link href="/" className="text-slate-900 text-2xl font-bold">
-            🧠 Mindset Mingle
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/images/logo/mindset-mingle.webp"
+              alt="MindsetMingle"
+              width={160}
+              height={40}
+              style={{ height: 'auto' }}
+              priority
+            />
           </Link>
         </div>
         <h2 className="text-center text-3xl font-bold text-slate-900">
@@ -323,7 +345,7 @@ export default function ResetPasswordClient() {
 
       {/* Footer */}
       <div className="text-center text-xs text-slate-500 mt-4">
-        <p>© 2024 Mindset Mingle. All rights reserved.</p>
+        <p>© 2026 Mindset Mingle. All rights reserved.</p>
       </div>
     </div>
   );

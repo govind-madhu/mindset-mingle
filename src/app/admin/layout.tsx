@@ -169,7 +169,7 @@ function AdminLayout({
           )}
 
           <div
-            className={`fixed top-16 bottom-0 left-0 z-30 w-64 bg-white shadow-lg transform ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+            className={`fixed top-12 bottom-0 left-0 z-30 w-64 bg-white shadow-lg transform md:top-16 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
               } lg:top-0 lg:inset-y-0 lg:translate-x-0 transition-transform duration-200 ease-in-out`}
           >
           <div className="flex items-center justify-between h-16 px-4 border-b">
@@ -251,10 +251,10 @@ function AdminLayout({
 
       {/* Main content */}
       {/* Keep content below the main site header on all breakpoints */}
-      <div className={isClient && showSidebar ? "lg:pl-64 pt-16" : "pt-16"}>
+      <div className={isClient && showSidebar ? "lg:pl-64 pt-12 md:pt-16" : "pt-12 md:pt-16"}>
         {/* Top header bar */}
         {isClient && showSidebar && (
-          <div className="sticky top-16 z-20 border-b border-gray-200 bg-white/80 backdrop-blur">
+          <div className="sticky top-12 z-20 border-b border-gray-200 bg-white/80 backdrop-blur md:top-16">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex items-center justify-between h-14">
                 <div className="flex items-center gap-3 min-w-0">

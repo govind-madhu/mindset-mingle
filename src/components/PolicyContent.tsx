@@ -189,7 +189,7 @@ export const CancellationPolicyContent = () => (
 
     <div className="mt-8 pt-6 border-t border-gray-200">
       <p className="text-sm text-gray-500 text-center">
-        © 2025 Mindset Mingle. All Rights Reserved.
+        © 2026 Mindset Mingle. All Rights Reserved.
       </p>
     </div>
   </div>
