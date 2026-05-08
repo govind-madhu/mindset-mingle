@@ -49,11 +49,6 @@ export default function Footer() {
               </Link>
             </li>
             <li>
-              <Link href="/contact" className="hover:text-[#0077b6] transition-colors">
-                Contact Us
-              </Link>
-            </li>
-            <li>
               <Link href="/events" className="hover:text-[#0077b6] transition-colors">
                 Events
               </Link>
@@ -61,6 +56,11 @@ export default function Footer() {
             <li>
               <Link href="/experiences" className="hover:text-[#0077b6] transition-colors">
                 Experiences
+              </Link>
+            </li>
+            <li>
+              <Link href="/contact" className="hover:text-[#0077b6] transition-colors">
+                Contact Us
               </Link>
             </li>
           </ul>
@@ -85,7 +85,7 @@ export default function Footer() {
       {/* Bottom bar */}
       <div className="border-t border-gray-200 py-6 px-6">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center text-sm text-gray-500">
-          <p>© 2025 Mindset Mingle. All rights reserved.</p>
+          <p>© 2026 Mindset Mingle. All rights reserved.</p>
           <div className="flex space-x-6 mt-3 md:mt-0">
             <button
               onClick={() => setIsPrivacyModalOpen(true)}

@@ -9,21 +9,21 @@ export default function BottomPage() {
       title: "Explore Unique Experiences",
       description:
         "Browse handpicked events, activities, and experiences created to help you discover something different.",
-      image: "/images/Landing-page-img1.jpeg",
+      image: "/images/Landing-page-img4.jpeg",
     },
     {
       icon: Users,
       title: "Meet the People Behind Them",
       description:
         "Connect with hosts, creators, artists, and local experts who bring each experience to life.",
-      image: "/images/Landing-page-img2.jpeg",
+      image: "/images/Landing-page-img1.jpeg",
     },
     {
       icon: Heart,
       title: "Make It Memorable",
       description:
         "Step beyond the usual plans and create stories, moments, and connections you will actually remember.",
-      image: "/images/Landing-page-img3.jpeg",
+      image: "/images/Landing-page-img5.jpeg",
     },
   ];
 

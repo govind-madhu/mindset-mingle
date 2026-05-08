@@ -3,6 +3,7 @@
 import { Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Mail, ArrowLeft, Loader } from 'lucide-react';
 
 function VerifyEmailPendingContent() {
@@ -13,8 +14,15 @@ function VerifyEmailPendingContent() {
     <div className="min-h-screen bg-white flex flex-col py-8 px-4 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex justify-center mb-6">
-          <Link href="/" className="text-slate-900 text-2xl font-bold">
-            🧠 Mindset Mingle
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/images/logo/mindset-mingle.webp"
+              alt="MindsetMingle"
+              width={160}
+              height={40}
+              style={{ height: 'auto' }}
+              priority
+            />
           </Link>
         </div>
 
@@ -52,7 +60,7 @@ function VerifyEmailPendingContent() {
       </div>
 
       <div className="text-center text-xs text-slate-500 mt-6">
-        <p>© 2024 Mindset Mingle. All rights reserved.</p>
+        <p>© 2026 Mindset Mingle. All rights reserved.</p>
       </div>
     </div>
   );

@@ -5,7 +5,7 @@ import Navigation from "@/components/Navigation";
 import Location from "../../../assets/icons/location.png"
 import Image from "next/image";
 import { FaCalendarAlt, FaUserFriends, FaChevronDown, FaTimes } from "react-icons/fa";
-import { Heart, MapPin, Star, CheckCircle2, X, Clock, Info, Check } from "lucide-react";
+import { Heart, MapPin, CheckCircle2, X, Clock, Info, Check } from "lucide-react";
 import Footer from "@/components/Footer";
 import BookingBtn from "@/components/BookingBtn";
 import { motion, AnimatePresence } from "framer-motion";
@@ -507,10 +507,12 @@ export default function ExperienceDetailPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm font-bold text-gray-900">
-                <div className="flex items-center gap-2">
-                  <Star className="w-5 h-5 text-[#FBBF24] fill-[#FBBF24]" />
-                  <span>4.8 ({experience.reviews?.length || 0} reviews)</span>
-                </div>
+                {experience.host?.name?.trim() && (
+                  <div className="flex items-center gap-2">
+                    <FaUserFriends className="w-5 h-5 text-gray-900" />
+                    <span>Hosted by {experience.host.name.trim()}</span>
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <Clock className="w-5 h-5 text-gray-900" />
                   <span>

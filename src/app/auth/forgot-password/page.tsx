@@ -120,7 +120,7 @@ function ForgotPasswordForm() {
 
         {/* Footer */}
         <div className="text-center text-xs text-slate-500 mt-4">
-          <p>© 2024 Mindset Mingle. All rights reserved.</p>
+          <p>© 2026 Mindset Mingle. All rights reserved.</p>
         </div>
       </div>
     );
@@ -182,7 +182,7 @@ function ForgotPasswordForm() {
 
         {/* Footer */}
         <div className="text-center text-xs text-slate-500 mt-4">
-          <p>© 2024 Mindset Mingle. All rights reserved.</p>
+          <p>© 2026 Mindset Mingle. All rights reserved.</p>
         </div>
       </div>
     );
@@ -278,7 +278,7 @@ function ForgotPasswordForm() {
 
       {/* Footer */}
       <div className="text-center text-xs text-slate-500 mt-4">
-        <p>© 2024 Mindset Mingle. All rights reserved.</p>
+        <p>© 2026 Mindset Mingle. All rights reserved.</p>
       </div>
     </div>
   );

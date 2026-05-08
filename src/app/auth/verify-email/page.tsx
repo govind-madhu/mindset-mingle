@@ -3,6 +3,7 @@
 import { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { CheckCircle, AlertCircle, Loader } from 'lucide-react';
 
 function VerifyEmailContent() {
@@ -51,8 +52,15 @@ function VerifyEmailContent() {
     <div className="min-h-screen bg-white flex flex-col items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-md w-full text-center">
         <div className="flex justify-center mb-6">
-          <Link href="/" className="text-slate-900 text-2xl font-bold">
-            🧠 Mindset Mingle
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/images/logo/mindset-mingle.webp"
+              alt="MindsetMingle"
+              width={160}
+              height={40}
+              style={{ height: 'auto' }}
+              priority
+            />
           </Link>
         </div>
 

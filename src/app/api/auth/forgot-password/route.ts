@@ -104,8 +104,7 @@ export async function POST(request: Request) {
                     <tr>
                       <td style="padding: 32px 40px 24px 40px; text-align: center; background-color: #ffffff; border-bottom: 1px solid #e2e8f0;">
                         <div style="display: inline-block; margin-bottom: 16px;">
-                          <span style="font-size: 28px; margin-right: 8px;">🧠</span>
-                          <span style="font-size: 24px; font-weight: bold; color: #0f172a;">Mindset Mingle</span>
+                          <img src="${appUrl}/images/logo/mindset-mingle.webp" alt="Mindset Mingle" width="160" style="display: block; margin: 0 auto; height: auto; max-width: 160px;" />
                         </div>
                         <h1 style="margin: 0; color: #334155; font-size: 24px; font-weight: 600; line-height: 1.25;">Reset Your Password</h1>
                         <p style="margin: 8px 0 0 0; font-size: 16px; color: #64748b;">We'll help you get back into your account</p>
@@ -183,7 +182,7 @@ export async function POST(request: Request) {
           </body>
           </html>
         `,
-        text: `🧠 Mindset Mingle - Reset Your Password
+        text: `Mindset Mingle - Reset Your Password
 
 Hello ${user.firstName} ${user.lastName},
 
