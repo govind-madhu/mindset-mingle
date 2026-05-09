@@ -857,6 +857,20 @@ function ExperiencesPage() {
         const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
         
         try {
+          // Validate file sizes and types
+          const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+          const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+          
+          const allFiles = [...(thumbnailFile ? [thumbnailFile] : []), ...imageFiles];
+          for (const file of allFiles) {
+            if (file.size > MAX_FILE_SIZE) {
+              throw new Error(`"${file.name}" exceeds 5MB limit (${(file.size / (1024 * 1024)).toFixed(2)}MB)`);
+            }
+            if (!ALLOWED_TYPES.includes(file.type)) {
+              throw new Error(`"${file.name}" has invalid type. Only JPG, PNG, WEBP allowed.`);
+            }
+          }
+          
           // Step 1: Upload new images if any
           let uploadedImages: { url: string; type: 'IMAGE' | 'THUMBNAIL' }[] = [];
           
@@ -1089,6 +1103,20 @@ function ExperiencesPage() {
         const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
         
         try {
+          // Validate file sizes and types
+          const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+          const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+          
+          const allFiles = [...(thumbnailFile ? [thumbnailFile] : []), ...imageFiles];
+          for (const file of allFiles) {
+            if (file.size > MAX_FILE_SIZE) {
+              throw new Error(`"${file.name}" exceeds 5MB limit (${(file.size / (1024 * 1024)).toFixed(2)}MB)`);
+            }
+            if (!ALLOWED_TYPES.includes(file.type)) {
+              throw new Error(`"${file.name}" has invalid type. Only JPG, PNG, WEBP allowed.`);
+            }
+          }
+          
           // Step 1: Request signed URLs
           interface FileToUpload {
             fileName: string;

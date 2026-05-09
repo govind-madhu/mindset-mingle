@@ -417,7 +417,7 @@ export default function ExperienceCards({ location = null }) {
     };
 
     fetchExperiences();
-  }, [location, activeLocation, activeCategory, currentPage]);
+  }, [location, activeLocation, activeCategory, currentPage, isInitialLoad]);
 
   // Reset page on filter change
   useEffect(() => {

@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
             id: true,
             name: true,
             email: true,
-            profileImageUrl: true,
+            profilePicture: true,
           }
         },
         country: true,
@@ -186,7 +186,7 @@ export async function PUT(request: NextRequest) {
             id: true,
             name: true,
             email: true,
-            profileImageUrl: true,
+            profilePicture: true,
           }
         },
         country: true,
