@@ -22,7 +22,7 @@ export async function PATCH(
     const { status, refundAmount } = body;
 
     // Validate status
-    if (!['pending', 'paid', 'refunded', 'PENDING', 'PAID', 'REFUNDED'].includes(status)) {
+    if (!['pending', 'paid', 'paid_advance', 'refunded', 'PENDING', 'PAID', 'PAID_ADVANCE', 'REFUNDED'].includes(status)) {
       return NextResponse.json(
         { error: 'Invalid payment status' },
         { status: 400 }

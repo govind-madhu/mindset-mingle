@@ -43,7 +43,7 @@ function getConfirmationState(booking, payment, paymentResult) {
   if (normalizedPaymentStatus === 'PAID_ADVANCE') {
     return {
       title: 'Advance Payment Received!',
-      description: 'Your booking is confirmed. You have paid the advance amount — the remaining balance is due before the event.',
+      description: 'Your booking is confirmed. You have paid the advance amount — pay remaining amount at the venue.',
       tone: 'advance',
     };
   }

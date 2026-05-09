@@ -220,7 +220,16 @@ function AdminDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {recentBookings.length > 0 ? recentBookings.map((booking) => (
+                {loading || refreshing ? (
+                  <tr>
+                    <td colSpan={3} className="px-6 py-10 text-center text-gray-400">
+                      <div className="flex items-center justify-center gap-2">
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        Loading data...
+                      </div>
+                    </td>
+                  </tr>
+                ) : recentBookings.length > 0 ? recentBookings.map((booking) => (
                   <tr key={booking.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 text-sm font-medium text-gray-900">{booking.user}</td>
                     <td className="px-6 py-4 text-sm text-gray-600">{booking.experience}</td>
@@ -249,18 +258,29 @@ function AdminDashboard() {
                   <th className="px-6 py-3">Experience</th>
                   <th className="px-6 py-3">Bookings</th>
                   <th className="px-6 py-3">Revenue</th>
+                  <th className="px-6 py-3">Earnings</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {topExperiences.length > 0 ? topExperiences.map((exp) => (
+                {loading || refreshing ? (
+                  <tr>
+                    <td colSpan={4} className="px-6 py-10 text-center text-gray-400">
+                      <div className="flex items-center justify-center gap-2">
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                        Loading data...
+                      </div>
+                    </td>
+                  </tr>
+                ) : topExperiences.length > 0 ? topExperiences.map((exp) => (
                   <tr key={exp.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 text-sm font-medium text-gray-900">{exp.title}</td>
                     <td className="px-6 py-4 text-sm text-gray-600">{exp.bookings}</td>
                     <td className="px-6 py-4 text-sm font-semibold text-green-600">{CURRENCY_SYMBOL}{exp.revenue.toLocaleString()}</td>
+                    <td className="px-6 py-4 text-sm font-semibold text-blue-600">{CURRENCY_SYMBOL}{exp.earnings.toLocaleString()}</td>
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan={3} className="px-6 py-10 text-center text-gray-400">No experiences found</td>
+                    <td colSpan={4} className="px-6 py-10 text-center text-gray-400">No experiences found</td>
                   </tr>
                 )}
               </tbody>

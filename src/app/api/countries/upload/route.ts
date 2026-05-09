@@ -3,6 +3,9 @@ import { PrismaClient } from '@prisma/client';
 import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
 export const dynamic = "force-dynamic";
 
+// File size limits
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB per image
+const MAX_FILE_SIZE_MB = 5;
 
 const prisma = new PrismaClient();
 
@@ -15,6 +18,11 @@ export async function POST(request: NextRequest) {
 
     if (!name || !code) {
       return NextResponse.json({ error: 'Name and code are required' }, { status: 400 });
+    }
+
+    // Validate file size
+    if (image && image.size > MAX_FILE_SIZE) {
+      return NextResponse.json({ error: `Image size exceeds ${MAX_FILE_SIZE_MB}MB limit` }, { status: 400 });
     }
 
     let imageUrl = null;
@@ -52,6 +60,11 @@ export async function PUT(request: NextRequest) {
 
     if (!id || !name || !code) {
       return NextResponse.json({ error: 'ID, name and code are required' }, { status: 400 });
+    }
+
+    // Validate file size
+    if (image && image.size > MAX_FILE_SIZE) {
+      return NextResponse.json({ error: `Image size exceeds ${MAX_FILE_SIZE_MB}MB limit` }, { status: 400 });
     }
 
     let imageUrl = undefined;

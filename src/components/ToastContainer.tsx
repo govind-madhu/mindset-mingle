@@ -9,6 +9,9 @@ interface ToastContextType {
   showError: (title: string, message?: string) => void;
   showWarning: (title: string, message?: string) => void;
   showInfo: (title: string, message?: string) => void;
+  showLoading: (title: string, message?: string) => string;
+  updateToast: (id: string, updates: Partial<Omit<ToastMessage, 'id'>>) => void;
+  removeToast: (id: string) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -54,12 +57,33 @@ export const ToastProvider: React.FC<ToastProviderProps> = ({ children }) => {
     showToast({ type: 'info', title, message, duration: 4000 });
   };
 
+  const showLoading = (title: string, message?: string): string => {
+    const id = generateId();
+    const newToast: ToastMessage = {
+      id,
+      type: 'info',
+      title,
+      message,
+      duration: 0, // Don't auto-dismiss loading toasts
+    };
+    setToasts(prev => [...prev, newToast]);
+    return id;
+  };
+
+  const updateToast = (id: string, updates: Partial<Omit<ToastMessage, 'id'>>) => {
+    setToasts(prev =>
+      prev.map(toast =>
+        toast.id === id ? { ...toast, ...updates } : toast
+      )
+    );
+  };
+
   const removeToast = (id: string) => {
     setToasts(prev => prev.filter(toast => toast.id !== id));
   };
 
   return (
-    <ToastContext.Provider value={{ showToast, showSuccess, showError, showWarning, showInfo }}>
+    <ToastContext.Provider value={{ showToast, showSuccess, showError, showWarning, showInfo, showLoading, updateToast, removeToast }}>
       {children}
 
       {/* Toast Container */}

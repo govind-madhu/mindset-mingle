@@ -116,7 +116,7 @@ function ExperiencesPage() {
   const [isDeactivateModalOpen, setIsDeactivateModalOpen] = useState(false);
   const [experienceToDeactivate, setExperienceToDeactivate] = useState<Experience | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
-  const { showSuccess, showError } = useToast();
+  const { showSuccess, showError, showLoading, updateToast, removeToast } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   const [lockedCountryId, setLockedCountryId] = useState<string>('');
   const [partnerLocationIds, setPartnerLocationIds] = useState<string[]>([]);
@@ -880,6 +880,9 @@ function ExperiencesPage() {
           form.append('images', file);
         });
         
+        // Show loading toast
+        const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
+        
         try {
           const res = await fetch('/api/experiences/upload', {
             method: 'PUT',
@@ -888,10 +891,23 @@ function ExperiencesPage() {
           if (!res.ok) {
             setExperiences(originalExperiences);
             const errorData = await res.json();
-            showError(errorData.error || 'Failed to update experience');
+            // Update loading toast to error
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Upload failed',
+              message: errorData.error || 'Failed to update experience',
+              duration: 6000
+            });
           } else {
+            const result = await res.json();
             await fetchExperiences(false);
-            showSuccess('Experience updated successfully');
+            // Update loading toast to success
+            updateToast(loadingToastId, {
+              type: 'success',
+              title: result.message || 'Experience updated successfully',
+              message: result.uploadErrors ? 'Some images failed to upload' : undefined,
+              duration: 4000
+            });
             // Clear local image inputs after successful update
             setImageFiles([]);
             setImagePreviews([]);
@@ -902,9 +918,17 @@ function ExperiencesPage() {
           }
         } catch (err) {
           setExperiences(originalExperiences);
-          showError('Failed to update experience');
+          // Update loading toast to error
+          updateToast(loadingToastId, {
+            type: 'error',
+            title: 'Upload failed',
+            message: 'Network error occurred during upload',
+            duration: 6000
+          });
         }
       } else {
+        const loadingToastId = showLoading('Updating experience...', 'Please wait');
+        
         try {
           const res = await fetch(`/api/experiences/${selectedExperience.id}`, {
             method: 'PUT',
@@ -929,8 +953,19 @@ function ExperiencesPage() {
           if (!res.ok) {
             setExperiences(originalExperiences);
             const errorData = await res.json();
-            showError(errorData.error || 'Failed to update experience');
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Failed to update',
+              message: errorData.error || 'Failed to update experience',
+              duration: 6000
+            });
           } else {
+            const result = await res.json();
+            updateToast(loadingToastId, {
+              type: 'success',
+              title: result.message || 'Experience updated successfully',
+              duration: 4000
+            });
             // Re-sync from server and clear local pending inputs after successful update
             await fetchExperiences(false);
             setNewInclude('');
@@ -938,7 +973,12 @@ function ExperiencesPage() {
           }
         } catch (err) {
           setExperiences(originalExperiences);
-          showError('Failed to update experience');
+          updateToast(loadingToastId, {
+            type: 'error',
+            title: 'Failed to update',
+            message: 'Network error occurred',
+            duration: 6000
+          });
         }
       }
     } else {
@@ -969,7 +1009,7 @@ function ExperiencesPage() {
       setExperiences(prev => [newExperience, ...prev]);
       setTotalExperiences(prev => prev + 1);
       setIsAddModalOpen(false);
-      showSuccess('Experience created successfully');
+      
       if (thumbnailFile || imageFiles.length > 0) {
         const form = new FormData();
         form.append('title', formData.title);
@@ -996,12 +1036,24 @@ function ExperiencesPage() {
         imageFiles.forEach((file) => {
           form.append('images', file);
         });
+        
+        // Show loading toast
+        const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
+        
         try {
           const res = await fetch('/api/experiences/upload', {
             method: 'POST',
             body: form,
           });
           if (res.ok) {
+            const result = await res.json();
+            // Update loading toast to success
+            updateToast(loadingToastId, {
+              type: 'success',
+              title: result.message || 'Experience created successfully',
+              message: result.uploadErrors ? 'Some images failed to upload' : undefined,
+              duration: 4000
+            });
             // Re-sync from server to ensure correct images and relationships
             await fetchExperiences(false);
             // Clear local image inputs and pending fields
@@ -1015,14 +1067,29 @@ function ExperiencesPage() {
             setExperiences(prev => prev.filter(exp => exp.id !== tempId));
             setTotalExperiences(prev => prev - 1);
             const errorData = await res.json();
-            showError(errorData.error || 'Failed to create experience');
+            // Update loading toast to error
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Upload failed',
+              message: errorData.error || 'Failed to create experience',
+              duration: 6000
+            });
           }
         } catch (err) {
           setExperiences(prev => prev.filter(exp => exp.id !== tempId));
           setTotalExperiences(prev => prev - 1);
-          showError('Failed to create experience');
+          // Update loading toast to error
+          updateToast(loadingToastId, {
+            type: 'error',
+            title: 'Upload failed',
+            message: 'Network error occurred during upload',
+            duration: 6000
+          });
         }
       } else {
+        // Creating without images
+        const loadingToastId = showLoading('Creating experience...', 'Please wait');
+        
         try {
           const res = await fetch('/api/experiences', {
             method: 'POST',
@@ -1047,6 +1114,12 @@ function ExperiencesPage() {
             }),
           });
           if (res.ok) {
+            const result = await res.json();
+            updateToast(loadingToastId, {
+              type: 'success',
+              title: result.message || 'Experience created successfully',
+              duration: 4000
+            });
             // Re-sync from server to ensure latest data
             await fetchExperiences(false);
             // Clear local pending fields
@@ -1056,12 +1129,22 @@ function ExperiencesPage() {
             setExperiences(prev => prev.filter(exp => exp.id !== tempId));
             setTotalExperiences(prev => prev - 1);
             const errorData = await res.json();
-            showError(errorData.error || 'Failed to create experience');
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Failed to create',
+              message: errorData.error || 'Failed to create experience',
+              duration: 6000
+            });
           }
         } catch (err) {
           setExperiences(prev => prev.filter(exp => exp.id !== tempId));
           setTotalExperiences(prev => prev - 1);
-          showError('Failed to create experience');
+          updateToast(loadingToastId, {
+            type: 'error',
+            title: 'Failed to create',
+            message: 'Network error occurred',
+            duration: 6000
+          });
         }
       }
     }

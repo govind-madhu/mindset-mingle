@@ -14,7 +14,7 @@ import {
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 type BookingStatus = "PENDING" | "CONFIRMED" | "CANCELLED" | "COMPLETED" | "CANCELLATION_REQUESTED";
-type PaymentStatus = "PENDING" | "PAID" | "REFUNDED" | "pending" | "paid" | "refunded";
+type PaymentStatus = "PAID_ADVANCE" | "PAID" | "REFUNDED" | "paid_advance" | "paid" | "refunded";
 
 interface BookingUser {
   id: string;
@@ -154,13 +154,18 @@ function BookingsPage() {
   };
 
   const normalizePaymentStatus = (status: string | undefined): string => {
-    if (!status) return 'PENDING';
+    if (!status) return 'PAID';
     return status.toUpperCase();
   };
 
   const getPaymentStatusDisplay = (status: string | undefined): string => {
     const normalized = normalizePaymentStatus(status);
-    return normalized.charAt(0) + normalized.slice(1).toLowerCase();
+    // Show -- for old pending bookings
+    if (normalized === 'PENDING') return '--';
+    // Replace underscores with spaces for display
+    return normalized.replace(/_/g, ' ').split(' ').map(word => 
+      word.charAt(0) + word.slice(1).toLowerCase()
+    ).join(' ');
   };
 
   const getBookingTitle = (booking: Booking) => {
@@ -482,6 +487,11 @@ function BookingsPage() {
                               {/* Payment dropdown/badge */}
                               {booking.payment ? (
                                 canProcessRefund ? (
+                                  normalizePaymentStatus(booking.payment.status) === "PENDING" ? (
+                                    <span className="inline-flex w-full items-center justify-center px-3 py-2 rounded-lg text-xs font-semibold border-2 bg-gray-50 text-gray-500 border-gray-200">
+                                      --
+                                    </span>
+                                  ) : (
                                   <select
                                     value={normalizePaymentStatus(booking.payment.status)}
                                     onChange={(e) => handlePaymentStatusChange(booking.id, e.target.value)}
@@ -492,17 +502,20 @@ function BookingsPage() {
                                         : "bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100"
                                       }`}
                                   >
-                                    <option value="PENDING">Pending</option>
+                                    <option value="PAID_ADVANCE">Paid Advance</option>
                                     <option value="PAID">Paid</option>
                                     <option value="REFUNDED">Refunded</option>
                                   </select>
+                                  )
                                 ) : (
                                   <div className="w-full">
                                     <span className={`inline-flex w-full items-center justify-center px-3 py-2 rounded-lg text-xs font-semibold border-2 ${normalizePaymentStatus(booking.payment.status) === "PAID"
                                       ? "bg-green-50 text-green-700 border-green-200"
                                       : normalizePaymentStatus(booking.payment.status) === "REFUNDED"
                                         ? "bg-red-50 text-red-700 border-red-200"
-                                        : "bg-yellow-50 text-yellow-700 border-yellow-200"
+                                        : normalizePaymentStatus(booking.payment.status) === "PENDING"
+                                          ? "bg-gray-50 text-gray-500 border-gray-200"
+                                          : "bg-yellow-50 text-yellow-700 border-yellow-200"
                                       }`}>
                                       {getPaymentStatusDisplay(booking.payment.status)}
                                     </span>
@@ -736,6 +749,11 @@ function BookingsPage() {
                     <td className="px-4 py-4 whitespace-nowrap">
                       {booking.payment ? (
                         canProcessRefund ? (
+                          normalizePaymentStatus(booking.payment.status) === "PENDING" ? (
+                            <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-semibold border-2 bg-gray-50 text-gray-500 border-gray-200">
+                              --
+                            </span>
+                          ) : (
                           <select
                             value={normalizePaymentStatus(booking.payment.status)}
                             onChange={(e) => handlePaymentStatusChange(booking.id, e.target.value)}
@@ -746,16 +764,19 @@ function BookingsPage() {
                                 : "bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100"
                               }`}
                           >
-                            <option value="PENDING">Pending</option>
+                            <option value="PAID_ADVANCE">Paid Advance</option>
                             <option value="PAID">Paid</option>
                             <option value="REFUNDED">Refunded</option>
                           </select>
+                          )
                         ) : (
                           <span className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold border-2 ${normalizePaymentStatus(booking.payment.status) === "PAID"
                             ? "bg-green-50 text-green-700 border-green-200"
                             : normalizePaymentStatus(booking.payment.status) === "REFUNDED"
                               ? "bg-red-50 text-red-700 border-red-200"
-                              : "bg-yellow-50 text-yellow-700 border-yellow-200"
+                              : normalizePaymentStatus(booking.payment.status) === "PENDING"
+                                ? "bg-gray-50 text-gray-500 border-gray-200"
+                                : "bg-yellow-50 text-yellow-700 border-yellow-200"
                             }`}>
                             {getPaymentStatusDisplay(booking.payment.status)}
                           </span>

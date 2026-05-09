@@ -243,26 +243,6 @@ export default function BookingsPage() {
     setRescheduleModalOpen(true);
   };
 
-  const handlePayFullAmount = async (booking: any) => {
-    if (!booking?.id || payingBookingId) return;
-
-    try {
-      setPayingBookingId(booking.id);
-      const res = await fetch(`/api/bookings/${booking.id}/pay-remaining`, { method: 'POST' });
-      const data = await res.json();
-
-      if (!res.ok || !data.redirectUrl) {
-        throw new Error(data?.error || 'Failed to initiate full payment');
-      }
-
-      window.location.href = data.redirectUrl;
-    } catch (err: any) {
-      alert(err.message || 'Failed to initiate full payment');
-    } finally {
-      setPayingBookingId(null);
-    }
-  };
-
   const submitReschedule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBooking) return;
@@ -507,7 +487,7 @@ export default function BookingsPage() {
                           <span
                             className={`inline-flex w-fit px-3 py-1 text-xs leading-5 font-semibold rounded-full border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}
                           >
-                            {booking.payment?.status || 'PENDING'}
+                            {(booking.payment?.status || 'PENDING').replace(/_/g, ' ')}
                           </span>
                         </td>
                         <td className="px-6 py-5 whitespace-nowrap text-center">
@@ -580,9 +560,10 @@ export default function BookingsPage() {
                                           <p className="mt-1 text-sm font-semibold text-gray-900">{formatAmount(booking.payment?.amount)}</p>
                                         </div>
                                         {isAdvancePaid(booking) && (
-                                          <div>
+                                          <div className="sm:col-span-2">
                                             <p className="text-xs font-medium text-blue-600">Remaining Amount</p>
                                             <p className="mt-1 text-sm font-bold text-blue-700">{formatAmount(getRemainingAmountDue(booking))}</p>
+                                            <p className="mt-1 text-xs text-blue-600 italic">Remaining to be paid at the venue</p>
                                           </div>
                                         )}
                                         <div>
@@ -597,7 +578,7 @@ export default function BookingsPage() {
                                           <p className="text-xs font-medium text-gray-500">Payment Status</p>
                                           <div className="mt-1">
                                             <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-md border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}>
-                                              {booking.payment?.status || 'PENDING'}
+                                              {(booking.payment?.status || 'PENDING').replace(/_/g, ' ')}
                                             </span>
                                           </div>
                                         </div>
@@ -624,7 +605,6 @@ export default function BookingsPage() {
                                           payingBookingId={payingBookingId}
                                           onReschedule={openRescheduleModal}
                                           onCancel={handleCancelBooking}
-                                          onPayFullAmount={handlePayFullAmount}
                                         />
                                       </div>
                                     </div>
@@ -675,7 +655,7 @@ export default function BookingsPage() {
                         <span
                           className={`inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wider border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}
                         >
-                          {`Payment: ${booking.payment?.status || 'PENDING'}`}
+                          {`Payment: ${(booking.payment?.status || 'PENDING').replace(/_/g, ' ')}`}
                         </span>
                       </div>
                     </div>
@@ -746,7 +726,10 @@ export default function BookingsPage() {
                             <p>Total Price: <span className="font-semibold">{formatAmount(booking.totalPrice)}</span></p>
                             <p>Amount Paid: <span className="font-semibold">{formatAmount(booking.payment?.amount)}</span></p>
                             {isAdvancePaid(booking) && (
-                              <p className="text-blue-700">Remaining: <span className="font-semibold">{formatAmount(getRemainingAmountDue(booking))}</span></p>
+                              <>
+                                <p className="text-blue-700">Remaining: <span className="font-semibold">{formatAmount(getRemainingAmountDue(booking))}</span></p>
+                                <p className="text-blue-600 italic text-[11px]">Remaining to be paid at the venue</p>
+                              </>
                             )}
                             <p>Method: <span className="font-semibold uppercase">{booking.payment?.paymentMethod || 'N/A'}</span></p>
                             <div className="flex items-center gap-2 flex-wrap">
@@ -758,7 +741,7 @@ export default function BookingsPage() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-gray-600">Payment Status:</span>
                               <span className={`inline-flex px-2 py-1 text-[10px] font-bold rounded border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}>
-                                {booking.payment?.status || 'PENDING'}
+                                {(booking.payment?.status || 'PENDING').replace(/_/g, ' ')}
                               </span>
                             </div>
                           </div>
@@ -782,7 +765,6 @@ export default function BookingsPage() {
                           payingBookingId={payingBookingId}
                           onReschedule={openRescheduleModal}
                           onCancel={handleCancelBooking}
-                          onPayFullAmount={handlePayFullAmount}
                           isMobile={true}
                         />
                       </div>
@@ -959,22 +941,9 @@ export default function BookingsPage() {
 }
 
 const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onReschedule, onCancel, onPayFullAmount, isMobile = false }: any) => {
-  const hasPendingFullPayment = canPayRemainingNow(booking);
-  const remainingAmount = getRemainingAmountDue(booking);
-
   if (activeTab === 'upcoming') {
     return (
       <div className={`flex ${isMobile ? 'flex-row gap-3' : 'flex-col space-y-2'}`}>
-        {hasPendingFullPayment && (
-          <button
-            type="button"
-            onClick={() => onPayFullAmount(booking)}
-            disabled={processing || payingBookingId === booking.id || booking.cancellationRequested || booking.status === 'COMPLETED'}
-            className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-semibold rounded-xl text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none disabled:opacity-50 transition-colors`}
-          >
-            {payingBookingId === booking.id ? 'Redirecting...' : `Pay Remaining ${CURRENCY_SYMBOL}${remainingAmount.toLocaleString('en-IN')}`}
-          </button>
-        )}
         <button
           type="button"
           onClick={() => onReschedule(booking)}

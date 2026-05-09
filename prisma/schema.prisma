@@ -448,10 +448,20 @@ enum BookingStatus {
 enum MediaType {
   IMAGE
   VIDEO
+  THUMBNAIL
 }
 
 enum PaymentMethod {
   FULL
   ADVANCE
   BOTH
+}
+
+model PendingOrder {
+  id           String   @id @default(cuid())
+  orderId      String   @unique
+  bookingData  Json
+  amount       Float
+  createdAt    DateTime @default(now())
+  expiresAt    DateTime
 }

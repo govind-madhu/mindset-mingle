@@ -1,0 +1,18 @@
+{
+  "functions": {
+    "src/app/api/experiences/upload/route.ts": {
+      "maxDuration": 60
+    }
+  },
+  "headers": [
+    {
+      "source": "/api/experiences/upload",
+      "headers": [
+        {
+          "key": "x-vercel-max-body-size",
+          "value": "52428800"
+        }
+      ]
+    }
+  ]
+}
