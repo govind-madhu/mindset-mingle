@@ -853,41 +853,116 @@ function ExperiencesPage() {
       const hadDeletions = originalGallery.some((url) => !existingServerImages.includes(url));
 
       if (thumbnailFile || imageFiles.length > 0 || hadDeletions) {
-        console.log('[DEBUG] Before FormData:', { thumbnailFile: !!thumbnailFile, imageFilesLength: imageFiles.length, imageFiles });
-        const form = new FormData();
-        form.append('id', selectedExperience.id);
-        form.append('title', formData.title);
-        form.append('description', formData.description);
-        form.append('shortDescription', formData.shortDescription);
-        form.append('price', formData.price);
-        form.append('category', JSON.stringify(formData.category));
-        form.append('maxParticipants', formData.maxParticipants);
-        form.append('includes', JSON.stringify(effectiveIncludes));
-        form.append('highlights', JSON.stringify(effectiveHighlights));
-        form.append('hostId', formData.hostId);
-        form.append('countryId', formData.countryId);
-        form.append('locationId', formData.locationId);
-        form.append('status', formData.status);
-        // Provide the list of images to retain on the server (only gallery images, not thumbnail)
-        // Provide the list of images to retain on the server (only gallery images, not thumbnail)
-        form.append('existingImages', JSON.stringify(existingServerImages));
-
-        // Backend will handle GCS uploads
-        if (thumbnailFile) {
-          form.append('thumbnail', thumbnailFile);
-        }
-        imageFiles.forEach((file, index) => {
-          form.append('images', file);
-        });
-        
         // Show loading toast
         const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
         
         try {
-          const res = await fetch('/api/experiences/upload', {
+          // Step 1: Upload new images if any
+          let uploadedImages: { url: string; type: 'IMAGE' | 'THUMBNAIL' }[] = [];
+          
+          if (thumbnailFile || imageFiles.length > 0) {
+            interface FileToUpload {
+              fileName: string;
+              contentType: string;
+              folder: string;
+              file: File;
+              type: 'IMAGE' | 'THUMBNAIL';
+            }
+            
+            const filesToUpload: FileToUpload[] = [];
+            
+            if (thumbnailFile) {
+              filesToUpload.push({
+                fileName: thumbnailFile.name,
+                contentType: thumbnailFile.type,
+                folder: 'experiences',
+                file: thumbnailFile,
+                type: 'THUMBNAIL'
+              });
+            }
+            
+            imageFiles.forEach(file => {
+              filesToUpload.push({
+                fileName: file.name,
+                contentType: file.type,
+                folder: 'experiences',
+                file: file,
+                type: 'IMAGE'
+              });
+            });
+
+            const signedUrlRes = await fetch('/api/storage/signed-url', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                files: filesToUpload.map(f => ({
+                  fileName: f.fileName,
+                  contentType: f.contentType,
+                  folder: f.folder
+                }))
+              })
+            });
+
+            if (!signedUrlRes.ok) {
+              const error = await signedUrlRes.json();
+              throw new Error(error.error || 'Failed to get upload URLs');
+            }
+
+            const { signedUrls } = await signedUrlRes.json();
+
+            // Upload files directly to GCS
+            const uploadPromises = signedUrls.map(async (urlData: any, index: number) => {
+              const fileData = filesToUpload[index];
+              const response = await fetch(urlData.uploadUrl, {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': fileData.contentType,
+                },
+                body: fileData.file,
+              });
+
+              if (!response.ok) {
+                throw new Error(`Failed to upload ${fileData.fileName}`);
+              }
+
+              return {
+                url: urlData.publicUrl,
+                type: fileData.type
+              };
+            });
+
+            uploadedImages = await Promise.all(uploadPromises);
+          }
+
+          // Step 2: Determine media IDs to delete (note: will handle on backend if needed)
+          const existingServerUrls = imagePreviews.filter((url) => !url.startsWith('blob:'));
+          const deleteMediaIds: string[] = [];
+          // Backend will handle deletion based on URL comparison
+
+          // Step 3: Update experience with image changes
+          const res = await fetch('/api/experiences/create', {
             method: 'PUT',
-            body: form,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: selectedExperience.id,
+              title: formData.title,
+              description: formData.description,
+              shortDescription: formData.shortDescription,
+              price: formData.price,
+              category: formData.category,
+              maxParticipants: formData.maxParticipants,
+              includes: effectiveIncludes,
+              highlights: effectiveHighlights,
+              hostId: formData.hostId,
+              countryId: formData.countryId,
+              locationId: formData.locationId,
+              paymentMethod: formData.paymentMethod,
+              status: formData.status,
+              newImages: uploadedImages,
+              deleteMediaIds,
+            }),
           });
+          
           if (!res.ok) {
             setExperiences(originalExperiences);
             const errorData = await res.json();
@@ -905,7 +980,6 @@ function ExperiencesPage() {
             updateToast(loadingToastId, {
               type: 'success',
               title: result.message || 'Experience updated successfully',
-              message: result.uploadErrors ? 'Some images failed to upload' : undefined,
               duration: 4000
             });
             // Clear local image inputs after successful update
@@ -922,7 +996,7 @@ function ExperiencesPage() {
           updateToast(loadingToastId, {
             type: 'error',
             title: 'Upload failed',
-            message: 'Network error occurred during upload',
+            message: err instanceof Error ? err.message : 'Network error occurred during upload',
             duration: 6000
           });
         }
@@ -1011,47 +1085,113 @@ function ExperiencesPage() {
       setIsAddModalOpen(false);
       
       if (thumbnailFile || imageFiles.length > 0) {
-        const form = new FormData();
-        form.append('title', formData.title);
-        form.append('description', formData.description);
-        form.append('shortDescription', formData.shortDescription);
-        form.append('price', formData.price);
-        form.append('category', JSON.stringify(formData.category));
-        form.append('maxParticipants', formData.maxParticipants);
-        form.append('includes', JSON.stringify(effectiveIncludes));
-        form.append('highlights', JSON.stringify(effectiveHighlights));
-        form.append('hostId', formData.hostId);
-        form.append('countryId', formData.countryId);
-        form.append('locationId', formData.locationId);
-        form.append('status', currentUser?.role === 'HOST' ? 'PENDING' : formData.status);
-        if (currentUser) {
-          form.append('userId', currentUser.id);
-          form.append('userRole', currentUser.role);
-        }
-
-        // Backend will handle GCS uploads
-        if (thumbnailFile) {
-          form.append('thumbnail', thumbnailFile);
-        }
-        imageFiles.forEach((file) => {
-          form.append('images', file);
-        });
-        
         // Show loading toast
         const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
         
         try {
-          const res = await fetch('/api/experiences/upload', {
-            method: 'POST',
-            body: form,
+          // Step 1: Request signed URLs
+          interface FileToUpload {
+            fileName: string;
+            contentType: string;
+            folder: string;
+            file: File;
+            type: 'IMAGE' | 'THUMBNAIL';
+          }
+          
+          const filesToUpload: FileToUpload[] = [];
+          
+          if (thumbnailFile) {
+            filesToUpload.push({
+              fileName: thumbnailFile.name,
+              contentType: thumbnailFile.type,
+              folder: 'experiences',
+              file: thumbnailFile,
+              type: 'THUMBNAIL'
+            });
+          }
+          
+          imageFiles.forEach(file => {
+            filesToUpload.push({
+              fileName: file.name,
+              contentType: file.type,
+              folder: 'experiences',
+              file: file,
+              type: 'IMAGE'
+            });
           });
+
+          const signedUrlRes = await fetch('/api/storage/signed-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              files: filesToUpload.map(f => ({
+                fileName: f.fileName,
+                contentType: f.contentType,
+                folder: f.folder
+              }))
+            })
+          });
+
+          if (!signedUrlRes.ok) {
+            const error = await signedUrlRes.json();
+            throw new Error(error.error || 'Failed to get upload URLs');
+          }
+
+          const { signedUrls } = await signedUrlRes.json();
+
+          // Step 2: Upload files directly to GCS
+          const uploadPromises = signedUrls.map(async (urlData: any, index: number) => {
+            const fileData = filesToUpload[index];
+            const response = await fetch(urlData.uploadUrl, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': fileData.contentType,
+              },
+              body: fileData.file,
+            });
+
+            if (!response.ok) {
+              throw new Error(`Failed to upload ${fileData.fileName}`);
+            }
+
+            return {
+              url: urlData.publicUrl,
+              type: fileData.type
+            };
+          });
+
+          const uploadedImages = await Promise.all(uploadPromises);
+
+          // Step 3: Create experience with uploaded image URLs
+          const res = await fetch('/api/experiences/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: formData.title,
+              description: formData.description,
+              shortDescription: formData.shortDescription,
+              price: formData.price,
+              category: formData.category,
+              maxParticipants: formData.maxParticipants,
+              includes: effectiveIncludes,
+              highlights: effectiveHighlights,
+              hostId: formData.hostId,
+              countryId: formData.countryId,
+              locationId: formData.locationId,
+              paymentMethod: formData.paymentMethod,
+              status: currentUser?.role === 'HOST' ? 'PENDING' : formData.status,
+              userId: currentUser?.id,
+              userRole: currentUser?.role,
+              images: uploadedImages,
+            }),
+          });
+          
           if (res.ok) {
             const result = await res.json();
             // Update loading toast to success
             updateToast(loadingToastId, {
               type: 'success',
               title: result.message || 'Experience created successfully',
-              message: result.uploadErrors ? 'Some images failed to upload' : undefined,
               duration: 4000
             });
             // Re-sync from server to ensure correct images and relationships
@@ -1082,7 +1222,7 @@ function ExperiencesPage() {
           updateToast(loadingToastId, {
             type: 'error',
             title: 'Upload failed',
-            message: 'Network error occurred during upload',
+            message: err instanceof Error ? err.message : 'Network error occurred during upload',
             duration: 6000
           });
         }
