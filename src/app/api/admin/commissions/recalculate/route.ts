@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { getApiUser } from "@/lib/apiAuth";
+import { requireAuth } from "@/lib/apiAuth";
 import { calculateAndDistributeCommissions } from "@/lib/commissionCalculation";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +15,9 @@ export const dynamic = "force-dynamic";
  */
 export async function POST(req: NextRequest) {
   try {
-    const authUser = await getApiUser(req);
-    const requesterRole = authUser?.role;
+    // Require admin authentication
+    const authResult = await requireAuth(req, ['ADMIN', 'SUPER_ADMIN']);
+    if (authResult.error) return authResult.error;
 
     if (requesterRole !== "ADMIN" && requesterRole !== "SUPER_ADMIN") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 403 });

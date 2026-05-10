@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import { getApiUser } from '@/lib/apiAuth';
+import { requireAuth } from '@/lib/apiAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,16 +8,9 @@ const prisma = new PrismaClient();
 
 export async function GET(request: Request) {
   try {
-    // Use unified auth helper
-    const authUser = await getApiUser(request);
-    const requesterRole = authUser?.role;
-    // const requesterId = authUser?.userId;
-    // const requesterCountryId = authUser?.locationCountryId;
-    // const requesterLocationIds = authUser?.locationIds || [];
-
-    if (requesterRole !== 'ADMIN' && requesterRole !== 'SUPER_ADMIN') {
-      return NextResponse.json({ error: 'Unauthorized: Admins only' }, { status: 403 });
-    }
+    // Require admin authentication
+    const authResult = await requireAuth(request, ['ADMIN', 'SUPER_ADMIN']);
+    if (authResult.error) return authResult.error;
 
     // For ADMIN and SUPER_ADMIN, whereClause remains empty (no filter)
     let whereClause: any = {};

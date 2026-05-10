@@ -45,6 +45,7 @@ interface Experience {
   title: string;
   description: string;
   shortDescription: string;
+  venueLink?: string;
   price: number;
   status: string;
   statusValue?: string;
@@ -126,6 +127,7 @@ function ExperiencesPage() {
     title: string;
     description: string;
     shortDescription: string;
+    venueLink: string;
     price: string;
     category: string[];
     maxParticipants: string;
@@ -141,6 +143,7 @@ function ExperiencesPage() {
     title: '',
     description: '',
     shortDescription: '',
+    venueLink: '',
     price: '',
     category: [],
     maxParticipants: '',
@@ -159,6 +162,7 @@ function ExperiencesPage() {
   const [newNotInclude, setNewNotInclude] = useState('');
   const [imageFiles, setImageFiles] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
+  const [removedImageIds, setRemovedImageIds] = useState<string[]>([]);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [thumbnailPreview, setThumbnailPreview] = useState<string>('');
   const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | null>(null);
@@ -535,6 +539,7 @@ function ExperiencesPage() {
 
   const handleAdd = async () => {
     setSelectedExperience(null);
+    setRemovedImageIds([]);
 
     let defaultCountryId = '';
     let defaultLocationId = '';
@@ -568,6 +573,7 @@ function ExperiencesPage() {
       title: '',
       description: '',
       shortDescription: '',
+      venueLink: '',
       price: '',
       category: [],
       maxParticipants: '',
@@ -624,6 +630,7 @@ function ExperiencesPage() {
       title: experience.title,
       description: experience.description,
       shortDescription: experience.shortDescription,
+      venueLink: experience.venueLink || '',
       price: experience.price.toString(),
       category: Array.isArray(experience.category) ? experience.category : [experience.category],
       // language: experience.language,
@@ -647,11 +654,16 @@ function ExperiencesPage() {
     setNewInclude('');
     setNewNotInclude('');
     setImageFiles([]);
+    setRemovedImageIds([]);
     // Do not show Thumbnail inside Additional Experience Images
     const galleryImages = Array.isArray(experience.images) ? experience.images.filter(Boolean) : [];
-    const filteredGallery = experience.image ? galleryImages.filter(img => img !== experience.image) : galleryImages;
+    // Extract URLs from image objects (they come as {id, url} from API)
+    const imageUrls = galleryImages.map((img: any) => typeof img === 'string' ? img : img.url);
+    const filteredGallery = experience.image ? imageUrls.filter(url => url !== experience.image) : imageUrls;
     
     setImagePreviews(filteredGallery);
+    // Store the full image objects for ID tracking
+    (setImagePreviews as any).mediaObjects = galleryImages;
     setThumbnailFile(null);
     setThumbnailPreview(experience.image || '');
     setErrors({});
@@ -776,7 +788,21 @@ function ExperiencesPage() {
         setImageFiles(prev => prev.filter((_, i) => i !== fileIndex));
       }
       URL.revokeObjectURL(imageToRemove);
+    } else {
+      // It's an existing server image - find its ID and track for deletion
+      const mediaObjects = selectedExperience?.images || [];
+      const mediaItem = mediaObjects.find((img: any) => {
+        const imgUrl = typeof img === 'string' ? img : img.url;
+        return imgUrl === imageToRemove;
+      });
+      
+      if (mediaItem) {
+        const mediaId = typeof mediaItem === 'string' ? imageToRemove : mediaItem.id;
+        setRemovedImageIds(prev => Array.from(new Set([...prev, mediaId])));
+        console.log('Tracking image for deletion:', mediaId);
+      }
     }
+    
     // For both new and existing images, remove from preview
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
@@ -853,8 +879,14 @@ function ExperiencesPage() {
       const hadDeletions = originalGallery.some((url) => !existingServerImages.includes(url));
 
       if (thumbnailFile || imageFiles.length > 0 || hadDeletions) {
-        // Show loading toast
-        const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
+        // Determine appropriate loading message
+        const hasNewImages = thumbnailFile || imageFiles.length > 0;
+        const loadingMessage = hasNewImages ? 'Uploading images...' : 'Updating experience...';
+        const loadingDescription = hasNewImages 
+          ? 'Please wait while images are being uploaded' 
+          : 'Please wait while the experience is being updated';
+        
+        const loadingToastId = showLoading(loadingMessage, loadingDescription);
         
         try {
           // Validate file sizes and types
@@ -948,11 +980,7 @@ function ExperiencesPage() {
             uploadedImages = await Promise.all(uploadPromises);
           }
 
-          // Step 2: Determine media IDs to delete (note: will handle on backend if needed)
-          const existingServerUrls = imagePreviews.filter((url) => !url.startsWith('blob:'));
-          const deleteMediaIds: string[] = [];
-          // Backend will handle deletion based on URL comparison
-
+          // Step 2: Use tracked removed image IDs
           // Step 3: Update experience with image changes
           const res = await fetch('/api/experiences/create', {
             method: 'PUT',
@@ -962,6 +990,7 @@ function ExperiencesPage() {
               title: formData.title,
               description: formData.description,
               shortDescription: formData.shortDescription,
+              venueLink: formData.venueLink,
               price: formData.price,
               category: formData.category,
               maxParticipants: formData.maxParticipants,
@@ -973,7 +1002,7 @@ function ExperiencesPage() {
               paymentMethod: formData.paymentMethod,
               status: formData.status,
               newImages: uploadedImages,
-              deleteMediaIds,
+              deleteMediaIds: removedImageIds,
             }),
           });
           
@@ -998,6 +1027,7 @@ function ExperiencesPage() {
             });
             // Clear local image inputs after successful update
             setImageFiles([]);
+            setRemovedImageIds([]);
             setImagePreviews([]);
             setThumbnailFile(null);
             setThumbnailPreview('');
@@ -1025,6 +1055,7 @@ function ExperiencesPage() {
               title: formData.title,
               description: formData.description,
               shortDescription: formData.shortDescription,
+              venueLink: formData.venueLink,
               price: formData.price,
               category: formData.category,
               maxParticipants: parseInt(formData.maxParticipants),
@@ -1099,7 +1130,7 @@ function ExperiencesPage() {
       setIsAddModalOpen(false);
       
       if (thumbnailFile || imageFiles.length > 0) {
-        // Show loading toast
+        // Show loading toast for image upload
         const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
         
         try {
@@ -1198,6 +1229,7 @@ function ExperiencesPage() {
               title: formData.title,
               description: formData.description,
               shortDescription: formData.shortDescription,
+              venueLink: formData.venueLink,
               price: formData.price,
               category: formData.category,
               maxParticipants: formData.maxParticipants,
@@ -1266,6 +1298,7 @@ function ExperiencesPage() {
               title: formData.title,
               description: formData.description,
               shortDescription: formData.shortDescription,
+              venueLink: formData.venueLink,
               price: formData.price,
               category: formData.category,
               maxParticipants: parseInt(formData.maxParticipants),
@@ -2083,6 +2116,18 @@ function ExperiencesPage() {
                         placeholder="Provide a brief summary of the experience..."
                       />
                     </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700">Venue Link</label>
+                      <input
+                        type="url"
+                        value={formData.venueLink}
+                        onChange={(e) => setFormData({ ...formData, venueLink: e.target.value })}
+                        className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 sm:text-sm"
+                        placeholder="https://maps.google.com/..."
+                      />
+                      <p className="mt-1 text-xs text-gray-500">Enter the Google Maps or venue location link</p>
+                    </div>
                   </div>
 
                   <div className="space-y-4">
@@ -2568,6 +2613,7 @@ function ExperiencesPage() {
                       setIsEditModalOpen(false);
                       setImageFiles([]);
                       setImagePreviews([]);
+                      setRemovedImageIds([]);
                       setThumbnailFile(null);
                       setThumbnailPreview('');
                     }}

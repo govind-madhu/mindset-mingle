@@ -1,16 +1,14 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getApiUser } from '@/lib/apiAuth';
+import { requireAuth } from '@/lib/apiAuth';
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
     try {
-        // Auth check
-        const authUser = await getApiUser(request);
-        if (!authUser || (authUser.role !== 'ADMIN' && authUser.role !== 'SUPER_ADMIN')) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
-        }
+        // Require admin authentication
+        const authResult = await requireAuth(request, ['ADMIN', 'SUPER_ADMIN']);
+        if (authResult.error) return authResult.error;
 
         const { searchParams } = new URL(request.url);
         const status = searchParams.get('status') || 'PENDING';

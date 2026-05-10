@@ -337,11 +337,22 @@ export async function PUT(request: NextRequest) {
       ...(venue !== undefined && { venue }),
       ...(duration !== undefined && { duration }),
       ...(ageLimit !== undefined && { ageLimit }),
-      ...(locationLink !== undefined && { locationLink }),
-      ...(includes && { includes }),
       ...(paymentMethod && { paymentMethod }),
       ...(status && { status }),
     };
+
+    // Handle array fields properly
+    if (locationLink !== undefined) {
+      updateData.locationLink = Array.isArray(locationLink) 
+        ? locationLink 
+        : (typeof locationLink === 'string' && locationLink ? [locationLink] : []);
+    }
+
+    if (includes !== undefined) {
+      updateData.includes = Array.isArray(includes) 
+        ? includes 
+        : (typeof includes === 'string' && includes ? [includes] : []);
+    }
 
     // Handle date fields
     if (dateRanges && Array.isArray(dateRanges) && dateRanges.length > 0) {

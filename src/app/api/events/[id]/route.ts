@@ -199,6 +199,81 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   }
 }
 
+export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+  try {
+    const eventId = parseInt(params.id, 10);
+    if (isNaN(eventId)) {
+      return NextResponse.json({ error: 'Invalid event ID' }, { status: 400 });
+    }
+
+    // AuthZ: check user permissions
+    const { searchParams } = new URL(req.url);
+    const qpUserId = searchParams.get('userId');
+    const qpUserRole = searchParams.get('userRole');
+    const cookie = req.cookies.get('user')?.value;
+    const cookieUser = (() => {
+      if (!cookie) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(cookie));
+        return { id: parsed?.id ? String(parsed.id) : null, role: parsed?.role ? String(parsed.role) : null };
+      } catch {
+        return null;
+      }
+    })();
+    const effectiveUserId = qpUserId || cookieUser?.id || null;
+    const effectiveUserRole = qpUserRole || cookieUser?.role || null;
+    if (!effectiveUserId || !effectiveUserRole) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Check if event exists
+    const existingEvent = await prisma.event.findUnique({
+      where: { id: eventId },
+    });
+
+    if (!existingEvent) {
+      return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    }
+
+    // Only ADMIN or the host can deactivate
+    if (effectiveUserRole !== 'ADMIN') {
+      const creatorId = (existingEvent as any).createdById || (existingEvent as any).hostId || null;
+      if (!creatorId || creatorId !== effectiveUserId) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
+
+    // Parse request body
+    const body = await req.json();
+    const { isDeactivated } = body;
+
+    if (typeof isDeactivated !== 'boolean') {
+      return NextResponse.json({ error: 'isDeactivated must be a boolean' }, { status: 400 });
+    }
+
+    // Update the event - when deactivating set status to INACTIVE, when reactivating set to ACTIVE
+    const updatedEvent = await prisma.event.update({
+      where: { id: eventId },
+      data: { 
+        isDeactivated,
+        status: isDeactivated ? 'INACTIVE' : 'ACTIVE'
+      },
+    });
+
+    return NextResponse.json({ 
+      message: isDeactivated ? 'Event deactivated successfully' : 'Event reactivated successfully',
+      event: updatedEvent
+    }, { status: 200 });
+
+  } catch (error) {
+    console.error('Error updating event:', error);
+    return NextResponse.json({ 
+      error: 'Failed to update event', 
+      details: String(error) 
+    }, { status: 500 });
+  }
+}
+
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const eventId = parseInt(params.id, 10);

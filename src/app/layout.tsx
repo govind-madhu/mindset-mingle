@@ -24,6 +24,14 @@ export const metadata: Metadata = {
     canonical: "/",
   },
   keywords: ["travel", "experiences", "local connections", "tourism", "community"],
+  icons: {
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/apple-touch-icon.png',
+  },
+  manifest: '/favicon/site.webmanifest',
 };
 
 export default function RootLayout({

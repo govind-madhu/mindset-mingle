@@ -44,20 +44,25 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Phone number is required' }, { status: 400 });
     }
 
-    // Validate phone number format (10 digits, can start with +91)
-    const phoneRegex = /^(\+91)?[6-9]\d{9}$/;
-    const cleanPhone = phone.replace(/\s/g, '');
+    // Validate international phone number format
+    // Accepts: +[country code][number] with 7-15 digits total
+    // Examples: +919876543210, +14155552671, +447911123456
+    const cleanPhone = phone.replace(/[\s\-\(\)]/g, '');
+    const phoneRegex = /^\+?[1-9]\d{6,14}$/;
     
     if (!phoneRegex.test(cleanPhone)) {
       return NextResponse.json({ 
-        error: 'Invalid phone number format. Please enter a valid 10-digit Indian phone number' 
+        error: 'Invalid phone number format. Please include country code (e.g., +919876543210)' 
       }, { status: 400 });
     }
+
+    // Ensure phone starts with + for international format
+    const formattedPhone = cleanPhone.startsWith('+') ? cleanPhone : `+${cleanPhone}`;
 
     // Update user's phone number
     const updatedUser = await prisma.user.update({
       where: { id: userId },
-      data: { phone: cleanPhone },
+      data: { phone: formattedPhone },
       select: {
         id: true,
         firstName: true,

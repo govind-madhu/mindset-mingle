@@ -81,6 +81,7 @@ export async function POST(request: NextRequest) {
       title,
       description,
       shortDescription,
+      venueLink,
       price,
       category,
       language,
@@ -111,6 +112,7 @@ export async function POST(request: NextRequest) {
       title,
       description,
       shortDescription: shortDescription || null,
+      venueLink: venueLink || null,
       price: parseFloat(price),
       category: Array.isArray(category) ? category : [],
       language: language || null,
@@ -210,6 +212,7 @@ export async function PUT(request: NextRequest) {
       title,
       description,
       shortDescription,
+      venueLink,
       price,
       category,
       language,
@@ -238,6 +241,7 @@ export async function PUT(request: NextRequest) {
       title,
       description,
       shortDescription: shortDescription || null,
+      venueLink: venueLink || null,
       price: parseFloat(price),
       category: Array.isArray(category) ? category : [],
       language: language || null,
@@ -262,8 +266,18 @@ export async function PUT(request: NextRequest) {
       };
     }
 
-    // Handle media updates
+    // Handle media deletion - delete from both DB and GCS
+    let urlsToDelete: string[] = [];
     if (deleteMediaIds && deleteMediaIds.length > 0) {
+      // Get URLs before deleting from DB
+      const mediaToDelete = await prisma.media.findMany({
+        where: {
+          id: { in: deleteMediaIds },
+          experienceId: id
+        }
+      });
+      urlsToDelete = mediaToDelete.map(m => m.url);
+      
       updateData.media = {
         deleteMany: {
           id: { in: deleteMediaIds }
@@ -298,6 +312,12 @@ export async function PUT(request: NextRequest) {
         media: true,
       }
     });
+
+    // Delete files from GCS after successful DB update
+    if (urlsToDelete.length > 0) {
+      await deleteUploadedFiles(urlsToDelete);
+      console.log(`🗑️ Deleted ${urlsToDelete.length} files from GCS`);
+    }
 
     return NextResponse.json({
       message: 'Experience updated successfully',

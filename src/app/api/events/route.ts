@@ -216,6 +216,7 @@ export async function GET(request: NextRequest) {
         gallery: Array.isArray((event as any).media)
           ? (event as any).media.map((m: any) => ({ id: m.id, url: m.url }))
           : [],
+        isDeactivated: (event as any).isDeactivated || false,
         host: {
           id: event.host?.id || '',
           name: event.host ? `${event.host.firstName} ${event.host.lastName}` : 'Unknown Host'
