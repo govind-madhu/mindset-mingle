@@ -84,11 +84,12 @@ export async function PATCH(request: Request) {
     }
 
     // Check permissions - only ADMIN and SUPER_ADMIN can update commission status
-    const authUser = await getApiUser(request);
-    const requesterRole = authUser?.role;
+    const authResult = await requireAuth(request, ['ADMIN', 'SUPER_ADMIN']);
+    if (authResult.error) return authResult.error;
+    const authUser = authResult.user!;
 
     // Only ADMIN and SUPER_ADMIN can update commission status
-    if (requesterRole !== 'ADMIN' && requesterRole !== 'SUPER_ADMIN') {
+    if (authUser.role !== 'ADMIN' && authUser.role !== 'SUPER_ADMIN') {
       return NextResponse.json(
         { error: 'You do not have permission to update commission status' },
         { status: 403 }
