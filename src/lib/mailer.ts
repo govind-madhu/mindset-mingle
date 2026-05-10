@@ -25,11 +25,23 @@ export async function sendMail(options: { to: string; subject: string; html: str
     auth: { user: smtpUser, pass: smtpPass },
   });
 
-  await transporter.sendMail({
-    from: smtpFrom,
-    to: options.to,
-    subject: options.subject,
-    text: options.text,
-    html: options.html,
-  });
+  try {
+    // eslint-disable-next-line no-console
+    console.log('[Email] Sending:', { to: options.to, subject: options.subject });
+    
+    const result = await transporter.sendMail({
+      from: smtpFrom,
+      to: options.to,
+      subject: options.subject,
+      text: options.text,
+      html: options.html,
+    });
+
+    // eslint-disable-next-line no-console
+    console.log('[Email] Sent successfully:', { to: options.to, messageId: result.messageId });
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('[Email] Failed to send:', { to: options.to, subject: options.subject, error });
+    throw error;
+  }
 }

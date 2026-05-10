@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { calculateAndDistributeCommissions } from '@/lib/commissionCalculation';
 import { getRazorpayClient } from '@/lib/paymentGateway';
 import { buildNotificationData, sendBookingConfirmedNotification } from '@/lib/bookingNotifications';
+import { getApiUser } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 
 type VerifyRequestBody = {
@@ -37,6 +38,15 @@ function resolveBookingTime(inputTime: unknown, inputDate: unknown): string {
 
 export async function POST(request: NextRequest) {
   try {
+    // Require authentication
+    const user = await getApiUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Unauthorized', message: 'Authentication required' },
+        { status: 401 }
+      );
+    }
+
     const { client: razorpay } = getRazorpayClient();
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature, bookingData }: VerifyRequestBody = await request.json();
     const selectedPaymentOption = String(bookingData?.paymentOption || '').toLowerCase();

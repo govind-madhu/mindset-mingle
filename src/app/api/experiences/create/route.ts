@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import { Storage } from '@google-cloud/storage';
-
+import { Storage } from '@google-cloud/storage';import { getApiUser } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 export const runtime = 'nodejs';
 

@@ -11,6 +11,8 @@ export async function GET(request: Request) {
     const userId = searchParams.get('userId');
     const userRole = searchParams.get('userRole');
 
+    console.log('[Analytics API] Request received:', { userId, userRole });
+
     // Role-based filtering
     let countryFilter: any = {};
     let locationFilter: any = {};
@@ -217,6 +219,18 @@ export async function GET(request: Request) {
       type: b.eventId ? 'EVENT' : 'EXPERIENCE'
     }));
  
+    console.log('[Analytics API] Success:', {
+      totalUsers,
+      experienceBookings,
+      eventBookings,
+      totalRevenue,
+      totalExperiences,
+      totalEvents,
+      recentBookingsCount: formattedRecentBookings.length,
+      topExperiencesCount: topExperiences.length,
+      topEventsCount: topEvents.length
+    });
+
     return NextResponse.json({
       overview: {
         totalUsers,
@@ -233,8 +247,11 @@ export async function GET(request: Request) {
       topEvents
     });
   } catch (error) {
-    console.error('Error fetching analytics:', error);
+    console.error('[Analytics API] Error fetching analytics:', error);
+    console.error('[Analytics API] Error stack:', error instanceof Error ? error.stack : 'No stack trace');
+    
     return NextResponse.json({
+      error: error instanceof Error ? error.message : 'Unknown error',
       overview: {
         totalUsers: 0,
         experienceBookings: 0,
@@ -248,6 +265,6 @@ export async function GET(request: Request) {
       recentBookings: [],
       topExperiences: [],
       topEvents: []
-    });
+    }, { status: 500 });
   }
 }

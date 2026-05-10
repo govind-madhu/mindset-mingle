@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Storage } from '@google-cloud/storage';
 import { randomUUID } from 'crypto';
+import { getApiUser } from '@/lib/apiAuth';
 
 export const dynamic = "force-dynamic";
 export const runtime = 'nodejs';
@@ -47,6 +48,15 @@ interface SignedUrlRequest {
  */
 export async function POST(request: NextRequest) {
   try {
+    // Require authentication
+    const user = await getApiUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Unauthorized', message: 'Authentication required' },
+        { status: 401 }
+      );
+    }
+
     const body = await request.json() as { files: SignedUrlRequest[] };
     const { files } = body;
 

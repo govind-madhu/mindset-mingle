@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { Storage } from '@google-cloud/storage';
+import { getApiUser } from '@/lib/apiAuth';
 
 export const dynamic = "force-dynamic";
 export const runtime = 'nodejs';
@@ -44,6 +45,23 @@ export async function POST(request: NextRequest) {
   const uploadedUrls: string[] = [];
   
   try {
+    // Require authentication
+    const user = await getApiUser(request);
+    if (!user) {
+      return NextResponse.json(
+        { error: 'Unauthorized', message: 'Authentication required' },
+        { status: 401 }
+      );
+    }
+
+    // Check if user has HOST or ADMIN role
+    if (!['HOST', 'ADMIN', 'SUPER_ADMIN', 'COUNTRY_ADMIN'].includes(user.role)) {
+      return NextResponse.json(
+        { error: 'Forbidden', message: 'Only hosts and admins can create events' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     
     const {
