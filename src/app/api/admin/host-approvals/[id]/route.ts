@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getApiUser } from '@/lib/apiAuth';
 import { PartnerStatus } from '@prisma/client';
+import { sendHostApprovalNotification, sendHostRejectionNotification } from '@/lib/bookingNotifications';
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +71,27 @@ export async function PUT(
 
             return partner;
         });
+
+        // Send email notification to host
+        try {
+            const hostName = `${result.user.firstName || ''} ${result.user.lastName || ''}`.trim() || 'Host';
+            
+            if (status === PartnerStatus.APPROVED) {
+                await sendHostApprovalNotification({
+                    hostEmail: result.user.email,
+                    hostName,
+                    commissionPercentage,
+                });
+            } else if (status === PartnerStatus.REJECTED) {
+                await sendHostRejectionNotification({
+                    hostEmail: result.user.email,
+                    hostName,
+                });
+            }
+        } catch (emailError) {
+            console.error('[host-approvals] Failed to send notification email:', emailError);
+            // Don't fail the approval/rejection if email fails
+        }
 
         return NextResponse.json(result);
 

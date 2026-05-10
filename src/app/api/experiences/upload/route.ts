@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
+import { sendExperienceApprovalNotification, sendExperienceRejectionNotification } from '@/lib/bookingNotifications';
 
 export const dynamic = "force-dynamic";
 export const runtime = 'nodejs';
@@ -354,7 +355,19 @@ export async function PUT(request: NextRequest) {
 
     const existingExperience = await prisma.experience.findUnique({
       where: { id },
-      select: { id: true, hostId: true, createdById: true },
+      select: { 
+        id: true, 
+        hostId: true, 
+        createdById: true,
+        status: true, // Need previous status to detect changes
+        host: {
+          select: {
+            firstName: true,
+            lastName: true,
+            email: true,
+          }
+        }
+      },
     });
     if (!existingExperience) {
       return NextResponse.json({ error: 'Experience not found' }, { status: 404 });
@@ -416,6 +429,10 @@ export async function PUT(request: NextRequest) {
         console.error('Error deleting images by ID:', err);
       }
     }
+
+    // Detect status change for notifications
+    const previousStatus = existingExperience.status;
+    const statusChanged = status && status !== previousStatus;
 
     // Update experience
     const experience = await prisma.experience.update({
@@ -523,6 +540,35 @@ export async function PUT(request: NextRequest) {
       newImagesCount: uploadedImages.length,
       errors: uploadErrors.length
     });
+
+    // Send notification emails if status changed and admin is making the change
+    if (statusChanged && effectiveUserRole === 'ADMIN' && existingExperience.host) {
+      const hostName = `${existingExperience.host.firstName || ''} ${existingExperience.host.lastName || ''}`.trim() || 'Host';
+      const hostEmail = existingExperience.host.email;
+
+      try {
+        if (status === 'ACTIVE' && previousStatus === 'PENDING') {
+          // Experience was approved
+          await sendExperienceApprovalNotification({
+            hostEmail,
+            hostName,
+            experienceTitle: title,
+            experienceId: id,
+          });
+        } else if (status === 'REJECTED') {
+          // Experience was rejected
+          await sendExperienceRejectionNotification({
+            hostEmail,
+            hostName,
+            experienceTitle: title,
+            experienceId: id,
+          });
+        }
+      } catch (emailError) {
+        console.error('[experiences/upload] Failed to send notification email:', emailError);
+        // Don't fail the update if email fails
+      }
+    }
 
     return NextResponse.json({
       message: successMessage,

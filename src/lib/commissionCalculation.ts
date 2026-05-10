@@ -30,7 +30,12 @@ export async function calculateAndDistributeCommissions(
     hostId: string
 ) {
     try {
-        if (!bookingId || !hostId || !Number.isFinite(totalAmount) || totalAmount <= 0) return;
+        console.log('[Commission] Starting calculation:', { bookingId, totalAmount, hostId });
+        
+        if (!bookingId || !hostId || !Number.isFinite(totalAmount) || totalAmount <= 0) {
+            console.warn('[Commission] Invalid parameters:', { bookingId, hostId, totalAmount });
+            return;
+        }
 
         const booking = await prisma.booking.findUnique({
             where: { id: bookingId },
@@ -54,13 +59,14 @@ export async function calculateAndDistributeCommissions(
         });
 
         if (!booking) {
-            console.error("Booking not found for commission calculation");
+            console.error("[Commission] Booking not found for commission calculation:", bookingId);
             return;
         }
 
         // Avoid duplicate rows if payment verification runs more than once (admin backfill only targets bookings with no commissions).
         const existingForBooking = await prisma.commission.count({ where: { bookingId } });
         if (existingForBooking > 0) {
+            console.log('[Commission] Skipping - commissions already exist for booking:', bookingId);
             return;
         }
 
@@ -175,6 +181,12 @@ export async function calculateAndDistributeCommissions(
         }
 
         // Write final net commissions to DB
+        console.log('[Commission] Creating commission records:', { 
+            bookingId, 
+            entriesCount: entries.length,
+            totalAllocated: entries.reduce((sum, e) => sum + e.netAmount, 0)
+        });
+        
         for (const entry of entries) {
             if (entry.netAmount > 0) {
                 await prisma.commission.create({
@@ -188,10 +200,18 @@ export async function calculateAndDistributeCommissions(
                         sourceUserId: entry.sourceUserId,
                     },
                 });
+                console.log('[Commission] Created:', {
+                    userId: entry.userId,
+                    roleLevel: entry.roleLevel,
+                    netAmount: entry.netAmount
+                });
             }
         }
+        
+        console.log('[Commission] Calculation complete for booking:', bookingId);
     } catch (error) {
-        console.error("Error calculating and distributing commissions:", error);
+        console.error("[Commission] Error calculating and distributing commissions:", error);
+        console.error("[Commission] Error details:", { bookingId, totalAmount, hostId });
         // Don't throw, we don't want to fail the entire booking process if commission calculation has an error
     }
 }

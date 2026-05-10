@@ -26,31 +26,62 @@ function AdminDashboard() {
   const [role, setRole] = useState<string | null>(null);
 
   useEffect(() => {
-    // Determine role from localStorage auth (HOC enforces authorization)
-    try {
-      const authData = localStorage.getItem('auth');
-      if (authData) {
-        const parsed = JSON.parse(authData);
-        setRole(parsed.role || null);
-      }
-    } catch {
-      setRole(null);
-    }
-
     // Fetch analytics overview from API
     const fetchStats = async () => {
       setLoading(true);
       try {
-        const res = await fetch('/api/admin/analytics');
+        // Get user context from localStorage
+        let userId = '';
+        let userRole = '';
+        
+        if (typeof window !== 'undefined') {
+          const authData = localStorage.getItem('auth');
+          if (authData) {
+            try {
+              const userData = JSON.parse(authData);
+              userId = userData.user?.id || '';
+              userRole = userData.role || '';
+              setRole(userRole);
+            } catch (e) {
+              console.error('Error parsing auth data:', e);
+              setRole(null);
+            }
+          }
+        }
+
+        // Build query parameters
+        const params = new URLSearchParams();
+        if (userId) params.append('userId', userId);
+        if (userRole) params.append('userRole', userRole);
+
+        const res = await fetch(`/api/admin/analytics?${params.toString()}`);
+        
+        if (!res.ok) {
+          throw new Error(`Analytics API returned ${res.status}`);
+        }
+        
         const data = await res.json();
+        
+        if (data.error) {
+          console.error('Analytics API error:', data.error);
+          throw new Error(data.error);
+        }
+        
         setStats({
-          totalUsers: data.overview.totalUsers,
-          totalExperiences: data.overview.totalExperiences,
-          totalBookings: data.overview.totalBookings,
-          totalRevenue: data.overview.totalRevenue,
+          totalUsers: data.overview?.totalUsers || 0,
+          totalExperiences: data.overview?.totalExperiences || 0,
+          totalBookings: (data.overview?.experienceBookings || 0) + (data.overview?.eventBookings || 0),
+          totalRevenue: data.overview?.totalRevenue || 0,
         });
       } catch (error) {
         console.error('Failed to fetch analytics:', error);
+        // Set default values on error
+        setStats({
+          totalUsers: 0,
+          totalExperiences: 0,
+          totalBookings: 0,
+          totalRevenue: 0,
+        });
       } finally {
         setLoading(false);
       }

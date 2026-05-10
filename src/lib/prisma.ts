@@ -5,7 +5,7 @@ const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
 
 const createPrismaClient = () => {
   return new PrismaClient({
-    log: process.env.NODE_ENV === 'development' ? ['query', 'info', 'warn', 'error'] : ['warn', 'error'],
+    log: ['warn', 'error'],
     datasources: {
       db: {
         url: process.env.NETLIFY_DATABASE_URL_UNPOOLED,
