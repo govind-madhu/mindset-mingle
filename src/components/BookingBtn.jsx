@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ToastContainer';
 import { useSession } from 'next-auth/react';
 import BookingConfirmationModal from '@/components/BookingConfirmationModal';
+import PhoneNumberModal from '@/components/PhoneNumberModal';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 export default function BookingBtn({
@@ -28,6 +29,9 @@ export default function BookingBtn({
   const [showConfirmationModal, setShowConfirmationModal] = useState(false);
   const [confirmationData, setConfirmationData] = useState({ bookingId: null, orderId: null });
   const [confirmationResult, setConfirmationResult] = useState('success');
+  const [showPhoneModal, setShowPhoneModal] = useState(false);
+  const [phoneUpdateLoading, setPhoneUpdateLoading] = useState(false);
+  const [pendingPayment, setPendingPayment] = useState(null);
   const router = useRouter();
   const toast = useToast();
 
@@ -211,11 +215,68 @@ export default function BookingBtn({
     return (localPaymentOption || controlledPaymentOption || 'advance');
   };
 
-  const startPayment = (opt) => {
-    // ensure user is logged in before starting payment
-    if (typeof window !== 'undefined') {
-      if (!ensureLoggedIn()) return;
+  const checkUserPhone = async () => {
+    try {
+      // Check if user has phone number
+      let userPhone = null;
+      
+      if (session?.user?.phone) {
+        userPhone = session.user.phone;
+      } else {
+        // Fallback to cookie
+        const user = getUserFromCookie();
+        if (user?.phone) {
+          userPhone = user.phone;
+        }
+      }
+
+      return !!userPhone;
+    } catch (error) {
+      console.error('Error checking user phone:', error);
+      return false;
     }
+  };
+
+  const handlePhoneSubmit = async (phone) => {
+    setPhoneUpdateLoading(true);
+    
+    try {
+      const res = await fetch('/api/user/phone', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone }),
+      });
+
+      if (!res.ok) {
+        const error = await res.json();
+        toast.showError('Failed to update phone number', error.error || 'Please try again');
+        return;
+      }
+
+      toast.showSuccess('Phone number saved', 'Proceeding to payment...');
+      setShowPhoneModal(false);
+
+      // Update session/cookie with phone number
+      if (session?.user) {
+        session.user.phone = phone;
+      }
+
+      // Continue with pending payment
+      if (pendingPayment) {
+        const { opt } = pendingPayment;
+        setPendingPayment(null);
+        // Small delay to allow modal to close smoothly
+        setTimeout(() => proceedWithPayment(opt), 300);
+      }
+    } catch (error) {
+      console.error('Error updating phone:', error);
+      toast.showError('Failed to update phone number', 'Please try again');
+    } finally {
+      setPhoneUpdateLoading(false);
+    }
+  };
+
+  const proceedWithPayment = (opt) => {
     const optToUse = opt || localPaymentOption || controlledPaymentOption || "full";
     const payNow = computePayNowAmount(optToUse);
     setLoading(true);
@@ -238,6 +299,30 @@ export default function BookingBtn({
       return;
     }
 
+    // Continue with normal payment flow
+    initiatePaymentOrder(optToUse, payNow, doCleanup);
+  };
+
+  const startPayment = async (opt) => {
+    // ensure user is logged in before starting payment
+    if (typeof window !== 'undefined') {
+      if (!ensureLoggedIn()) return;
+    }
+
+    // Check if user has phone number
+    const hasPhone = await checkUserPhone();
+    if (!hasPhone) {
+      // Show phone modal and save payment details for later
+      setPendingPayment({ opt });
+      setShowPhoneModal(true);
+      return;
+    }
+
+    // Proceed with payment
+    proceedWithPayment(opt);
+  };
+
+  const initiatePaymentOrder = (optToUse, payNow, doCleanup) => {
     // Default internal flow: create an order and redirect to checkout if URL returned
     (async () => {
       try {
@@ -468,6 +553,18 @@ export default function BookingBtn({
         bookingId={confirmationData.bookingId}
         orderId={confirmationData.orderId}
         result={confirmationResult}
+      />
+
+      {/* Phone Number Modal */}
+      <PhoneNumberModal
+        isOpen={showPhoneModal}
+        onClose={() => {
+          setShowPhoneModal(false);
+          setPendingPayment(null);
+          setLoading(false);
+        }}
+        onSubmit={handlePhoneSubmit}
+        loading={phoneUpdateLoading}
       />
     </div>
   );

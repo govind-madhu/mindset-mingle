@@ -128,49 +128,61 @@ export const TermsConditionsContent = () => (
 export const CancellationPolicyContent = () => (
   <div className="space-y-6 text-gray-700 leading-relaxed">
     <div>
+      <h2 className="text-2xl font-bold text-[#13294B] mb-4">Cancellation & Refund Policy</h2>
       <p className="mb-6 text-gray-600">
-        Mindset Mingle strives to ensure fair and transparent refund and cancellation processes.
+        Mindset Mingle is committed to maintaining a fair and transparent cancellation and refund process for both guests and hosts.
       </p>
     </div>
 
     <div>
-      <h3 className="text-xl font-semibold text-[#13294B] mb-3">Cancellation by Customer</h3>
-      <ul className="list-disc pl-6 space-y-2">
-        <li>Full refund for cancellations made 48 hours before the Experience</li>
-        <li>50% refund for cancellations made within 24–48 hours</li>
-        <li>No refund for cancellations made less than 24 hours before the Experience or no-shows</li>
-      </ul>
+      <h3 className="text-xl font-semibold text-[#13294B] mb-3">Customer Cancellations</h3>
+      <p className="mb-4">
+        Customers may cancel their booking up to 24 hours before the scheduled experience or event to receive a full refund.
+      </p>
+      <p className="mb-4">
+        Cancellations made less than 24 hours before the scheduled start time, including no-shows, are not eligible for a refund.
+      </p>
+    </div>
+
+    <div>
+      <h3 className="text-xl font-semibold text-[#13294B] mb-3">Non-Cancellable & Non-Refundable Bookings</h3>
+      <p className="mb-4">
+        Certain events, ticketed experiences, workshops, promotional bookings, or limited-capacity sessions may be designated as non-cancellable and non-refundable. Such conditions will be clearly communicated and displayed at the time of booking.
+      </p>
     </div>
 
     <div>
       <h3 className="text-xl font-semibold text-[#13294B] mb-3">Cancellation by Host or Mindset Mingle</h3>
       <p className="mb-4">
-        If an Experience is cancelled by the Host or Mindset Mingle due to unforeseen circumstances 
-        (e.g., weather, safety, or minimum participation not met), customers will receive a full refund 
-        or option to reschedule.
+        If an experience or event is cancelled by the Host or by Mindset Mingle due to unforeseen circumstances, including but not limited to safety concerns, weather conditions, operational issues, or insufficient participation, customers will be offered:
       </p>
+      <ul className="list-disc pl-6 space-y-2 mb-4">
+        <li>A full refund, or</li>
+        <li>The option to reschedule or attend a future session, where applicable.</li>
+      </ul>
     </div>
 
     <div>
-      <h3 className="text-xl font-semibold text-[#13294B] mb-3">Refund Timelines</h3>
+      <h3 className="text-xl font-semibold text-[#13294B] mb-3">Refund Processing</h3>
       <p className="mb-4">
-        Approved refunds will be processed within 5–7 business days via the original payment method 
-        used at the time of booking.
+        Approved refunds are generally processed within 5–7 business days through the original payment method used during booking. Processing timelines may vary depending on the payment provider or banking institution.
       </p>
     </div>
 
     <div>
       <h3 className="text-xl font-semibold text-[#13294B] mb-3">Non-Refundable Situations</h3>
+      <p className="mb-4">Refunds will not be provided in the following situations:</p>
       <ul className="list-disc pl-6 space-y-2">
-        <li>Failure to attend the Experience</li>
-        <li>Partial attendance or early departure</li>
-        <li>Violation of Terms & Conditions</li>
+        <li>Failure to attend the booked experience or event</li>
+        <li>Partial attendance or voluntary early departure</li>
+        <li>Violation of Mindset Mingle Terms & Conditions</li>
+        <li>Bookings explicitly marked as non-refundable at the time of purchase</li>
       </ul>
     </div>
 
     <div>
-      <h3 className="text-xl font-semibold text-[#13294B] mb-3">Contact</h3>
-      <p className="mb-4">For refund requests or cancellations, contact us at:</p>
+      <h3 className="text-xl font-semibold text-[#13294B] mb-3">Contact Us</h3>
+      <p className="mb-4">For cancellation requests, refund inquiries, or support assistance, please contact:</p>
       <div className="space-y-2">
         <p>
           <strong>Email:</strong>{' '}
