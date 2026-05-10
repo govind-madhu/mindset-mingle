@@ -18,6 +18,23 @@ interface User {
   createdAt: string;
   profilePicture?: string;
   status?: string;
+  partner?: { approvalStatus: string } | null;
+}
+
+/** Status column: Partner host approval overrides account status while PENDING / REJECTED. */
+function getDisplayStatusBadge(user: User): { label: string; className: string } {
+  const approval = user.partner?.approvalStatus;
+  if (approval === 'PENDING') {
+    return { label: 'PENDING', className: 'bg-amber-100 text-amber-800' };
+  }
+  if (approval === 'REJECTED') {
+    return { label: 'REJECTED', className: 'bg-red-100 text-red-800' };
+  }
+
+  const s = user.status || 'ACTIVE';
+  if (s === 'ACTIVE') return { label: 'ACTIVE', className: 'bg-green-100 text-green-800' };
+  if (s === 'INACTIVE') return { label: 'INACTIVE', className: 'bg-red-100 text-red-800' };
+  return { label: s, className: 'bg-gray-100 text-gray-800' };
 }
 
 interface Partner {
@@ -85,6 +102,7 @@ function UsersPage() {
     partnerId: string;
     action: 'APPROVED' | 'REJECTED';
     loading: boolean;
+    commissionPercentage: string;
   } | null>(null);
   const [formData, setFormData] = useState({
     firstName: '',
@@ -93,7 +111,7 @@ function UsersPage() {
     phone: '',
     role: 'CUSTOMER',
     password: '',
-    commissionPercentage: 0,
+    commissionPercentage: '' as number | string,
     status: 'ACTIVE',
   });
   const [formErrors, setFormErrors] = useState<{
@@ -319,7 +337,7 @@ function UsersPage() {
   const handleAdd = () => {
     setIsAddModalOpen(true);
     const defaultRole = 'HOST';
-    setFormData({ firstName: '', lastName: '', email: '', phone: '', role: defaultRole, password: '', commissionPercentage: 0, status: 'ACTIVE' });
+    setFormData({ firstName: '', lastName: '', email: '', phone: '', role: defaultRole, password: '', commissionPercentage: '', status: 'ACTIVE' });
     // reset assignment state
     setSelectedCountryId('');
     setSelectedLocationIds([]);
@@ -364,7 +382,7 @@ function UsersPage() {
       phone: user.phone || '',
       role: userRole,
       password: '',
-      commissionPercentage: typeof user.commissionPercentage === 'number' ? user.commissionPercentage : 0,
+      commissionPercentage: typeof user.commissionPercentage === 'number' ? user.commissionPercentage : '',
       status: user.status || 'ACTIVE',
     });
     // If editing a Location Head or Country Head, prefill stored assignment
@@ -716,7 +734,7 @@ function UsersPage() {
           setProfileFile(null);
           setProfilePreview('');
           setFormSubmitError(null);
-          setFormData({ firstName: '', lastName: '', email: '', phone: '', role: 'CUSTOMER', password: '', commissionPercentage: 0, status: 'ACTIVE' });
+          setFormData({ firstName: '', lastName: '', email: '', phone: '', role: 'CUSTOMER', password: '', commissionPercentage: '', status: 'ACTIVE' });
           showMessage('success', 'User created successfully');
         }
       } catch (err) {
@@ -791,21 +809,27 @@ function UsersPage() {
       isOpen: true,
       partnerId,
       action,
-      loading: false
+      loading: false,
+      commissionPercentage: '',
     });
   };
 
   const executeHostAction = async () => {
     if (!actionConfirmation) return;
 
-    const { partnerId, action } = actionConfirmation;
+    const { partnerId, action, commissionPercentage } = actionConfirmation;
     setActionConfirmation(prev => prev ? { ...prev, loading: true } : null);
+
+    const parsedCommission = commissionPercentage !== '' ? parseFloat(commissionPercentage) : undefined;
 
     try {
       const res = await fetch(`/api/admin/host-approvals/${partnerId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: action }),
+        body: JSON.stringify({
+          status: action,
+          ...(action === 'APPROVED' && parsedCommission !== undefined && { commissionPercentage: parsedCommission }),
+        }),
       });
 
       if (res.ok) {
@@ -920,13 +944,13 @@ function UsersPage() {
         </div>
       )}
 
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold text-gray-900">Users & Approvals</h1>
-        <div className="flex space-x-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
           <button
             onClick={handleRefresh}
             disabled={refreshing || loadingPendingHosts}
-            className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex w-full items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto"
           >
             <RefreshCw className={`h-5 w-5 mr-2 ${refreshing || loadingPendingHosts ? 'animate-spin' : ''}`} />
             {refreshing || loadingPendingHosts ? 'Refreshing...' : 'Refresh'}
@@ -935,7 +959,7 @@ function UsersPage() {
           {activeTab === 'users' && (
             <button
               onClick={handleAdd}
-              className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+              className="inline-flex w-full items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 sm:w-auto"
             >
               <Plus className="h-5 w-5 mr-2" />
               Add User
@@ -946,7 +970,7 @@ function UsersPage() {
 
       {currentUserRole === 'ADMIN' && (
         <div className="border-b border-gray-200">
-          <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+          <nav className="-mb-px flex gap-6 overflow-x-auto whitespace-nowrap pb-1" aria-label="Tabs">
             <button
               onClick={() => setActiveTab('users')}
               className={`${activeTab === 'users'
@@ -1036,7 +1060,124 @@ function UsersPage() {
               <div className="p-6 text-center text-gray-500">Loading users...</div>
             ) : (
               <div className="overflow-hidden">
-                <table className="w-full divide-y divide-gray-200 table-fixed">
+                {/* Mobile & Tablet card list */}
+                <div className="lg:hidden">
+                  {filteredUsers.length === 0 ? (
+                    <div className="px-4 py-10 text-center text-gray-500">No users found</div>
+                  ) : (
+                    <ul className="divide-y divide-gray-200">
+                      {filteredUsers.map((user) => {
+                        const statusBadge = getDisplayStatusBadge(user);
+                        const userRole = typeof user.role === 'string' ? user.role : user.role?.name || 'CUSTOMER';
+                        const canModify = canModifyUser(userRole);
+                        const canDelete = canDeleteUser();
+                        const fullName = `${user.firstName} ${user.lastName || ''}`.trim();
+
+                        return (
+                          <li key={user.id} className="p-4">
+                            <div className="flex items-start gap-3">
+                              <div className="flex-shrink-0 h-12 w-12">
+                                {user.profilePicture ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={user.profilePicture}
+                                    alt={fullName}
+                                    className="h-12 w-12 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center">
+                                    <span className="text-gray-600 font-semibold">
+                                      {user.firstName?.charAt(0)}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-semibold text-gray-900 truncate">
+                                      {fullName}
+                                    </div>
+                                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                        {userRole}
+                                      </span>
+                                      <span
+                                        className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusBadge.className}`}
+                                      >
+                                        {statusBadge.label}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      onClick={() => handleView(user)}
+                                      className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-gray-700 hover:bg-gray-50"
+                                      title="View user"
+                                    >
+                                      <Eye className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                      onClick={() => handleEdit(user)}
+                                      disabled={!canModify}
+                                      className={`inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 ${canModify
+                                          ? 'text-indigo-700 hover:bg-indigo-50'
+                                          : 'text-gray-400 cursor-not-allowed'
+                                        }`}
+                                      title={canModify ? 'Edit user' : 'Cannot edit this user'}
+                                    >
+                                      <Edit className="h-4 w-4" />
+                                    </button>
+                                    {canDelete && (
+                                      <button
+                                        onClick={() => handleDeleteClick(user)}
+                                        className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-red-700 hover:bg-red-50"
+                                        title="Delete user"
+                                      >
+                                        <Trash2 className="h-4 w-4" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="mt-3 space-y-2">
+                                  <div className="text-sm text-gray-900 flex items-center min-w-0">
+                                    <Mail className="h-4 w-4 mr-2 text-gray-400 flex-shrink-0" />
+                                    <span className="truncate text-sm" title={user.email}>
+                                      {user.email}
+                                    </span>
+                                  </div>
+                                  {user.phone && (
+                                    <div className="text-sm text-gray-700 flex items-center min-w-0">
+                                      <Phone className="h-4 w-4 mr-2 text-gray-400 flex-shrink-0" />
+                                      <span className="truncate text-sm">{user.phone}</span>
+                                    </div>
+                                  )}
+                                  <div className="flex flex-wrap gap-4 text-xs text-gray-600">
+                                    <div>
+                                      <span className="font-medium text-gray-700">Commission:</span>{' '}
+                                      {user.commissionPercentage !== undefined ? `${Math.round(user.commissionPercentage)}%` : '0%'}
+                                    </div>
+                                    <div>
+                                      <span className="font-medium text-gray-700">Joined:</span>{' '}
+                                      {new Date(user.createdAt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: '2-digit' })}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden lg:block">
+                  <table className="w-full divide-y divide-gray-200 table-fixed">
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="w-[15%] px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
@@ -1056,7 +1197,9 @@ function UsersPage() {
                         </td>
                       </tr>
                     ) : (
-                      filteredUsers.map((user) => (
+                      filteredUsers.map((user) => {
+                        const statusBadge = getDisplayStatusBadge(user);
+                        return (
                         <tr key={user.id}>
                           <td className="px-3 py-4">
                             <div className="flex items-center min-w-0">
@@ -1103,11 +1246,8 @@ function UsersPage() {
                             </div>
                           </td>
                           <td className="px-3 py-4">
-                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${user.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
-                              user.status === 'INACTIVE' ? 'bg-red-100 text-red-800' :
-                                'bg-gray-100 text-gray-800'
-                              }`}>
-                              {user.status || 'ACTIVE'}
+                            <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${statusBadge.className}`}>
+                              {statusBadge.label}
                             </span>
                           </td>
                           <td className="px-3 py-4 whitespace-nowrap">
@@ -1157,10 +1297,12 @@ function UsersPage() {
                             })()}
                           </td>
                         </tr>
-                      ))
+                      );
+                      })
                     )}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -1217,7 +1359,129 @@ function UsersPage() {
 
             return (
               <div className="overflow-hidden">
-                <table className="w-full divide-y divide-gray-200 table-fixed">
+                {/* Mobile & Tablet card list */}
+                <div className="lg:hidden">
+                  {currentData.length === 0 ? (
+                    <div className="px-4 py-10 text-center text-gray-500">
+                      <div className="flex flex-col items-center justify-center">
+                        <svg className="h-12 w-12 text-gray-400 mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p className="text-base font-medium text-gray-900">{emptyTitle}</p>
+                        <p className="text-sm text-gray-500">{emptyDesc}</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <ul className="divide-y divide-gray-200">
+                      {currentData.map((partner) => {
+                        const fullName = `${partner.user?.firstName || ''} ${partner.user?.lastName || ''}`.trim();
+                        const showActions = activeTab === 'approvals';
+
+                        return (
+                          <li
+                            key={partner.id}
+                            className="p-4"
+                            onClick={() => openHostModal(partner)}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') openHostModal(partner);
+                            }}
+                          >
+                            <div className="flex items-start gap-3">
+                              <div className="flex-shrink-0 h-12 w-12">
+                                {partner.user?.profilePicture ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={partner.user.profilePicture}
+                                    alt=""
+                                    className="h-12 w-12 rounded-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="h-12 w-12 rounded-full bg-gray-200 flex items-center justify-center">
+                                    <span className="text-gray-600 font-semibold">
+                                      {partner.user?.firstName?.charAt(0)}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <div className="text-sm font-semibold text-gray-900 truncate">
+                                      {fullName || 'Applicant'}
+                                    </div>
+                                    <div className="mt-1 text-sm text-gray-700 font-medium truncate" title={partner.businessName || ''}>
+                                      {partner.businessName || '—'}
+                                    </div>
+                                    {partner.website && (
+                                      <a
+                                        href={partner.website}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-1 inline-block text-xs text-indigo-600 hover:text-indigo-900 truncate max-w-full"
+                                        onClick={(e) => e.stopPropagation()}
+                                      >
+                                        {partner.website}
+                                      </a>
+                                    )}
+                                  </div>
+
+                                  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-50 text-blue-700">
+                                    {partner.category || 'Uncategorized'}
+                                  </span>
+                                </div>
+
+                                <div className="mt-3 space-y-1">
+                                  <div className="text-sm text-gray-700 truncate" title={partner.user?.email}>
+                                    {partner.user?.email || '—'}
+                                  </div>
+                                  {partner.user?.phone && (
+                                    <div className="text-xs text-gray-500 truncate">
+                                      {partner.user.phone}
+                                    </div>
+                                  )}
+                                  <div className="text-xs text-gray-500">
+                                    {activeTab === 'approvals' ? 'Applied' : 'Joined'}{' '}
+                                    {new Date(partner.createdAt).toLocaleDateString()}
+                                  </div>
+                                </div>
+
+                                {showActions && (
+                                  <div className="mt-4 flex gap-2">
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        confirmHostAction(partner.id, 'APPROVED');
+                                      }}
+                                      className="flex-1 text-white bg-green-600 hover:bg-green-700 px-3 py-2 rounded-md text-sm transition-colors shadow-sm"
+                                    >
+                                      Approve
+                                    </button>
+                                    <button
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        confirmHostAction(partner.id, 'REJECTED');
+                                      }}
+                                      className="flex-1 text-white bg-red-600 hover:bg-red-700 px-3 py-2 rounded-md text-sm transition-colors shadow-sm"
+                                    >
+                                      Reject
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden lg:block">
+                  <table className="w-full divide-y divide-gray-200 table-fixed">
                   <thead className="bg-gray-50">
                     <tr>
                       <th className="w-[20%] px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Applicant</th>
@@ -1341,7 +1605,8 @@ function UsersPage() {
                       ))
                     )}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               </div>
             );
           })()}
@@ -1474,8 +1739,8 @@ function UsersPage() {
 
       {
         (isAddModalOpen || isEditModalOpen) && (
-          <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-center justify-center p-4">
-            <div className="bg-white rounded-lg p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
+          <div className="fixed inset-0 bg-gray-500 bg-opacity-75 flex items-start justify-center px-4 pt-[128px] pb-8 overflow-y-auto">
+            <div className="bg-white rounded-lg p-6 w-full max-w-md">
               <h2 className="text-lg font-medium mb-4">
                 {isEditModalOpen ? 'Edit User' : 'Add User'}
               </h2>
@@ -1596,11 +1861,16 @@ function UsersPage() {
                       step={0.01}
                       value={formData.commissionPercentage}
                       onChange={(e) => {
-                        const val = e.target.value === '' ? 0 : Number(e.target.value);
+                        const raw = e.target.value;
+                        if (raw === '') {
+                          setFormData({ ...formData, commissionPercentage: '' });
+                          return;
+                        }
+                        const val = Number(raw);
                         const bounded = Math.max(0, Math.min(100, isNaN(val) ? 0 : val));
                         setFormData({ ...formData, commissionPercentage: bounded });
                       }}
-                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                      className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                       placeholder="e.g. 10"
                     />
                   </div>
@@ -2081,9 +2351,9 @@ function UsersPage() {
       {/* Action Confirmation Modal */}
       {
         actionConfirmation && actionConfirmation.isOpen && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60]">
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] px-4">
             <div className="bg-white rounded-lg shadow-xl w-full max-w-md animate-scale-in">
-              <div className="p-6">
+              <div className="p-4 sm:p-6">
                 <div className="flex items-center mb-4">
                   <div className={`mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full ${actionConfirmation.action === 'APPROVED' ? 'bg-green-100' : 'bg-red-100'
                     }`}>
@@ -2100,12 +2370,39 @@ function UsersPage() {
                   <h3 className="text-lg font-medium text-gray-900 mb-2">
                     {actionConfirmation.action === 'APPROVED' ? 'Approve Application' : 'Reject Application'}
                   </h3>
-                  <p className="text-sm text-gray-500 mb-6">
+                  <p className="text-sm text-gray-500 mb-4">
                     Are you sure you want to {actionConfirmation.action.toLowerCase()} this host application?
                     {actionConfirmation.action === 'APPROVED'
                       ? ' This will upgrade the user to Host role and grant them access to host features.'
                       : ' The user will be notified and can re-apply later.'}
                   </p>
+                  {actionConfirmation.action === 'APPROVED' && (
+                    <div className="mb-6 text-left">
+                      <label htmlFor="commissionPercentage" className="block text-sm font-medium text-gray-700 mb-1">
+                        Commission Percentage
+                        <span className="ml-1 text-xs font-normal text-gray-400">(optional)</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="commissionPercentage"
+                          type="number"
+                          min="0"
+                          max="100"
+                          step="0.01"
+                          placeholder="e.g. 10"
+                          value={actionConfirmation.commissionPercentage}
+                          onChange={(e) =>
+                            setActionConfirmation(prev =>
+                              prev ? { ...prev, commissionPercentage: e.target.value } : null
+                            )
+                          }
+                          className="w-full pl-3 pr-8 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        />
+                        <span className="absolute inset-y-0 right-3 flex items-center text-gray-400 text-sm pointer-events-none">%</span>
+                      </div>
+                      <p className="mt-1 text-xs text-gray-400">Leave blank to use the default commission rate.</p>
+                    </div>
+                  )}
                 </div>
                 <div className="flex space-x-3">
                   <button

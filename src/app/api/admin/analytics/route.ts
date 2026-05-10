@@ -123,19 +123,51 @@ export async function GET(request: Request) {
     const topExperiencesRaw = await prisma.experience.findMany({
       where: hasFilters ? { ...countryFilter, ...locationFilter, ...hostFilter } : {},
       include: {
-        bookings: true,
+        bookings: {
+          include: {
+            payment: true,
+            commission: true,
+          }
+        },
         reviews: true,
       }
     });
 
     const topExperiences = topExperiencesRaw
-      .map(exp => ({
-        id: exp.id,
-        title: exp.title,
-        bookings: exp.bookings.length,
-        revenue: exp.bookings.reduce((sum: number, b: any) => sum + (b.totalPrice || 0), 0),
-        rating: exp.reviews.length ? (exp.reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / exp.reviews.length).toFixed(1) : 0
-      }))
+      .map(exp => {
+        let earnings = 0;
+        
+        // Calculate earnings based on user role
+        if (userRole === 'HOST' && userId) {
+          // Host gets their commission (amount after platform takes advance)
+          earnings = exp.bookings.reduce((sum: number, b: any) => {
+            const hostCommission = b.commission?.find((c: any) => c.userId === userId && c.roleLevel === 'HOST');
+            return sum + (hostCommission?.netAmount || 0);
+          }, 0);
+        } else if (isAdmin) {
+          // Admin gets the advance amount from each booking (platform's share)
+          earnings = exp.bookings.reduce((sum: number, b: any) => {
+            const payment = b.payment;
+            if (payment && payment.paymentType === 'ADVANCE') {
+              return sum + (payment.amount || 0);
+            } else if (payment && payment.paymentType === 'FULL') {
+              // For full payments, platform gets commission from commission records
+              const adminCommission = b.commission?.find((c: any) => c.roleLevel === 'ADMIN');
+              return sum + (adminCommission?.netAmount || 0);
+            }
+            return sum;
+          }, 0);
+        }
+
+        return {
+          id: exp.id,
+          title: exp.title,
+          bookings: exp.bookings.length,
+          revenue: exp.bookings.reduce((sum: number, b: any) => sum + (b.totalPrice || 0), 0),
+          rating: exp.reviews.length ? (exp.reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / exp.reviews.length).toFixed(1) : 0,
+          earnings: earnings
+        };
+      })
       .sort((a, b) => b.bookings - a.bookings)
       .slice(0, 5);
 

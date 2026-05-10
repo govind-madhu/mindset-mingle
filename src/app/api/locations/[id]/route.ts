@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { CURRENCY_SYMBOL } from '@/lib/constants';
 export const dynamic = "force-dynamic";
 
 
@@ -55,7 +56,7 @@ export async function GET(
         description: exp.description,
         image: exp.media?.[0]?.url || '',
         duration: exp.duration,
-        price: `$${exp.price}`,
+        price: `${CURRENCY_SYMBOL}${exp.price}`,
         rating: exp.reviews.length
           ? exp.reviews.reduce((sum, r) => sum + r.rating, 0) /
             exp.reviews.length

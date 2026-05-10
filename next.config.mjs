@@ -18,6 +18,18 @@ const nextConfig = {
   experimental: {
     optimizeCss: true,
   },
+  // Increase API route body size limit for file uploads
+  serverRuntimeConfig: {
+    // Increase body parser limit to 50MB
+    bodyParser: {
+      sizeLimit: '50mb',
+    },
+  },
+  api: {
+    bodyParser: {
+      sizeLimit: '50mb',
+    },
+  },
 }
 
 export default nextConfig 

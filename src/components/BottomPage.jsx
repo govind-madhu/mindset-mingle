@@ -1,84 +1,78 @@
 import React from "react";
-import Earth from "../assets/icons/Earth.png";
-import Host from "../assets/icons/Frame.png";
-import Travel from "../assets/icons/Group.png";
 import Image from "next/image";
+import { Compass, Users, Heart } from "lucide-react";
 
-export default function CommunityStats() {
+export default function BottomPage() {
   const features = [
     {
-      icon: Earth,
-      title: "Discover Experiences",
+      icon: Compass,
+      title: "Explore Unique Experiences",
       description:
-        "Find unique activities that align with your travel style and passions.",
-      bgColor: "bg-teal-100",
+        "Browse handpicked events, activities, and experiences created to help you discover something different.",
+      image: "/images/Landing-page-img4.jpeg",
     },
     {
-      icon: Host,
-      title: "Connect with Hosts",
+      icon: Users,
+      title: "Meet the People Behind Them",
       description:
-        "Communicate directly with passionate locals who share their culture.",
-      bgColor: "bg-teal-100",
+        "Connect with hosts, creators, artists, and local experts who bring each experience to life.",
+      image: "/images/Landing-page-img1.jpeg",
     },
     {
-      icon: Travel,
-      title: "Travel Meaningfully",
+      icon: Heart,
+      title: "Make It Memorable",
       description:
-        "Go beyond tourism and create lasting memories and connections.",
-      bgColor: "bg-teal-100",
+        "Step beyond the usual plans and create stories, moments, and connections you will actually remember.",
+      image: "/images/Landing-page-img5.jpeg",
     },
   ];
 
   return (
-    <div className="px-4 py-12 sm:py-16">
+    <div className="px-4 py-12 sm:py-16 bg-[#fafafa]">
       <div className="max-w-7xl mx-auto">
         {/* Header Section */}
         <div className="mb-10 text-center sm:mb-12">
-          <div className="inline-block">
-            <h2 className="text-4xl md:text-5xl font-bold text-[#13294B] mb-6 leading-tight">
-              The MiMi Method
-            </h2>
-            <div className="h-1 w-20 bg-teal-400 mx-auto rounded-full mb-6"></div>
-          </div>
+          <h2 className="text-4xl md:text-5xl font-bold text-[#13294B] mb-6 leading-tight">
+            Experience Places Differently
+          </h2>
+          <div className="h-1 w-16 bg-[#327d81] mx-auto mb-6"></div>
           <p className="text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
-            Handpicked experiences that showcase the best of what a place has to offer.
+            Go beyond the usual plans and discover experiences shaped by local people, culture, and creativity.
           </p>
         </div>
 
         {/* Features Grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
-          {features.map((feature, index) => (
-            <div key={index} className="group relative flex">
-              {/* Card */}
-              <div className="relative bg-white backdrop-blur-sm bg-opacity-90 rounded-3xl p-8 border border-gray-100 shadow-xl shadow-black/5 transition-all duration-700 ease-out hover:shadow-2xl hover:shadow-black/10 hover:-translate-y-2 hover:scale-105 flex flex-col w-full min-h-[380px]">
-                {/* Icon Container */}
-                <div className="relative mb-6 flex-shrink-0">
-                  <div
-                    className={`w-16 h-16 mx-auto ${feature.bgColor} rounded-full flex items-center justify-center shadow-lg shadow-black/10 transform transition-all duration-500 group-hover:rotate-6 group-hover:scale-110`}
-                  >
-                    <Image
-                      src={feature.icon}
-                      alt={feature.title}
-                
-                    />
+          {features.map((feature, index) => {
+            const Icon = feature.icon;
+            return (
+              <div key={index} className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm transition-all duration-300 hover:shadow-md flex flex-col">
+                <div className="flex justify-center mb-6 mt-4">
+                  <div className="w-16 h-16 bg-[#e6f4f1] rounded-full flex items-center justify-center">
+                    <Icon className="w-8 h-8 text-[#327d81]" />
                   </div>
                 </div>
 
-                {/* Content */}
-                <div className="relative text-center flex flex-col flex-grow">
-                  <h3 className="text-xl md:text-2xl font-bold text-gray-800 mb-4 transition-colors duration-300 group-hover:text-gray-900">
+                <div className="text-center flex-grow flex flex-col px-2 mb-6">
+                  <h3 className="text-xl font-bold text-gray-900 mb-3">
                     {feature.title}
                   </h3>
-                  <p className="text-gray-600 text-base leading-relaxed transition-colors duration-300 group-hover:text-gray-700 flex-grow flex items-center justify-center">
+                  <p className="text-gray-600 text-sm leading-relaxed">
                     {feature.description}
                   </p>
                 </div>
 
-                {/* Subtle border glow on hover */}
-                <div className="absolute inset-0 rounded-3xl border-2 border-transparent bg-gradient-to-br from-white/20 to-transparent bg-clip-border opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                <div className="relative w-full h-72 mt-auto rounded-2xl overflow-hidden">
+                  <Image
+                    src={feature.image}
+                    alt={feature.title}
+                    fill
+                    className="object-cover"
+                  />
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

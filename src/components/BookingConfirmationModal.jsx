@@ -25,7 +25,7 @@ function getConfirmationState(booking, payment, result) {
   if (normalizedPaymentStatus === 'PAID_ADVANCE') {
     return {
       title: 'Advance Payment Received!',
-      description: 'Your booking is confirmed. The remaining balance is due before the event.',
+      description: 'Your booking is confirmed. Pay remaining amount at the venue.',
       tone: 'advance',
     };
   }
@@ -278,7 +278,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                                     {confirmationState.tone === 'success' ? 'Payment Successful' : confirmationState.tone === 'cancelled' ? 'Payment Cancelled' : confirmationState.tone === 'advance' ? 'Advance Paid' : 'Payment Pending'}
                                   </p>
                                   <p className={`text-sm ${confirmationState.tone === 'success' ? 'text-green-600' : confirmationState.tone === 'cancelled' ? 'text-red-600' : confirmationState.tone === 'advance' ? 'text-blue-600' : 'text-yellow-700'}`}>
-                                    {confirmationState.tone === 'success' ? 'Transaction completed successfully' : confirmationState.tone === 'cancelled' ? 'No payment was captured for this booking' : confirmationState.tone === 'advance' ? 'Advance received — remaining balance due before event' : 'We are still waiting for the payment result'}
+                                    {confirmationState.tone === 'success' ? 'Transaction completed successfully' : confirmationState.tone === 'cancelled' ? 'No payment was captured for this booking' : confirmationState.tone === 'advance' ? 'Advance received — pay remaining at venue' : 'We are still waiting for the payment result'}
                                   </p>
                                 </div>
                               </div>
@@ -306,7 +306,7 @@ export default function BookingConfirmationModal({ isOpen, onClose, bookingId, o
                                 <div className="flex justify-between">
                                   <span className="text-gray-600">Status:</span>
                                   <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                                    {payment.status}
+                                    {payment.status?.replace(/_/g, ' ') || payment.status}
                                   </span>
                                 </div>
                                 <div className="flex justify-between">

@@ -5,6 +5,10 @@ import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
 export const dynamic = "force-dynamic";
 export const runtime = 'nodejs';
 
+// File size limits
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB per image
+const MAX_FILE_SIZE_MB = 5;
+
 const prisma = new PrismaClient();
 
 /**
@@ -67,6 +71,21 @@ export async function POST(request: NextRequest) {
       ...((formData.getAll('images') as File[]) || []),
     ].filter((f) => f && typeof (f as any).arrayBuffer === 'function' && (f as File).size > 0);
 
+    // Validate file sizes
+    if (thumbnailFile && thumbnailFile.size > MAX_FILE_SIZE) {
+      return NextResponse.json({
+        error: `Thumbnail image size exceeds ${MAX_FILE_SIZE_MB}MB limit`
+      }, { status: 400 });
+    }
+    
+    for (const file of galleryFiles) {
+      if (file.size > MAX_FILE_SIZE) {
+        return NextResponse.json({
+          error: `Image "${file.name}" exceeds ${MAX_FILE_SIZE_MB}MB limit`
+        }, { status: 400 });
+      }
+    }
+
     console.log('🔍 Creating event:', {
       title,
       type,
@@ -101,6 +120,7 @@ export async function POST(request: NextRequest) {
       ageLimit: ageLimit ? parseInt(ageLimit) : null,
       status: 'ACTIVE',
       includes,
+      createdById: userId || null,
     };
 
     // Handle date ranges or single dateTime
@@ -122,28 +142,37 @@ export async function POST(request: NextRequest) {
     let event = await prisma.event.create({ data: eventData });
 
     // Upload thumbnail image to GCS
+    const uploadErrors: string[] = [];
     let thumbnailUrl = '';
+    
+    console.log('⏳ Uploading event images...');
+    
     if (thumbnailFile && (thumbnailFile as File).size > 0) {
       try {
+        console.log('⏳ Uploading thumbnail...');
         thumbnailUrl = await uploadToGCS(thumbnailFile as File, STORAGE_FOLDERS.EVENTS);
         // Create Media record
         await prisma.media.create({ 
           data: { 
             url: thumbnailUrl, 
-            type: 'IMAGE', 
+            type: 'THUMBNAIL', 
             eventId: event.id 
           } 
         });
-        console.log('✅ Thumbnail uploaded:', thumbnailUrl);
+        console.log('✅ Thumbnail uploaded successfully');
       } catch (e) {
         console.error('❌ Thumbnail upload failed:', e);
+        uploadErrors.push('Thumbnail upload failed');
       }
     }
 
     // Upload gallery images to GCS
     if (galleryFiles && galleryFiles.length > 0) {
-      for (const file of galleryFiles) {
+      console.log(`⏳ Uploading ${galleryFiles.length} gallery images...`);
+      for (let i = 0; i < galleryFiles.length; i++) {
+        const file = galleryFiles[i];
         try {
+          console.log(`⏳ Uploading image ${i + 1}/${galleryFiles.length}...`);
           const imageUrl = await uploadToGCS(file as File, STORAGE_FOLDERS.EVENTS);
           await prisma.media.create({ 
             data: { 
@@ -152,9 +181,10 @@ export async function POST(request: NextRequest) {
               eventId: event.id 
             } 
           });
-          console.log('✅ Gallery image uploaded:', imageUrl);
+          console.log(`✅ Image ${i + 1}/${galleryFiles.length} uploaded`);
         } catch (e) {
-          console.error('❌ Gallery upload failed:', e);
+          console.error(`❌ Gallery image ${i + 1} upload failed:`, e);
+          uploadErrors.push(`Image ${i + 1} upload failed`);
         }
       }
     }
@@ -191,14 +221,19 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    console.log('✅ Event created successfully:', {
+    console.log('✅ Upload complete:', {
       id: event.id,
       title: event.title,
-      thumbnailUrl
+      thumbnailUrl,
+      errors: uploadErrors.length
     });
 
+    const successMessage = uploadErrors.length > 0 
+      ? `Event created with some upload issues: ${uploadErrors.join(', ')}`
+      : 'Event created successfully with all images uploaded';
+
     return NextResponse.json({ 
-      message: 'Event created successfully', 
+      message: successMessage, 
       event: {
         id: event.id,
         title: event.title,
@@ -207,7 +242,8 @@ export async function POST(request: NextRequest) {
         thumbnailUrl,
         dateTime: event.dateTime,
         dateRanges: typeof (event as any)["dateRanges"] !== "undefined" ? (event as any)["dateRanges"] : null,
-      }
+      },
+      uploadErrors: uploadErrors.length > 0 ? uploadErrors : undefined
     });
   } catch (error) {
     console.error('❌ Error creating event:', error);
@@ -227,6 +263,8 @@ export async function PUT(request: NextRequest) {
     
     // Extract form fields
     const id = formData.get('id') as string;
+    const userId = (formData.get('userId') as string) || '';
+    const userRole = (formData.get('userRole') as string) || '';
     const title = formData.get('title') as string;
     const description = formData.get('description') as string;
     const dateTime = formData.get('dateTime') as string;
@@ -278,6 +316,21 @@ export async function PUT(request: NextRequest) {
       ...((formData.getAll('images') as File[]) || []),
     ].filter((f) => f && typeof (f as any).arrayBuffer === 'function' && (f as File).size > 0);
 
+    // Validate file sizes
+    if (thumbnailFile && thumbnailFile.size > MAX_FILE_SIZE) {
+      return NextResponse.json({
+        error: `Thumbnail image size exceeds ${MAX_FILE_SIZE_MB}MB limit`
+      }, { status: 400 });
+    }
+    
+    for (const file of galleryFiles) {
+      if (file.size > MAX_FILE_SIZE) {
+        return NextResponse.json({
+          error: `Image "${file.name}" exceeds ${MAX_FILE_SIZE_MB}MB limit`
+        }, { status: 400 });
+      }
+    }
+
     // Parse images to keep
     const existingImages: string[] = (() => {
       try {
@@ -316,6 +369,37 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ 
         error: 'ID, title, description, (dateTime or dateRanges), hostId, countryId, and locationId are required' 
       }, { status: 400 });
+    }
+
+    // AuthZ: only ADMIN or creator/host can update
+    const cookie = request.cookies.get('user')?.value;
+    const cookieUser = (() => {
+      if (!cookie) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(cookie));
+        return { id: parsed?.id ? String(parsed.id) : null, role: parsed?.role ? String(parsed.role) : null };
+      } catch {
+        return null;
+      }
+    })();
+    const effectiveUserId = userId || cookieUser?.id || null;
+    const effectiveUserRole = userRole || cookieUser?.role || null;
+    if (!effectiveUserId || !effectiveUserRole) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const existingEvent = await prisma.event.findUnique({
+      where: { id: parseInt(id, 10) },
+      select: { id: true, hostId: true, createdById: true },
+    });
+    if (!existingEvent) {
+      return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    }
+    if (effectiveUserRole !== 'ADMIN') {
+      const creatorId = (existingEvent as any).createdById || existingEvent.hostId || null;
+      if (!creatorId || creatorId !== effectiveUserId) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     // Determine price based on isPaid flag
@@ -392,7 +476,7 @@ export async function PUT(request: NextRequest) {
         await prisma.media.create({ 
           data: { 
             url: newThumbnailUrl, 
-            type: 'IMAGE', 
+            type: 'THUMBNAIL', 
             eventId: parseInt(id, 10) 
           } 
         });

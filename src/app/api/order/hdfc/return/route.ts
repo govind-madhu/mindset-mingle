@@ -405,24 +405,27 @@ async function processHdfcReturn(request: NextRequest) {
 
   const hdfcConfig = getHdfcClient();
 
-  const booking = await prisma.booking.findFirst({
+  // Look for pending order first (new flow - no booking exists until payment succeeds)
+  const pendingOrder = await prisma.pendingOrder.findUnique({
+    where: { orderId },
+  });
+
+  // Also check if booking already exists (for retries/webhooks)
+  let booking = await prisma.booking.findFirst({
     where: { razorpayOrderId: orderId },
     include: { payment: true },
   });
 
-  if (!booking) {
+  if (!pendingOrder && !booking) {
     const redirectUrl = new URL(requestedReturnPath, appBase);
     redirectUrl.searchParams.set('orderId', orderId);
     redirectUrl.searchParams.set('paymentResult', 'cancelled');
-    redirectUrl.searchParams.set('paymentStatus', 'BOOKING_NOT_FOUND');
+    redirectUrl.searchParams.set('paymentStatus', 'ORDER_NOT_FOUND');
     redirectUrl.searchParams.set('paymentGateway', 'HDFC');
     return NextResponse.redirect(redirectUrl);
   }
 
-  const returnPath =
-    requestedReturnPath === '/booking/confirmation'
-      ? getBookingReturnFallbackPath(booking)
-      : requestedReturnPath;
+  const returnPath = requestedReturnPath;
 
   // Fetch order status from HDFC using Basic Auth API
   const statusResponse = await getHdfcOrderStatus(hdfcConfig, orderId);
@@ -474,123 +477,138 @@ async function processHdfcReturn(request: NextRequest) {
     });
   }
 
-  let bookingStatus: 'PENDING' | 'CONFIRMED' | 'CANCELLED' = 'PENDING';
-  let paymentStatus: string = 'PENDING';
+  // NEW FLOW: Handle payment based on whether booking already exists or needs to be created
+  
+  // If payment succeeded and no booking exists yet, create it from PendingOrder
+  if (paymentResult === 'success' && !booking && pendingOrder) {
+    try {
+      const bookingData = pendingOrder.bookingData as any;
+      const totalPrice = Number(bookingData.totalAmount || pendingOrder.amount);
+      const paidAmount = Math.min(totalPrice, incomingAmount || pendingOrder.amount);
+      const paymentOption = String(bookingData.paymentOption || '').toLowerCase();
+      const isAdvance = paymentOption === 'advance';
+      
+      // Create the booking
+      booking = await prisma.booking.create({
+        data: {
+          userId: String(bookingData.userId),
+          experienceId: bookingData.experienceId || null,
+          eventId: bookingData.eventId ? Number(bookingData.eventId) : null,
+          packageId: bookingData.packageId || null,
+          date: bookingData.date ? new Date(bookingData.date) : new Date(),
+          time: bookingData.time || '12:00',
+          participants: Number(bookingData.participants) || 1,
+          status: 'CONFIRMED',
+          totalPrice,
+          razorpayOrderId: orderId,
+        },
+        include: { payment: true },
+      });
 
-  const existingPaymentType = (booking.payment as any)?.paymentType || 'FULL';
-  const existingStatus = String(booking.payment?.status || '').toUpperCase();
-  const existingPaid = Number(booking.payment?.amount || 0);
-  const totalPrice = Number(booking.totalPrice || 0);
-  const hasCapturedPaymentBeforeCurrentAttempt =
-    existingPaid > 0 && ['PAID', 'PAID_ADVANCE', 'PARTIALLY_PAID'].includes(existingStatus);
-  const resolvedIncomingAmount = incomingAmount > 0 ? incomingAmount : existingPaid;
-  const isDuplicateTxn = Boolean(
-    txnId && String(booking.payment?.razorpayPaymentId || '') === String(txnId)
-  );
-  const hasAdvanceAlreadyPaid =
-    existingPaymentType === 'ADVANCE' &&
-    existingPaid > 0 &&
-    existingStatus !== 'PENDING' &&
-    existingStatus !== 'CANCELLED';
+      // Determine payment status
+      const remainingAmount = totalPrice - paidAmount;
+      let paymentStatus = 'PAID';
+      if (remainingAmount > 0 && isAdvance) {
+        paymentStatus = 'PAID_ADVANCE';
+      }
 
-  let paidAmount = existingPaid;
-  let remainingAmount = Number(((booking.payment as any)?.remainingAmount ?? Math.max(totalPrice - existingPaid, 0)));
+      // Create payment record
+      await prisma.payment.create({
+        data: {
+          bookingId: booking.id,
+          amount: paidAmount,
+          paymentMethod: 'hdfc',
+          status: paymentStatus,
+          refunded: false,
+          razorpayOrderId: orderId,
+          razorpayPaymentId: txnId || undefined,
+          paymentType: isAdvance ? 'ADVANCE' : 'FULL',
+          remainingAmount: Math.max(0, remainingAmount),
+          gatewayResponse: buildHdfcGatewayResponseSnapshot({
+            source: 'return_callback',
+            orderId,
+            txnId: txnId || null,
+            status: statusResponse?.status ? String(statusResponse.status) : null,
+            amount: statusResponse?.amount,
+            callbackParams,
+            statusCandidates,
+            orderStatusResponse: statusResponse as Record<string, unknown>,
+            signatureVerified: signatureVerification.verified,
+            existingGatewayResponse: null,
+          }),
+        } as any,
+      });
 
-  if (paymentResult === 'success') {
-    bookingStatus = 'CONFIRMED';
+      // Delete pending order
+      await prisma.pendingOrder.delete({ where: { orderId } });
 
-    const shouldAccumulate = !isDuplicateTxn && hasCapturedPaymentBeforeCurrentAttempt;
-    const tentativePaid = isDuplicateTxn
-      ? existingPaid
-      : shouldAccumulate
-        ? existingPaid + resolvedIncomingAmount
-        : resolvedIncomingAmount;
-
-    paidAmount = totalPrice > 0 ? Math.min(totalPrice, tentativePaid) : tentativePaid;
-    remainingAmount = totalPrice > 0 ? Math.max(0, Number((totalPrice - paidAmount).toFixed(2))) : 0;
-
-    if (remainingAmount <= 0) {
-      paymentStatus = 'PAID';
-      remainingAmount = 0;
-    } else if (existingPaymentType === 'ADVANCE' && paidAmount > 0) {
-      paymentStatus = 'PAID_ADVANCE';
-    } else {
-      paymentStatus = 'PENDING';
+      console.log('[hdfc-return] Created booking from pending order:', booking.id);
+    } catch (e) {
+      console.error('[hdfc-return] Failed to create booking from pending order:', e);
+      const redirectUrl = new URL(returnPath, appBase);
+      redirectUrl.searchParams.set('orderId', orderId);
+      redirectUrl.searchParams.set('paymentResult', 'error');
+      redirectUrl.searchParams.set('paymentStatus', 'BOOKING_CREATION_FAILED');
+      redirectUrl.searchParams.set('paymentGateway', 'HDFC');
+      return NextResponse.redirect(redirectUrl);
     }
-  } else if (paymentResult === 'cancelled') {
-    if (hasAdvanceAlreadyPaid) {
-      bookingStatus = booking.status === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING';
-      paymentStatus = existingStatus === 'PARTIALLY_PAID' ? 'PARTIALLY_PAID' : 'PAID_ADVANCE';
-    } else {
-      bookingStatus = 'CANCELLED';
-      paymentStatus = 'CANCELLED';
+  }
+  
+  // If payment cancelled/failed, delete pending order
+  if ((paymentResult === 'cancelled' || paymentResult === 'pending') && pendingOrder) {
+    try {
+      await prisma.pendingOrder.delete({ where: { orderId } });
+      console.log('[hdfc-return] Deleted pending order for cancelled/failed payment');
+    } catch (e) {
+      console.error('[hdfc-return] Failed to delete pending order:', e);
     }
-    paidAmount = existingPaid;
-    remainingAmount = Number(((booking.payment as any)?.remainingAmount ?? Math.max(totalPrice - existingPaid, 0)));
-  } else {
-    // Payment is in an indeterminate/pending state.
-    // If the customer already paid the advance, preserve their existing status
-    // rather than downgrading back to PENDING.
-    if (hasAdvanceAlreadyPaid) {
-      bookingStatus = booking.status === 'CONFIRMED' ? 'CONFIRMED' : 'PENDING';
-      paymentStatus = existingStatus === 'PARTIALLY_PAID' ? 'PARTIALLY_PAID' : 'PAID_ADVANCE';
-    } else {
-      bookingStatus = 'PENDING';
-      paymentStatus = 'PENDING';
-    }
-    paidAmount = existingPaid;
-    remainingAmount = Number(((booking.payment as any)?.remainingAmount ?? Math.max(totalPrice - existingPaid, 0)));
   }
 
-  // Build raw gateway response snapshot for audit trail
-  const gatewayResponseSnapshot = buildHdfcGatewayResponseSnapshot({
-    source: 'return_callback',
-    orderId,
-    txnId: txnId || null,
-    status: statusResponse?.status ? String(statusResponse.status) : null,
-    amount: statusResponse?.amount,
-    callbackParams,
-    statusCandidates,
-    orderStatusResponse: statusResponse as Record<string, unknown>,
-    signatureVerified: signatureVerification.verified,
-    existingGatewayResponse: booking.payment?.gatewayResponse,
-  });
+  // If booking exists (success case or retry), update it
+  if (booking && paymentResult === 'success') {
+    const gatewayResponseSnapshot = buildHdfcGatewayResponseSnapshot({
+      source: 'return_callback',
+      orderId,
+      txnId: txnId || null,
+      status: statusResponse?.status ? String(statusResponse.status) : null,
+      amount: statusResponse?.amount,
+      callbackParams,
+      statusCandidates,
+      orderStatusResponse: statusResponse as Record<string, unknown>,
+      signatureVerified: signatureVerification.verified,
+      existingGatewayResponse: booking.payment?.gatewayResponse,
+    });
 
-  await prisma.booking.update({
-    where: { id: booking.id },
-    data: {
-      status: bookingStatus,
-      razorpayOrderId: orderId,
-    } as any,
-  });
+    await prisma.booking.update({
+      where: { id: booking.id },
+      data: {
+        status: 'CONFIRMED',
+        razorpayOrderId: orderId,
+      } as any,
+    });
 
-  await prisma.payment.upsert({
-    where: { bookingId: booking.id },
-    update: {
-      amount: paidAmount,
-      paymentMethod: 'hdfc',
-      status: paymentStatus,
-      refunded: false,
-      razorpayOrderId: orderId,
-      remainingAmount,
-      gatewayResponse: gatewayResponseSnapshot,
-      ...(txnId && { razorpayPaymentId: txnId }),
-    } as any,
-    create: {
-      bookingId: booking.id,
-      amount: paidAmount,
-      paymentMethod: 'hdfc',
-      status: paymentStatus,
-      refunded: false,
-      razorpayOrderId: orderId,
-      remainingAmount,
-      gatewayResponse: gatewayResponseSnapshot,
-      ...(txnId && { razorpayPaymentId: txnId }),
-    } as any,
-  });
+    await prisma.payment.upsert({
+      where: { bookingId: booking.id },
+      update: {
+        gatewayResponse: gatewayResponseSnapshot,
+        ...(txnId && { razorpayPaymentId: txnId }),
+      } as any,
+      create: {
+        bookingId: booking.id,
+        amount: Number(booking.totalPrice || 0),
+        paymentMethod: 'hdfc',
+        status: 'PAID',
+        refunded: false,
+        razorpayOrderId: orderId,
+        remainingAmount: 0,
+        gatewayResponse: gatewayResponseSnapshot,
+        ...(txnId && { razorpayPaymentId: txnId }),
+      } as any,
+    });
+  }
 
   // Send notification for confirmed bookings
-  if (paymentResult === 'success') {
+  if (paymentResult === 'success' && booking) {
     try {
       const fullBooking = await prisma.booking.findUnique({
         where: { id: booking.id },
@@ -622,42 +640,22 @@ async function processHdfcReturn(request: NextRequest) {
     }
   }
 
-  // Send notification for cancelled bookings
-  if (paymentResult === 'cancelled' && booking.status !== 'CANCELLED' && !hasAdvanceAlreadyPaid) {
-    try {
-      const fullBooking = await prisma.booking.findUnique({
-        where: { id: booking.id },
-        include: {
-          user: { select: { email: true, firstName: true, lastName: true } },
-          experience: {
-            select: {
-              title: true, paymentMethod: true,
-              host: { select: { email: true, firstName: true, lastName: true } },
-            },
-          },
-          event: {
-            select: {
-              title: true, paymentMethod: true,
-              host: { select: { email: true, firstName: true, lastName: true } },
-            },
-          },
-          payment: { select: { amount: true, status: true } },
-        },
-      });
-      if (fullBooking) {
-        const notifData = buildNotificationData(fullBooking as any);
-        const reason = status || 'Payment was cancelled or failed at the gateway.';
-        sendBookingCancelledNotification(notifData, reason).catch(err =>
-          console.error('[hdfc-return] Cancellation notification send failed:', err)
-        );
-      }
-    } catch (notifErr) {
-      console.error('[hdfc-return] Failed to build cancellation notification:', notifErr);
+  // No cancelled booking notifications needed since we don't create bookings until payment succeeds
+
+  // Build redirect URL - redirect back to experience/event page if possible, otherwise use returnPath
+  let finalReturnPath = returnPath;
+  if (booking) {
+    if (booking.experienceId) {
+      finalReturnPath = `/experiences/${booking.experienceId}`;
+    } else if (booking.eventId) {
+      finalReturnPath = `/event/${booking.eventId}`;
     }
   }
 
-  const redirectUrl = new URL(returnPath, appBase);
-  redirectUrl.searchParams.set('bookingId', booking.id);
+  const redirectUrl = new URL(finalReturnPath, appBase);
+  if (booking) {
+    redirectUrl.searchParams.set('bookingId', booking.id);
+  }
   redirectUrl.searchParams.set('orderId', orderId);
   redirectUrl.searchParams.set('paymentGateway', 'HDFC');
   redirectUrl.searchParams.set('paymentResult', paymentResult);

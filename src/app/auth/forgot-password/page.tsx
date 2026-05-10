@@ -1,13 +1,16 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Mail, ArrowLeft, CheckCircle } from 'lucide-react';
 
-export default function ForgotPasswordPage() {
+function ForgotPasswordForm() {
   const router = useRouter();
-  const [email, setEmail] = useState('');
+  const searchParams = useSearchParams();
+  const initialEmail = searchParams.get('email') || '';
+  const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -56,8 +59,15 @@ export default function ForgotPasswordPage() {
         {/* Header with Logo */}
         <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
           <div className="flex justify-center mb-6">
-            <Link href="/" className="text-slate-900 text-2xl font-bold">
-              🧠 Mindset Mingle
+            <Link href="/" className="flex items-center">
+              <Image
+                src="/images/logo/mindset-mingle.webp"
+                alt="MindsetMingle"
+                width={160}
+                height={40}
+                style={{ height: 'auto' }}
+                priority
+              />
             </Link>
           </div>
         </div>
@@ -110,7 +120,7 @@ export default function ForgotPasswordPage() {
 
         {/* Footer */}
         <div className="text-center text-xs text-slate-500 mt-4">
-          <p>© 2024 Mindset Mingle. All rights reserved.</p>
+          <p>© 2026 Mindset Mingle. All rights reserved.</p>
         </div>
       </div>
     );
@@ -122,8 +132,15 @@ export default function ForgotPasswordPage() {
         {/* Header with Logo */}
         <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
           <div className="flex justify-center mb-6">
-            <Link href="/" className="text-slate-900 text-2xl font-bold">
-              🧠 Mindset Mingle
+            <Link href="/" className="flex items-center">
+              <Image
+                src="/images/logo/mindset-mingle.webp"
+                alt="MindsetMingle"
+                width={160}
+                height={40}
+                style={{ height: 'auto' }}
+                priority
+              />
             </Link>
           </div>
         </div>
@@ -165,7 +182,7 @@ export default function ForgotPasswordPage() {
 
         {/* Footer */}
         <div className="text-center text-xs text-slate-500 mt-4">
-          <p>© 2024 Mindset Mingle. All rights reserved.</p>
+          <p>© 2026 Mindset Mingle. All rights reserved.</p>
         </div>
       </div>
     );
@@ -176,8 +193,15 @@ export default function ForgotPasswordPage() {
       {/* Header with Logo */}
       <div className="sm:mx-auto sm:w-full sm:max-w-md mb-6">
         <div className="flex justify-center mb-6">
-          <Link href="/" className="text-slate-900 text-2xl font-bold">
-            🧠 Mindset Mingle
+          <Link href="/" className="flex items-center">
+            <Image
+              src="/images/logo/mindset-mingle.webp"
+              alt="MindsetMingle"
+              width={160}
+              height={40}
+              style={{ height: 'auto' }}
+              priority
+            />
           </Link>
         </div>
         <h2 className="text-center text-3xl font-bold text-slate-900">
@@ -254,8 +278,24 @@ export default function ForgotPasswordPage() {
 
       {/* Footer */}
       <div className="text-center text-xs text-slate-500 mt-4">
-        <p>© 2024 Mindset Mingle. All rights reserved.</p>
+        <p>© 2026 Mindset Mingle. All rights reserved.</p>
       </div>
     </div>
+  );
+}
+
+function ForgotPasswordFallback() {
+  return (
+    <div className="min-h-screen bg-white flex items-center justify-center px-4">
+      <div className="text-slate-500 text-sm">Loading...</div>
+    </div>
+  );
+}
+
+export default function ForgotPasswordPage() {
+  return (
+    <Suspense fallback={<ForgotPasswordFallback />}>
+      <ForgotPasswordForm />
+    </Suspense>
   );
 }

@@ -132,15 +132,32 @@ export async function PATCH(request: Request) {
       profilePicture,
     };
 
-    // Check if any partner-related field is present
-    const hasPartnerUpdates =
-      businessName !== undefined || gstNumber !== undefined || website !== undefined ||
-      experienceBackground !== undefined || description !== undefined || category !== undefined ||
-      maxParticipants !== undefined || pricing !== undefined ||
-      locationName !== undefined || locationAddress !== undefined || city !== undefined || country !== undefined ||
-      availability !== undefined;
+    const existing = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        role: { select: { name: true } },
+        partner: { select: { id: true } },
+      },
+    });
 
-    if (hasPartnerUpdates) {
+    const canUpdatePartner = !!existing?.partner || existing?.role?.name === 'HOST';
+    const hasMeaningfulPartnerUpdates = [
+      businessName,
+      gstNumber,
+      website,
+      experienceBackground,
+      description,
+      category,
+      pricing,
+      locationName,
+      locationAddress,
+      city,
+      country,
+      availability,
+    ].some((v) => typeof v === 'string' && v.trim().length > 0) || (typeof maxParticipants === 'number' ? maxParticipants > 0 : !!maxParticipants);
+
+    if (canUpdatePartner && hasMeaningfulPartnerUpdates) {
       dataToUpdate.partner = {
         upsert: {
           create: {

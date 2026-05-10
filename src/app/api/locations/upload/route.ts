@@ -3,6 +3,9 @@ import { PrismaClient } from '@prisma/client';
 import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
 export const dynamic = "force-dynamic";
 
+// File size limits
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB per image
+const MAX_FILE_SIZE_MB = 5;
 
 const prisma = new PrismaClient();
 
@@ -21,6 +24,11 @@ export async function POST(request: Request) {
     
     if (!name || !countryId) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+
+    // Validate file size
+    if (file && (file as File).size > MAX_FILE_SIZE) {
+      return NextResponse.json({ error: `Image size exceeds ${MAX_FILE_SIZE_MB}MB limit` }, { status: 400 });
     }
 
     // Get the first user with HOST role as locationHeadId (temporary solution)
@@ -91,6 +99,11 @@ export async function PUT(request: Request) {
     
     if (!id || !name || !countryId) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+
+    // Validate file size
+    if (file && (file as File).size > MAX_FILE_SIZE) {
+      return NextResponse.json({ error: `Image size exceeds ${MAX_FILE_SIZE_MB}MB limit` }, { status: 400 });
     }
 
     // Update location

@@ -206,6 +206,26 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
       return NextResponse.json({ error: 'Invalid event ID' }, { status: 400 });
     }
 
+    // AuthZ: only ADMIN or the creator/host can delete
+    const { searchParams } = new URL(req.url);
+    const qpUserId = searchParams.get('userId');
+    const qpUserRole = searchParams.get('userRole');
+    const cookie = req.cookies.get('user')?.value;
+    const cookieUser = (() => {
+      if (!cookie) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(cookie));
+        return { id: parsed?.id ? String(parsed.id) : null, role: parsed?.role ? String(parsed.role) : null };
+      } catch {
+        return null;
+      }
+    })();
+    const effectiveUserId = qpUserId || cookieUser?.id || null;
+    const effectiveUserRole = qpUserRole || cookieUser?.role || null;
+    if (!effectiveUserId || !effectiveUserRole) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
     // Check if event exists
     const existingEvent = await prisma.event.findUnique({
       where: { id: eventId },
@@ -225,6 +245,13 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
 
     if (!existingEvent) {
       return NextResponse.json({ error: 'Event not found' }, { status: 404 });
+    }
+
+    if (effectiveUserRole !== 'ADMIN') {
+      const creatorId = (existingEvent as any).createdById || existingEvent.hostId || null;
+      if (!creatorId || creatorId !== effectiveUserId) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     // Check if event has any confirmed bookings

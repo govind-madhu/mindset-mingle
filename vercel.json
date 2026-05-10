@@ -1,0 +1,18 @@
+{
+  "functions": {
+    "src/app/api/storage/signed-url/route.ts": {
+      "maxDuration": 10
+    },
+    "src/app/api/experiences/create/route.ts": {
+      "maxDuration": 30
+    },
+    "src/app/api/experiences/upload/route.ts": {
+      "maxDuration": 60,
+      "memory": 1024
+    },
+    "src/app/api/events/upload/route.ts": {
+      "maxDuration": 60,
+      "memory": 1024
+    }
+  }
+}
