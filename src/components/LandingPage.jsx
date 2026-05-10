@@ -203,12 +203,9 @@ const handleSubmit = (e) => {
   }
 };
 
-  const filteredLocations = availableLocations.filter((location) =>
-    location.toLowerCase().includes(query.trim().toLowerCase())
-  );
 
   return (
-    <div className="bg-gray-900 relative overflow-hidden pt-6 md:pt-10">
+    <div className="bg-gray-900 relative pt-6 md:pt-10">
       {/* Background */}
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat"
@@ -251,7 +248,17 @@ const handleSubmit = (e) => {
               {headings[currentHeadingIndex].line2}
             </h1>
           </div>
-          <p style={{fontWeight:"500px"}} className="text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
+          {/* Mobile subtitle: 2 lines, big + small */}
+          <div className="flex flex-col items-center gap-0.5 md:hidden px-6">
+            <p className="text-sm text-white text-center leading-snug">
+              Join intimate events and year-round experiences
+            </p>
+            <p className="text-xs text-white/80 text-center leading-snug">
+              connect with locals, meet travelers &amp; drive social impact.
+            </p>
+          </div>
+          {/* Desktop subtitle: original layout */}
+          <p style={{fontWeight:"500px"}} className="hidden md:block text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
             <span className="">
             Join intimate events and year-round experiences to connect with locals, <br />
             </span>
@@ -329,7 +336,7 @@ const handleSubmit = (e) => {
           })}
         </div>
 
-<div className="flex justify-center w-full px-4 mb-10  md:mb-16 mt-3 md:mt-2">  
+<div className="flex justify-center w-full px-4 mb-10  md:mb-16 mt-3 md:mt-2 relative z-50">  
  <div ref={locationDropdownRef} className="relative w-full max-w-xl">
  <div className="flex items-center w-full border border-white rounded-full shadow-lg bg-transparent p-1 md:p-1.5">
         
@@ -344,29 +351,19 @@ const handleSubmit = (e) => {
           />
         </span> 
 
-        {/* Location Search Input */}
-        <div className="flex-1 min-w-0 flex items-center justify-between">
-          <input
-            type="text"
-            value={query}
-            onFocus={() => setIsLocationDropdownOpen(true)}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setIsLocationDropdownOpen(true);
-            }}
-            placeholder="Search location"
-            className="flex-1 bg-transparent outline-none text-white placeholder-white/70 text-sm md:text-base px-2 md:px-3 py-1.5 md:py-2 border-0 focus:ring-0 focus:outline-none min-w-0"
-          />
-          <button
-            type="button"
-            onClick={() => setIsLocationDropdownOpen((prev) => !prev)}
-            className="text-white/90 pr-1"
-            aria-label="Toggle location dropdown"
-          >
+        {/* Location Selector (select-only, no free-text) */}
+        <div
+          className="flex-1 min-w-0 flex items-center justify-between cursor-pointer"
+          onClick={() => setIsLocationDropdownOpen((prev) => !prev)}
+        >
+          <span className="flex-1 text-white text-sm md:text-base px-2 md:px-3 py-1.5 md:py-2 select-none truncate">
+            {query || <span className="text-white/70">Select location</span>}
+          </span>
+          <span className="text-white/90 pr-1" aria-label="Toggle location dropdown">
             <svg className={`w-4 h-4 ml-2 transition-transform ${isLocationDropdownOpen ? "rotate-180" : ""}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.51a.75.75 0 01-1.08 0l-4.25-4.51a.75.75 0 01.02-1.06z" clipRule="evenodd" />
             </svg>
-          </button>
+          </span>
         </div>
 
 
@@ -389,9 +386,9 @@ const handleSubmit = (e) => {
       </div>
 
       {isLocationDropdownOpen && (
-        <div className="absolute top-full left-0 mt-2 w-full rounded-2xl border border-white/30 bg-[#13294B]/95 backdrop-blur-md shadow-xl overflow-hidden z-30">
-          {filteredLocations.length > 0 ? (
-            filteredLocations.map((location) => (
+        <div className="absolute top-full left-0 mt-2 w-full rounded-2xl border border-white/30 bg-[#13294B]/95 backdrop-blur-md shadow-xl overflow-hidden z-50">
+          {availableLocations.length > 0 ? (
+            availableLocations.map((location) => (
               <button
                 key={location}
                 type="button"

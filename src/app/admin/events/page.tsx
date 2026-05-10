@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Plus, Edit, Trash2, X, Search, Calendar as CalendarIcon } from 'lucide-react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -95,7 +95,7 @@ function EventsPage() {
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [eventToDelete, setEventToDelete] = useState<Event | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
-  const { showSuccess, showError } = useToast();
+  const { showSuccess, showError, showLoading, updateToast } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   const [lockedCountryId, setLockedCountryId] = useState<string>(''); // add this
   const [partnerLocationIds, setPartnerLocationIds] = useState<string[]>([]);
@@ -110,10 +110,12 @@ const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | nu
     hostId?: string;
     countryId?: string;
     locationId?: string;
+    imageFile?: string;
   }>({});
   
   // Tab state for filtering events
   const [activeTab, setActiveTab] = useState<'all' | 'upcoming' | 'completed'>('all');
+  const activeTabIndex = activeTab === 'all' ? 0 : activeTab === 'upcoming' ? 1 : 2;
   
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
@@ -237,6 +239,10 @@ useEffect(() => {
   const [galleryPreviews, setGalleryPreviews] = useState<string[]>([]);
   const [initialGalleryPreviews, setInitialGalleryPreviews] = useState<string[]>([]);
   const [removedImageIds, setRemovedImageIds] = useState<string[]>([]);
+  
+  // Refs for file inputs to reset them after selection
+  const thumbnailInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const formatEventDateTime = (dateString: string) => {
     const date = new Date(dateString);
@@ -583,7 +589,12 @@ locationId: singlePartnerLocationId || event.location?.id || '',
     
     setSubmitLoading(true);
     try {
-      const res = await fetch(`/api/events/${eventToDelete.id}`, {
+      const params = new URLSearchParams();
+      if (currentUser?.id && currentUser?.role) {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      const res = await fetch(`/api/events/${eventToDelete.id}?${params.toString()}`, {
         method: 'DELETE',
       });
       
@@ -640,6 +651,11 @@ locationId: singlePartnerLocationId || event.location?.id || '',
       
       const previewUrl = URL.createObjectURL(file);
       setImagePreview(previewUrl);
+      
+      // Clear image error when file is selected
+      if (errors.imageFile) {
+        setErrors({ ...errors, imageFile: undefined });
+      }
     }
   };
 
@@ -648,6 +664,10 @@ locationId: singlePartnerLocationId || event.location?.id || '',
     setImagePreview('');
     if (imagePreview.startsWith('blob:')) {
       URL.revokeObjectURL(imagePreview);
+    }
+    // Reset file input
+    if (thumbnailInputRef.current) {
+      thumbnailInputRef.current.value = '';
     }
   };
 
@@ -658,6 +678,11 @@ locationId: singlePartnerLocationId || event.location?.id || '',
       setGalleryFiles(prev => [...prev, ...files]);
       const newPreviews = files.map(file => URL.createObjectURL(file));
       setGalleryPreviews(prev => [...prev, ...newPreviews]);
+      
+      // Reset input to allow selecting the same files again
+      if (galleryInputRef.current) {
+        galleryInputRef.current.value = '';
+      }
     }
   };
 
@@ -697,6 +722,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
       hostId?: string;
       countryId?: string;
       locationId?: string;
+      imageFile?: string;
     } = {};
 
     if (!formData.title.trim()) {
@@ -741,6 +767,11 @@ locationId: singlePartnerLocationId || event.location?.id || '',
       newErrors.locationId = 'Location is required';
     }
 
+    // Validate image for new events (not required for edits)
+    if (!isEditModalOpen && !imageFile && !imagePreview) {
+      newErrors.imageFile = 'Event thumbnail image is required';
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -761,148 +792,394 @@ locationId: singlePartnerLocationId || event.location?.id || '',
     try {
       if (isEditModalOpen && selectedEvent) {
         // --- UPDATE EVENT ---
-        const form = new FormData();
-        form.append('id', selectedEvent.id.toString());
-        form.append('title', formData.title);
-        form.append('description', formData.description);
-        form.append('dateTime', formData.dateTime);
-        form.append('price', formData.price);
-        form.append('type', formData.types.join(', '));
-        form.append('maxParticipants', formData.maxParticipants);
-        form.append('agenda', JSON.stringify(formData.agenda));
-        form.append('hostId', formData.hostId);
-        form.append('countryId', formData.countryId);
-        form.append('locationId', formData.locationId);
-        form.append('isPaid', formData.isPaid.toString());
-        form.append('venue', formData.venue);
-        form.append('duration', formData.duration);
-        form.append('ageLimit', formData.ageLimit);
-        form.append('locationLink', formData.locationLink);
-        form.append('includes', JSON.stringify(formData.includes));
-        form.append('paymentMethod', formData.paymentMethod);
-        form.append('status', formData.status);
-        // Add dateRanges for multiple selection
-        if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
-          form.append('dateRanges', JSON.stringify([{ start: formData.startDate, end: formData.endDate }]));
-        }
+        const hasNewImages = imageFile || galleryFiles.length > 0;
+        
+        if (hasNewImages) {
+          // Show loading toast
+          const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
+          
+          try {
+            // Validate file sizes and types
+            const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+            const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+            const MAX_FILES = 10;
+            
+            const allFiles = [...(imageFile ? [imageFile] : []), ...galleryFiles];
+            
+            if (allFiles.length > MAX_FILES) {
+              throw new Error(`Too many files. Maximum ${MAX_FILES} images allowed`);
+            }
+            
+            for (const file of allFiles) {
+              if (file.size > MAX_FILE_SIZE) {
+                throw new Error(`"${file.name}" exceeds 5MB limit (${(file.size / (1024 * 1024)).toFixed(2)}MB)`);
+              }
+              if (!ALLOWED_TYPES.includes(file.type)) {
+                throw new Error(`"${file.name}" has invalid type. Only JPG, PNG, WEBP allowed.`);
+              }
+            }
+            
+            // Step 1: Request signed URLs for new images
+            interface FileToUpload {
+              fileName: string;
+              contentType: string;
+              folder: string;
+              file: File;
+              type: 'IMAGE' | 'THUMBNAIL';
+            }
+            
+            const filesToUpload: FileToUpload[] = [];
+            
+            if (imageFile) {
+              filesToUpload.push({
+                fileName: imageFile.name,
+                contentType: imageFile.type,
+                folder: 'events',
+                file: imageFile,
+                type: 'THUMBNAIL'
+              });
+            }
+            
+            galleryFiles.forEach(file => {
+              filesToUpload.push({
+                fileName: file.name,
+                contentType: file.type,
+                folder: 'events',
+                file: file,
+                type: 'IMAGE'
+              });
+            });
 
-        if (imageFile) {
-          form.append('thumbnail', imageFile);
-        } else if (imagePreview && !imagePreview.startsWith('blob:')) {
-          // Send existing thumbnail URL so server can preserve it
-          form.append('imageUrl', imagePreview);
-        }
-        // Prepare the list of images to keep
-        // 1. Get all current gallery previews that aren't new uploads (not blob URLs)
-        const existingImages = galleryPreviews.filter(url => 
-          typeof url === 'string' && !url.startsWith('blob:')
-        );
-        
-        // 2. Include the current thumbnail if it's an existing image (not a new upload)
-        if (imagePreview && !imagePreview.startsWith('blob:') && !existingImages.includes(imagePreview)) {
-          existingImages.push(imagePreview);
-        }
-        
-        // Send the list of images to keep
-        form.append('existingImages', JSON.stringify(existingImages));
-        
-        // Send the list of removed image IDs (tracked during removal)
-        form.append('removeImageIds', JSON.stringify(removedImageIds));
-        
-        // For extra safety, also send the list of URLs that should be removed
-        // This helps handle cases where we have URLs but no IDs
-        const removedUrls = initialGalleryPreviews.filter(url => 
-          !existingImages.includes(url) && 
-          !removedImageIds.includes(url)
-        );
-        form.append('removeImages', JSON.stringify(removedUrls));
-        
-        console.log('Gallery update data:', {
-          existingImages,
-          removedUrls,
-          removedImageIds,
-          galleryFiles: galleryFiles.length,
-          galleryPreviews: galleryPreviews.length
-        });
-        if (galleryFiles.length > 0) {
-          galleryFiles.forEach(file => form.append('gallery', file));
-        }
-        const res = await fetch('/api/events/upload', {
-          method: 'PUT',
-          body: form,
-        });
+            const signedUrlRes = await fetch('/api/storage/signed-url', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                files: filesToUpload.map(f => ({
+                  fileName: f.fileName,
+                  contentType: f.contentType,
+                  folder: f.folder
+                }))
+              })
+            });
 
-        let result: { error?: string; message?: string } = {};
-        try {
-          result = await res.json();
-        } catch {
-          result = { error: 'No response body' };
-        }
+            if (!signedUrlRes.ok) {
+              const error = await signedUrlRes.json();
+              throw new Error(error.error || 'Failed to get upload URLs');
+            }
 
-        if (res.ok) {
-          fetchEvents(currentPage, false);
-          showSuccess('Event updated successfully!', 'The event has been updated and is now live.');
-          setIsEditModalOpen(false);
-          setImageFile(null);
-          setImagePreview('');
+            const { signedUrls } = await signedUrlRes.json();
+
+            // Step 2: Upload files directly to GCS
+            const uploadPromises = signedUrls.map(async (urlData: any, index: number) => {
+              const fileData = filesToUpload[index];
+              const response = await fetch(urlData.uploadUrl, {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': fileData.contentType,
+                },
+                body: fileData.file,
+              });
+
+              if (!response.ok) {
+                throw new Error(`Failed to upload ${fileData.fileName}`);
+              }
+
+              return {
+                url: urlData.publicUrl,
+                type: fileData.type
+              };
+            });
+
+            const uploadedImages = await Promise.all(uploadPromises);
+
+            // Step 3: Update event with new images
+            const res = await fetch('/api/events/create', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                id: selectedEvent.id,
+                title: formData.title,
+                description: formData.description,
+                dateTime: formData.dateTime,
+                price: formData.isPaid ? parseFloat(formData.price) : 0,
+                type: formData.types.join(', '),
+                maxParticipants: parseInt(formData.maxParticipants),
+                agenda: formData.agenda,
+                hostId: formData.hostId,
+                countryId: formData.countryId,
+                locationId: formData.locationId,
+                venue: formData.venue,
+                duration: formData.duration,
+                ageLimit: formData.ageLimit ? parseInt(formData.ageLimit) : null,
+                locationLink: formData.locationLink,
+                includes: formData.includes,
+                paymentMethod: formData.paymentMethod,
+                status: formData.status,
+                newImages: uploadedImages,
+                deleteMediaIds: removedImageIds,
+                ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
+                  ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
+                  : {}),
+              }),
+            });
+
+            if (res.ok) {
+              const result = await res.json();
+              updateToast(loadingToastId, {
+                type: 'success',
+                title: result.message || 'Event updated successfully',
+                message: 'The event has been updated and is now live.',
+                duration: 4000
+              });
+              await fetchEvents(currentPage, false);
+              setIsEditModalOpen(false);
+              setImageFile(null);
+              setImagePreview('');
+              setGalleryFiles([]);
+              setGalleryPreviews([]);
+              setInitialGalleryPreviews([]);
+              setRemovedImageIds([]);
+              // Reset file inputs
+              if (thumbnailInputRef.current) thumbnailInputRef.current.value = '';
+              if (galleryInputRef.current) galleryInputRef.current.value = '';
+            } else {
+              const errorData = await res.json();
+              updateToast(loadingToastId, {
+                type: 'error',
+                title: 'Upload failed',
+                message: errorData.error || 'Failed to update event',
+                duration: 6000
+              });
+            }
+          } catch (err) {
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Upload failed',
+              message: err instanceof Error ? err.message : 'Network error occurred during upload',
+              duration: 6000
+            });
+          }
         } else {
-          showError('Failed to update event', result.error || 'An error occurred while updating the event.');
+          // No new images, just update event data
+          const loadingToastId = showLoading('Updating event...', 'Please wait while the event is being updated');
+
+          try {
+            const res = await fetch('/api/events/create', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                id: selectedEvent.id,
+                title: formData.title,
+                description: formData.description,
+                dateTime: formData.dateTime,
+                price: formData.isPaid ? parseFloat(formData.price) : 0,
+                type: formData.types.join(', '),
+                maxParticipants: parseInt(formData.maxParticipants),
+                agenda: formData.agenda,
+                hostId: formData.hostId,
+                countryId: formData.countryId,
+                locationId: formData.locationId,
+                venue: formData.venue,
+                duration: formData.duration,
+                ageLimit: formData.ageLimit ? parseInt(formData.ageLimit) : null,
+                locationLink: formData.locationLink,
+                includes: formData.includes,
+                paymentMethod: formData.paymentMethod,
+                status: formData.status,
+                newImages: [],
+                deleteMediaIds: removedImageIds,
+                ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
+                  ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
+                  : {}),
+              }),
+            });
+
+            if (res.ok) {
+              const result = await res.json();
+              updateToast(loadingToastId, {
+                type: 'success',
+                title: result.message || 'Event updated successfully',
+                message: 'The event has been updated and is now live.',
+                duration: 4000
+              });
+              await fetchEvents(currentPage, false);
+              setIsEditModalOpen(false);
+              setImageFile(null);
+              setImagePreview('');
+              setGalleryFiles([]);
+              setGalleryPreviews([]);
+              setInitialGalleryPreviews([]);
+              setRemovedImageIds([]);
+              // Reset file inputs
+              if (thumbnailInputRef.current) thumbnailInputRef.current.value = '';
+              if (galleryInputRef.current) galleryInputRef.current.value = '';
+            } else {
+              const errorData = await res.json();
+              updateToast(loadingToastId, {
+                type: 'error',
+                title: 'Update failed',
+                message: errorData.error || 'Failed to update event',
+                duration: 6000
+              });
+            }
+          } catch (err) {
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Update failed',
+              message: err instanceof Error ? err.message : 'Network error occurred',
+              duration: 6000
+            });
+          }
         }
       } else {
         // --- CREATE EVENT ---
-        if (imageFile) {
-          const form = new FormData();
-          form.append('title', formData.title);
-          form.append('description', formData.description);
-          form.append('dateTime', formData.dateTime);
-          form.append('price', formData.price);
-          form.append('type', formData.types.join(', '));
-          form.append('maxParticipants', formData.maxParticipants);
-          form.append('agenda', JSON.stringify(formData.agenda));
-          form.append('hostId', formData.hostId);
-          form.append('countryId', formData.countryId);
-          form.append('locationId', formData.locationId);
-          form.append('isPaid', formData.isPaid.toString());
-          form.append('venue', formData.venue); 
-          form.append('duration', formData.duration);
-          form.append('locationLink', formData.locationLink);
-          form.append('ageLimit', formData.ageLimit);
-          form.append('includes', JSON.stringify(formData.includes));
-          form.append('paymentMethod', formData.paymentMethod);
-          form.append('status', formData.status);
-          // Add dateRanges for multiple selection
-          if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
-            form.append('dateRanges', JSON.stringify([{ start: formData.startDate, end: formData.endDate }]));
-          }
+        // Validate that we have at least a thumbnail image
+        if (!imageFile) {
+          showError('Image Required', 'Please upload at least a thumbnail image for the event.');
+          setSubmitLoading(false);
+          return;
+        }
 
-          const uid = cookieUser?.id || currentUser?.id;
-const urole = cookieUser?.role || currentUser?.role;
-if (uid && urole) {
-  form.append('userId', uid);
-  form.append('userRole', urole);
-} else {
-  // Optional: log for debugging
-  try { console.warn('[events] Missing userId/userRole for create'); } catch {}
-}
-
-          form.append('thumbnail', imageFile);
-          if (galleryFiles.length > 0) {
-            galleryFiles.forEach(file => form.append('gallery', file));
+        // Show loading toast
+        const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
+        
+        try {
+          // Validate file sizes and types
+          const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+          const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+          const MAX_FILES = 10;
+          
+          const allFiles = [...(imageFile ? [imageFile] : []), ...galleryFiles];
+          
+          if (allFiles.length > MAX_FILES) {
+            throw new Error(`Too many files. Maximum ${MAX_FILES} images allowed (1 thumbnail + ${MAX_FILES - 1} gallery images)`);
           }
-          const res = await fetch('/api/events/upload', {
-            method: 'POST',
-            body: form,
+          
+          for (const file of allFiles) {
+            if (file.size > MAX_FILE_SIZE) {
+              throw new Error(`"${file.name}" exceeds 5MB limit (${(file.size / (1024 * 1024)).toFixed(2)}MB)`);
+            }
+            if (!ALLOWED_TYPES.includes(file.type)) {
+              throw new Error(`"${file.name}" has invalid type. Only JPG, PNG, WEBP allowed.`);
+            }
+          }
+          
+          // Step 1: Request signed URLs
+          interface FileToUpload {
+            fileName: string;
+            contentType: string;
+            folder: string;
+            file: File;
+            type: 'IMAGE' | 'THUMBNAIL';
+          }
+          
+          const filesToUpload: FileToUpload[] = [];
+          
+          if (imageFile) {
+            filesToUpload.push({
+              fileName: imageFile.name,
+              contentType: imageFile.type,
+              folder: 'events',
+              file: imageFile,
+              type: 'THUMBNAIL'
+            });
+          }
+          
+          galleryFiles.forEach(file => {
+            filesToUpload.push({
+              fileName: file.name,
+              contentType: file.type,
+              folder: 'events',
+              file: file,
+              type: 'IMAGE'
+            });
           });
 
-          let result: { error?: string; message?: string } = {};
-          try {
-            result = await res.json();
-          } catch {
-            result = { error: 'No response body' };
+          const signedUrlRes = await fetch('/api/storage/signed-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              files: filesToUpload.map(f => ({
+                fileName: f.fileName,
+                contentType: f.contentType,
+                folder: f.folder
+              }))
+            })
+          });
+
+          if (!signedUrlRes.ok) {
+            const error = await signedUrlRes.json();
+            throw new Error(error.error || 'Failed to get upload URLs');
           }
+
+          const { signedUrls } = await signedUrlRes.json();
+
+          // Step 2: Upload files directly to GCS
+          const uploadPromises = signedUrls.map(async (urlData: any, index: number) => {
+            const fileData = filesToUpload[index];
+            const response = await fetch(urlData.uploadUrl, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': fileData.contentType,
+              },
+              body: fileData.file,
+            });
+
+            if (!response.ok) {
+              throw new Error(`Failed to upload ${fileData.fileName}`);
+            }
+
+            return {
+              url: urlData.publicUrl,
+              type: fileData.type
+            };
+          });
+
+          const uploadedImages = await Promise.all(uploadPromises);
+
+          // Step 3: Create event with uploaded image URLs
+          const uid = cookieUser?.id || currentUser?.id;
+          const urole = cookieUser?.role || currentUser?.role;
+          
+          const res = await fetch('/api/events/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: formData.title,
+              description: formData.description,
+              dateTime: formData.dateTime,
+              price: formData.isPaid ? parseFloat(formData.price) : 0,
+              type: formData.types.join(', '),
+              maxParticipants: parseInt(formData.maxParticipants),
+              agenda: formData.agenda,
+              hostId: formData.hostId,
+              countryId: formData.countryId,
+              locationId: formData.locationId,
+              venue: formData.venue,
+              duration: formData.duration,
+              ageLimit: formData.ageLimit ? parseInt(formData.ageLimit) : null,
+              locationLink: formData.locationLink,
+              includes: formData.includes,
+              paymentMethod: formData.paymentMethod,
+              status: formData.status,
+              userId: uid,
+              userRole: urole,
+              images: uploadedImages,
+              ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
+                ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
+                : {}),
+            }),
+          });
+          
           if (res.ok) {
-            fetchEvents(currentPage, false);
-            showSuccess('Event created successfully!', 'The new event has been created and is now live.');
+            const result = await res.json();
+            updateToast(loadingToastId, {
+              type: 'success',
+              title: result.message || 'Event created successfully',
+              message: 'The new event has been created and is now live.',
+              duration: 4000
+            });
+            await fetchEvents(currentPage, false);
             setIsAddModalOpen(false);
             setImageFile(null);
             setImagePreview('');
@@ -910,59 +1187,25 @@ if (uid && urole) {
             setGalleryPreviews([]);
             setInitialGalleryPreviews([]);
             setRemovedImageIds([]);
+            // Reset file inputs
+            if (thumbnailInputRef.current) thumbnailInputRef.current.value = '';
+            if (galleryInputRef.current) galleryInputRef.current.value = '';
           } else {
-            showError('Failed to create event', result.error || 'An error occurred while creating the event.');
+            const errorData = await res.json();
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Upload failed',
+              message: errorData.error || 'Failed to create event',
+              duration: 6000
+            });
           }
-        } else {
-          const uid = cookieUser?.id || currentUser?.id;
-const urole = cookieUser?.role || currentUser?.role;
-          const res = await fetch('/api/events', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-
-body: JSON.stringify({
-  title: formData.title,
-  description: formData.description,
-  dateTime: formData.dateTime,
-  price: formData.isPaid ? parseFloat(formData.price) : 0,
-  type: formData.types.join(', '),
-  maxParticipants: parseInt(formData.maxParticipants),
-  agenda: formData.agenda,
-  hostId: formData.hostId,
-  countryId: formData.countryId,
-  locationId: formData.locationId,
-  imageUrl: formData.imageUrl || null,
-  userId: uid,
-  userRole: urole,
-  venue: formData.venue,
-  duration: formData.duration,
-  ageLimit: formData.ageLimit,
-  locationLink: formData.locationLink,
-  includes: formData.includes,
-  paymentMethod: formData.paymentMethod,
-  status: formData.status,
-  ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
-    ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
-    : {}),
-})
+        } catch (err) {
+          updateToast(loadingToastId, {
+            type: 'error',
+            title: 'Upload failed',
+            message: err instanceof Error ? err.message : 'Network error occurred during upload',
+            duration: 6000
           });
-
-          let result: { error?: string; message?: string } = {};
-          try {
-            result = await res.json();
-          } catch {
-            result = { error: 'No response body' };
-          }
-
-          if (res.ok) {
-            fetchEvents(currentPage, false);
-            showSuccess('Event created successfully!', 'The new event has been created and is now live.');
-            setIsAddModalOpen(false);
-            setGalleryFiles([]);
-            setGalleryPreviews([]);
-          } else {
-            showError('Failed to create event', result.error || 'An error occurred while creating the event.');
-          }
         }
       }
     } finally {
@@ -980,7 +1223,7 @@ body: JSON.stringify({
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">
             {currentUser?.role === 'COUNTRY_HEAD' ? 'Country Events' : 
@@ -1005,7 +1248,7 @@ body: JSON.stringify({
         </div>
         <button
           onClick={handleAdd}
-          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 flex items-center"
+          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 inline-flex w-full items-center justify-center sm:w-auto"
         >
           <Plus className="h-4 w-4 mr-2" />
           Add Event
@@ -1013,35 +1256,39 @@ body: JSON.stringify({
       </div>
 
       {/* Tabs */}
-      <div className="border-b border-gray-200 mb-6">
-        <nav className="-mb-px flex space-x-8">
+      <div className="mb-6">
+        <nav className="relative grid w-full grid-cols-3 rounded-xl bg-gray-100 p-1">
+          {/* Sliding active background */}
+          <div
+            aria-hidden="true"
+            className="absolute top-1 bottom-1 left-1 w-1/3 rounded-lg bg-white shadow-sm transition-transform duration-200 ease-out"
+            style={{ transform: `translateX(${activeTabIndex * 100}%)` }}
+          />
           <button
             onClick={() => {
               setActiveTab('all');
               setCurrentPage(1);
             }}
-            className={`${
-              activeTab === 'all'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+            className={`${activeTab === 'all'
+              ? 'text-indigo-600'
+              : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm`}
           >
-            All Events
+            All
           </button>
           <button
             onClick={() => {
               setActiveTab('upcoming');
               setCurrentPage(1);
             }}
-            className={`${
-              activeTab === 'upcoming'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+            className={`${activeTab === 'upcoming'
+              ? 'text-indigo-600'
+              : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5 sm:px-3 sm:text-sm sm:gap-2`}
           >
             Upcoming
             {upcomingEventsCount > 0 && (
-              <span className="ml-2 bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs">
+              <span className="bg-indigo-100 text-indigo-700 py-0.5 px-2 rounded-full text-xs font-semibold">
                 {upcomingEventsCount}
               </span>
             )}
@@ -1051,15 +1298,14 @@ body: JSON.stringify({
               setActiveTab('completed');
               setCurrentPage(1);
             }}
-            className={`${
-              activeTab === 'completed'
-                ? 'border-indigo-500 text-indigo-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+            className={`${activeTab === 'completed'
+              ? 'text-indigo-600'
+              : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5 sm:px-3 sm:text-sm sm:gap-2`}
           >
-            Completed
+            Done
             {completedEventsCount > 0 && (
-              <span className="ml-2 bg-gray-100 text-gray-600 py-0.5 px-2 rounded-full text-xs">
+              <span className="bg-gray-200 text-gray-700 py-0.5 px-2 rounded-full text-xs font-semibold">
                 {completedEventsCount}
               </span>
             )}
@@ -1084,7 +1330,101 @@ body: JSON.stringify({
         {loading ? (
           <div className="p-6 text-center text-gray-500">Loading events...</div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-hidden">
+            {/* Mobile & Tablet card list */}
+            <div className="lg:hidden">
+              {isLoadingPage ? (
+                <div className="p-6 text-center text-gray-500">Loading...</div>
+              ) : filteredEvents.length === 0 ? (
+                <div className="px-4 py-10 text-center text-gray-500">No events found</div>
+              ) : (
+                <ul className="divide-y divide-gray-200">
+                  {filteredEvents.map((event) => {
+                    const types = event.type ? event.type.split(',').map(t => t.trim()).filter(Boolean) : [];
+
+                    return (
+                      <li key={event.id} className="p-4">
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0 h-12 w-12">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              className="h-12 w-12 rounded-full object-cover"
+                              src={(event as any).thumbnailUrl || event.imageUrl || '/placeholder-image.jpg'}
+                              alt={event.title}
+                            />
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="text-sm font-semibold text-gray-900 truncate">
+                                  {event.title}
+                                </div>
+                                <div className="mt-1 text-sm text-gray-600 truncate">
+                                  {event.location?.name || '-'}
+                                  <span className="text-gray-400"> · </span>
+                                  {event.country?.name || '-'}
+                                </div>
+                                <div className="mt-1 text-xs text-gray-500">
+                                  {formatEventDateTime(event.dateTime)}
+                                </div>
+
+                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                  {types.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {types.map((t, i) => (
+                                        <span
+                                          key={`${t}-${i}`}
+                                          className={`px-2 inline-flex text-[10px] leading-4 font-semibold rounded-full ${i === 0 ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}`}
+                                        >
+                                          {t}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                  <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                    {CURRENCY_SYMBOL}{event.price}
+                                  </span>
+                                  <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                                    event.status === 'ACTIVE' ? 'bg-green-100 text-green-800' :
+                                    event.status === 'INACTIVE' ? 'bg-red-100 text-red-800' :
+                                    'bg-yellow-100 text-yellow-800'
+                                  }`}>
+                                    {event.status}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() => handleEdit(event)}
+                                  className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-indigo-700 hover:bg-indigo-50"
+                                  title="Edit"
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </button>
+                                {currentUser?.role === 'ADMIN' && (
+                                  <button
+                                    onClick={() => handleDeleteClick(event)}
+                                    className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-red-700 hover:bg-red-50"
+                                    title="Delete"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -1223,6 +1563,7 @@ body: JSON.stringify({
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </div>
@@ -1292,6 +1633,15 @@ body: JSON.stringify({
                 onClick={() => {
                   setIsAddModalOpen(false);
                   setIsEditModalOpen(false);
+                  // Reset form state
+                  setImageFile(null);
+                  setImagePreview('');
+                  setGalleryFiles([]);
+                  setGalleryPreviews([]);
+                  setRemovedImageIds([]);
+                  // Reset file inputs
+                  if (thumbnailInputRef.current) thumbnailInputRef.current.value = '';
+                  if (galleryInputRef.current) galleryInputRef.current.value = '';
                 }}
                 className="text-gray-400 hover:text-gray-600 transition-colors"
               >
@@ -1857,7 +2207,9 @@ body: JSON.stringify({
                 </div>
                   {/* Thumbnail Image Upload Section */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Thumbnail Image</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Thumbnail Image {!isEditModalOpen && <span className="text-red-500">*</span>}
+                    </label>
                     <div className="space-y-4">
                       {imagePreview && (
                         <div className="relative inline-block">
@@ -1877,14 +2229,20 @@ body: JSON.stringify({
                       )}
                       <div>
                         <input
+                          ref={thumbnailInputRef}
                           type="file"
                           accept="image/*"
                           onChange={handleImageChange}
-                          className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 file:cursor-pointer cursor-pointer"
+                          className={`block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-medium file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 file:cursor-pointer cursor-pointer ${
+                            errors.imageFile ? 'border-red-300' : ''
+                          }`}
                         />
                         <p className="text-xs text-gray-500 mt-1">
-                          PNG, JPG, GIF
+                          PNG, JPG, GIF up to 5MB
                         </p>
+                        {errors.imageFile && (
+                          <p className="mt-1 text-sm text-red-600">{errors.imageFile}</p>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1915,6 +2273,7 @@ body: JSON.stringify({
                       )}
                       <div>
                         <input
+                          ref={galleryInputRef}
                           type="file"
                           accept="image/*"
                           multiple
@@ -1935,6 +2294,15 @@ body: JSON.stringify({
                 onClick={() => {
                   setIsAddModalOpen(false);
                   setIsEditModalOpen(false);
+                  // Reset form state
+                  setImageFile(null);
+                  setImagePreview('');
+                  setGalleryFiles([]);
+                  setGalleryPreviews([]);
+                  setRemovedImageIds([]);
+                  // Reset file inputs
+                  if (thumbnailInputRef.current) thumbnailInputRef.current.value = '';
+                  if (galleryInputRef.current) galleryInputRef.current.value = '';
                 }}
                 className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
               >

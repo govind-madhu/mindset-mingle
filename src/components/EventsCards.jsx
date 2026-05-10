@@ -8,6 +8,7 @@ import {
   Heart,
 } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { useSession } from 'next-auth/react';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 import DateRangeSelector from "@/components/DateRangeSelector";
@@ -221,10 +222,11 @@ export default function EventsCarousel({ searchQuery }) {
           filteredEvents.map((event) => (
             <Link key={event.id} href={`/event/${event.id}`} className="snap-start min-w-[280px] group">
               <div className="relative h-64 w-64 rounded-[2.5rem] overflow-hidden mb-4 shadow-lg">
-                <img
+                <Image
                   src={event.imageUrl || event.thumbnailUrl || "https://via.placeholder.com/400x400"}
                   alt={event.title}
-                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                  fill
+                  className="object-cover transition-transform duration-500 group-hover:scale-110"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
                 {isPastEvent(event.dateTime) && (

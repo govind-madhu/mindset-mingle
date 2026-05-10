@@ -5,7 +5,7 @@ import Navigation from "@/components/Navigation";
 import Location from "../../../assets/icons/location.png"
 import Image from "next/image";
 import { FaCalendarAlt, FaUserFriends, FaChevronDown, FaTimes } from "react-icons/fa";
-import { Heart, MapPin, Star, CheckCircle2, X, Clock, Info, Check } from "lucide-react";
+import { Heart, MapPin, CheckCircle2, X, Clock, Info, Check } from "lucide-react";
 import Footer from "@/components/Footer";
 import BookingBtn from "@/components/BookingBtn";
 import { motion, AnimatePresence } from "framer-motion";
@@ -147,6 +147,11 @@ export default function ExperienceDetailPage() {
 
   // Derived data
   const packages = experience?.packages || [];
+  const sortedPackages = [...packages].sort((a, b) => {
+    const aPrice = Number(a?.pricePerPerson ?? Infinity);
+    const bPrice = Number(b?.pricePerPerson ?? Infinity);
+    return aPrice - bPrice;
+  });
   const pricePerPerson = selectedPackage ? selectedPackage.pricePerPerson : (experience?.price || 0);
   const totalPrice = participants ? pricePerPerson * Number(participants) : 0;
   const galleryImages = experience?.images?.length > 0
@@ -192,6 +197,8 @@ export default function ExperienceDetailPage() {
   const advancePercent = experience?.host?.commissionPercentage ? (experience.host.commissionPercentage / 100) : 0.15;
   const paymentMethod = experience?.paymentMethod || 'BOTH';
   const today = new Date().toISOString().split("T")[0];
+  const advancePayNow = totalPrice > 0 ? Math.ceil(totalPrice * Number(advancePercent || 0)) : 0;
+  const remainingPayToHost = Math.max(0, Number(totalPrice || 0) - Number(advancePayNow || 0));
 
   useEffect(() => {
     document.body.style.overflow = showBooking ? "hidden" : "";
@@ -264,7 +271,14 @@ export default function ExperienceDetailPage() {
   useEffect(() => {
     if (experience) {
       const packages = experience.packages || [];
-      setSelectedPackage(packages[0]);
+      if (!packages.length) return;
+      const cheapest = packages.reduce((min, p) => {
+        const minPrice = Number(min?.pricePerPerson ?? Infinity);
+        const pPrice = Number(p?.pricePerPerson ?? Infinity);
+        return pPrice < minPrice ? p : min;
+      }, packages[0]);
+      // Don't override user's selection if already set
+      setSelectedPackage((prev) => prev || cheapest);
     }
   }, [experience]);
 
@@ -493,10 +507,12 @@ export default function ExperienceDetailPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm font-bold text-gray-900">
-                <div className="flex items-center gap-2">
-                  <Star className="w-5 h-5 text-[#FBBF24] fill-[#FBBF24]" />
-                  <span>4.8 ({experience.reviews?.length || 0} reviews)</span>
-                </div>
+                {experience.host?.name?.trim() && (
+                  <div className="flex items-center gap-2">
+                    <FaUserFriends className="w-5 h-5 text-gray-900" />
+                    <span>Hosted by {experience.host.name.trim()}</span>
+                  </div>
+                )}
                 <div className="flex items-center gap-2">
                   <Clock className="w-5 h-5 text-gray-900" />
                   <span>
@@ -677,7 +693,7 @@ export default function ExperienceDetailPage() {
                     Packages
                   </h3>
                   <div className="space-y-4">
-                    {experience.packages.map((pkg) => {
+                    {sortedPackages.map((pkg) => {
                       const isSelected = selectedPackage?.id === pkg.id;
                       return (
                         <motion.div
@@ -841,7 +857,7 @@ export default function ExperienceDetailPage() {
                             className="absolute top-full left-0 right-0 mt-2 z-50 bg-white border border-gray-100 rounded-xl shadow-xl overflow-hidden"
                           >
                             <div className="py-1 max-h-60 overflow-y-auto">
-                              {packages.map(pkg => (
+                              {sortedPackages.map(pkg => (
                                 <div
                                   key={pkg.id}
                                   className={`px-4 py-3 cursor-pointer flex items-center justify-between transition-colors ${selectedPackage?.id === pkg.id ? "bg-[#EDFBFB]" : "hover:bg-gray-50"}`}
@@ -924,6 +940,23 @@ export default function ExperienceDetailPage() {
                       <span className="text-base font-bold text-gray-900">Total</span>
                       <span className="text-xl font-black text-[#13294B]">{formatINR(totalPrice)}</span>
                     </div>
+                    {paymentMethod !== 'FULL' && totalPrice > 0 && (
+                      <div className="pt-2 space-y-1">
+                        <div className="flex justify-between text-sm font-semibold text-gray-600">
+                          <span>
+                            Advance (pay now){" "}
+                            <span className="text-xs font-bold text-gray-400">
+                              ({Math.round(Number(advancePercent || 0) * 100)}%)
+                            </span>
+                          </span>
+                          <span className="text-gray-900 font-bold">{formatINR(advancePayNow)}</span>
+                        </div>
+                        <div className="flex justify-between text-sm font-semibold text-gray-600">
+                          <span>Remaining (pay to host)</span>
+                          <span className="text-gray-900 font-bold">{formatINR(remainingPayToHost)}</span>
+                        </div>
+                      </div>
+                    )}
                   </motion.div>
                 )}
 
@@ -1058,7 +1091,7 @@ export default function ExperienceDetailPage() {
                 <div className="mb-6">
                   <label className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-3 block">Select Package</label>
                   <div className="space-y-3">
-                    {packages.map(pkg => (
+                    {sortedPackages.map(pkg => (
                       <div
                         key={pkg.id}
                         className={`p-4 rounded-2xl border-2 transition-all cursor-pointer ${
@@ -1091,6 +1124,23 @@ export default function ExperienceDetailPage() {
                     <span className="text-lg font-black text-gray-900">Total</span>
                     <span className="text-2xl font-black text-[#13294B]">{formatINR(totalPrice)}</span>
                   </div>
+                  {paymentMethod !== 'FULL' && totalPrice > 0 && (
+                    <div className="mt-3 pt-3 border-t border-gray-200 space-y-2">
+                      <div className="flex justify-between items-center text-sm font-semibold text-gray-600">
+                        <span>
+                          Advance (pay now){" "}
+                          <span className="text-xs font-bold text-gray-400">
+                            ({Math.round(Number(advancePercent || 0) * 100)}%)
+                          </span>
+                        </span>
+                        <span className="font-bold text-gray-900">{formatINR(advancePayNow)}</span>
+                      </div>
+                      <div className="flex justify-between items-center text-sm font-semibold text-gray-600">
+                        <span>Remaining (pay to host)</span>
+                        <span className="font-bold text-gray-900">{formatINR(remainingPayToHost)}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

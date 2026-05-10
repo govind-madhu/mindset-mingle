@@ -1,10 +1,56 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 export const dynamic = "force-dynamic";
 
 
 const prisma = new PrismaClient();
+
+function getUserContext(req: NextRequest): { userId: string | null; userRole: string | null } {
+  const { searchParams } = new URL(req.url);
+  const qpUserId = searchParams.get('userId');
+  const qpUserRole = searchParams.get('userRole');
+  if (qpUserId && qpUserRole) return { userId: qpUserId, userRole: qpUserRole };
+
+  const cookie = req.cookies.get('user')?.value;
+  if (cookie) {
+    try {
+      const parsed = JSON.parse(decodeURIComponent(cookie));
+      return {
+        userId: parsed?.id ? String(parsed.id) : null,
+        userRole: parsed?.role ? String(parsed.role) : null,
+      };
+    } catch {
+      // ignore
+    }
+  }
+  return { userId: null, userRole: null };
+}
+
+async function assertCanMutatePackage(req: NextRequest, packageId: string) {
+  const { userId, userRole } = getUserContext(req);
+  if (!userId || !userRole) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (userRole === 'ADMIN') return null;
+
+  const pkg = await prisma.experiencePackage.findUnique({
+    where: { id: packageId },
+    select: {
+      id: true,
+      experience: { select: { createdById: true, hostId: true } },
+    },
+  });
+  if (!pkg) {
+    return NextResponse.json({ error: 'Package not found' }, { status: 404 });
+  }
+
+  const creatorId = pkg.experience?.createdById || pkg.experience?.hostId || null;
+  if (!creatorId || creatorId !== userId) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+  return null;
+}
 
 // PUT /api/admin/packages/[id]
 const updatePackageSchema = z.object({
@@ -20,8 +66,11 @@ const updatePackageSchema = z.object({
   highlights: z.array(z.string()).min(1, 'At least one highlight is required').optional(),
 });
 
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: NextRequest, { params }: { params: { id: string } }) {
   try {
+    const authErr = await assertCanMutatePackage(request, params.id);
+    if (authErr) return authErr;
+
     const body = await request.json();
     const validatedData = updatePackageSchema.parse(body);
 
@@ -93,8 +142,11 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 // DELETE /api/admin/packages/[id]
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
   try {
+    const authErr = await assertCanMutatePackage(request, params.id);
+    if (authErr) return authErr;
+
     console.log('[DELETE Package] Attempting to delete package:', params.id);
     
     // Check if package exists

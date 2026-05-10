@@ -11,9 +11,10 @@ import {
   CheckCircle,
   XCircle,
 } from "lucide-react";
+import { CURRENCY_SYMBOL } from "@/lib/constants";
 
 type BookingStatus = "PENDING" | "CONFIRMED" | "CANCELLED" | "COMPLETED" | "CANCELLATION_REQUESTED";
-type PaymentStatus = "PENDING" | "PAID" | "REFUNDED" | "pending" | "paid" | "refunded";
+type PaymentStatus = "PAID_ADVANCE" | "PAID" | "REFUNDED" | "paid_advance" | "paid" | "refunded";
 
 interface BookingUser {
   id: string;
@@ -75,6 +76,7 @@ function BookingsPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [activeTab, setActiveTab] = useState<'all' | 'cancellation_requests' | 'cancelled'>('all');
+  const activeTabIndex = activeTab === 'all' ? 0 : activeTab === 'cancellation_requests' ? 1 : 2;
 
   // Action Modal State
   const [actionModal, setActionModal] = useState<{
@@ -152,13 +154,18 @@ function BookingsPage() {
   };
 
   const normalizePaymentStatus = (status: string | undefined): string => {
-    if (!status) return 'PENDING';
+    if (!status) return 'PAID';
     return status.toUpperCase();
   };
 
   const getPaymentStatusDisplay = (status: string | undefined): string => {
     const normalized = normalizePaymentStatus(status);
-    return normalized.charAt(0) + normalized.slice(1).toLowerCase();
+    // Show -- for old pending bookings
+    if (normalized === 'PENDING') return '--';
+    // Replace underscores with spaces for display
+    return normalized.replace(/_/g, ' ').split(' ').map(word => 
+      word.charAt(0) + word.slice(1).toLowerCase()
+    ).join(' ');
   };
 
   const getBookingTitle = (booking: Booking) => {
@@ -302,7 +309,7 @@ function BookingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">Bookings</h1>
           <p className="mt-1 text-sm text-gray-500">
@@ -327,40 +334,43 @@ function BookingsPage() {
       )}
 
       {/* Tabs */}
-      <div className="border-b border-gray-200 mb-6">
-        <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+      <div className="mb-6">
+        <nav className="relative grid w-full grid-cols-3 rounded-xl bg-gray-100 p-1" aria-label="Tabs">
+          {/* Sliding active background */}
+          <div
+            aria-hidden="true"
+            className="absolute top-1 bottom-1 left-1 w-1/3 rounded-lg bg-white shadow-sm transition-transform duration-200 ease-out"
+            style={{ transform: `translateX(${activeTabIndex * 100}%)` }}
+          />
+
           <button
             onClick={() => setActiveTab('all')}
-            className={`${activeTab === 'all'
-              ? 'border-indigo-500 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors`}
+            className={`${activeTab === 'all' ? 'text-indigo-600' : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm`}
           >
-            All Bookings
+            All
           </button>
+
           <button
             onClick={() => setActiveTab('cancellation_requests')}
-            className={`${activeTab === 'cancellation_requests'
-              ? 'border-indigo-500 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors relative`}
+            className={`${activeTab === 'cancellation_requests' ? 'text-indigo-600' : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5 sm:px-3 sm:text-sm sm:gap-2`}
           >
-            Cancellation Requests
+            Requests
             {bookings.some(b => b.cancellationRequested) && (
-              <span className="absolute top-3 right-0 -mr-2 flex h-2.5 w-2.5">
+              <span className="relative flex h-2.5 w-2.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-500"></span>
               </span>
             )}
           </button>
+
           <button
             onClick={() => setActiveTab('cancelled')}
-            className={`${activeTab === 'cancelled'
-              ? 'border-indigo-500 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm transition-colors`}
+            className={`${activeTab === 'cancelled' ? 'text-indigo-600' : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm`}
           >
-            Cancelled Bookings
+            Cancelled
           </button>
         </nav>
       </div>
@@ -378,7 +388,190 @@ function BookingsPage() {
         />
       </div>
       <div className="bg-white shadow-sm border border-gray-200 overflow-hidden rounded-xl">
-        <div className="overflow-x-auto">
+        <div className="overflow-hidden">
+          {/* Mobile & Tablet card list */}
+          <div className="lg:hidden">
+            {filteredBookings.length === 0 ? (
+              <div className="px-4 py-10 text-center text-gray-500">
+                No bookings found
+              </div>
+            ) : (
+              <ul className="divide-y divide-gray-200">
+                {filteredBookings.map((booking) => (
+                  <li key={booking.id} className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-shrink-0 h-12 w-12">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          className="h-12 w-12 rounded-lg object-cover ring-1 ring-gray-200"
+                          src={getBookingImage(booking)}
+                          alt={getBookingTitle(booking)}
+                          onError={(e) => {
+                            (e.target as HTMLImageElement).src = "/images/experiences/placeholder.jpg";
+                          }}
+                        />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-gray-900 truncate">
+                              {getBookingTitle(booking)}
+                            </div>
+                            <div className="mt-1 text-sm text-gray-600 truncate">
+                              {booking.user?.firstName} {booking.user?.lastName}
+                              <span className="text-gray-400"> · </span>
+                              <span className="text-gray-500">{booking.user?.email}</span>
+                            </div>
+                            <div className="mt-1 text-xs text-gray-500">
+                              {formatDate(booking.date)} • {booking.time} • {booking.participants} {booking.participants === 1 ? 'guest' : 'guests'}
+                            </div>
+
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                {CURRENCY_SYMBOL}{booking.totalPrice ?? booking.payment?.amount ?? 0}
+                              </span>
+
+                              {booking.cancellationRequested ? (
+                                <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                                  Cancellation requested
+                                </span>
+                              ) : (
+                                <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${booking.status === "CONFIRMED"
+                                  ? "bg-green-100 text-green-800"
+                                  : booking.status === "CANCELLED"
+                                    ? "bg-red-100 text-red-800"
+                                    : booking.status === "COMPLETED"
+                                      ? "bg-blue-100 text-blue-800"
+                                      : "bg-yellow-100 text-yellow-800"
+                                  }`}>
+                                  {booking.status}
+                                </span>
+                              )}
+
+                              <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${normalizePaymentStatus(booking.payment?.status) === "PAID"
+                                ? "bg-green-100 text-green-800"
+                                : normalizePaymentStatus(booking.payment?.status) === "REFUNDED"
+                                  ? "bg-red-100 text-red-800"
+                                  : booking.payment
+                                    ? "bg-yellow-100 text-yellow-800"
+                                    : "bg-gray-100 text-gray-700"
+                                }`}>
+                                {booking.payment ? getPaymentStatusDisplay(booking.payment.status) : 'No payment'}
+                              </span>
+                            </div>
+
+                            {/* Mobile actions: allow changing status/payment like web */}
+                            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              {/* Status dropdown (hidden when cancellation is requested) */}
+                              {!booking.cancellationRequested && (
+                                <select
+                                  value={booking.status}
+                                  onChange={(e) => handleStatusChange(booking.id, e.target.value)}
+                                  className={`w-full text-xs rounded-lg px-3 py-2 font-semibold border-2 cursor-pointer transition-all ${booking.status === "CONFIRMED"
+                                    ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
+                                    : booking.status === "CANCELLED"
+                                      ? "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
+                                      : booking.status === "COMPLETED"
+                                        ? "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+                                        : "bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100"
+                                    }`}
+                                >
+                                  <option value="PENDING">Pending</option>
+                                  <option value="CONFIRMED">Confirmed</option>
+                                  <option value="COMPLETED">Completed</option>
+                                  <option value="CANCELLED">Cancelled</option>
+                                </select>
+                              )}
+
+                              {/* Payment dropdown/badge */}
+                              {booking.payment ? (
+                                canProcessRefund ? (
+                                  normalizePaymentStatus(booking.payment.status) === "PENDING" ? (
+                                    <span className="inline-flex w-full items-center justify-center px-3 py-2 rounded-lg text-xs font-semibold border-2 bg-gray-50 text-gray-500 border-gray-200">
+                                      --
+                                    </span>
+                                  ) : (
+                                  <select
+                                    value={normalizePaymentStatus(booking.payment.status)}
+                                    onChange={(e) => handlePaymentStatusChange(booking.id, e.target.value)}
+                                    className={`w-full text-xs rounded-lg px-3 py-2 font-semibold border-2 cursor-pointer transition-all ${normalizePaymentStatus(booking.payment.status) === "PAID"
+                                      ? "bg-green-50 text-green-700 border-green-200 hover:bg-green-100"
+                                      : normalizePaymentStatus(booking.payment.status) === "REFUNDED"
+                                        ? "bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
+                                        : "bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100"
+                                      }`}
+                                  >
+                                    <option value="PAID_ADVANCE">Paid Advance</option>
+                                    <option value="PAID">Paid</option>
+                                    <option value="REFUNDED">Refunded</option>
+                                  </select>
+                                  )
+                                ) : (
+                                  <div className="w-full">
+                                    <span className={`inline-flex w-full items-center justify-center px-3 py-2 rounded-lg text-xs font-semibold border-2 ${normalizePaymentStatus(booking.payment.status) === "PAID"
+                                      ? "bg-green-50 text-green-700 border-green-200"
+                                      : normalizePaymentStatus(booking.payment.status) === "REFUNDED"
+                                        ? "bg-red-50 text-red-700 border-red-200"
+                                        : normalizePaymentStatus(booking.payment.status) === "PENDING"
+                                          ? "bg-gray-50 text-gray-500 border-gray-200"
+                                          : "bg-yellow-50 text-yellow-700 border-yellow-200"
+                                      }`}>
+                                      {getPaymentStatusDisplay(booking.payment.status)}
+                                    </span>
+                                  </div>
+                                )
+                              ) : (
+                                <div className="w-full">
+                                  <span className="inline-flex w-full items-center justify-center px-3 py-2 rounded-lg text-xs font-semibold bg-gray-100 text-gray-600 border-2 border-gray-200">
+                                    No Payment
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col items-end gap-2">
+                            <button
+                              onClick={() => {
+                                setSelectedBooking(booking);
+                                setIsModalOpen(true);
+                              }}
+                              className="inline-flex items-center rounded-md border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                            >
+                              View
+                            </button>
+
+                            {booking.cancellationRequested ? (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  onClick={() => setActionModal({ open: true, bookingId: booking.id, type: 'APPROVE', reason: '' })}
+                                  className="inline-flex items-center justify-center rounded-md border border-green-200 bg-green-50 p-2 text-green-700 hover:bg-green-100"
+                                  title="Approve Cancellation"
+                                >
+                                  <CheckCircle className="h-4 w-4" />
+                                </button>
+                                <button
+                                  onClick={() => setActionModal({ open: true, bookingId: booking.id, type: 'REJECT', reason: '' })}
+                                  className="inline-flex items-center justify-center rounded-md border border-red-200 bg-red-50 p-2 text-red-700 hover:bg-red-100"
+                                  title="Reject Request"
+                                >
+                                  <XCircle className="h-4 w-4" />
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden lg:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200 table-fixed">
             <thead className="bg-gradient-to-r from-gray-50 to-gray-100">
               <tr>
@@ -464,7 +657,7 @@ function BookingsPage() {
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap">
                       <div className="text-sm font-bold text-gray-900">
-                        ${booking.totalPrice ?? booking.payment?.amount ?? 0}
+                        {CURRENCY_SYMBOL}{booking.totalPrice ?? booking.payment?.amount ?? 0}
                       </div>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap">
@@ -556,6 +749,11 @@ function BookingsPage() {
                     <td className="px-4 py-4 whitespace-nowrap">
                       {booking.payment ? (
                         canProcessRefund ? (
+                          normalizePaymentStatus(booking.payment.status) === "PENDING" ? (
+                            <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg text-xs font-semibold border-2 bg-gray-50 text-gray-500 border-gray-200">
+                              --
+                            </span>
+                          ) : (
                           <select
                             value={normalizePaymentStatus(booking.payment.status)}
                             onChange={(e) => handlePaymentStatusChange(booking.id, e.target.value)}
@@ -566,16 +764,19 @@ function BookingsPage() {
                                 : "bg-yellow-50 text-yellow-700 border-yellow-200 hover:bg-yellow-100"
                               }`}
                           >
-                            <option value="PENDING">Pending</option>
+                            <option value="PAID_ADVANCE">Paid Advance</option>
                             <option value="PAID">Paid</option>
                             <option value="REFUNDED">Refunded</option>
                           </select>
+                          )
                         ) : (
                           <span className={`inline-flex items-center px-3 py-1.5 rounded-lg text-xs font-semibold border-2 ${normalizePaymentStatus(booking.payment.status) === "PAID"
                             ? "bg-green-50 text-green-700 border-green-200"
                             : normalizePaymentStatus(booking.payment.status) === "REFUNDED"
                               ? "bg-red-50 text-red-700 border-red-200"
-                              : "bg-yellow-50 text-yellow-700 border-yellow-200"
+                              : normalizePaymentStatus(booking.payment.status) === "PENDING"
+                                ? "bg-gray-50 text-gray-500 border-gray-200"
+                                : "bg-yellow-50 text-yellow-700 border-yellow-200"
                             }`}>
                             {getPaymentStatusDisplay(booking.payment.status)}
                           </span>
@@ -602,6 +803,7 @@ function BookingsPage() {
               )}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
       {/* Booking Details Modal */}
@@ -663,7 +865,7 @@ function BookingsPage() {
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Amount</h3>
                   <p className="mt-1 text-sm text-gray-900">
-                    ${selectedBooking.totalPrice ?? selectedBooking.payment?.amount ?? 0}
+                    {CURRENCY_SYMBOL}{selectedBooking.totalPrice ?? selectedBooking.payment?.amount ?? 0}
                   </p>
                 </div>
                 <div>

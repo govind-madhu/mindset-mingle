@@ -38,6 +38,7 @@ interface Package {
 function PackagesPage() {
   const [packages, setPackages] = useState<Package[]>([]);
   const [experiences, setExperiences] = useState<Experience[]>([]);
+  const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -86,6 +87,43 @@ function PackagesPage() {
     setTimeout(() => setMessage(null), 5000);
   };
 
+  useEffect(() => {
+    // Match the auth discovery logic used by Experiences/Events
+    let userData: any = null;
+
+    // Method 1: cookie (primary for new auth)
+    const userCookie = document.cookie.split('; ').find(c => c.startsWith('user='));
+    if (userCookie) {
+      try {
+        const value = userCookie.split('=')[1];
+        userData = JSON.parse(decodeURIComponent(value));
+      } catch {}
+    }
+
+    // Method 2: localStorage fallback
+    if (!userData) {
+      const authData = localStorage.getItem('auth');
+      if (authData) {
+        try {
+          const parsed = JSON.parse(authData);
+          if (parsed?.isAuthenticated && parsed?.user) {
+            userData = { id: parsed.user.id, role: parsed.role };
+          } else {
+            const id = parsed?.user?.id || parsed?.id || '';
+            const role = parsed?.role || parsed?.user?.role || '';
+            if (id && role) userData = { id, role };
+          }
+        } catch {}
+      }
+    }
+
+    if (userData?.id && userData?.role) {
+      setCurrentUser({ id: String(userData.id), role: String(userData.role) });
+    } else {
+      setCurrentUser(null);
+    }
+  }, []);
+
   const fetchPackages = async (page = currentPage, showLoading = true) => {
     if (showLoading) {
       setRefreshing(true);
@@ -94,6 +132,10 @@ function PackagesPage() {
       const params = new URLSearchParams();
       params.append('page', page.toString());
       params.append('limit', itemsPerPage.toString());
+      if (currentUser?.role && currentUser.role !== 'ADMIN') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
 
       const res = await fetch(`/api/admin/packages?${params.toString()}`);
       const data = await res.json();
@@ -133,7 +175,13 @@ function PackagesPage() {
 
   const fetchExperiences = async () => {
     try {
-      const res = await fetch('/api/admin/experiences/list');
+      const params = new URLSearchParams();
+      if (currentUser?.role && currentUser.role !== 'ADMIN') {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      const qs = params.toString();
+      const res = await fetch(`/api/admin/experiences/list${qs ? `?${qs}` : ''}`);
       const data = await res.json();
 
       // Handle both array and error responses
@@ -153,13 +201,15 @@ function PackagesPage() {
   };
 
   useEffect(() => {
+    if (!currentUser) return;
     fetchPackages(1);
     fetchExperiences();
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
+    if (!currentUser) return;
     fetchPackages(currentPage, false);
-  }, [currentPage]);
+  }, [currentPage, currentUser]);
 
   const filteredPackages = Array.isArray(packages) ? packages.filter(pkg =>
     pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -213,7 +263,12 @@ function PackagesPage() {
     setSubmitLoading(true);
     
     try {
-      const res = await fetch(`/api/admin/packages/${packageToDelete.id}`, {
+      const params = new URLSearchParams();
+      if (currentUser?.id && currentUser?.role) {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      const res = await fetch(`/api/admin/packages/${packageToDelete.id}?${params.toString()}`, {
         method: 'DELETE',
       });
       
@@ -335,10 +390,15 @@ function PackagesPage() {
       showMessage('success', 'Package updated successfully');
       
       try {
-        const res = await fetch(`/api/admin/packages/${selectedPackage.id}`, {
+        const params = new URLSearchParams();
+        if (currentUser?.id && currentUser?.role) {
+          params.append('userId', currentUser.id);
+          params.append('userRole', currentUser.role);
+        }
+        const res = await fetch(`/api/admin/packages/${selectedPackage.id}?${params.toString()}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(submitData),
+          body: JSON.stringify({ ...submitData, userId: currentUser?.id, userRole: currentUser?.role }),
         });
         if (!res.ok) {
           // Revert optimistic update on error
@@ -563,20 +623,20 @@ function PackagesPage() {
         </div>
       )}
 
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-2xl font-semibold text-gray-900">Experience Packages</h1>
-        <div className="flex space-x-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3">
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex w-full items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed sm:w-auto"
           >
             <RefreshCw className={`h-5 w-5 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </button>
           <button
             onClick={handleAdd}
-            className="inline-flex items-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700"
+            className="inline-flex w-full items-center justify-center px-4 py-2 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 sm:w-auto"
           >
             <Plus className="h-5 w-5 mr-2" />
             Add Package
@@ -620,7 +680,82 @@ function PackagesPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-hidden">
+            {/* Mobile & Tablet card list */}
+            <div className="lg:hidden">
+              <ul className="divide-y divide-gray-200">
+                {filteredPackages.map((pkg) => (
+                  <li key={pkg.id} className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-shrink-0 h-12 w-12">
+                        <div className="h-12 w-12 rounded-full bg-indigo-100 flex items-center justify-center">
+                          <Package className="h-5 w-5 text-indigo-600" />
+                        </div>
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-gray-900 truncate">
+                              {pkg.name}
+                            </div>
+                            <div className="mt-1 text-sm text-gray-600 truncate">
+                              {pkg.experience?.title || '-'}
+                            </div>
+                            <div className="mt-1 text-sm text-gray-500 truncate">
+                              {pkg.experience?.country?.name || '-'}
+                              <span className="text-gray-400"> · </span>
+                              {pkg.experience?.location?.name || '-'}
+                            </div>
+
+                            <div className="mt-2 flex flex-wrap items-center gap-2">
+                              <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                <Clock className="h-3.5 w-3.5 mr-1" />
+                                {pkg.duration}
+                              </span>
+                              <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                <Users className="h-3.5 w-3.5 mr-1" />
+                                Max {pkg.maxParticipants}
+                              </span>
+                              <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                {CURRENCY_SYMBOL}{pkg.pricePerPerson.toLocaleString()}
+                                <span className="ml-1 font-normal text-green-700">/person</span>
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => handleEdit(pkg)}
+                              className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-indigo-700 hover:bg-indigo-50"
+                              title="Edit"
+                            >
+                              <Edit className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteClick(pkg)}
+                              className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-red-700 hover:bg-red-50"
+                              title="Delete"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {pkg.description && (
+                          <div className="mt-2 text-xs text-gray-500 line-clamp-2">
+                            {pkg.description}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
@@ -685,6 +820,7 @@ function PackagesPage() {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         )}
       </div>

@@ -190,6 +190,40 @@ export async function GET(
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   const { id } = params;
   try {
+    // AuthZ: only ADMIN or creator/host can update (including deactivate/status changes)
+    const { searchParams } = new URL(req.url);
+    const qpUserId = searchParams.get('userId');
+    const qpUserRole = searchParams.get('userRole');
+    const cookie = req.cookies.get('user')?.value;
+    const cookieUser = (() => {
+      if (!cookie) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(cookie));
+        return { id: parsed?.id ? String(parsed.id) : null, role: parsed?.role ? String(parsed.role) : null };
+      } catch {
+        return null;
+      }
+    })();
+    const effectiveUserId = qpUserId || cookieUser?.id || null;
+    const effectiveUserRole = qpUserRole || cookieUser?.role || null;
+    if (!effectiveUserId || !effectiveUserRole) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const existingExperience = await prisma.experience.findUnique({
+      where: { id },
+      select: { id: true, hostId: true, createdById: true },
+    });
+    if (!existingExperience) {
+      return NextResponse.json({ error: 'Experience not found' }, { status: 404 });
+    }
+    if (effectiveUserRole !== 'ADMIN') {
+      const creatorId = (existingExperience as any).createdById || existingExperience.hostId || null;
+      if (!creatorId || creatorId !== effectiveUserId) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
+
     const body = await req.json();
     const {
       title,
@@ -291,6 +325,40 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
 export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
   const { id } = params;
   try {
+    // AuthZ: only ADMIN or creator/host can delete
+    const { searchParams } = new URL(req.url);
+    const qpUserId = searchParams.get('userId');
+    const qpUserRole = searchParams.get('userRole');
+    const cookie = req.cookies.get('user')?.value;
+    const cookieUser = (() => {
+      if (!cookie) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(cookie));
+        return { id: parsed?.id ? String(parsed.id) : null, role: parsed?.role ? String(parsed.role) : null };
+      } catch {
+        return null;
+      }
+    })();
+    const effectiveUserId = qpUserId || cookieUser?.id || null;
+    const effectiveUserRole = qpUserRole || cookieUser?.role || null;
+    if (!effectiveUserId || !effectiveUserRole) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const existingExperience = await prisma.experience.findUnique({
+      where: { id },
+      select: { id: true, hostId: true, createdById: true },
+    });
+    if (!existingExperience) {
+      return NextResponse.json({ error: 'Experience not found' }, { status: 404 });
+    }
+    if (effectiveUserRole !== 'ADMIN') {
+      const creatorId = (existingExperience as any).createdById || existingExperience.hostId || null;
+      if (!creatorId || creatorId !== effectiveUserId) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
+    }
+
     // Delete associated media first
     await prisma.media.deleteMany({
       where: { experienceId: id }

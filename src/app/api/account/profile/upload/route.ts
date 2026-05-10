@@ -12,8 +12,15 @@ const prisma = new PrismaClient();
 
 // File validation constants
 const ALLOWED_FORMATS = ['image/jpeg', 'image/png', 'image/jpg'];
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_FILE_SIZE_MB = 5;
 
 function validateFile(file: File): { valid: boolean; error?: string } {
+  // Check file size
+  if (file.size > MAX_FILE_SIZE) {
+    return { valid: false, error: `File size exceeds ${MAX_FILE_SIZE_MB}MB limit` };
+  }
+
   // Check file format
   if (!ALLOWED_FORMATS.includes(file.type)) {
     return { valid: false, error: `File type "${file.type || 'unknown'}" is not supported. Only JPG and PNG formats are allowed` };

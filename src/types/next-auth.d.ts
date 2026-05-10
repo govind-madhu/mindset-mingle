@@ -10,6 +10,7 @@ declare module "next-auth" {
       role?: string;
       firstName?: string | null;
       lastName?: string | null;
+      phone?: string | null;
       locationCountryId?: string | null;
       locationIds?: string[];
       approvalStatus?: string;
@@ -24,6 +25,7 @@ declare module "next-auth" {
     role?: string;
     firstName?: string | null;
     lastName?: string | null;
+    phone?: string | null;
     locationCountryId?: string | null;
     locationIds?: string[];
     approvalStatus?: string;

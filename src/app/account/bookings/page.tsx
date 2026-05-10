@@ -48,10 +48,7 @@ export default function BookingsPage() {
   const [error, setError] = useState('');
   const [expandedBookings, setExpandedBookings] = useState<Set<string>>(new Set());
 
-  // Reschedule Modal State
-  const [rescheduleModalOpen, setRescheduleModalOpen] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<any>(null);
-  const [rescheduleDate, setRescheduleDate] = useState<Date | null>(null);
   const [processing, setProcessing] = useState(false);
   const [payingBookingId, setPayingBookingId] = useState<string | null>(null);
 
@@ -230,68 +227,6 @@ export default function BookingsPage() {
       await fetchBookings();
     } catch (err: any) {
       alert(err.message || 'Failed to cancel booking');
-    } finally {
-      setProcessing(false);
-    }
-  };
-
-  const openRescheduleModal = (booking: any) => {
-    setSelectedBooking(booking);
-    // Format date for input (YYYY-MM-DD)
-    const date = new Date(booking.date);
-    setRescheduleDate(isNaN(date.getTime()) ? new Date() : date);
-    setRescheduleModalOpen(true);
-  };
-
-  const handlePayFullAmount = async (booking: any) => {
-    if (!booking?.id || payingBookingId) return;
-
-    try {
-      setPayingBookingId(booking.id);
-      const res = await fetch(`/api/bookings/${booking.id}/pay-remaining`, { method: 'POST' });
-      const data = await res.json();
-
-      if (!res.ok || !data.redirectUrl) {
-        throw new Error(data?.error || 'Failed to initiate full payment');
-      }
-
-      window.location.href = data.redirectUrl;
-    } catch (err: any) {
-      alert(err.message || 'Failed to initiate full payment');
-    } finally {
-      setPayingBookingId(null);
-    }
-  };
-
-  const submitReschedule = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedBooking) return;
-
-    try {
-      setProcessing(true);
-      if (!rescheduleDate) {
-        throw new Error('Please select a date');
-      }
-
-      const res = await fetch(`/api/bookings/${selectedBooking.id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          date: rescheduleDate.toISOString().split('T')[0],
-        }),
-      });
-
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Failed to reschedule booking');
-      }
-
-      setRescheduleModalOpen(false);
-      await fetchBookings();
-    } catch (err: any) {
-      alert(err.message || 'Failed to reschedule booking');
     } finally {
       setProcessing(false);
     }
@@ -507,7 +442,7 @@ export default function BookingsPage() {
                           <span
                             className={`inline-flex w-fit px-3 py-1 text-xs leading-5 font-semibold rounded-full border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}
                           >
-                            {booking.payment?.status || 'PENDING'}
+                            {(booking.payment?.status || 'PENDING').replace(/_/g, ' ')}
                           </span>
                         </td>
                         <td className="px-6 py-5 whitespace-nowrap text-center">
@@ -580,9 +515,10 @@ export default function BookingsPage() {
                                           <p className="mt-1 text-sm font-semibold text-gray-900">{formatAmount(booking.payment?.amount)}</p>
                                         </div>
                                         {isAdvancePaid(booking) && (
-                                          <div>
+                                          <div className="sm:col-span-2">
                                             <p className="text-xs font-medium text-blue-600">Remaining Amount</p>
                                             <p className="mt-1 text-sm font-bold text-blue-700">{formatAmount(getRemainingAmountDue(booking))}</p>
+                                            <p className="mt-1 text-xs text-blue-600 italic">Remaining to be paid at the venue</p>
                                           </div>
                                         )}
                                         <div>
@@ -597,7 +533,7 @@ export default function BookingsPage() {
                                           <p className="text-xs font-medium text-gray-500">Payment Status</p>
                                           <div className="mt-1">
                                             <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-md border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}>
-                                              {booking.payment?.status || 'PENDING'}
+                                              {(booking.payment?.status || 'PENDING').replace(/_/g, ' ')}
                                             </span>
                                           </div>
                                         </div>
@@ -622,9 +558,7 @@ export default function BookingsPage() {
                                           booking={booking} 
                                           processing={processing} 
                                           payingBookingId={payingBookingId}
-                                          onReschedule={openRescheduleModal}
                                           onCancel={handleCancelBooking}
-                                          onPayFullAmount={handlePayFullAmount}
                                         />
                                       </div>
                                     </div>
@@ -675,7 +609,7 @@ export default function BookingsPage() {
                         <span
                           className={`inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wider border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}
                         >
-                          {`Payment: ${booking.payment?.status || 'PENDING'}`}
+                          {`Payment: ${(booking.payment?.status || 'PENDING').replace(/_/g, ' ')}`}
                         </span>
                       </div>
                     </div>
@@ -746,7 +680,10 @@ export default function BookingsPage() {
                             <p>Total Price: <span className="font-semibold">{formatAmount(booking.totalPrice)}</span></p>
                             <p>Amount Paid: <span className="font-semibold">{formatAmount(booking.payment?.amount)}</span></p>
                             {isAdvancePaid(booking) && (
-                              <p className="text-blue-700">Remaining: <span className="font-semibold">{formatAmount(getRemainingAmountDue(booking))}</span></p>
+                              <>
+                                <p className="text-blue-700">Remaining: <span className="font-semibold">{formatAmount(getRemainingAmountDue(booking))}</span></p>
+                                <p className="text-blue-600 italic text-[11px]">Remaining to be paid at the venue</p>
+                              </>
                             )}
                             <p>Method: <span className="font-semibold uppercase">{booking.payment?.paymentMethod || 'N/A'}</span></p>
                             <div className="flex items-center gap-2 flex-wrap">
@@ -758,7 +695,7 @@ export default function BookingsPage() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-gray-600">Payment Status:</span>
                               <span className={`inline-flex px-2 py-1 text-[10px] font-bold rounded border ${getPaymentStatusColor(booking.payment?.status || 'PENDING')}`}>
-                                {booking.payment?.status || 'PENDING'}
+                                {(booking.payment?.status || 'PENDING').replace(/_/g, ' ')}
                               </span>
                             </div>
                           </div>
@@ -780,9 +717,8 @@ export default function BookingsPage() {
                           booking={booking} 
                           processing={processing} 
                           payingBookingId={payingBookingId}
-                          onReschedule={openRescheduleModal}
+
                           onCancel={handleCancelBooking}
-                          onPayFullAmount={handlePayFullAmount}
                           isMobile={true}
                         />
                       </div>
@@ -794,85 +730,6 @@ export default function BookingsPage() {
           </div>
         )}
       </div>
-
-      {/* Reschedule Modal */}
-      {rescheduleModalOpen && selectedBooking && (
-        <div className="fixed inset-0 z-50 overflow-y-auto">
-          <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-            <div className="fixed inset-0 transition-opacity" aria-hidden="true" onClick={() => setRescheduleModalOpen(false)}>
-              <div className="absolute inset-0 bg-gray-900 opacity-60 backdrop-blur-sm"></div>
-            </div>
-
-            <span className="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-
-            <div className="inline-block align-bottom bg-white rounded-2xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full border border-gray-100">
-              <div className="bg-white px-8 pt-8 pb-6">
-                <div className="sm:flex sm:items-start">
-                  <div className="mt-3 text-center sm:mt-0 sm:text-left w-full">
-                    <h3 className="text-2xl font-bold text-gray-900" id="modal-title">
-                      Reschedule Booking
-                    </h3>
-                    <p className="mt-2 text-sm text-gray-500">
-                      Choose a new time for: <span className="font-semibold text-gray-700">{selectedBooking.experience?.title || selectedBooking.event?.title}</span>
-                    </p>
-
-                    <form onSubmit={submitReschedule} id="reschedule-form" className="mt-6 space-y-6">
-                      <div className="grid grid-cols-1 gap-6">
-                        <div className="col-span-1">
-                          <label htmlFor="date" className="block text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Date</label>
-                          <div className="relative">
-                            <DatePicker
-                              id="date"
-                              selected={rescheduleDate}
-                              onChange={(date) => setRescheduleDate(date)}
-                              minDate={new Date()}
-                              dateFormat="dd/MM/yyyy"
-                              placeholderText="Select a date"
-                              className="block w-full rounded-xl border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm py-3 pl-10 pr-4 bg-gray-50 transition-all focus:bg-white"
-                              showPopperArrow={false}
-                              popperPlacement="bottom-start"
-                              popperClassName="reschedule-datepicker-popper"
-                              wrapperClassName="reschedule-datepicker-wrapper"
-                              calendarClassName="reschedule-datepicker-calendar"
-                              portalId="reschedule-datepicker-portal"
-                            />
-                            <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                          </div>
-                        </div>
-                      </div>
-                    </form>
-                  </div>
-                </div>
-              </div>
-              <div className="bg-gray-50 px-8 py-5 sm:flex sm:flex-row-reverse border-t border-gray-100">
-                <button
-                  type="submit"
-                  form="reschedule-form"
-                  disabled={processing}
-                  className="w-full inline-flex justify-center rounded-xl border border-transparent shadow-lg shadow-blue-200 px-6 py-3 bg-gradient-to-r from-blue-600 to-blue-700 text-base font-medium text-white hover:from-blue-700 hover:to-blue-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto sm:text-sm disabled:opacity-50 transition-all transform hover:-translate-y-0.5"
-                >
-                  {processing ? (
-                    <span className="flex items-center">
-                      <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                      </svg>
-                      Saving...
-                    </span>
-                  ) : 'Confirm Change'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRescheduleModalOpen(false)}
-                  className="mt-3 w-full inline-flex justify-center rounded-xl border border-gray-200 shadow-sm px-6 py-3 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm transition-all"
-                >
-                  Cancel
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Cancellation Modal */}
       {cancellationModalOpen && selectedBookingForCancel && (
@@ -958,36 +815,33 @@ export default function BookingsPage() {
   );
 }
 
-const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onReschedule, onCancel, onPayFullAmount, isMobile = false }: any) => {
-  const hasPendingFullPayment = canPayRemainingNow(booking);
-  const remainingAmount = getRemainingAmountDue(booking);
+const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onCancel, onPayFullAmount, isMobile = false }: any) => {
+  // Check if 24 hours have passed before the booking date
+  const isWithin24Hours = () => {
+    const bookingDate = new Date(booking.date);
+    const now = new Date();
+    const hoursDifference = (bookingDate.getTime() - now.getTime()) / (1000 * 60 * 60);
+    return hoursDifference < 24;
+  };
+
+  const handleCancelClick = () => {
+    if (isWithin24Hours()) {
+      alert('Cancellation unavailable. The refund window has expired.');
+      return;
+    }
+    onCancel(booking);
+  };
 
   if (activeTab === 'upcoming') {
+    const cannotCancel = isWithin24Hours();
+    
     return (
       <div className={`flex ${isMobile ? 'flex-row gap-3' : 'flex-col space-y-2'}`}>
-        {hasPendingFullPayment && (
-          <button
-            type="button"
-            onClick={() => onPayFullAmount(booking)}
-            disabled={processing || payingBookingId === booking.id || booking.cancellationRequested || booking.status === 'COMPLETED'}
-            className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-semibold rounded-xl text-white bg-emerald-600 hover:bg-emerald-700 focus:outline-none disabled:opacity-50 transition-colors`}
-          >
-            {payingBookingId === booking.id ? 'Redirecting...' : `Pay Remaining ${CURRENCY_SYMBOL}${remainingAmount.toLocaleString('en-IN')}`}
-          </button>
-        )}
         <button
           type="button"
-          onClick={() => onReschedule(booking)}
+          onClick={handleCancelClick}
           disabled={processing || booking.cancellationRequested || booking.status === 'COMPLETED'}
-          className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-blue-200 shadow-sm text-sm font-semibold rounded-xl text-blue-700 bg-blue-50 hover:bg-blue-100 focus:outline-none disabled:opacity-50 transition-colors`}
-        >
-          Reschedule
-        </button>
-        <button
-          type="button"
-          onClick={() => onCancel(booking)}
-          disabled={processing || booking.cancellationRequested || booking.status === 'COMPLETED'}
-          className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-semibold rounded-xl text-white bg-red-500 hover:bg-red-600 focus:outline-none disabled:opacity-50 transition-colors`}
+          className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-semibold rounded-xl text-white bg-red-500 hover:bg-red-600 focus:outline-none disabled:opacity-50 transition-colors ${cannotCancel ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
           {booking.cancellationRequested ? 'Requested' : 'Cancel'}
         </button>

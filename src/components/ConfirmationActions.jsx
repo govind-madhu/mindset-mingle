@@ -13,35 +13,12 @@ function isPendingHdfcPayment(payment) {
   return paymentMethod === 'HDFC' && paymentStatus === 'PENDING';
 }
 
-function isAdvancePaid(payment) {
-  return String(payment?.status || '').toUpperCase() === 'PAID_ADVANCE';
-}
-
 export default function ConfirmationActions({ bookingId, payment, isModal = false, onClose, onPaymentRefreshed }) {
   const [copied, setCopied] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [autoPollCount, setAutoPollCount] = useState(0);
-  const [payingBalance, setPayingBalance] = useState(false);
   const router = useRouter();
   const toast = useToast();
-
-  const handlePayRemaining = async () => {
-    if (!bookingId || payingBalance) return;
-    setPayingBalance(true);
-    try {
-      const res = await fetch(`/api/bookings/${bookingId}/pay-remaining`, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok || !data.redirectUrl) {
-        toast.showError('Failed to initiate balance payment', data?.error || 'Please try again');
-        return;
-      }
-      window.location.href = data.redirectUrl;
-    } catch (err) {
-      toast.showError('Unexpected error', err instanceof Error ? err.message : 'Please try again');
-    } finally {
-      setPayingBalance(false);
-    }
-  };
 
   const handleCopy = async (text, label) => {
     try {
@@ -102,6 +79,7 @@ export default function ConfirmationActions({ bookingId, payment, isModal = fals
     }, AUTO_POLL_INTERVAL_MS);
 
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPollCount, bookingId, payment]);
 
   return (
@@ -128,27 +106,6 @@ export default function ConfirmationActions({ bookingId, payment, isModal = fals
                   Auto-checking payment status every 15 seconds.
                 </p>
               )}
-            </div>
-          )}
-
-          {isAdvancePaid(payment) && (
-            <div className="space-y-2">
-              <div className="p-3 rounded-lg bg-blue-50 border border-blue-200">
-                <p className="text-xs font-semibold text-blue-800 mb-0.5">Advance Paid</p>
-                <p className="text-xs text-blue-700">
-                  Remaining balance: <span className="font-bold">₹{Number(payment?.remainingAmount || 0).toLocaleString('en-IN')}</span>
-                </p>
-              </div>
-              <button
-                onClick={handlePayRemaining}
-                disabled={payingBalance}
-                className="flex w-full items-center justify-center gap-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-70 text-white px-4 py-3 rounded-lg font-semibold transition-colors"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-                </svg>
-                {payingBalance ? 'Redirecting to payment...' : 'Pay Remaining Balance'}
-              </button>
             </div>
           )}
 

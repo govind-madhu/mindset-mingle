@@ -114,6 +114,7 @@ export default function ProfilePage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<'personal' | 'host'>('personal');
   const [scrolled, setScrolled] = useState(false);
+  const [allowAboutCollapse, setAllowAboutCollapse] = useState(true);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -128,6 +129,7 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const headerActionsRef = useRef<HTMLDivElement>(null);
   const { showSuccess, showError } = useToast();
 
   useEffect(() => {
@@ -215,31 +217,38 @@ export default function ProfilePage() {
     const lastName = lastArr.join(' ');
 
     try {
+      const payload: Record<string, unknown> = {
+        firstName,
+        lastName,
+        email: editedData.email,
+        phone: editedData.phone,
+        address: editedData.location,
+        bio: editedData.bio,
+        profilePicture: editedData.avatar,
+      };
+
+      // Only send partner/host fields for real HOST users.
+      // (Prevents customer profile edits from affecting host approval flow.)
+      if (userData?.role === 'HOST' && userData?.hasPartner) {
+        payload.businessName = editedData.businessName;
+        payload.gstNumber = editedData.gstNumber;
+        payload.website = editedData.website;
+        payload.experienceBackground = editedData.experienceBackground;
+        payload.description = editedData.description;
+        payload.category = editedData.category;
+        payload.maxParticipants = editedData.maxParticipants;
+        payload.pricing = editedData.pricing;
+        payload.locationName = editedData.locationName;
+        payload.locationAddress = editedData.address;
+        payload.city = editedData.city;
+        payload.country = editedData.country;
+        payload.availability = editedData.availability;
+      }
+
       const res = await fetch('/api/account/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          firstName,
-          lastName,
-          email: editedData.email,
-          phone: editedData.phone,
-          address: editedData.location,
-          bio: editedData.bio,
-          profilePicture: editedData.avatar,
-          businessName: editedData.businessName,
-          gstNumber: editedData.gstNumber,
-          website: editedData.website,
-          experienceBackground: editedData.experienceBackground,
-          description: editedData.description,
-          category: editedData.category,
-          maxParticipants: editedData.maxParticipants,
-          pricing: editedData.pricing,
-          locationName: editedData.locationName,
-          locationAddress: editedData.address,
-          city: editedData.city,
-          country: editedData.country,
-          availability: editedData.availability,
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (res.ok) {
@@ -267,6 +276,7 @@ export default function ProfilePage() {
           city: updated.partner?.city || '',
           country: updated.partner?.country || '',
           availability: updated.partner?.availability || '',
+          approvalStatus: updated.partner?.approvalStatus || '',
         };
         setUserData(info);
         setEditedData(info);
@@ -294,8 +304,8 @@ export default function ProfilePage() {
     );
   }
 
-  const isHost = userData?.hasPartner;
-  const isApprovedHost = isHost && userData?.approvalStatus === 'APPROVED';
+  const isHost = userData?.role === 'HOST' || !!userData?.hasPartner;
+  const isApprovedHost = userData?.role === 'HOST' && userData?.approvalStatus === 'APPROVED';
 
   return (
     <div className="min-h-screen bg-gray-50/50">
@@ -318,21 +328,40 @@ export default function ProfilePage() {
                 <img src={userData?.avatar} alt="Profile" className={`h-full w-full object-cover transition duration-300 ${uploading ? 'opacity-50' : ''}`} />
               </div>
 
-              {!scrolled && (
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="absolute bottom-1 right-1 p-2 bg-[#327d81] text-white rounded-full shadow-lg hover:bg-[#2a6a6d] transition-all hover:scale-105"
-                  title="Change Photo"
-                >
-                  {uploading ? <div className="animate-spin h-4 w-4 border-2 border-white rounded-full border-t-transparent" /> : <Camera className="h-4 w-4" />}
-                </button>
-              )}
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                className={`absolute bottom-1 right-1 bg-[#327d81] text-white rounded-full shadow-lg hover:bg-[#2a6a6d] transition-all hover:scale-105 ${scrolled ? 'p-1.5' : 'p-2'}`}
+                title="Change Photo"
+              >
+                {uploading ? (
+                  <div className={`animate-spin border-2 border-white rounded-full border-t-transparent ${scrolled ? 'h-3.5 w-3.5' : 'h-4 w-4'}`} />
+                ) : (
+                  <Camera className={scrolled ? 'h-3.5 w-3.5' : 'h-4 w-4'} />
+                )}
+              </button>
               <input ref={fileInputRef} type="file" className="hidden" accept="image/*" onChange={handleProfilePictureUpload} />
             </div>
 
             {/* Main Info */}
             <div className="flex-1 text-center sm:text-left min-w-0">
-              <h1 className={`font-bold text-gray-900 transition-all duration-300 truncate ${scrolled ? 'text-xl sm:text-2xl' : 'text-3xl'}`}>{userData?.name}</h1>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 mb-1">
+                <h1 className={`font-bold text-gray-900 transition-all duration-300 truncate ${scrolled ? 'text-xl sm:text-2xl' : 'text-3xl'}`}>{userData?.name}</h1>
+                {isApprovedHost && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-500 text-white">
+                    <Check className="w-3 h-3" /> Host
+                  </span>
+                )}
+                {userData?.hasPartner && userData.approvalStatus === 'PENDING' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-700 border border-amber-200">
+                    <Clock className="w-3 h-3" /> Application Pending
+                  </span>
+                )}
+                {userData?.hasPartner && userData.approvalStatus === 'REJECTED' && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-700 border border-red-200">
+                    <AlertCircle className="w-3 h-3" /> Application Rejected
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-1 text-gray-500">
                 {!scrolled && (
                   <>
@@ -342,17 +371,17 @@ export default function ProfilePage() {
                     )}
                   </>
                 )}
-                {isHost && (
-                  <StatusBadge status={userData?.approvalStatus} />
-                )}
               </div>
             </div>
 
             {/* Actions */}
-            <div className="flex-shrink-0 flex gap-3">
+            <div ref={headerActionsRef} className="flex-shrink-0 flex gap-3">
               {!isEditing ? (
                 <button
-                  onClick={() => setIsEditing(true)}
+                  onClick={() => {
+                    setIsEditing(true);
+                    setAllowAboutCollapse(false);
+                  }}
                   className={`flex items-center bg-[#327d81] text-white font-medium rounded-xl hover:bg-[#2a6a6d] transition-all shadow-md shadow-teal-900/10 ${scrolled ? 'px-4 py-2 text-xs' : 'px-5 py-2.5 text-sm'}`}
                 >
                   Edit Profile
@@ -360,13 +389,20 @@ export default function ProfilePage() {
               ) : (
                 <div className="flex gap-2">
                   <button
-                    onClick={() => { setIsEditing(false); setEditedData(userData); }}
+                    onClick={() => {
+                      setIsEditing(false);
+                      setEditedData(userData);
+                      setAllowAboutCollapse(true);
+                    }}
                     className={`flex items-center bg-white border border-gray-200 text-gray-700 font-medium rounded-xl hover:bg-gray-50 transition-all ${scrolled ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm'}`}
                   >
                     <X className="w-4 h-4 mr-2" /> Cancel
                   </button>
                   <button
-                    onClick={handleSave}
+                    onClick={async () => {
+                      await handleSave();
+                      setAllowAboutCollapse(true);
+                    }}
                     disabled={loading}
                     className={`flex items-center bg-[#327d81] text-white font-medium rounded-xl hover:bg-[#2a6a6d] transition-all shadow-md ${scrolled ? 'px-4 py-2 text-xs' : 'px-5 py-2.5 text-sm'}`}
                   >
@@ -379,10 +415,10 @@ export default function ProfilePage() {
 
           <motion.div 
             animate={{ 
-              height: scrolled ? 0 : 'auto',
-              opacity: scrolled ? 0 : 1,
-              marginTop: scrolled ? 0 : '2rem',
-              paddingTop: scrolled ? 0 : '2rem'
+              height: scrolled && allowAboutCollapse ? 0 : 'auto',
+              opacity: scrolled && allowAboutCollapse ? 0 : 1,
+              marginTop: scrolled && allowAboutCollapse ? 0 : '2rem',
+              paddingTop: scrolled && allowAboutCollapse ? 0 : '2rem'
             }}
             transition={{ duration: 0.3 }}
             className="overflow-hidden border-t border-gray-100"
@@ -459,9 +495,16 @@ export default function ProfilePage() {
                   <div className="p-4 bg-gray-50 rounded-xl flex items-center justify-between">
                     <div>
                       <p className="text-sm font-medium text-gray-900">Password</p>
-                      <p className="text-xs text-gray-500">Last changed 3 months ago</p>
                     </div>
-                    <button className="text-sm text-[#327d81] font-medium hover:underline">Update</button>
+                    <button
+                      onClick={() => {
+                        const email = userData?.email;
+                        router.push(email ? `/auth/forgot-password?email=${encodeURIComponent(email)}` : '/auth/forgot-password');
+                      }}
+                      className="text-sm text-[#327d81] font-medium hover:underline"
+                    >
+                      Update
+                    </button>
                   </div>
                 </div>
               </div>
@@ -474,8 +517,21 @@ export default function ProfilePage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="grid grid-cols-1 lg:grid-cols-3 gap-8"
+              className="space-y-6"
             >
+              {/* Application Status Banner */}
+              {userData?.approvalStatus && userData.approvalStatus !== 'APPROVED' && (
+                <div className={`rounded-2xl border p-4 flex items-center gap-3 ${userData.approvalStatus === 'REJECTED' ? 'bg-red-50 border-red-100' : 'bg-amber-50 border-amber-100'}`}>
+                  <StatusBadge status={userData.approvalStatus} />
+                  <p className={`text-sm ${userData.approvalStatus === 'REJECTED' ? 'text-red-700' : 'text-amber-700'}`}>
+                    {userData.approvalStatus === 'REJECTED'
+                      ? 'Your host application was rejected. You can update your details and re-apply.'
+                      : 'Your host application is under review. We\'ll notify you once it\'s approved.'}
+                  </p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Left Col: Main Business Info */}
               <div className="lg:col-span-2 space-y-8">
 
@@ -535,47 +591,6 @@ export default function ProfilePage() {
 
               {/* Right Col: Stats & Compliance */}
               <div className="space-y-6">
-                {isHost && (
-                  <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                    <h3 className="text-sm font-bold text-gray-900 mb-4 uppercase tracking-wider flex items-center">
-                      <Shield className="w-4 h-4 mr-2" /> Application Status
-                    </h3>
-                    {userData?.approvalStatus?.toUpperCase() === 'APPROVED' ? (
-                      <div className="p-4 bg-green-50 rounded-xl flex items-start border border-green-100">
-                        <Check className="w-5 h-5 text-green-600 mt-0.5 mr-3" />
-                        <div>
-                          <p className="text-sm font-bold text-green-800">Verified Host</p>
-                          <p className="text-xs text-green-600">Your profile is active and verified.</p>
-                        </div>
-                      </div>
-                    ) : userData?.approvalStatus?.toUpperCase() === 'REJECTED' ? (
-                      <div className="p-4 bg-red-50 rounded-xl flex flex-col items-start border border-red-100">
-                        <div className="flex items-start mb-4">
-                          <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 mr-3" />
-                          <div>
-                            <p className="text-sm font-bold text-red-800">Application Rejected</p>
-                            <p className="text-xs text-red-600">Please review your details and re-apply.</p>
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => router.push('/partner')}
-                          className="w-full py-2 bg-red-600 text-white text-xs font-bold rounded-lg hover:bg-red-700 transition-colors"
-                        >
-                          Edit & Re-apply
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="p-4 bg-amber-50 rounded-xl flex items-start border border-amber-100">
-                        <Clock className="w-5 h-5 text-amber-600 mt-0.5 mr-3" />
-                        <div>
-                          <p className="text-sm font-bold text-amber-800">Review Pending</p>
-                          <p className="text-xs text-amber-600">Admin is currently reviewing your registration.</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-
                 {/* Hide Quick Stats as requested */}
                 {/* 
                 <div className="bg-[#327d81] rounded-2xl shadow-lg p-6 text-white relative overflow-hidden">
@@ -614,6 +629,7 @@ export default function ProfilePage() {
                 </div>
               </div>
 
+              </div>
             </motion.div>
           )}
         </AnimatePresence>

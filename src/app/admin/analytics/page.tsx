@@ -53,7 +53,7 @@ function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">
             {currentUser?.role === 'COUNTRY_HEAD' ? 'Country Analytics' : 
@@ -73,7 +73,7 @@ function AnalyticsPage() {
         <select
           value={timeRange}
           onChange={(e) => setTimeRange(e.target.value)}
-          className="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+          className="w-full sm:w-auto rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
         >
           <option value="week">Last 7 days</option>
           <option value="month">Last 30 days</option>
@@ -224,6 +224,43 @@ function AnalyticsPage() {
           </h3>
         </div>
         <div className="border-t border-gray-200">
+          {/* Mobile list */}
+          <div className="lg:hidden">
+            <ul className="divide-y divide-gray-200">
+              {analytics.recentBookings.map((booking: any) => (
+                <li key={booking.id} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-gray-900 truncate">
+                        {booking.experience}
+                      </div>
+                      <div className="mt-1 text-xs text-gray-500">
+                        {booking.user} • {booking.date}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {(currentUser?.role !== 'COUNTRY_HEAD' && currentUser?.role !== 'SUBLOCATION_PARTNER') && !!booking.country && (
+                          <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                            {booking.country}
+                          </span>
+                        )}
+                        {currentUser?.role !== 'SUBLOCATION_PARTNER' && !!booking.location && (
+                          <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                            {booking.location}
+                          </span>
+                        )}
+                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                          {CURRENCY_SYMBOL}{booking.amount}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden lg:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
@@ -280,6 +317,7 @@ function AnalyticsPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
 
@@ -291,6 +329,42 @@ function AnalyticsPage() {
           </h3>
         </div>
         <div className="border-t border-gray-200">
+          {/* Mobile list */}
+          <div className="lg:hidden">
+            <ul className="divide-y divide-gray-200">
+              {analytics.topExperiences.map((experience: any) => (
+                <li key={experience.id} className="p-4">
+                  <div className="text-sm font-semibold text-gray-900 truncate">
+                    {experience.title}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {(currentUser?.role !== 'COUNTRY_HEAD' && currentUser?.role !== 'SUBLOCATION_PARTNER') && !!experience.country && (
+                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                        {experience.country}
+                      </span>
+                    )}
+                    {currentUser?.role !== 'SUBLOCATION_PARTNER' && !!experience.location && (
+                      <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                        {experience.location}
+                      </span>
+                    )}
+                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-indigo-100 text-indigo-800">
+                      {experience.bookings} bookings
+                    </span>
+                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                      {CURRENCY_SYMBOL}{experience.revenue}
+                    </span>
+                    <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
+                      ★ {experience.rating}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden lg:block overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
@@ -347,6 +421,7 @@ function AnalyticsPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
     </div>

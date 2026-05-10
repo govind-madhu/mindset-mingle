@@ -126,6 +126,7 @@ export const authOptions: NextAuthOptions = {
           session.user.role = dbUser.role?.name || 'CUSTOMER';
           session.user.firstName = dbUser.firstName;
           session.user.lastName = dbUser.lastName;
+          session.user.phone = dbUser.phone;
           session.user.approvalStatus = dbUser.partner?.approvalStatus;
 
           // Add location info for specific roles

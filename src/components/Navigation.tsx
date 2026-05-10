@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Menu, X, User, LogOut, Calendar, Heart, Banknote } from 'lucide-react';
+import { Menu, X, User, LogOut, Calendar, Heart } from 'lucide-react';
 import { useLogout } from '@/hooks/useLogout';
 import { useAuthSync } from '@/hooks/useAuthSync';
 import { createPortal } from 'react-dom';
@@ -183,13 +183,12 @@ export default function Navigation() {
     { name: 'Profile', href: '/account/profile', icon: User },
     { name: 'My Bookings', href: '/account/bookings', icon: Calendar },
     { name: 'Saved Experiences', href: '/account/saved', icon: Heart },
-    ...(user && user.role !== 'CUSTOMER' && !['ADMIN', 'SUPER_ADMIN'].includes(user.role) ? [{ name: 'Commissions', href: '/account/commissions', icon: Banknote }] : []),
   ];
 
   return (
-    <nav className="fixed w-full bg-white/90 backdrop-blur-sm shadow-sm z-50">
+    <nav className="fixed top-0 left-0 right-0 z-50 w-full bg-white/90 backdrop-blur-sm shadow-sm">
       <div className="container mx-auto px-4">
-        <div className="flex justify-between items-center h-16">
+        <div className="flex h-12 items-center justify-between md:h-16">
           {/* Logo */}
           <Link href="/" className="flex items-center space-xl-2">
             <Image
@@ -197,8 +196,7 @@ export default function Navigation() {
               alt="MindsetMingle"
               width={160}
               height={40}
-              style={{ height: 'auto' }}
-              className={`transition-all duration-1000 ${hasAnimated ? 'animate-pulse scale-110' : ''
+              className={`max-md:h-10 max-md:w-auto md:h-auto md:w-40 transition-all duration-1000 ${hasAnimated ? 'animate-pulse scale-110' : ''
                 }`}
               priority
             />
@@ -238,7 +236,7 @@ export default function Navigation() {
                             {item.name}
                           </button>
                         ))}
-                        {user.approvalStatus !== 'APPROVED' && (
+                        {user.approvalStatus !== 'APPROVED' && !['ADMIN', 'SUPER_ADMIN'].includes(user.role) && (
                           <button
                             className="flex items-center gap-3 w-full text-left px-5 py-3 text-[#327d81] hover:bg-[#e6f7f7] font-semibold transition-colors text-base"
                             onClick={handleBecomeHostClick}
@@ -316,7 +314,7 @@ export default function Navigation() {
 
       {/* Mobile Menu */}
       {isOpen && (
-        <div className="md:hidden bg-white shadow-lg absolute top-16 left-0 w-full z-40">
+        <div className="absolute left-0 top-12 z-40 w-full bg-white shadow-lg md:top-16 md:hidden">
           <div className="px-4 py-3 space-y-3">
             {user ? (
               <>
@@ -327,7 +325,7 @@ export default function Navigation() {
                 </div>
 
                 {/* Become a Host */}
-                {user.approvalStatus !== 'APPROVED' && (
+                {user.approvalStatus !== 'APPROVED' && !['ADMIN', 'SUPER_ADMIN'].includes(user.role) && (
                   <button
                     className="w-full text-center px-4 py-3 text-base font-medium bg-[#327d81] text-white rounded-lg hover:bg-[#2a6a6d] transition-colors"
                     onClick={handleBecomeHostClick}

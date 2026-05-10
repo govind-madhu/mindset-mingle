@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { sendHostApplicationNotificationToAdmin } from '@/lib/bookingNotifications';
 export const dynamic = "force-dynamic";
 
 
@@ -12,7 +13,7 @@ export async function POST(req: Request) {
     // Parse request body
     const data = await req.json() as {
       userId: string;
-      businessName: string;
+      businessName?: string;
       gstNumber?: string;
       website?: string;
       experienceBackground?: string;
@@ -30,9 +31,9 @@ export async function POST(req: Request) {
     };
 
     // Validate required fields
-    if (!data.userId || !data.businessName) {
+    if (!data.userId) {
       return NextResponse.json(
-        { error: 'userId and businessName are required' },
+        { error: 'You must be logged in to submit a partner application.' },
         { status: 400 }
       );
     }
@@ -60,7 +61,7 @@ export async function POST(req: Request) {
         const updatedPartner = await prisma.partner.update({
           where: { userId: data.userId },
           data: {
-            businessName: data.businessName,
+            businessName: data.businessName || '',
             gstNumber: data.gstNumber || null,
             website: data.website || null,
             experienceBackground: data.experienceBackground || null,
@@ -98,6 +99,28 @@ export async function POST(req: Request) {
           });
         }
 
+        // Send notification to admin about resubmission
+        try {
+          await sendHostApplicationNotificationToAdmin({
+            applicantName: `${updatedPartner.user.firstName} ${updatedPartner.user.lastName}`.trim(),
+            applicantEmail: updatedPartner.user.email,
+            applicantPhone: data.phone,
+            businessName: data.businessName,
+            experienceType: data.category || undefined,
+            location: data.locationName || undefined,
+            city: data.city || undefined,
+            country: data.country || undefined,
+            pricing: data.pricing || undefined,
+            maxParticipants: data.maxParticipants || undefined,
+            description: data.description || undefined,
+            website: data.website || undefined,
+            applicationDate: new Date(),
+          });
+        } catch (emailError) {
+          console.error('[Partner Application] Failed to send admin notification:', emailError);
+          // Don't fail the request if email fails
+        }
+
         return NextResponse.json(updatedPartner, { status: 200 });
       }
 
@@ -111,7 +134,7 @@ export async function POST(req: Request) {
     const partner = await prisma.partner.create({
       data: {
         userId: data.userId,
-        businessName: data.businessName,
+        businessName: data.businessName || '',
         gstNumber: data.gstNumber || null,
         website: data.website || null,
         experienceBackground: data.experienceBackground || null,
@@ -147,6 +170,28 @@ export async function POST(req: Request) {
           ...(data.bio && { bio: data.bio }),
         }
       });
+    }
+
+    // Send notification to admin about new application
+    try {
+      await sendHostApplicationNotificationToAdmin({
+        applicantName: `${partner.user.firstName} ${partner.user.lastName}`.trim(),
+        applicantEmail: partner.user.email,
+        applicantPhone: data.phone,
+        businessName: data.businessName,
+        experienceType: data.category || undefined,
+        location: data.locationName || undefined,
+        city: data.city || undefined,
+        country: data.country || undefined,
+        pricing: data.pricing || undefined,
+        maxParticipants: data.maxParticipants || undefined,
+        description: data.description || undefined,
+        website: data.website || undefined,
+        applicationDate: new Date(),
+      });
+    } catch (emailError) {
+      console.error('[Partner Application] Failed to send admin notification:', emailError);
+      // Don't fail the request if email fails
     }
 
     return NextResponse.json(partner, { status: 201 });

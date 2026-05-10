@@ -8,6 +8,38 @@ import { useToast } from '@/components/ToastContainer';
 import Pagination from '@/components/Pagination';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
+const normalizeCategories = (category: unknown): string[] => {
+  if (Array.isArray(category)) {
+    return category.map(String).map(s => s.trim()).filter(Boolean);
+  }
+  if (typeof category === 'string') {
+    return category
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+  if (category == null) return [];
+  return [String(category)].map(s => s.trim()).filter(Boolean);
+};
+
+const CategoryPills = ({ category }: { category: unknown }) => {
+  const categories = normalizeCategories(category);
+  if (categories.length === 0) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {categories.map((cat) => (
+        <span
+          key={cat}
+          className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800"
+        >
+          {cat}
+        </span>
+      ))}
+    </div>
+  );
+};
+
 interface Experience {
   id: string;
   title: string;
@@ -81,8 +113,10 @@ function ExperiencesPage() {
   const [selectedExperience, setSelectedExperience] = useState<Experience | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [experienceToDelete, setExperienceToDelete] = useState<Experience | null>(null);
+  const [isDeactivateModalOpen, setIsDeactivateModalOpen] = useState(false);
+  const [experienceToDeactivate, setExperienceToDeactivate] = useState<Experience | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
-  const { showSuccess, showError } = useToast();
+  const { showSuccess, showError, showLoading, updateToast, removeToast } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   const [lockedCountryId, setLockedCountryId] = useState<string>('');
   const [partnerLocationIds, setPartnerLocationIds] = useState<string[]>([]);
@@ -139,6 +173,7 @@ function ExperiencesPage() {
   }>({});
 
   const [activeTab, setActiveTab] = useState<'all' | 'pending' | 'deactivated'>('all');
+  const activeTabIndex = activeTab === 'all' ? 0 : activeTab === 'pending' ? 1 : 2;
 
   // Hardcoded pending experiences state
   const [viewingPendingExperience, setViewingPendingExperience] = useState<any | null>(null);
@@ -193,6 +228,12 @@ function ExperiencesPage() {
       form.append('category', JSON.stringify(expToUpdate.category || []));
       form.append('includes', JSON.stringify(expToUpdate.includes || []));
       form.append('highlights', JSON.stringify(expToUpdate.highlights || []));
+
+      // Auth context for server-side authorization
+      if (currentUser?.id && currentUser?.role) {
+        form.append('userId', currentUser.id);
+        form.append('userRole', currentUser.role);
+      }
       
       // Filter out empty entries and the thumbnail to get gallery images to preserve
       const galleryImages = (expToUpdate.images || []).filter(url => url && url !== expToUpdate.image);
@@ -636,7 +677,12 @@ function ExperiencesPage() {
     showSuccess('Experience deleted successfully');
 
     try {
-      const res = await fetch(`/api/experiences/${experienceToDelete.id}`, {
+      const params = new URLSearchParams();
+      if (currentUser?.id && currentUser?.role) {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      const res = await fetch(`/api/experiences/${experienceToDelete.id}?${params.toString()}`, {
         method: 'DELETE',
       });
       if (!res.ok) {
@@ -659,6 +705,28 @@ function ExperiencesPage() {
   const handleDeleteCancel = () => {
     setIsDeleteModalOpen(false);
     setExperienceToDelete(null);
+  };
+
+  const handleDeactivateClick = (experience: Experience) => {
+    setExperienceToDeactivate(experience);
+    setIsDeactivateModalOpen(true);
+  };
+
+  const handleDeactivateCancel = () => {
+    setIsDeactivateModalOpen(false);
+    setExperienceToDeactivate(null);
+  };
+
+  const handleDeactivateConfirm = async () => {
+    if (!experienceToDeactivate) return;
+    setSubmitLoading(true);
+    try {
+      await handleUpdateStatus(experienceToDeactivate.id, experienceToDeactivate.status, 'deactivated', true);
+      setIsDeactivateModalOpen(false);
+      setExperienceToDeactivate(null);
+    } finally {
+      setSubmitLoading(false);
+    }
   };
 
   const addInclude = () => {
@@ -785,45 +853,149 @@ function ExperiencesPage() {
       const hadDeletions = originalGallery.some((url) => !existingServerImages.includes(url));
 
       if (thumbnailFile || imageFiles.length > 0 || hadDeletions) {
-        console.log('[DEBUG] Before FormData:', { thumbnailFile: !!thumbnailFile, imageFilesLength: imageFiles.length, imageFiles });
-        const form = new FormData();
-        form.append('id', selectedExperience.id);
-        form.append('title', formData.title);
-        form.append('description', formData.description);
-        form.append('shortDescription', formData.shortDescription);
-        form.append('price', formData.price);
-        form.append('category', JSON.stringify(formData.category));
-        form.append('maxParticipants', formData.maxParticipants);
-        form.append('includes', JSON.stringify(effectiveIncludes));
-        form.append('highlights', JSON.stringify(effectiveHighlights));
-        form.append('hostId', formData.hostId);
-        form.append('countryId', formData.countryId);
-        form.append('locationId', formData.locationId);
-        form.append('status', formData.status);
-        // Provide the list of images to retain on the server (only gallery images, not thumbnail)
-        // Provide the list of images to retain on the server (only gallery images, not thumbnail)
-        form.append('existingImages', JSON.stringify(existingServerImages));
-
-        // Backend will handle GCS uploads
-        if (thumbnailFile) {
-          form.append('thumbnail', thumbnailFile);
-        }
-        imageFiles.forEach((file, index) => {
-          form.append('images', file);
-        });
+        // Show loading toast
+        const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
         
         try {
-          const res = await fetch('/api/experiences/upload', {
+          // Validate file sizes and types
+          const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+          const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+          
+          const allFiles = [...(thumbnailFile ? [thumbnailFile] : []), ...imageFiles];
+          for (const file of allFiles) {
+            if (file.size > MAX_FILE_SIZE) {
+              throw new Error(`"${file.name}" exceeds 5MB limit (${(file.size / (1024 * 1024)).toFixed(2)}MB)`);
+            }
+            if (!ALLOWED_TYPES.includes(file.type)) {
+              throw new Error(`"${file.name}" has invalid type. Only JPG, PNG, WEBP allowed.`);
+            }
+          }
+          
+          // Step 1: Upload new images if any
+          let uploadedImages: { url: string; type: 'IMAGE' | 'THUMBNAIL' }[] = [];
+          
+          if (thumbnailFile || imageFiles.length > 0) {
+            interface FileToUpload {
+              fileName: string;
+              contentType: string;
+              folder: string;
+              file: File;
+              type: 'IMAGE' | 'THUMBNAIL';
+            }
+            
+            const filesToUpload: FileToUpload[] = [];
+            
+            if (thumbnailFile) {
+              filesToUpload.push({
+                fileName: thumbnailFile.name,
+                contentType: thumbnailFile.type,
+                folder: 'experiences',
+                file: thumbnailFile,
+                type: 'THUMBNAIL'
+              });
+            }
+            
+            imageFiles.forEach(file => {
+              filesToUpload.push({
+                fileName: file.name,
+                contentType: file.type,
+                folder: 'experiences',
+                file: file,
+                type: 'IMAGE'
+              });
+            });
+
+            const signedUrlRes = await fetch('/api/storage/signed-url', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                files: filesToUpload.map(f => ({
+                  fileName: f.fileName,
+                  contentType: f.contentType,
+                  folder: f.folder
+                }))
+              })
+            });
+
+            if (!signedUrlRes.ok) {
+              const error = await signedUrlRes.json();
+              throw new Error(error.error || 'Failed to get upload URLs');
+            }
+
+            const { signedUrls } = await signedUrlRes.json();
+
+            // Upload files directly to GCS
+            const uploadPromises = signedUrls.map(async (urlData: any, index: number) => {
+              const fileData = filesToUpload[index];
+              const response = await fetch(urlData.uploadUrl, {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': fileData.contentType,
+                },
+                body: fileData.file,
+              });
+
+              if (!response.ok) {
+                throw new Error(`Failed to upload ${fileData.fileName}`);
+              }
+
+              return {
+                url: urlData.publicUrl,
+                type: fileData.type
+              };
+            });
+
+            uploadedImages = await Promise.all(uploadPromises);
+          }
+
+          // Step 2: Determine media IDs to delete (note: will handle on backend if needed)
+          const existingServerUrls = imagePreviews.filter((url) => !url.startsWith('blob:'));
+          const deleteMediaIds: string[] = [];
+          // Backend will handle deletion based on URL comparison
+
+          // Step 3: Update experience with image changes
+          const res = await fetch('/api/experiences/create', {
             method: 'PUT',
-            body: form,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              id: selectedExperience.id,
+              title: formData.title,
+              description: formData.description,
+              shortDescription: formData.shortDescription,
+              price: formData.price,
+              category: formData.category,
+              maxParticipants: formData.maxParticipants,
+              includes: effectiveIncludes,
+              highlights: effectiveHighlights,
+              hostId: formData.hostId,
+              countryId: formData.countryId,
+              locationId: formData.locationId,
+              paymentMethod: formData.paymentMethod,
+              status: formData.status,
+              newImages: uploadedImages,
+              deleteMediaIds,
+            }),
           });
+          
           if (!res.ok) {
             setExperiences(originalExperiences);
             const errorData = await res.json();
-            showError(errorData.error || 'Failed to update experience');
+            // Update loading toast to error
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Upload failed',
+              message: errorData.error || 'Failed to update experience',
+              duration: 6000
+            });
           } else {
+            const result = await res.json();
             await fetchExperiences(false);
-            showSuccess('Experience updated successfully');
+            // Update loading toast to success
+            updateToast(loadingToastId, {
+              type: 'success',
+              title: result.message || 'Experience updated successfully',
+              duration: 4000
+            });
             // Clear local image inputs after successful update
             setImageFiles([]);
             setImagePreviews([]);
@@ -834,9 +1006,17 @@ function ExperiencesPage() {
           }
         } catch (err) {
           setExperiences(originalExperiences);
-          showError('Failed to update experience');
+          // Update loading toast to error
+          updateToast(loadingToastId, {
+            type: 'error',
+            title: 'Upload failed',
+            message: err instanceof Error ? err.message : 'Network error occurred during upload',
+            duration: 6000
+          });
         }
       } else {
+        const loadingToastId = showLoading('Updating experience...', 'Please wait');
+        
         try {
           const res = await fetch(`/api/experiences/${selectedExperience.id}`, {
             method: 'PUT',
@@ -861,8 +1041,19 @@ function ExperiencesPage() {
           if (!res.ok) {
             setExperiences(originalExperiences);
             const errorData = await res.json();
-            showError(errorData.error || 'Failed to update experience');
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Failed to update',
+              message: errorData.error || 'Failed to update experience',
+              duration: 6000
+            });
           } else {
+            const result = await res.json();
+            updateToast(loadingToastId, {
+              type: 'success',
+              title: result.message || 'Experience updated successfully',
+              duration: 4000
+            });
             // Re-sync from server and clear local pending inputs after successful update
             await fetchExperiences(false);
             setNewInclude('');
@@ -870,7 +1061,12 @@ function ExperiencesPage() {
           }
         } catch (err) {
           setExperiences(originalExperiences);
-          showError('Failed to update experience');
+          updateToast(loadingToastId, {
+            type: 'error',
+            title: 'Failed to update',
+            message: 'Network error occurred',
+            duration: 6000
+          });
         }
       }
     } else {
@@ -901,39 +1097,131 @@ function ExperiencesPage() {
       setExperiences(prev => [newExperience, ...prev]);
       setTotalExperiences(prev => prev + 1);
       setIsAddModalOpen(false);
-      showSuccess('Experience created successfully');
+      
       if (thumbnailFile || imageFiles.length > 0) {
-        const form = new FormData();
-        form.append('title', formData.title);
-        form.append('description', formData.description);
-        form.append('shortDescription', formData.shortDescription);
-        form.append('price', formData.price);
-        form.append('category', JSON.stringify(formData.category));
-        form.append('maxParticipants', formData.maxParticipants);
-        form.append('includes', JSON.stringify(effectiveIncludes));
-        form.append('highlights', JSON.stringify(effectiveHighlights));
-        form.append('hostId', formData.hostId);
-        form.append('countryId', formData.countryId);
-        form.append('locationId', formData.locationId);
-        form.append('status', currentUser?.role === 'HOST' ? 'PENDING' : formData.status);
-        if (currentUser) {
-          form.append('userId', currentUser.id);
-          form.append('userRole', currentUser.role);
-        }
-
-        // Backend will handle GCS uploads
-        if (thumbnailFile) {
-          form.append('thumbnail', thumbnailFile);
-        }
-        imageFiles.forEach((file) => {
-          form.append('images', file);
-        });
+        // Show loading toast
+        const loadingToastId = showLoading('Uploading images...', 'Please wait while images are being uploaded');
+        
         try {
-          const res = await fetch('/api/experiences/upload', {
-            method: 'POST',
-            body: form,
+          // Validate file sizes and types
+          const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+          const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+          
+          const allFiles = [...(thumbnailFile ? [thumbnailFile] : []), ...imageFiles];
+          for (const file of allFiles) {
+            if (file.size > MAX_FILE_SIZE) {
+              throw new Error(`"${file.name}" exceeds 5MB limit (${(file.size / (1024 * 1024)).toFixed(2)}MB)`);
+            }
+            if (!ALLOWED_TYPES.includes(file.type)) {
+              throw new Error(`"${file.name}" has invalid type. Only JPG, PNG, WEBP allowed.`);
+            }
+          }
+          
+          // Step 1: Request signed URLs
+          interface FileToUpload {
+            fileName: string;
+            contentType: string;
+            folder: string;
+            file: File;
+            type: 'IMAGE' | 'THUMBNAIL';
+          }
+          
+          const filesToUpload: FileToUpload[] = [];
+          
+          if (thumbnailFile) {
+            filesToUpload.push({
+              fileName: thumbnailFile.name,
+              contentType: thumbnailFile.type,
+              folder: 'experiences',
+              file: thumbnailFile,
+              type: 'THUMBNAIL'
+            });
+          }
+          
+          imageFiles.forEach(file => {
+            filesToUpload.push({
+              fileName: file.name,
+              contentType: file.type,
+              folder: 'experiences',
+              file: file,
+              type: 'IMAGE'
+            });
           });
+
+          const signedUrlRes = await fetch('/api/storage/signed-url', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              files: filesToUpload.map(f => ({
+                fileName: f.fileName,
+                contentType: f.contentType,
+                folder: f.folder
+              }))
+            })
+          });
+
+          if (!signedUrlRes.ok) {
+            const error = await signedUrlRes.json();
+            throw new Error(error.error || 'Failed to get upload URLs');
+          }
+
+          const { signedUrls } = await signedUrlRes.json();
+
+          // Step 2: Upload files directly to GCS
+          const uploadPromises = signedUrls.map(async (urlData: any, index: number) => {
+            const fileData = filesToUpload[index];
+            const response = await fetch(urlData.uploadUrl, {
+              method: 'PUT',
+              headers: {
+                'Content-Type': fileData.contentType,
+              },
+              body: fileData.file,
+            });
+
+            if (!response.ok) {
+              throw new Error(`Failed to upload ${fileData.fileName}`);
+            }
+
+            return {
+              url: urlData.publicUrl,
+              type: fileData.type
+            };
+          });
+
+          const uploadedImages = await Promise.all(uploadPromises);
+
+          // Step 3: Create experience with uploaded image URLs
+          const res = await fetch('/api/experiences/create', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title: formData.title,
+              description: formData.description,
+              shortDescription: formData.shortDescription,
+              price: formData.price,
+              category: formData.category,
+              maxParticipants: formData.maxParticipants,
+              includes: effectiveIncludes,
+              highlights: effectiveHighlights,
+              hostId: formData.hostId,
+              countryId: formData.countryId,
+              locationId: formData.locationId,
+              paymentMethod: formData.paymentMethod,
+              status: currentUser?.role === 'HOST' ? 'PENDING' : formData.status,
+              userId: currentUser?.id,
+              userRole: currentUser?.role,
+              images: uploadedImages,
+            }),
+          });
+          
           if (res.ok) {
+            const result = await res.json();
+            // Update loading toast to success
+            updateToast(loadingToastId, {
+              type: 'success',
+              title: result.message || 'Experience created successfully',
+              duration: 4000
+            });
             // Re-sync from server to ensure correct images and relationships
             await fetchExperiences(false);
             // Clear local image inputs and pending fields
@@ -947,14 +1235,29 @@ function ExperiencesPage() {
             setExperiences(prev => prev.filter(exp => exp.id !== tempId));
             setTotalExperiences(prev => prev - 1);
             const errorData = await res.json();
-            showError(errorData.error || 'Failed to create experience');
+            // Update loading toast to error
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Upload failed',
+              message: errorData.error || 'Failed to create experience',
+              duration: 6000
+            });
           }
         } catch (err) {
           setExperiences(prev => prev.filter(exp => exp.id !== tempId));
           setTotalExperiences(prev => prev - 1);
-          showError('Failed to create experience');
+          // Update loading toast to error
+          updateToast(loadingToastId, {
+            type: 'error',
+            title: 'Upload failed',
+            message: err instanceof Error ? err.message : 'Network error occurred during upload',
+            duration: 6000
+          });
         }
       } else {
+        // Creating without images
+        const loadingToastId = showLoading('Creating experience...', 'Please wait');
+        
         try {
           const res = await fetch('/api/experiences', {
             method: 'POST',
@@ -979,6 +1282,12 @@ function ExperiencesPage() {
             }),
           });
           if (res.ok) {
+            const result = await res.json();
+            updateToast(loadingToastId, {
+              type: 'success',
+              title: result.message || 'Experience created successfully',
+              duration: 4000
+            });
             // Re-sync from server to ensure latest data
             await fetchExperiences(false);
             // Clear local pending fields
@@ -988,12 +1297,22 @@ function ExperiencesPage() {
             setExperiences(prev => prev.filter(exp => exp.id !== tempId));
             setTotalExperiences(prev => prev - 1);
             const errorData = await res.json();
-            showError(errorData.error || 'Failed to create experience');
+            updateToast(loadingToastId, {
+              type: 'error',
+              title: 'Failed to create',
+              message: errorData.error || 'Failed to create experience',
+              duration: 6000
+            });
           }
         } catch (err) {
           setExperiences(prev => prev.filter(exp => exp.id !== tempId));
           setTotalExperiences(prev => prev - 1);
-          showError('Failed to create experience');
+          updateToast(loadingToastId, {
+            type: 'error',
+            title: 'Failed to create',
+            message: 'Network error occurred',
+            duration: 6000
+          });
         }
       }
     }
@@ -1010,7 +1329,7 @@ function ExperiencesPage() {
 
   return (
     <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">
             {currentUser?.role === 'COUNTRY_HEAD' ? 'Country Experiences' :
@@ -1035,36 +1354,42 @@ function ExperiencesPage() {
         </div>
         <button
           onClick={handleAdd}
-          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 flex items-center"
+          className="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 inline-flex w-full items-center justify-center sm:w-auto"
         >
           <Plus className="h-4 w-4 mr-2" />
           Add Experience
         </button>
       </div>
 
-      <div className="border-b border-gray-200 mb-6">
-        <nav className="-mb-px flex space-x-8">
+      <div className="mb-6">
+        <nav className="relative grid w-full grid-cols-3 rounded-xl bg-gray-100 p-1">
+          {/* Sliding active background */}
+          <div
+            aria-hidden="true"
+            className="absolute top-1 bottom-1 left-1 w-1/3 rounded-lg bg-white shadow-sm transition-transform duration-200 ease-out"
+            style={{ transform: `translateX(${activeTabIndex * 100}%)` }}
+          />
           <button
             onClick={() => setActiveTab('all')}
             className={`${activeTab === 'all'
-              ? 'border-indigo-500 text-indigo-600'
-              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm`}
+              ? 'text-indigo-600'
+              : 'text-gray-600 hover:text-gray-900'
+              } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm`}
           >
-            All Experiences
+            All
           </button>
-          {currentUser && ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(currentUser.role) && (
+          {currentUser && ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'].includes(currentUser.role) ? (
             <>
               <button
                 onClick={() => setActiveTab('pending')}
                 className={`${activeTab === 'pending'
-                  ? 'border-indigo-500 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                  } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+                  ? 'text-indigo-600'
+                  : 'text-gray-600 hover:text-gray-900'
+                  } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5 sm:px-3 sm:text-sm sm:gap-2`}
               >
-                Pending Approvals
+                Pending
                 {derivedPendingExperiences.length > 0 && (
-                  <span className="ml-2 bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs">
+                  <span className="bg-indigo-100 text-indigo-700 py-0.5 px-2 rounded-full text-xs font-semibold">
                     {derivedPendingExperiences.length}
                   </span>
                 )}
@@ -1072,16 +1397,38 @@ function ExperiencesPage() {
               <button
                 onClick={() => setActiveTab('deactivated')}
                 className={`${activeTab === 'deactivated'
-                  ? 'border-indigo-500 text-indigo-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                  } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+                  ? 'text-indigo-600'
+                  : 'text-gray-600 hover:text-gray-900'
+                  } relative z-10 w-full rounded-lg px-2 py-2 text-xs font-medium transition-colors flex items-center justify-center gap-1.5 sm:px-3 sm:text-sm sm:gap-2`}
               >
-                Deactivated
+                <span className="sm:hidden">Deact.</span>
+                <span className="hidden sm:inline">Deactivated</span>
                 {derivedDeactivatedExperiences.length > 0 && (
-                  <span className="ml-2 bg-gray-100 text-gray-600 py-0.5 px-2 rounded-full text-xs">
+                  <span className="bg-gray-200 text-gray-700 py-0.5 px-2 rounded-full text-xs font-semibold">
                     {derivedDeactivatedExperiences.length}
                   </span>
                 )}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => setActiveTab('pending')}
+                className="relative z-10 rounded-lg px-3 py-2 text-sm font-medium text-gray-400 cursor-not-allowed"
+                disabled
+                aria-disabled="true"
+                title="Not available for your role"
+              >
+                Pending
+              </button>
+              <button
+                onClick={() => setActiveTab('deactivated')}
+                className="relative z-10 rounded-lg px-3 py-2 text-sm font-medium text-gray-400 cursor-not-allowed"
+                disabled
+                aria-disabled="true"
+                title="Not available for your role"
+              >
+                Deactivated
               </button>
             </>
           )}
@@ -1109,8 +1456,95 @@ function ExperiencesPage() {
               {loading ? (
                 <div className="p-6 text-center text-gray-500">Loading experiences...</div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-gray-200">
+                <div className="overflow-hidden">
+                  {/* Mobile & Tablet card list */}
+                  <div className="lg:hidden">
+                    {paginatedExperiences.length === 0 ? (
+                      <div className="px-4 py-10 text-center text-gray-500">No experiences found</div>
+                    ) : (
+                      <ul className="divide-y divide-gray-200">
+                        {paginatedExperiences.map((experience) => {
+                          return (
+                            <li key={experience.id} className="p-4">
+                              <div className="flex items-start gap-3">
+                                <div className="flex-shrink-0 h-12 w-12">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    className="h-12 w-12 rounded-full object-cover"
+                                    src={experience.image || '/placeholder-image.jpg'}
+                                    alt={experience.title}
+                                  />
+                                </div>
+
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                      <div className="text-sm font-semibold text-gray-900 truncate">
+                                        {experience.title}
+                                      </div>
+                                      <div className="mt-1 text-sm text-gray-600 truncate">
+                                        {experience.location?.name || '-'}
+                                        <span className="text-gray-400"> · </span>
+                                        {experience.country?.name || '-'}
+                                      </div>
+                                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                                        <CategoryPills category={experience.category} />
+                                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                                          {CURRENCY_SYMBOL}{experience.price}
+                                        </span>
+                                        <span
+                                          className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${experience.status === 'ACTIVE'
+                                            ? 'bg-green-100 text-green-800'
+                                            : experience.status === 'INACTIVE'
+                                              ? 'bg-gray-100 text-gray-800'
+                                              : experience.status === 'REJECTED'
+                                                ? 'bg-red-100 text-red-800'
+                                                : 'bg-yellow-100 text-yellow-800'
+                                            }`}
+                                        >
+                                          {experience.status}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        onClick={() => handleEdit(experience)}
+                                        className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-indigo-700 hover:bg-indigo-50"
+                                        title="Edit"
+                                      >
+                                        <Edit className="h-4 w-4" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeactivateClick(experience)}
+                                        className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-orange-600 hover:bg-orange-50"
+                                        title="Deactivate"
+                                      >
+                                        <Ban className="h-4 w-4" />
+                                      </button>
+                                      {currentUser?.role === 'ADMIN' && (
+                                        <button
+                                          onClick={() => handleDeleteClick(experience)}
+                                          className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-red-700 hover:bg-red-50"
+                                          title="Delete"
+                                        >
+                                          <Trash2 className="h-4 w-4" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </div>
+
+                  {/* Desktop table */}
+                  <div className="hidden lg:block overflow-x-auto">
+                    <table className="min-w-full divide-y divide-gray-200">
                     <thead className="bg-gray-50">
                       <tr>
                         <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -1139,6 +1573,7 @@ function ExperiencesPage() {
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center">
                               <div className="h-10 w-10 flex-shrink-0">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   className="h-10 w-10 rounded-full object-cover"
                                   src={experience.image || '/placeholder-image.jpg'}
@@ -1160,9 +1595,7 @@ function ExperiencesPage() {
                             <div className="text-sm text-gray-500">{experience.country?.name || '-'}</div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
-                            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                              {experience.category}
-                            </span>
+                            <CategoryPills category={experience.category} />
                           </td>
                           {/* <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                           {formatExperienceDate(experience.experienceDate)}
@@ -1187,7 +1620,7 @@ function ExperiencesPage() {
                               <Edit className="h-5 w-5" />
                             </button>
                             <button
-                              onClick={() => handleUpdateStatus(experience.id, experience.status, 'deactivated', true)}
+                              onClick={() => handleDeactivateClick(experience)}
                               className="text-orange-500 hover:text-orange-700 mr-4"
                               title="Deactivate"
                             >
@@ -1205,7 +1638,8 @@ function ExperiencesPage() {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>
@@ -1251,9 +1685,7 @@ function ExperiencesPage() {
 
                   <div className="p-5">
                     <div className="flex items-start justify-between mb-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800">
-                        {experience.category}
-                      </span>
+                      <CategoryPills category={experience.category} />
                       <span className="text-xs text-gray-500">
                         Updated: {new Date(experience.updatedAt).toLocaleDateString()}
                       </span>
@@ -1312,9 +1744,7 @@ function ExperiencesPage() {
 
                   <div className="p-5">
                     <div className="flex items-start justify-between mb-2">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                        {experience.category}
-                      </span>
+                      <CategoryPills category={experience.category} />
                       <span className="text-xs text-gray-500">
                         Submitted: {new Date(experience.createdAt).toLocaleDateString()}
                       </span>
@@ -1379,9 +1809,9 @@ function ExperiencesPage() {
                   <X size={20} />
                 </button>
                 <div className="absolute bottom-4 left-4">
-                  <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-white/90 text-gray-900 shadow-sm backdrop-blur-sm">
-                    {viewingPendingExperience.category}
-                  </span>
+                  <div className="bg-white/90 text-gray-900 shadow-sm backdrop-blur-sm px-3 py-2 rounded-full">
+                    <CategoryPills category={viewingPendingExperience.category} />
+                  </div>
                 </div>
               </div>
 
@@ -1543,6 +1973,47 @@ function ExperiencesPage() {
                     className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {submitLoading ? 'Deleting...' : 'Delete'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      }
+
+      {/* Deactivate Confirmation Modal */}
+      {
+        isDeactivateModalOpen && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+              <div className="p-6">
+                <div className="flex items-center mb-4">
+                  <div className="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-orange-100">
+                    <Ban className="h-6 w-6 text-orange-600" />
+                  </div>
+                </div>
+                <div className="text-center">
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">
+                    Deactivate Experience
+                  </h3>
+                  <p className="text-sm text-gray-500 mb-4">
+                    Are you sure you want to deactivate "{experienceToDeactivate?.title}"? You can reactivate it later from the Deactivated tab.
+                  </p>
+                </div>
+                <div className="flex space-x-3">
+                  <button
+                    onClick={handleDeactivateCancel}
+                    disabled={submitLoading}
+                    className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleDeactivateConfirm}
+                    disabled={submitLoading}
+                    className="flex-1 px-4 py-2 text-sm font-medium text-white bg-orange-600 border border-transparent rounded-md hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {submitLoading ? 'Deactivating...' : 'Deactivate'}
                   </button>
                 </div>
               </div>

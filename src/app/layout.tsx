@@ -16,8 +16,13 @@ const poppins = Poppins({
 })
 
 export const metadata: Metadata = {
-  title: "Mindset Mingle - Connect Through Experiences",
-  description: "Discover unique experiences and connect with like-minded travelers through Mindset Mingle.",
+  title: "Mindset Mingle | Curated Events & Local Experiences",
+  description:
+    "Discover curated events, local experiences, and creative gatherings with Mindset Mingle. Connect with passionate hosts and find meaningful things to do near you.",
+  metadataBase: new URL("https://www.mindsetmingle.com"),
+  alternates: {
+    canonical: "/",
+  },
   keywords: ["travel", "experiences", "local connections", "tourism", "community"],
 };
 

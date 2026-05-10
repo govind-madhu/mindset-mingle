@@ -575,7 +575,7 @@ export default function LoginClient() {
           </div>
         </div>
         <div className="pt-8 text-center text-xs text-slate-500">
-          <p>© 2024 Mindset Mingle. All rights reserved.</p>
+          <p>© 2026 Mindset Mingle. All rights reserved.</p>
         </div>
       </div>
     </div>

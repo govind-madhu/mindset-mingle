@@ -4,6 +4,12 @@ import { uploadToGCS, STORAGE_FOLDERS } from '@/lib/storage';
 
 export const dynamic = "force-dynamic";
 export const runtime = 'nodejs';
+// Increase body size limit to 50MB for image uploads
+export const maxDuration = 60; // 60 seconds max execution time
+
+// File size limits
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB per image
+const MAX_FILE_SIZE_MB = 5;
 
 const prisma = new PrismaClient();
 
@@ -57,6 +63,21 @@ export async function POST(request: NextRequest) {
       imageFiles = [];
     }
 
+    // Validate file sizes
+    if (thumbnailFile && thumbnailFile.size > MAX_FILE_SIZE) {
+      return NextResponse.json({
+        error: `Thumbnail image size exceeds ${MAX_FILE_SIZE_MB}MB limit`
+      }, { status: 400 });
+    }
+    
+    for (const file of imageFiles) {
+      if (file.size > MAX_FILE_SIZE) {
+        return NextResponse.json({
+          error: `Image "${file.name}" exceeds ${MAX_FILE_SIZE_MB}MB limit`
+        }, { status: 400 });
+      }
+    }
+
     // Validate required fields
     if (!title || !description || !price || !hostId || !countryId || !locationId) {
       return NextResponse.json({
@@ -103,36 +124,45 @@ export async function POST(request: NextRequest) {
         hostId,
         countryId,
         locationId,
+        createdById: userId || null,
         status: (status as any) || 'ACTIVE',
         isDeactivated: isDeactivated || false,
       },
     });
 
     const uploadedImages: string[] = [];
+    const uploadErrors: string[] = [];
     let thumbnailUrl = '';
+
+    console.log('⏳ Uploading images...');
 
     // Upload thumbnail to GCS
     if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
       try {
+        console.log('⏳ Uploading thumbnail...');
         thumbnailUrl = await uploadToGCS(thumbnailFile as File, STORAGE_FOLDERS.EXPERIENCES);
         await prisma.media.create({ 
           data: { 
             url: thumbnailUrl, 
-            type: 'IMAGE', 
+            type: 'THUMBNAIL', 
             experienceId: experience.id 
           } 
         });
-
+        console.log('✅ Thumbnail uploaded successfully');
       } catch (e) {
         console.error('❌ Thumbnail upload failed:', e);
+        uploadErrors.push('Thumbnail upload failed');
       }
     }
 
     // Upload additional images to GCS
     if (imageFiles.length > 0) {
-      for (const imageFile of imageFiles) {
+      console.log(`⏳ Uploading ${imageFiles.length} gallery images...`);
+      for (let i = 0; i < imageFiles.length; i++) {
+        const imageFile = imageFiles[i];
         if (imageFile && imageFile instanceof File && imageFile.size > 0) {
           try {
+            console.log(`⏳ Uploading image ${i + 1}/${imageFiles.length}...`);
             const imageUrl = await uploadToGCS(imageFile, STORAGE_FOLDERS.EXPERIENCES);
             uploadedImages.push(imageUrl);
             await prisma.media.create({ 
@@ -142,8 +172,10 @@ export async function POST(request: NextRequest) {
                 experienceId: experience.id 
               } 
             });
+            console.log(`✅ Image ${i + 1}/${imageFiles.length} uploaded`);
           } catch (e) {
-            console.error('❌ Gallery upload failed:', e);
+            console.error(`❌ Gallery image ${i + 1} upload failed:`, e);
+            uploadErrors.push(`Image ${i + 1} upload failed`);
           }
         }
       }
@@ -168,17 +200,24 @@ export async function POST(request: NextRequest) {
       }
     } catch (err) {
       console.error('Error processing external URLs:', err);
+      uploadErrors.push('External URLs processing failed');
     }
 
-    console.log('✅ Experience created successfully:', {
+    // All uploads complete - now send success response
+    const successMessage = uploadErrors.length > 0 
+      ? `Experience created with some upload issues: ${uploadErrors.join(', ')}`
+      : 'Experience created successfully with all images uploaded';
+
+    console.log('✅ Upload complete:', {
       id: experience.id,
       title: experience.title,
       thumbnailUrl,
-      imagesCount: uploadedImages.length
+      imagesCount: uploadedImages.length,
+      errors: uploadErrors.length
     });
 
     return NextResponse.json({
-      message: 'Experience created successfully',
+      message: successMessage,
       experience: {
         id: experience.id,
         title: experience.title,
@@ -187,7 +226,8 @@ export async function POST(request: NextRequest) {
         highlights: experience.highlights,
         thumbnail: thumbnailUrl,
         images: uploadedImages,
-      }
+      },
+      uploadErrors: uploadErrors.length > 0 ? uploadErrors : undefined
     });
   } catch (error) {
     console.error('❌ Error creating experience:', error);
@@ -207,6 +247,8 @@ export async function PUT(request: NextRequest) {
 
     // Extract form fields
     const id = formData.get('id') as string;
+    const userId = (formData.get('userId') as string) || '';
+    const userRole = (formData.get('userRole') as string) || '';
     const title = formData.get('title') as string;
     const description = formData.get('description') as string;
     const shortDescription = formData.get('shortDescription') as string;
@@ -248,6 +290,21 @@ export async function PUT(request: NextRequest) {
       imageFiles = [];
     }
 
+    // Validate file sizes
+    if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > MAX_FILE_SIZE) {
+      return NextResponse.json({
+        error: `Thumbnail image size exceeds ${MAX_FILE_SIZE_MB}MB limit`
+      }, { status: 400 });
+    }
+    
+    for (const file of imageFiles) {
+      if (file.size > MAX_FILE_SIZE) {
+        return NextResponse.json({
+          error: `Image "${file.name}" exceeds ${MAX_FILE_SIZE_MB}MB limit`
+        }, { status: 400 });
+      }
+    }
+
     // List of existing gallery image URLs to preserve
     const existingImagesRaw = formData.get('existingImages') as string | null;
     const existingImages: string[] = existingImagesRaw ? (() => {
@@ -276,6 +333,37 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({
         error: 'ID, title, description, price, hostId, countryId, and locationId are required'
       }, { status: 400 });
+    }
+
+    // AuthZ: only ADMIN or creator/host can update (including deactivate/status changes)
+    const cookie = request.cookies.get('user')?.value;
+    const cookieUser = (() => {
+      if (!cookie) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(cookie));
+        return { id: parsed?.id ? String(parsed.id) : null, role: parsed?.role ? String(parsed.role) : null };
+      } catch {
+        return null;
+      }
+    })();
+    const effectiveUserId = userId || cookieUser?.id || null;
+    const effectiveUserRole = userRole || cookieUser?.role || null;
+    if (!effectiveUserId || !effectiveUserRole) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const existingExperience = await prisma.experience.findUnique({
+      where: { id },
+      select: { id: true, hostId: true, createdById: true },
+    });
+    if (!existingExperience) {
+      return NextResponse.json({ error: 'Experience not found' }, { status: 404 });
+    }
+    if (effectiveUserRole !== 'ADMIN') {
+      const creatorId = (existingExperience as any).createdById || existingExperience.hostId || null;
+      if (!creatorId || creatorId !== effectiveUserId) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
     }
 
     // Handle image deletions
@@ -353,28 +441,37 @@ export async function PUT(request: NextRequest) {
 
     let thumbnailUrl = '';
     const uploadedImages: string[] = [];
+    const uploadErrors: string[] = [];
+
+    console.log('⏳ Uploading updated images...');
 
     // Upload new thumbnail to GCS
     if (thumbnailFile && thumbnailFile instanceof File && thumbnailFile.size > 0) {
       try {
+        console.log('⏳ Uploading new thumbnail...');
         thumbnailUrl = await uploadToGCS(thumbnailFile, STORAGE_FOLDERS.EXPERIENCES);
         await prisma.media.create({ 
           data: { 
             url: thumbnailUrl, 
-            type: 'IMAGE', 
+            type: 'THUMBNAIL', 
             experienceId: id 
           } 
         });
+        console.log('✅ Thumbnail uploaded successfully');
       } catch (e) {
         console.error('❌ Thumbnail upload failed:', e);
+        uploadErrors.push('Thumbnail upload failed');
       }
     }
 
     // Upload new gallery images to GCS
     if (imageFiles.length > 0) {
-      for (const imageFile of imageFiles) {
+      console.log(`⏳ Uploading ${imageFiles.length} new gallery images...`);
+      for (let i = 0; i < imageFiles.length; i++) {
+        const imageFile = imageFiles[i];
         if (imageFile && imageFile.size > 0) {
           try {
+            console.log(`⏳ Uploading image ${i + 1}/${imageFiles.length}...`);
             const imageUrl = await uploadToGCS(imageFile as File, STORAGE_FOLDERS.EXPERIENCES);
             uploadedImages.push(imageUrl);
             await prisma.media.create({ 
@@ -384,8 +481,10 @@ export async function PUT(request: NextRequest) {
                 experienceId: id 
               } 
             });
+            console.log(`✅ Image ${i + 1}/${imageFiles.length} uploaded`);
           } catch (e) {
-            console.error('❌ Gallery upload failed:', e);
+            console.error(`❌ Gallery image ${i + 1} upload failed:`, e);
+            uploadErrors.push(`Image ${i + 1} upload failed`);
           }
         }
       }
@@ -410,11 +509,23 @@ export async function PUT(request: NextRequest) {
       }
     } catch (err) {
       console.error('Error processing external URLs:', err);
+      uploadErrors.push('External URLs processing failed');
     }
 
+    const successMessage = uploadErrors.length > 0 
+      ? `Experience updated with some upload issues: ${uploadErrors.join(', ')}`
+      : 'Experience updated successfully with all images uploaded';
+
+    console.log('✅ Update complete:', {
+      id: experience.id,
+      title: experience.title,
+      newThumbnail: thumbnailUrl,
+      newImagesCount: uploadedImages.length,
+      errors: uploadErrors.length
+    });
 
     return NextResponse.json({
-      message: 'Experience updated successfully',
+      message: successMessage,
       experience: {
         id: experience.id,
         title: experience.title,
@@ -422,7 +533,8 @@ export async function PUT(request: NextRequest) {
         price: experience.price,
         newThumbnail: thumbnailUrl,
         newImages: uploadedImages,
-      }
+      },
+      uploadErrors: uploadErrors.length > 0 ? uploadErrors : undefined
     });
   } catch (error) {
     console.error('❌ Error updating experience:', error);
