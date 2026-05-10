@@ -43,7 +43,33 @@ export async function GET(request: NextRequest) {
 
     const experiences = await prisma.experience.findMany({
       where: whereClause,
-      include: {
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        shortDescription: true,
+        venueLink: true,
+        price: true,
+        status: true,
+        isDeactivated: true,
+        countryId: true,
+        locationId: true,
+        hostId: true,
+        isFeatured: true,
+        imageUrl: true,
+        language: true,
+        duration: true,
+        maxParticipants: true,
+        requirements: true,
+        highlights: true,
+        includes: true,
+        paymentMethod: true,
+        category: true,
+        thumbnailUrl: true,
+        createdById: true,
+        updatedById: true,
+        createdAt: true,
+        updatedAt: true,
         host: {
           select: {
             id: true,
@@ -65,6 +91,7 @@ export async function GET(request: NextRequest) {
         },
         media: {
           select: {
+            id: true,
             url: true,
             type: true,
           },
@@ -85,6 +112,7 @@ export async function GET(request: NextRequest) {
       title: exp.title,
       description: exp.description,
       shortDescription: exp.shortDescription,
+      venueLink: exp.venueLink,
       price: exp.price,
       status: exp.status,
       category: exp.category,
@@ -115,8 +143,8 @@ export async function GET(request: NextRequest) {
         name: exp.location.name,
       },
       image: exp.media?.find(m => m.type === 'THUMBNAIL')?.url || exp.media?.[0]?.url || '',
-      // Get only IMAGE type media for the images array
-      images: exp.media?.filter(m => m.type === 'IMAGE').map(m => m.url) || [],
+      // Get only IMAGE type media for the images array (with id and url for deletion)
+      images: exp.media?.filter(m => m.type === 'IMAGE').map(m => ({ id: m.id, url: m.url })) || [],
       rating: exp.reviews.length > 0
         ? exp.reviews.reduce((acc, review) => acc + review.rating, 0) / exp.reviews.length
         : 0,
@@ -145,6 +173,7 @@ export async function POST(request: Request) {
       title,
       description,
       shortDescription,
+      venueLink,
       price,
       category,
       language,
@@ -206,6 +235,7 @@ export async function POST(request: Request) {
         title,
         description,
         shortDescription: shortDescription || description.substring(0, 100),
+        venueLink: venueLink || null,
         price: parseFloat(price),
         category: category || 'General',
         language: language || 'English',
@@ -258,6 +288,7 @@ export async function PUT(request: Request) {
       title,
       description,
       shortDescription,
+      venueLink,
       price,
       category,
       language,
@@ -290,6 +321,7 @@ export async function PUT(request: Request) {
         title,
         description,
         shortDescription: shortDescription || description.substring(0, 100),
+        venueLink: venueLink || null,
         price: parseFloat(price),
         category: category || 'General',
         language: language || 'English',

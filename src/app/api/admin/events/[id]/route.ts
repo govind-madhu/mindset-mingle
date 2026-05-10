@@ -179,11 +179,28 @@ export async function PATCH(
     if (updateData.title) dataToUpdate.title = updateData.title;
     if (updateData.description) dataToUpdate.description = updateData.description;
     if (updateData.dateTime) dataToUpdate.dateTime = new Date(updateData.dateTime);
-    if (updateData.price) dataToUpdate.price = parseFloat(updateData.price);
+    if (updateData.price !== undefined) dataToUpdate.price = parseFloat(updateData.price);
     if (updateData.type) dataToUpdate.type = updateData.type;
     if (updateData.maxParticipants) dataToUpdate.maxParticipants = parseInt(updateData.maxParticipants);
     if (updateData.agenda) dataToUpdate.agenda = updateData.agenda;
     if (updateData.imageUrl !== undefined) dataToUpdate.imageUrl = updateData.imageUrl;
+    if (updateData.venue !== undefined) dataToUpdate.venue = updateData.venue || null;
+    if (updateData.duration !== undefined) dataToUpdate.duration = updateData.duration || null;
+    if (updateData.ageLimit !== undefined) dataToUpdate.ageLimit = updateData.ageLimit ? parseInt(updateData.ageLimit) : null;
+    if (updateData.paymentMethod) dataToUpdate.paymentMethod = updateData.paymentMethod;
+    
+    // Handle array fields
+    if (updateData.includes !== undefined) {
+      dataToUpdate.includes = Array.isArray(updateData.includes) 
+        ? updateData.includes 
+        : (typeof updateData.includes === 'string' && updateData.includes ? [updateData.includes] : []);
+    }
+    
+    if (updateData.locationLink !== undefined) {
+      dataToUpdate.locationLink = Array.isArray(updateData.locationLink) 
+        ? updateData.locationLink 
+        : (typeof updateData.locationLink === 'string' && updateData.locationLink ? [updateData.locationLink] : []);
+    }
 
     // If location is being changed, verify the new location
     if (updateData.locationId && updateData.locationId !== existingEvent.locationId) {

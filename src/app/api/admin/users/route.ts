@@ -4,7 +4,7 @@ import { z } from 'zod';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { sendMail } from '@/lib/mailer';
-import { getApiUser } from '@/lib/apiAuth';
+import { requireAuth, getApiUser } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 
 
@@ -14,11 +14,13 @@ const prisma = new PrismaClient();
 export async function GET(request: Request) {
   const startTime = Date.now();
   try {
-    // Use unified auth helper to get user info efficiently
-    const authUser = await getApiUser(request);
-    const requesterRole = authUser?.role;
-    const requesterCountryId = authUser?.locationCountryId;
-    const requesterLocationIds = authUser?.locationIds || [];
+    // Require authentication with admin privileges
+    const authResult = await requireAuth(request, ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER']);
+    if (authResult.error) return authResult.error;
+    const authUser = authResult.user!;
+    const requesterRole = authUser.role;
+    const requesterCountryId = authUser.locationCountryId;
+    const requesterLocationIds = authUser.locationIds || [];
 
     // Pagination params
     const url = new URL(request.url);

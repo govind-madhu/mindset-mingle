@@ -301,7 +301,7 @@ const handleSubmit = (e) => {
                 }}
               >
                 <div
-                  className="w-full h-full bg-gray-800/80 rounded-xl md:rounded-2xl overflow-hidden cursor-pointer relative"
+                  className="w-full h-full bg-gray-800/80 rounded-xl md:rounded-2xl overflow-hidden relative"
                   style={{ boxShadow: transform.shadow }}
                 >
                   <Image

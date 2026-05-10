@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth';
+import { requireAuth } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 
 
@@ -9,6 +10,10 @@ const prisma = new PrismaClient();
 // GET /api/admin/events - Get all events with filtering and pagination
 export async function GET(request: NextRequest) {
   try {
+    // Require authentication
+    const authResult = await requireAuth(request, ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']);
+    if (authResult.error) return authResult.error;
+    
     // Check authentication
     const session = await getServerSession();
     if (!session?.user?.email) {

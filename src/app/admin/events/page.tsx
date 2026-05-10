@@ -23,6 +23,7 @@ interface Event {
   bookedSpots?: number;
   availableSpots?: number;
   status: string;
+  isDeactivated?: boolean;
   agenda: string[];
   imageUrl?: string; // legacy
   thumbnailUrl?: string;
@@ -92,9 +93,12 @@ function EventsPage() {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isDeactivateModalOpen, setIsDeactivateModalOpen] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState<Event | null>(null);
   const [eventToDelete, setEventToDelete] = useState<Event | null>(null);
+  const [eventToDeactivate, setEventToDeactivate] = useState<Event | null>(null);
   const [submitLoading, setSubmitLoading] = useState(false);
+  const [isFetching, setIsFetching] = useState(false);
   const { showSuccess, showError, showLoading, updateToast } = useToast();
   const [currentUser, setCurrentUser] = useState<{ id: string; role: string } | null>(null);
   const [lockedCountryId, setLockedCountryId] = useState<string>(''); // add this
@@ -333,6 +337,9 @@ useEffect(() => {
   }, [formData.countryId]);
 
   const fetchEvents = async (page = currentPage, showLoading = true) => {
+    if (isFetching) return; // Prevent duplicate concurrent fetches
+    
+    setIsFetching(true);
     if (showLoading) {
       setLoading(true);
     } else {
@@ -340,7 +347,7 @@ useEffect(() => {
     }
     try {
       const params = new URLSearchParams();
-      if (currentUser?.role === 'COUNTRY_HEAD' || currentUser?.role === 'SUBLOCATION_PARTNER' || currentUser?.role === 'HOST') {
+      if (currentUser?.role && currentUser?.id) {
         params.append('userId', currentUser.id);
         params.append('userRole', currentUser.role);
       }
@@ -384,6 +391,8 @@ useEffect(() => {
       } else {
         setIsLoadingPage(false);
       }
+    } finally {
+      setIsFetching(false);
     }
   };
   
@@ -569,8 +578,8 @@ locationId: singlePartnerLocationId || event.location?.id || '',
     setImagePreview(event.thumbnailUrl || event.imageUrl || '');
     // Seed gallery previews with existing images from API (exclude thumbnail)
     setGalleryFiles([]);
-    const existing = Array.isArray(event.images)
-      ? event.images.filter((u) => u && u !== (event.thumbnailUrl || ''))
+    const existing = Array.isArray(event.gallery)
+      ? event.gallery.map(g => g.url).filter((u) => u && u !== (event.thumbnailUrl || ''))
       : [];
     setGalleryPreviews(existing);
     setInitialGalleryPreviews(existing);
@@ -586,6 +595,14 @@ locationId: singlePartnerLocationId || event.location?.id || '',
 
   const handleDeleteConfirm = async () => {
     if (!eventToDelete) return;
+    
+    // Check if event has bookings
+    if (eventToDelete.bookings && eventToDelete.bookings.length > 0) {
+      setIsDeleteModalOpen(false);
+      showError('Cannot delete event', 'This event has associated bookings and cannot be deleted. Use the deactivate option instead.');
+      setEventToDelete(null);
+      return;
+    }
     
     setSubmitLoading(true);
     try {
@@ -624,6 +641,67 @@ locationId: singlePartnerLocationId || event.location?.id || '',
   const handleDeleteCancel = () => {
     setIsDeleteModalOpen(false);
     setEventToDelete(null);
+  };
+
+  const handleDeactivateClick = (event: Event) => {
+    setEventToDeactivate(event);
+    setIsDeactivateModalOpen(true);
+  };
+
+  const handleDeactivateConfirm = async () => {
+    if (!eventToDeactivate) return;
+    
+    setSubmitLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (currentUser?.id && currentUser?.role) {
+        params.append('userId', currentUser.id);
+        params.append('userRole', currentUser.role);
+      }
+      const res = await fetch(`/api/events/${eventToDeactivate.id}?${params.toString()}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ 
+          isDeactivated: !eventToDeactivate.isDeactivated 
+        }),
+      });
+      
+      let result: { error?: string; message?: string } = {};
+      try {
+        result = await res.json();
+      } catch (err) {
+        result = { error: 'No response body' };
+      }
+      
+      if (res.ok) {
+        fetchEvents(currentPage, false);
+        showSuccess(
+          eventToDeactivate.isDeactivated ? 'Event reactivated successfully!' : 'Event deactivated successfully!',
+          eventToDeactivate.isDeactivated 
+            ? 'The event is now visible to users.' 
+            : 'The event has been hidden from users but can be reactivated.'
+        );
+        setIsDeactivateModalOpen(false);
+        setEventToDeactivate(null);
+      } else {
+        showError(
+          eventToDeactivate.isDeactivated ? 'Failed to reactivate event' : 'Failed to deactivate event', 
+          result.error || 'An error occurred while updating the event.'
+        );
+      }
+    } catch (error) {
+      showError(
+        eventToDeactivate?.isDeactivated ? 'Failed to reactivate event' : 'Failed to deactivate event', 
+        'An error occurred while updating the event.'
+      );
+    } finally {
+      setSubmitLoading(false);
+    }
+  };
+
+  const handleDeactivateCancel = () => {
+    setIsDeactivateModalOpen(false);
+    setEventToDeactivate(null);
   };
 
   const addAgendaItem = () => {
@@ -1403,7 +1481,27 @@ locationId: singlePartnerLocationId || event.location?.id || '',
                                 >
                                   <Edit className="h-4 w-4" />
                                 </button>
-                                {currentUser?.role === 'ADMIN' && (
+                                {event.bookings && event.bookings.length > 0 ? (
+                                  <button
+                                    onClick={() => handleDeactivateClick(event)}
+                                    className={`inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 ${
+                                      event.isDeactivated 
+                                        ? 'text-green-700 hover:bg-green-50' 
+                                        : 'text-orange-700 hover:bg-orange-50'
+                                    }`}
+                                    title={event.isDeactivated ? 'Reactivate' : 'Deactivate'}
+                                  >
+                                    {event.isDeactivated ? (
+                                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                                      </svg>
+                                    ) : (
+                                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                                      </svg>
+                                    )}
+                                  </button>
+                                ) : currentUser?.role === 'ADMIN' ? (
                                   <button
                                     onClick={() => handleDeleteClick(event)}
                                     className="inline-flex items-center justify-center rounded-md border border-gray-200 bg-white p-2 text-red-700 hover:bg-red-50"
@@ -1411,7 +1509,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
                                   >
                                     <Trash2 className="h-4 w-4" />
                                   </button>
-                                )}
+                                ) : null}
                               </div>
                             </div>
                           </div>
@@ -1549,14 +1647,30 @@ locationId: singlePartnerLocationId || event.location?.id || '',
                         >
                           <Edit className="h-5 w-5" />
                         </button>
-                        {currentUser?.role === 'ADMIN' && (
+                        {event.bookings && event.bookings.length > 0 ? (
+                          <button
+                            onClick={() => handleDeactivateClick(event)}
+                            className={event.isDeactivated ? 'text-green-600 hover:text-green-900' : 'text-orange-600 hover:text-orange-900'}
+                            title={event.isDeactivated ? 'Reactivate' : 'Deactivate'}
+                          >
+                            {event.isDeactivated ? (
+                              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                              </svg>
+                            ) : (
+                              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                              </svg>
+                            )}
+                          </button>
+                        ) : currentUser?.role === 'ADMIN' ? (
                           <button
                             onClick={() => handleDeleteClick(event)}
                             className="text-red-600 hover:text-red-900"
                           >
                             <Trash2 className="h-5 w-5" />
                           </button>
-                        )}
+                        ) : null}
                       </td>
                     </tr>
                   ))
@@ -1613,6 +1727,65 @@ locationId: singlePartnerLocationId || event.location?.id || '',
                   className="flex-1 px-4 py-2 text-sm font-medium text-white bg-red-600 border border-transparent rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {submitLoading ? 'Deleting...' : 'Delete'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Deactivate/Reactivate Confirmation Modal */}
+      {isDeactivateModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md">
+            <div className="p-6">
+              <div className="flex items-center mb-4">
+                <div className={`mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full ${
+                  eventToDeactivate?.isDeactivated ? 'bg-green-100' : 'bg-orange-100'
+                }`}>
+                  {eventToDeactivate?.isDeactivated ? (
+                    <svg className="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                  ) : (
+                    <svg className="h-6 w-6 text-orange-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                    </svg>
+                  )}
+                </div>
+              </div>
+              <div className="text-center">
+                <h3 className="text-lg font-medium text-gray-900 mb-2">
+                  {eventToDeactivate?.isDeactivated ? 'Reactivate Event' : 'Deactivate Event'}
+                </h3>
+                <p className="text-sm text-gray-500 mb-4">
+                  {eventToDeactivate?.isDeactivated 
+                    ? `Are you sure you want to reactivate "${eventToDeactivate?.title}"? It will be visible to users again.`
+                    : `Are you sure you want to deactivate "${eventToDeactivate?.title}"? It will be hidden from users but can be reactivated later.`
+                  }
+                </p>
+              </div>
+              <div className="flex space-x-3">
+                <button
+                  onClick={handleDeactivateCancel}
+                  disabled={submitLoading}
+                  className="flex-1 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeactivateConfirm}
+                  disabled={submitLoading}
+                  className={`flex-1 px-4 py-2 text-sm font-medium text-white border border-transparent rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed ${
+                    eventToDeactivate?.isDeactivated
+                      ? 'bg-green-600 hover:bg-green-700 focus:ring-green-500'
+                      : 'bg-orange-600 hover:bg-orange-700 focus:ring-orange-500'
+                  }`}
+                >
+                  {submitLoading 
+                    ? (eventToDeactivate?.isDeactivated ? 'Reactivating...' : 'Deactivating...') 
+                    : (eventToDeactivate?.isDeactivated ? 'Reactivate' : 'Deactivate')
+                  }
                 </button>
               </div>
             </div>

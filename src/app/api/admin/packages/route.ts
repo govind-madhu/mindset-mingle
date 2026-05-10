@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
+import { requireAuth } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 
 
@@ -9,6 +10,10 @@ const prisma = new PrismaClient();
 // GET /api/admin/packages
 export async function GET(request: NextRequest) {
   try {
+    // Require authentication
+    const authResult = await requireAuth(request, ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']);
+    if (authResult.error) return authResult.error;
+    
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get('userId');
     const userRole = searchParams.get('userRole');
@@ -121,8 +126,8 @@ const createPackageSchema = z.object({
 });
 
 export async function POST(request: Request) {
-  try {
-    const body = await request.json();
+  try {    // Require authentication
+    await requireAuth(request, ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']);    const body = await request.json();
     const validatedData = createPackageSchema.parse(body);
 
     // Check if experience exists

@@ -253,12 +253,25 @@ export default function BookingBtn({
         return;
       }
 
+      const data = await res.json();
       toast.showSuccess('Phone number saved', 'Proceeding to payment...');
       setShowPhoneModal(false);
 
       // Update session/cookie with phone number
       if (session?.user) {
         session.user.phone = phone;
+      }
+      
+      // Also update cookie for non-NextAuth users
+      const userCookie = document.cookie.split('; ').find(c => c.startsWith('user='));
+      if (userCookie) {
+        try {
+          const userData = JSON.parse(decodeURIComponent(userCookie.split('=')[1]));
+          userData.phone = phone;
+          document.cookie = `user=${encodeURIComponent(JSON.stringify(userData))}; path=/; max-age=2592000; SameSite=Lax`;
+        } catch (e) {
+          console.error('Error updating cookie:', e);
+        }
       }
 
       // Continue with pending payment
