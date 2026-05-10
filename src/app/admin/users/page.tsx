@@ -2321,20 +2321,37 @@ function UsersPage() {
                   </div>
                 </div>
                 <div className="bg-gray-50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse">
-                  <button
-                    type="button"
-                    className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-green-600 text-base font-medium text-white hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 sm:ml-3 sm:w-auto sm:text-sm"
-                    onClick={() => confirmHostAction(selectedHost.id, 'APPROVED')}
-                  >
-                    Approve Application
-                  </button>
-                  <button
-                    type="button"
-                    className="mt-3 w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
-                    onClick={() => confirmHostAction(selectedHost.id, 'REJECTED')}
-                  >
-                    Reject Application
-                  </button>
+                  {/* Only show Approve/Reject buttons if status is PENDING */}
+                  {selectedHost.approvalStatus === 'PENDING' && (
+                    <>
+                      <button
+                        type="button"
+                        className="w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-green-600 text-base font-medium text-white hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 sm:ml-3 sm:w-auto sm:text-sm"
+                        onClick={() => confirmHostAction(selectedHost.id, 'APPROVED')}
+                      >
+                        Approve Application
+                      </button>
+                      <button
+                        type="button"
+                        className="mt-3 w-full inline-flex justify-center rounded-md border border-transparent shadow-sm px-4 py-2 bg-red-600 text-base font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"
+                        onClick={() => confirmHostAction(selectedHost.id, 'REJECTED')}
+                      >
+                        Reject Application
+                      </button>
+                    </>
+                  )}
+                  {/* Show status badge if already approved or rejected */}
+                  {selectedHost.approvalStatus !== 'PENDING' && (
+                    <div className="flex-1 flex items-center justify-end mr-3">
+                      <span className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
+                        selectedHost.approvalStatus === 'APPROVED' 
+                          ? 'bg-green-100 text-green-800' 
+                          : 'bg-red-100 text-red-800'
+                      }`}>
+                        {selectedHost.approvalStatus === 'APPROVED' ? '✓ Approved' : '✗ Rejected'}
+                      </span>
+                    </div>
+                  )}
                   <button
                     type="button"
                     className="mt-3 w-full inline-flex justify-center rounded-md border border-gray-300 shadow-sm px-4 py-2 bg-white text-base font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm"

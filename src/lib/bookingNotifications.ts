@@ -632,6 +632,412 @@ export interface HostApplicationData {
 /**
  * Send email notification to admins when a new host application is submitted
  */
+/**
+ * Send email notification to host when their application is approved
+ */
+export async function sendHostApprovalNotification(data: {
+  hostEmail: string;
+  hostName: string;
+  commissionPercentage?: number;
+}) {
+  const statusColor = '#10b981'; // Green for approval
+  
+  const html = `
+    <div style="${baseStyles}">
+      <!-- Header -->
+      <div style="background:${statusColor}; color:#fff; padding:24px; text-align:center;">
+        <h1 style="margin:0; font-size:24px; font-weight:700;">🎉 Application Approved!</h1>
+        <p style="margin:8px 0 0; font-size:14px; opacity:0.9;">Welcome to the ${APP_NAME} Host Community</p>
+      </div>
+
+      <!-- Content -->
+      <div style="padding:32px 24px;">
+        <p style="color:#374151; font-size:16px; margin:0 0 24px;">
+          Dear ${data.hostName},<br/><br/>
+          Congratulations! Your host application has been <strong>approved</strong>. We're excited to have you join the ${APP_NAME} community!
+        </p>
+
+        <!-- Details -->
+        <div style="background:#f0fdf4; padding:20px; border-radius:8px; margin-bottom:24px; border-left:4px solid ${statusColor};">
+          <h2 style="color:#111827; font-size:18px; font-weight:600; margin:0 0 16px;">
+            What's Next?
+          </h2>
+          <ul style="color:#374151; font-size:14px; line-height:1.8; margin:0; padding-left:20px;">
+            <li>Log in to your dashboard to set up your profile</li>
+            <li>Create your first experience listing</li>
+            <li>Set your availability and pricing</li>
+            <li>Start welcoming guests!</li>
+          </ul>
+        </div>
+
+        ${data.commissionPercentage !== undefined ? `
+        <div style="background:#f9fafb; padding:20px; border-radius:8px; margin-bottom:24px;">
+          <h2 style="color:#111827; font-size:18px; font-weight:600; margin:0 0 12px;">Commission Details</h2>
+          <p style="color:#4b5563; font-size:14px; line-height:1.6; margin:0;">
+            Your commission rate has been set to <strong>${data.commissionPercentage}%</strong>. This means you'll earn ${100 - data.commissionPercentage}% of each booking.
+          </p>
+        </div>
+        ` : ''}
+
+        <!-- Action Button -->
+        <div style="text-align:center; margin:32px 0;">
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://mindsetmingle.com'}/dashboard" 
+             style="display:inline-block; background:${statusColor}; color:#fff; padding:14px 32px; text-decoration:none; border-radius:6px; font-weight:600; font-size:16px;">
+            Go to Dashboard
+          </a>
+        </div>
+
+        <p style="color:#6b7280; font-size:14px; margin:24px 0 0; line-height:1.6;">
+          If you have any questions or need assistance, our support team is here to help.
+        </p>
+      </div>
+
+      <!-- Footer -->
+      <div style="background:#f9fafb; padding:20px 24px; border-top:1px solid #e5e7eb; text-align:center;">
+        <p style="color:#6b7280; font-size:12px; margin:0;">
+          ${SUPPORT_EMAIL ? `Contact: <a href="mailto:${SUPPORT_EMAIL}" style="color:#3b82f6;">${SUPPORT_EMAIL}</a>` : ''}
+          ${SUPPORT_PHONE ? ` | Phone: ${SUPPORT_PHONE}` : ''}
+        </p>
+      </div>
+    </div>
+  `;
+
+  const text = `
+Application Approved - ${APP_NAME}
+
+Dear ${data.hostName},
+
+Congratulations! Your host application has been approved. We're excited to have you join the ${APP_NAME} community!
+
+What's Next?
+- Log in to your dashboard to set up your profile
+- Create your first experience listing
+- Set your availability and pricing
+- Start welcoming guests!
+
+${data.commissionPercentage !== undefined ? `Commission Details: Your commission rate has been set to ${data.commissionPercentage}%. This means you'll earn ${100 - data.commissionPercentage}% of each booking.` : ''}
+
+Access your dashboard: ${process.env.NEXT_PUBLIC_APP_URL || 'https://mindsetmingle.com'}/dashboard
+
+If you have any questions or need assistance, our support team is here to help.
+
+---
+${SUPPORT_EMAIL ? `Contact: ${SUPPORT_EMAIL}` : ''}
+${SUPPORT_PHONE ? `Phone: ${SUPPORT_PHONE}` : ''}
+  `;
+
+  try {
+    await sendMail({
+      to: data.hostEmail,
+      subject: `🎉 Your ${APP_NAME} Host Application is Approved!`,
+      html,
+      text,
+    });
+    console.log(`[sendHostApprovalNotification] Email sent to ${data.hostEmail}`);
+  } catch (error) {
+    console.error(`[sendHostApprovalNotification] Failed to send to ${data.hostEmail}:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Send email notification to host when their application is rejected
+ */
+export async function sendHostRejectionNotification(data: {
+  hostEmail: string;
+  hostName: string;
+}) {
+  const statusColor = '#ef4444'; // Red for rejection
+  
+  const html = `
+    <div style="${baseStyles}">
+      <!-- Header -->
+      <div style="background:${statusColor}; color:#fff; padding:24px; text-align:center;">
+        <h1 style="margin:0; font-size:24px; font-weight:700;">Application Update</h1>
+        <p style="margin:8px 0 0; font-size:14px; opacity:0.9;">${APP_NAME} Host Application</p>
+      </div>
+
+      <!-- Content -->
+      <div style="padding:32px 24px;">
+        <p style="color:#374151; font-size:16px; margin:0 0 24px;">
+          Dear ${data.hostName},<br/><br/>
+          Thank you for your interest in becoming a host on ${APP_NAME}. After careful review, we regret to inform you that we are unable to approve your application at this time.
+        </p>
+
+        <!-- Details -->
+        <div style="background:#fef2f2; padding:20px; border-radius:8px; margin-bottom:24px; border-left:4px solid ${statusColor};">
+          <h2 style="color:#111827; font-size:18px; font-weight:600; margin:0 0 16px;">
+            What This Means
+          </h2>
+          <p style="color:#374151; font-size:14px; line-height:1.6; margin:0;">
+            We carefully review each application to ensure the best experience for our community. While your application was not approved this time, we encourage you to:
+          </p>
+          <ul style="color:#374151; font-size:14px; line-height:1.8; margin:12px 0 0; padding-left:20px;">
+            <li>Review your profile and application details</li>
+            <li>Update your information if needed</li>
+            <li>Reapply in the future</li>
+          </ul>
+        </div>
+
+        <!-- Action Button -->
+        <div style="text-align:center; margin:32px 0;">
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://mindsetmingle.com'}/partners/hosts" 
+             style="display:inline-block; background:#6b7280; color:#fff; padding:14px 32px; text-decoration:none; border-radius:6px; font-weight:600; font-size:16px;">
+            Update & Reapply
+          </a>
+        </div>
+
+        <p style="color:#6b7280; font-size:14px; margin:24px 0 0; line-height:1.6;">
+          If you have questions about your application or would like more information, please don't hesitate to reach out to our support team.
+        </p>
+      </div>
+
+      <!-- Footer -->
+      <div style="background:#f9fafb; padding:20px 24px; border-top:1px solid #e5e7eb; text-align:center;">
+        <p style="color:#6b7280; font-size:12px; margin:0;">
+          ${SUPPORT_EMAIL ? `Contact: <a href="mailto:${SUPPORT_EMAIL}" style="color:#3b82f6;">${SUPPORT_EMAIL}</a>` : ''}
+          ${SUPPORT_PHONE ? ` | Phone: ${SUPPORT_PHONE}` : ''}
+        </p>
+      </div>
+    </div>
+  `;
+
+  const text = `
+Application Update - ${APP_NAME}
+
+Dear ${data.hostName},
+
+Thank you for your interest in becoming a host on ${APP_NAME}. After careful review, we regret to inform you that we are unable to approve your application at this time.
+
+What This Means:
+We carefully review each application to ensure the best experience for our community. While your application was not approved this time, we encourage you to:
+- Review your profile and application details
+- Update your information if needed
+- Reapply in the future
+
+Update & reapply: ${process.env.NEXT_PUBLIC_APP_URL || 'https://mindsetmingle.com'}/partners/hosts
+
+If you have questions about your application or would like more information, please don't hesitate to reach out to our support team.
+
+---
+${SUPPORT_EMAIL ? `Contact: ${SUPPORT_EMAIL}` : ''}
+${SUPPORT_PHONE ? `Phone: ${SUPPORT_PHONE}` : ''}
+  `;
+
+  try {
+    await sendMail({
+      to: data.hostEmail,
+      subject: `${APP_NAME} Host Application Update`,
+      html,
+      text,
+    });
+    console.log(`[sendHostRejectionNotification] Email sent to ${data.hostEmail}`);
+  } catch (error) {
+    console.error(`[sendHostRejectionNotification] Failed to send to ${data.hostEmail}:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Send email notification to host when their experience is approved
+ */
+export async function sendExperienceApprovalNotification(data: {
+  hostEmail: string;
+  hostName: string;
+  experienceTitle: string;
+  experienceId: string;
+}) {
+  const statusColor = '#10b981'; // Green for approval
+  
+  const html = `
+    <div style="${baseStyles}">
+      <!-- Header -->
+      <div style="background:${statusColor}; color:#fff; padding:24px; text-align:center;">
+        <h1 style="margin:0; font-size:24px; font-weight:700;">🎉 Experience Approved!</h1>
+        <p style="margin:8px 0 0; font-size:14px; opacity:0.9;">Your experience is now live on ${APP_NAME}</p>
+      </div>
+
+      <!-- Content -->
+      <div style="padding:32px 24px;">
+        <p style="color:#374151; font-size:16px; margin:0 0 24px;">
+          Dear ${data.hostName},<br/><br/>
+          Great news! Your experience <strong>"${data.experienceTitle}"</strong> has been <strong>approved</strong> and is now live on ${APP_NAME}!
+        </p>
+
+        <!-- Details -->
+        <div style="background:#f0fdf4; padding:20px; border-radius:8px; margin-bottom:24px; border-left:4px solid ${statusColor};">
+          <h2 style="color:#111827; font-size:18px; font-weight:600; margin:0 0 16px;">
+            What Happens Next?
+          </h2>
+          <ul style="color:#374151; font-size:14px; line-height:1.8; margin:0; padding-left:20px;">
+            <li>Your experience is now visible to all users</li>
+            <li>Guests can start booking immediately</li>
+            <li>You'll receive notifications for new bookings</li>
+            <li>Make sure to keep your availability updated</li>
+          </ul>
+        </div>
+
+        <!-- Action Button -->
+        <div style="text-align:center; margin:32px 0;">
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://mindsetmingle.com'}/experiences/${data.experienceId}" 
+             style="display:inline-block; background:${statusColor}; color:#fff; padding:14px 32px; text-decoration:none; border-radius:6px; font-weight:600; font-size:16px;">
+            View Your Experience
+          </a>
+        </div>
+
+        <p style="color:#6b7280; font-size:14px; margin:24px 0 0; line-height:1.6;">
+          Keep providing amazing experiences and delighting your guests. If you need any help, our support team is here for you.
+        </p>
+      </div>
+
+      <!-- Footer -->
+      <div style="background:#f9fafb; padding:20px 24px; border-top:1px solid #e5e7eb; text-align:center;">
+        <p style="color:#6b7280; font-size:12px; margin:0;">
+          ${SUPPORT_EMAIL ? `Contact: <a href="mailto:${SUPPORT_EMAIL}" style="color:#3b82f6;">${SUPPORT_EMAIL}</a>` : ''}
+          ${SUPPORT_PHONE ? ` | Phone: ${SUPPORT_PHONE}` : ''}
+        </p>
+      </div>
+    </div>
+  `;
+
+  const text = `
+Experience Approved - ${APP_NAME}
+
+Dear ${data.hostName},
+
+Great news! Your experience "${data.experienceTitle}" has been approved and is now live on ${APP_NAME}!
+
+What Happens Next?
+- Your experience is now visible to all users
+- Guests can start booking immediately
+- You'll receive notifications for new bookings
+- Make sure to keep your availability updated
+
+View your experience: ${process.env.NEXT_PUBLIC_APP_URL || 'https://mindsetmingle.com'}/experiences/${data.experienceId}
+
+Keep providing amazing experiences and delighting your guests. If you need any help, our support team is here for you.
+
+---
+${SUPPORT_EMAIL ? `Contact: ${SUPPORT_EMAIL}` : ''}
+${SUPPORT_PHONE ? `Phone: ${SUPPORT_PHONE}` : ''}
+  `;
+
+  try {
+    await sendMail({
+      to: data.hostEmail,
+      subject: `🎉 Your Experience "${data.experienceTitle}" is Now Live!`,
+      html,
+      text,
+    });
+    console.log(`[sendExperienceApprovalNotification] Email sent to ${data.hostEmail}`);
+  } catch (error) {
+    console.error(`[sendExperienceApprovalNotification] Failed to send to ${data.hostEmail}:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Send email notification to host when their experience is rejected
+ */
+export async function sendExperienceRejectionNotification(data: {
+  hostEmail: string;
+  hostName: string;
+  experienceTitle: string;
+  experienceId: string;
+}) {
+  const statusColor = '#ef4444'; // Red for rejection
+  
+  const html = `
+    <div style="${baseStyles}">
+      <!-- Header -->
+      <div style="background:${statusColor}; color:#fff; padding:24px; text-align:center;">
+        <h1 style="margin:0; font-size:24px; font-weight:700;">Experience Review Update</h1>
+        <p style="margin:8px 0 0; font-size:14px; opacity:0.9;">${APP_NAME}</p>
+      </div>
+
+      <!-- Content -->
+      <div style="padding:32px 24px;">
+        <p style="color:#374151; font-size:16px; margin:0 0 24px;">
+          Dear ${data.hostName},<br/><br/>
+          Thank you for submitting your experience <strong>"${data.experienceTitle}"</strong>. After careful review, we are unable to approve it at this time.
+        </p>
+
+        <!-- Details -->
+        <div style="background:#fef2f2; padding:20px; border-radius:8px; margin-bottom:24px; border-left:4px solid ${statusColor};">
+          <h2 style="color:#111827; font-size:18px; font-weight:600; margin:0 0 16px;">
+            What You Can Do
+          </h2>
+          <p style="color:#374151; font-size:14px; line-height:1.6; margin:0 0 12px;">
+            We carefully review each experience to ensure quality and safety. You can:
+          </p>
+          <ul style="color:#374151; font-size:14px; line-height:1.8; margin:0; padding-left:20px;">
+            <li>Review and update your experience details</li>
+            <li>Add more information, photos, or highlights</li>
+            <li>Ensure all required fields are complete</li>
+            <li>Resubmit for review</li>
+          </ul>
+        </div>
+
+        <!-- Action Button -->
+        <div style="text-align:center; margin:32px 0;">
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://mindsetmingle.com'}/dashboard/experiences" 
+             style="display:inline-block; background:#6b7280; color:#fff; padding:14px 32px; text-decoration:none; border-radius:6px; font-weight:600; font-size:16px;">
+            Edit Experience
+          </a>
+        </div>
+
+        <p style="color:#6b7280; font-size:14px; margin:24px 0 0; line-height:1.6;">
+          If you have questions about this review or need guidance on improving your experience listing, please reach out to our support team.
+        </p>
+      </div>
+
+      <!-- Footer -->
+      <div style="background:#f9fafb; padding:20px 24px; border-top:1px solid #e5e7eb; text-align:center;">
+        <p style="color:#6b7280; font-size:12px; margin:0;">
+          ${SUPPORT_EMAIL ? `Contact: <a href="mailto:${SUPPORT_EMAIL}" style="color:#3b82f6;">${SUPPORT_EMAIL}</a>` : ''}
+          ${SUPPORT_PHONE ? ` | Phone: ${SUPPORT_PHONE}` : ''}
+        </p>
+      </div>
+    </div>
+  `;
+
+  const text = `
+Experience Review Update - ${APP_NAME}
+
+Dear ${data.hostName},
+
+Thank you for submitting your experience "${data.experienceTitle}". After careful review, we are unable to approve it at this time.
+
+What You Can Do:
+We carefully review each experience to ensure quality and safety. You can:
+- Review and update your experience details
+- Add more information, photos, or highlights
+- Ensure all required fields are complete
+- Resubmit for review
+
+Edit your experience: ${process.env.NEXT_PUBLIC_APP_URL || 'https://mindsetmingle.com'}/dashboard/experiences
+
+If you have questions about this review or need guidance on improving your experience listing, please reach out to our support team.
+
+---
+${SUPPORT_EMAIL ? `Contact: ${SUPPORT_EMAIL}` : ''}
+${SUPPORT_PHONE ? `Phone: ${SUPPORT_PHONE}` : ''}
+  `;
+
+  try {
+    await sendMail({
+      to: data.hostEmail,
+      subject: `Experience Review Update - "${data.experienceTitle}"`,
+      html,
+      text,
+    });
+    console.log(`[sendExperienceRejectionNotification] Email sent to ${data.hostEmail}`);
+  } catch (error) {
+    console.error(`[sendExperienceRejectionNotification] Failed to send to ${data.hostEmail}:`, error);
+    throw error;
+  }
+}
+
 export async function sendHostApplicationNotificationToAdmin(data: HostApplicationData) {
   const adminEmails = ADMIN_NOTIFICATION_EMAILS.split(',').map(e => e.trim()).filter(Boolean);
   

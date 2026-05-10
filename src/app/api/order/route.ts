@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from '@/lib/prisma';
 import { getAppBaseUrl, getHdfcClient, getRazorpayClient, getSelectedPaymentGateway, createHdfcSession } from '@/lib/paymentGateway';
 import crypto from 'crypto';
+import { getApiUser } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 
 function resolveBookingTime(inputTime: unknown, inputDate: unknown): string {
@@ -135,6 +136,15 @@ function deriveExpectedPayableAmount(totalAmount: number, bookingData: any): num
 
 export async function POST(request: NextRequest) {
     try {
+        // Require authentication
+        const user = await getApiUser(request);
+        if (!user) {
+            return NextResponse.json(
+                { error: 'Unauthorized', message: 'Authentication required' },
+                { status: 401 }
+            );
+        }
+
         const { amount, currency, bookingData }: OrderRequestBody = await request.json();
         if (amount === undefined || amount === null || !currency) {
             return NextResponse.json({ error: "Amount and currency are required" }, { status: 400 });
