@@ -66,9 +66,7 @@ export async function GET(request: NextRequest) {
         media: {
           select: {
             url: true,
-          },
-          where: {
-            type: 'IMAGE',
+            type: true,
           },
         },
         reviews: {
@@ -116,9 +114,9 @@ export async function GET(request: NextRequest) {
         id: exp.location.id,
         name: exp.location.name,
       },
-      image: exp.media?.[0]?.url || '',
-      // Exclude thumbnail entries (prefixed with /uploads/thumb_) from additional images
-      images: exp.media?.filter(m => !m.url.startsWith('/uploads/thumb_')).map(m => m.url) || [],
+      image: exp.media?.find(m => m.type === 'THUMBNAIL')?.url || exp.media?.[0]?.url || '',
+      // Get only IMAGE type media for the images array
+      images: exp.media?.filter(m => m.type === 'IMAGE').map(m => m.url) || [],
       rating: exp.reviews.length > 0
         ? exp.reviews.reduce((acc, review) => acc + review.rating, 0) / exp.reviews.length
         : 0,

@@ -113,15 +113,15 @@ model Experience {
   id               String                   @id @default(cuid())
   title            String
   description      String
-  shortDescription String
+  shortDescription String?
   price            Float
   status           Status                   @default(ACTIVE)
   isDeactivated    Boolean                  @default(false)
   hostId           String
   countryId        String
   locationId       String
-  language         String
-  duration         String
+  language         String?
+  duration         String?
   maxParticipants  Int
   createdAt        DateTime                 @default(now())
   updatedAt        DateTime                 @updatedAt
