@@ -826,7 +826,7 @@ const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onCanc
 
   const handleCancelClick = () => {
     if (isWithin24Hours()) {
-      alert('Cancellation unavailable. The refund window has expired.');
+      toast.error('Cancellation unavailable. The refund window has expired.');
       return;
     }
     onCancel(booking);
