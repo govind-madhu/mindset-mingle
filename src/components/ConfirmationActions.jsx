@@ -79,6 +79,7 @@ export default function ConfirmationActions({ bookingId, payment, isModal = fals
     }, AUTO_POLL_INTERVAL_MS);
 
     return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPollCount, bookingId, payment]);
 
   return (

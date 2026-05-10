@@ -163,7 +163,7 @@ export default function EventDetailPage() {
   const [showBooking, setShowBooking] = useState(false);
   const [selectedDate, setSelectedDate] = useState("");
   const [participantsError, setParticipantsError] = useState("");
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(1);
 
   // Derived data
   // packages removed
@@ -193,13 +193,30 @@ export default function EventDetailPage() {
 
 
   const scrollImages = (direction) => {
+    if (!imageStripRef.current) return;
+    const container = imageStripRef.current;
+    
     let nextIndex;
     if (direction === 'left') {
-      nextIndex = activeIndex === 0 ? galleryImages.length - 1 : activeIndex - 1;
+      nextIndex = Math.max(0, activeIndex - 1);
     } else {
-      nextIndex = activeIndex === galleryImages.length - 1 ? 0 : activeIndex + 1;
+      nextIndex = Math.min(galleryImages.length - 1, activeIndex + 1);
     }
+    
     setActiveIndex(nextIndex);
+    
+    // Smoothly scroll to the new active index
+    const images = container.children;
+    if (images[nextIndex]) {
+      const target = images[nextIndex];
+      // Fixed width calculation prevents jumping
+      const targetWidth = target.offsetWidth;
+      const scrollPosition = target.offsetLeft - (container.offsetWidth / 2) + (targetWidth / 2);
+      container.scrollTo({
+        left: scrollPosition,
+        behavior: 'smooth'
+      });
+    }
   };
 
   // Save functionality states
@@ -301,6 +318,28 @@ export default function EventDetailPage() {
       .catch(() => setLoading(false));
   }, [id]);
 
+  // Center initial image when event loads
+  useEffect(() => {
+    if (!event || !imageStripRef.current || galleryImages.length === 0) return;
+    
+    const timer = setTimeout(() => {
+      const container = imageStripRef.current;
+      if (!container || !container.children[activeIndex]) return;
+      
+      const target = container.children[activeIndex];
+      const targetWidth = target.offsetWidth;
+      const scrollPosition = target.offsetLeft - (container.offsetWidth / 2) + (targetWidth / 2);
+      
+      container.scrollTo({
+        left: scrollPosition,
+        behavior: 'auto' // instant scroll on load
+      });
+    }, 100);
+    
+    return () => clearTimeout(timer);
+  }, [event, galleryImages.length]);
+
+
   // Check authentication and saved status
   useEffect(() => {
     const checkAuthAndSavedStatus = async () => {
@@ -330,16 +369,64 @@ export default function EventDetailPage() {
 
 
 
+  // Add scroll listener to track active index
+  useEffect(() => {
+    const container = imageStripRef.current;
+    if (!container) return;
+
+    const handleScrollUpdate = () => {
+      const containerCenter = container.scrollLeft + container.offsetWidth / 2;
+      const children = Array.from(container.children);
+      
+      let closestIndex = 0;
+      let minDistance = Infinity;
+
+      children.forEach((child, index) => {
+        const childCenter = child.offsetLeft + child.offsetWidth / 2;
+        const distance = Math.abs(containerCenter - childCenter);
+        if (distance < minDistance) {
+          minDistance = distance;
+          closestIndex = index;
+        }
+      });
+
+      if (closestIndex !== activeIndex) {
+        setActiveIndex(closestIndex);
+      }
+    };
+
+    container.addEventListener('scroll', handleScrollUpdate, { passive: true });
+    return () => container.removeEventListener('scroll', handleScrollUpdate);
+  }, [activeIndex]);
+
   // Auto-scroll logic every 3 seconds
   useEffect(() => {
     if (loading || !event || isHovering || showImageModal || galleryImages.length <= 1) return;
 
     const interval = setInterval(() => {
-      setActiveIndex((current) => (current + 1) % galleryImages.length);
+      const container = imageStripRef.current;
+      if (!container) return;
+
+      let nextIndex = activeIndex + 1;
+      if (nextIndex >= galleryImages.length) {
+        nextIndex = 0;
+      }
+      
+      const images = container.children;
+      if (images[nextIndex]) {
+        const target = images[nextIndex];
+        const targetWidth = target.offsetWidth;
+        const scrollPosition = target.offsetLeft - (container.offsetWidth / 2) + (targetWidth / 2);
+        container.scrollTo({
+          left: scrollPosition,
+          behavior: 'smooth'
+        });
+        setActiveIndex(nextIndex);
+      }
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [loading, event, isHovering, showImageModal, galleryImages.length]);
+  }, [loading, event, isHovering, showImageModal, galleryImages.length, activeIndex]);
 
   // Toggle save functionality
   const toggleSave = async () => {
@@ -396,36 +483,66 @@ export default function EventDetailPage() {
             {/* Left Column - Images and Content */}
             <div className="flex-1 lg:max-w-[calc(100%-380px)]">
               {/* Image strip */}
-              <div className="relative mb-6">
-                <div className="w-full aspect-[21/9] md:aspect-[16/9] rounded-[1.5rem] overflow-hidden bg-gray-200 relative group">
-                  <img
-                    src={galleryImages[activeIndex] || "/images/placeholders/Rectangle_1.png"}
-                    alt={event.title}
-                    className="w-full h-full object-cover transition-opacity duration-500"
-                  />
-                  {galleryImages.length > 1 && (
-                    <>
-                      <button onClick={() => scrollImages('left')} className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 shadow flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white z-10">
-                        <FaChevronDown className="w-4 h-4 text-gray-800 rotate-90" />
-                      </button>
-                      <button onClick={() => scrollImages('right')} className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/80 shadow flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-white z-10">
-                        <FaChevronDown className="w-4 h-4 text-gray-800 -rotate-90" />
-                      </button>
-                    </>
-                  )}
-                </div>
-                {galleryImages.length > 1 && (
-                  <div className="absolute -bottom-6 left-0 right-0 flex justify-center gap-1.5">
-                    {galleryImages.map((_, i) => (
-                      <button
-                        key={i}
-                        onClick={() => setActiveIndex(i)}
-                        className={`w-1.5 h-1.5 rounded-full transition-all ${i === activeIndex ? "bg-gray-600 scale-125" : "bg-gray-300"}`}
+              <div className="relative mb-6 pt-[4rem]">
+                <div 
+                  className="flex gap-8 overflow-x-auto pb-12 scrollbar-hide scroll-smooth snap-x snap-mandatory py-10" 
+                  ref={imageStripRef}
+                  onMouseEnter={() => setIsHovering(true)}
+                  onMouseLeave={() => setIsHovering(false)}
+                  style={{ 
+                    paddingLeft: 'calc(50% - 150px)', 
+                    paddingRight: 'calc(50% - 150px)'
+                  }}
+                >
+                  {galleryImages.map((img, i) => (
+                    <div 
+                      key={i} 
+                      className={`rounded-[2rem] bg-gray-100 flex-shrink-0 overflow-hidden cursor-pointer shadow-lg transition-all duration-700 ease-in-out snap-center relative ${
+                        "w-[300px] sm:w-[450px] md:w-[600px] h-[350px] sm:h-[450px] md:h-[550px]"
+                      } ${
+                        i === activeIndex 
+                          ? "z-10 scale-110 opacity-100 shadow-2xl" 
+                          : "z-0 scale-90 opacity-30 grayscale-[20%]"
+                      }`}
+                      onClick={() => {
+                        if (i !== activeIndex) {
+                          setActiveIndex(i);
+                        } else {
+                          setSelectedImageIndex(i);
+                          setShowImageModal(true);
+                        }
+                      }}
+                    >
+                      <img
+                        src={img || "/images/placeholders/Rectangle_1.png"}
+                        alt={`Gallery ${i + 1}`}
+                        className="w-full h-full object-cover"
+                        onError={(e) => { e.currentTarget.src = "/images/placeholders/Rectangle_1.png"; }}
                       />
-                    ))}
-                  </div>
-                )}
-              </div>
+                    </div>
+                  ))}
+                </div>
+              {galleryImages.length > 1 && (
+                <div className="absolute inset-y-0 left-2 right-2 flex items-center justify-between pointer-events-none">
+                  <button
+                    type="button"
+                    onClick={() => scrollImages('left')}
+                    className="pointer-events-auto w-10 h-10 rounded-full bg-white/90 shadow border border-gray-200 flex items-center justify-center hover:bg-white"
+                    aria-label="Previous images"
+                  >
+                    <FaChevronDown className="w-4 h-4 text-gray-700 rotate-90" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => scrollImages('right')}
+                    className="pointer-events-auto w-10 h-10 rounded-full bg-white/90 shadow border border-gray-200 flex items-center justify-center hover:bg-white"
+                    aria-label="Next images"
+                  >
+                    <FaChevronDown className="w-4 h-4 text-gray-700 -rotate-90" />
+                  </button>
+                </div>
+              )}
+            </div>
 
               {/* Title Section */}
               <div className="mt-12 mb-8">
@@ -708,12 +825,6 @@ export default function EventDetailPage() {
                       }}
                     />
                   </div>
-                </div>
-
-                <div className="text-center mt-4">
-                  <span className="text-[9px] font-semibold text-gray-500">
-                    Free cancellation up to 24 hours before the tour
-                  </span>
                 </div>
               </div>
             </div>

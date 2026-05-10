@@ -610,3 +610,160 @@ overrides?: {
     hostName: host ? [host.firstName, host.lastName].filter(Boolean).join(' ') || undefined : undefined,
   };
 }
+
+// ─── Host Application Notifications ──────────────────────────────────────────
+
+export interface HostApplicationData {
+  applicantName: string;
+  applicantEmail: string;
+  applicantPhone?: string;
+  businessName?: string;
+  experienceType?: string;
+  location?: string;
+  city?: string;
+  country?: string;
+  pricing?: string;
+  maxParticipants?: number;
+  description?: string;
+  website?: string;
+  applicationDate: Date | string;
+}
+
+/**
+ * Send email notification to admins when a new host application is submitted
+ */
+export async function sendHostApplicationNotificationToAdmin(data: HostApplicationData) {
+  const adminEmails = ADMIN_NOTIFICATION_EMAILS.split(',').map(e => e.trim()).filter(Boolean);
+  
+  if (!adminEmails.length) {
+    console.warn('[sendHostApplicationNotificationToAdmin] No admin emails configured');
+    return;
+  }
+
+  const formattedDate = formatDate(data.applicationDate);
+  const statusColor = '#f59e0b'; // Orange for pending review
+  
+  const html = `
+    <div style="${baseStyles}">
+      <!-- Header -->
+      <div style="background:${statusColor}; color:#fff; padding:24px; text-align:center;">
+        <h1 style="margin:0; font-size:24px; font-weight:700;">🎉 New Host Application</h1>
+        <p style="margin:8px 0 0; font-size:14px; opacity:0.9;">A new partner wants to join ${APP_NAME}</p>
+      </div>
+
+      <!-- Content -->
+      <div style="padding:32px 24px;">
+        <p style="color:#374151; font-size:16px; margin:0 0 24px;">
+          Hello Admin Team,<br/><br/>
+          A new host application has been submitted and is awaiting your review.
+        </p>
+
+        <!-- Applicant Details -->
+        <div style="background:#f9fafb; padding:20px; border-radius:8px; margin-bottom:24px;">
+          <h2 style="color:#111827; font-size:18px; font-weight:600; margin:0 0 16px; border-bottom:2px solid #e5e7eb; padding-bottom:8px;">
+            Applicant Information
+          </h2>
+          <table style="width:100%; border-collapse:collapse;">
+            ${infoRow('Name', data.applicantName)}
+            ${infoRow('Email', data.applicantEmail)}
+            ${data.applicantPhone ? infoRow('Phone', data.applicantPhone) : ''}
+            ${infoRow('Application Date', formattedDate)}
+          </table>
+        </div>
+
+        <!-- Business Details -->
+        ${data.businessName || data.experienceType || data.location ? `
+        <div style="background:#f9fafb; padding:20px; border-radius:8px; margin-bottom:24px;">
+          <h2 style="color:#111827; font-size:18px; font-weight:600; margin:0 0 16px; border-bottom:2px solid #e5e7eb; padding-bottom:8px;">
+            Business Details
+          </h2>
+          <table style="width:100%; border-collapse:collapse;">
+            ${data.businessName ? infoRow('Business Name', data.businessName) : ''}
+            ${data.experienceType ? infoRow('Experience Type', data.experienceType) : ''}
+            ${data.location ? infoRow('Location', data.location) : ''}
+            ${data.city ? infoRow('City', data.city) : ''}
+            ${data.country ? infoRow('Country', data.country) : ''}
+            ${data.pricing ? infoRow('Pricing', data.pricing) : ''}
+            ${data.maxParticipants ? infoRow('Max Participants', String(data.maxParticipants)) : ''}
+            ${data.website ? infoRow('Website', `<a href="${data.website}" style="color:#3b82f6;">${data.website}</a>`) : ''}
+          </table>
+        </div>
+        ` : ''}
+
+        <!-- Description -->
+        ${data.description ? `
+        <div style="background:#f9fafb; padding:20px; border-radius:8px; margin-bottom:24px;">
+          <h2 style="color:#111827; font-size:18px; font-weight:600; margin:0 0 12px;">Description</h2>
+          <p style="color:#4b5563; font-size:14px; line-height:1.6; margin:0; white-space:pre-wrap;">${data.description}</p>
+        </div>
+        ` : ''}
+
+        <!-- Action Button -->
+        <div style="text-align:center; margin:32px 0;">
+          <a href="${process.env.NEXT_PUBLIC_APP_URL || 'https://mindsetmingle.com'}/admin/partners" 
+             style="display:inline-block; background:${statusColor}; color:#fff; padding:14px 32px; text-decoration:none; border-radius:6px; font-weight:600; font-size:16px;">
+            Review Application
+          </a>
+        </div>
+
+        <p style="color:#6b7280; font-size:14px; margin:24px 0 0; line-height:1.6;">
+          Please review this application at your earliest convenience. The applicant will be notified once their application is approved or rejected.
+        </p>
+      </div>
+
+      <!-- Footer -->
+      <div style="background:#f9fafb; padding:20px 24px; border-top:1px solid #e5e7eb; text-align:center;">
+        <p style="color:#6b7280; font-size:12px; margin:0;">
+          This is an automated notification from ${APP_NAME}.<br/>
+          ${SUPPORT_EMAIL ? `Contact: <a href="mailto:${SUPPORT_EMAIL}" style="color:#3b82f6;">${SUPPORT_EMAIL}</a>` : ''}
+          ${SUPPORT_PHONE ? ` | Phone: ${SUPPORT_PHONE}` : ''}
+        </p>
+      </div>
+    </div>
+  `;
+
+  const text = `
+New Host Application - ${APP_NAME}
+
+A new host application has been submitted and is awaiting your review.
+
+Applicant Information:
+- Name: ${data.applicantName}
+- Email: ${data.applicantEmail}
+${data.applicantPhone ? `- Phone: ${data.applicantPhone}` : ''}
+- Application Date: ${formattedDate}
+
+${data.businessName ? `Business Name: ${data.businessName}` : ''}
+${data.experienceType ? `Experience Type: ${data.experienceType}` : ''}
+${data.location ? `Location: ${data.location}` : ''}
+${data.city ? `City: ${data.city}` : ''}
+${data.country ? `Country: ${data.country}` : ''}
+${data.pricing ? `Pricing: ${data.pricing}` : ''}
+${data.maxParticipants ? `Max Participants: ${data.maxParticipants}` : ''}
+${data.website ? `Website: ${data.website}` : ''}
+
+${data.description ? `Description:\n${data.description}` : ''}
+
+Review this application at: ${process.env.NEXT_PUBLIC_APP_URL || 'https://mindsetmingle.com'}/admin/partners
+
+---
+This is an automated notification from ${APP_NAME}.
+${SUPPORT_EMAIL ? `Contact: ${SUPPORT_EMAIL}` : ''}
+${SUPPORT_PHONE ? `Phone: ${SUPPORT_PHONE}` : ''}
+  `;
+
+  // Send to all admin emails
+  for (const adminEmail of adminEmails) {
+    try {
+      await sendMail({
+        to: adminEmail,
+        subject: `🎉 New Host Application - ${data.applicantName}`,
+        html,
+        text,
+      });
+      console.log(`[sendHostApplicationNotificationToAdmin] Email sent to ${adminEmail}`);
+    } catch (error) {
+      console.error(`[sendHostApplicationNotificationToAdmin] Failed to send to ${adminEmail}:`, error);
+    }
+  }
+}

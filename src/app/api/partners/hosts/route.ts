@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { sendHostApplicationNotificationToAdmin } from '@/lib/bookingNotifications';
 export const dynamic = "force-dynamic";
 
 
@@ -98,6 +99,28 @@ export async function POST(req: Request) {
           });
         }
 
+        // Send notification to admin about resubmission
+        try {
+          await sendHostApplicationNotificationToAdmin({
+            applicantName: `${updatedPartner.user.firstName} ${updatedPartner.user.lastName}`.trim(),
+            applicantEmail: updatedPartner.user.email,
+            applicantPhone: data.phone,
+            businessName: data.businessName,
+            experienceType: data.category || undefined,
+            location: data.locationName || undefined,
+            city: data.city || undefined,
+            country: data.country || undefined,
+            pricing: data.pricing || undefined,
+            maxParticipants: data.maxParticipants || undefined,
+            description: data.description || undefined,
+            website: data.website || undefined,
+            applicationDate: new Date(),
+          });
+        } catch (emailError) {
+          console.error('[Partner Application] Failed to send admin notification:', emailError);
+          // Don't fail the request if email fails
+        }
+
         return NextResponse.json(updatedPartner, { status: 200 });
       }
 
@@ -147,6 +170,28 @@ export async function POST(req: Request) {
           ...(data.bio && { bio: data.bio }),
         }
       });
+    }
+
+    // Send notification to admin about new application
+    try {
+      await sendHostApplicationNotificationToAdmin({
+        applicantName: `${partner.user.firstName} ${partner.user.lastName}`.trim(),
+        applicantEmail: partner.user.email,
+        applicantPhone: data.phone,
+        businessName: data.businessName,
+        experienceType: data.category || undefined,
+        location: data.locationName || undefined,
+        city: data.city || undefined,
+        country: data.country || undefined,
+        pricing: data.pricing || undefined,
+        maxParticipants: data.maxParticipants || undefined,
+        description: data.description || undefined,
+        website: data.website || undefined,
+        applicationDate: new Date(),
+      });
+    } catch (emailError) {
+      console.error('[Partner Application] Failed to send admin notification:', emailError);
+      // Don't fail the request if email fails
     }
 
     return NextResponse.json(partner, { status: 201 });
