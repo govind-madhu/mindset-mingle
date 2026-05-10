@@ -794,7 +794,7 @@ function ExperiencesPage() {
       const mediaItem = mediaObjects.find((img: any) => {
         const imgUrl = typeof img === 'string' ? img : img.url;
         return imgUrl === imageToRemove;
-      });
+      }) as any;
       
       if (mediaItem) {
         const mediaId = typeof mediaItem === 'string' ? imageToRemove : mediaItem.id;
