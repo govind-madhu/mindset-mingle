@@ -26,10 +26,11 @@ export const metadata: Metadata = {
   keywords: ["travel", "experiences", "local connections", "tourism", "community"],
   icons: {
     icon: [
-      { url: '/favicon.ico', sizes: 'any' },
-      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/favicon/favicon.ico', sizes: 'any' },
+      { url: '/favicon/favicon.svg', type: 'image/svg+xml' },
+      { url: '/favicon/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
     ],
-    apple: '/apple-touch-icon.png',
+    apple: '/favicon/apple-touch-icon.png',
   },
   manifest: '/favicon/site.webmanifest',
 };
