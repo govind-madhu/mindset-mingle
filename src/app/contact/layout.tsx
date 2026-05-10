@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Contact | Mindset Mingle",
+  title: "Contact Us | Mindset Mingle",
   description:
-    "Discover curated events, local experiences, and creative gatherings with Mindset Mingle. Connect with passionate hosts and find meaningful things to do near you.",
+    "Get in touch with Mindset Mingle. Questions about bookings, partnerships, or hosting? Reach us at mindsetmingle@gmail.com or +91 80756 43571.",
   alternates: {
     canonical: "/contact",
   },
