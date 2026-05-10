@@ -559,6 +559,7 @@ export default function BookingsPage() {
                                           processing={processing} 
                                           payingBookingId={payingBookingId}
                                           onCancel={handleCancelBooking}
+                                          toast={toast}
                                         />
                                       </div>
                                     </div>
@@ -720,6 +721,7 @@ export default function BookingsPage() {
 
                           onCancel={handleCancelBooking}
                           isMobile={true}
+                          toast={toast}
                         />
                       </div>
                     </div>
@@ -815,7 +817,7 @@ export default function BookingsPage() {
   );
 }
 
-const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onCancel, onPayFullAmount, isMobile = false }: any) => {
+const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onCancel, onPayFullAmount, isMobile = false, toast }: any) => {
   // Check if 24 hours have passed before the booking date
   const isWithin24Hours = () => {
     const bookingDate = new Date(booking.date);

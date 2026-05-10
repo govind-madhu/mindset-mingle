@@ -41,7 +41,7 @@ export async function sendMail(options: { to: string; subject: string; html: str
     connectionTimeout: 5000, // 5 second connection timeout
     greetingTimeout: 5000, // 5 second greeting timeout
     socketTimeout: 8000, // 8 second socket timeout
-  });
+  } as any);
 
   try {
     // eslint-disable-next-line no-console
