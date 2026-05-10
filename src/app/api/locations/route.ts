@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { getApiUser } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 
 

@@ -82,6 +82,7 @@ function CommissionsPage() {
   // Note: "tree" tab intentionally hidden for now
   const [activeTab, setActiveTab] = useState<'others' | 'admin'>('others');
   const activeTabIndex = activeTab === 'others' ? 0 : 1;
+  const [recalculating, setRecalculating] = useState(false);
 
   useEffect(() => {
     // Get current user from cookie
@@ -170,6 +171,49 @@ function CommissionsPage() {
     }
   };
 
+  const handleRecalculateCommissions = async () => {
+    if (!confirm('This will calculate commissions for all bookings that don\'t have commission records yet. Continue?')) {
+      return;
+    }
+
+    try {
+      setRecalculating(true);
+      showSuccess('Processing', 'Recalculating commissions for bookings...');
+      
+      const res = await fetch('/api/admin/commissions/recalculate', {
+        method: 'POST',
+      });
+
+      if (!res.ok) {
+        throw new Error('Failed to recalculate commissions');
+      }
+
+      const result = await res.json();
+      
+      if (result.ok) {
+        showSuccess(
+          'Commissions Recalculated',
+          `Processed: ${result.processed}, Skipped: ${result.skipped}, Errors: ${result.errors?.length || 0}`
+        );
+        
+        if (result.errors && result.errors.length > 0) {
+          console.error('Commission calculation errors:', result.errors);
+        }
+        
+        // Refresh the commissions list
+        await fetchCommissions();
+      } else {
+        throw new Error(result.error || 'Recalculation failed');
+      }
+    } catch (error) {
+      console.error('Error recalculating commissions:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Failed to recalculate commissions';
+      showError('Recalculation failed', errorMessage);
+    } finally {
+      setRecalculating(false);
+    }
+  };
+
   const displayedCommissions = commissions.filter(c => {
     const isAdminRole = c.roleLevel === 'ADMIN' || c.roleLevel === 'SUPER_ADMIN';
     return activeTab === 'admin' ? isAdminRole : !isAdminRole;
@@ -253,13 +297,33 @@ function CommissionsPage() {
             <p className="mt-1 text-sm text-gray-500">{getPageDescription()}</p>
           )}
         </div>
-        <button
-          onClick={fetchCommissions}
-          disabled={loading}
-          className="inline-flex w-full items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 sm:w-auto"
-        >
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={handleRecalculateCommissions}
+            disabled={recalculating || loading}
+            className="inline-flex items-center justify-center px-4 py-2 border border-indigo-600 rounded-md shadow-sm text-sm font-medium text-indigo-600 bg-white hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            title="Calculate commissions for bookings that don't have commission records yet"
+          >
+            {recalculating ? (
+              <>
+                <svg className="animate-spin -ml-1 mr-2 h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                Recalculating...
+              </>
+            ) : (
+              'Recalculate Commissions'
+            )}
+          </button>
+          <button
+            onClick={fetchCommissions}
+            disabled={loading}
+            className="inline-flex items-center justify-center px-4 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50"
+          >
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       {/* Tabs (segmented, mobile-friendly) */}
