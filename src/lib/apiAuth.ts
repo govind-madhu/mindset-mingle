@@ -146,3 +146,44 @@ export function canModifyUser(requesterRole: string, targetRole: string): boolea
 
   return false;
 }
+
+/**
+ * Require authenticated user with specific role(s)
+ * Returns authenticated user or null with error response
+ */
+export async function requireAuth(
+  request: Request,
+  allowedRoles?: string[]
+): Promise<{
+  user: {
+    userId: string;
+    role: string;
+    locationCountryId?: string;
+    locationIds?: string[];
+  } | null;
+  error?: Response;
+}> {
+  const user = await getApiUser(request);
+
+  if (!user) {
+    return {
+      user: null,
+      error: new Response(
+        JSON.stringify({ error: 'Unauthorized - Authentication required' }),
+        { status: 401, headers: { 'Content-Type': 'application/json' } }
+      )
+    };
+  }
+
+  if (allowedRoles && allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
+    return {
+      user: null,
+      error: new Response(
+        JSON.stringify({ error: 'Forbidden - Insufficient permissions' }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } }
+      )
+    };
+  }
+
+  return { user };
+}

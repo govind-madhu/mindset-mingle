@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { requireAuth } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 
 
@@ -7,9 +8,12 @@ const prisma = new PrismaClient();
 
 export async function GET(request: Request) {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get('userId');
-    const userRole = searchParams.get('userRole');
+    // Require authentication - only admins and authorized roles
+    const authResult = await requireAuth(request, ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']);
+    if (authResult.error) return authResult.error;
+    const authUser = authResult.user!;
+    const userId = authUser.userId;
+    const userRole = authUser.role;
 
     console.log('[Analytics API] Request received:', { userId, userRole });
 

@@ -560,6 +560,24 @@ export default function ExperienceDetailPage() {
                 </div>
               </section>
 
+              {/* Venue Link Section */}
+              {experience.venueLink && (
+                <section className="mb-10">
+                  <h3 className="text-xl font-extrabold text-gray-900 mb-4">
+                    Venue Location
+                  </h3>
+                  <a
+                    href={experience.venueLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-6 py-3 bg-[#EDFBFB] hover:bg-[#327D81] text-[#327D81] hover:text-white border-2 border-[#327D81] rounded-xl font-semibold text-sm transition-all duration-300 shadow-sm hover:shadow-md"
+                  >
+                    <MapPin className="w-4 h-4" />
+                    <span>View on Map</span>
+                  </a>
+                </section>
+              )}
+
               {/* Highlights Section */}
               {experience?.highlights?.length > 0 && (
                 <section className="mb-10">

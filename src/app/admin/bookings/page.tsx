@@ -575,16 +575,16 @@ function BookingsPage() {
           <table className="min-w-full divide-y divide-gray-200 table-fixed">
             <thead className="bg-gradient-to-r from-gray-50 to-gray-100">
               <tr>
-                <th className="w-1/4 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                <th className="w-80 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Experience
                 </th>
-                <th className="w-1/6 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                <th className="w-56 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Customer
                 </th>
-                <th className="w-32 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                <th className="w-40 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Date & Guests
                 </th>
-                <th className="w-20 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                <th className="w-28 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Amount
                 </th>
                 <th className="w-40 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
@@ -593,7 +593,7 @@ function BookingsPage() {
                 <th className="w-40 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Payment
                 </th>
-                <th className="w-28 px-4 py-3.5 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                <th className="w-32 px-4 py-3.5 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Actions
                 </th>
               </tr>
@@ -627,7 +627,7 @@ function BookingsPage() {
                           />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold text-gray-900 truncate">
+                          <div className="text-sm font-semibold text-gray-900 break-words">
                             {getBookingTitle(booking)}
                           </div>
                           {booking.experience?.location && (
@@ -640,10 +640,10 @@ function BookingsPage() {
                       </div>
                     </td>
                     <td className="px-4 py-4">
-                      <div className="text-sm font-medium text-gray-900 truncate">
+                      <div className="text-sm font-medium text-gray-900 break-words">
                         {booking.user?.firstName} {booking.user?.lastName}
                       </div>
-                      <div className="text-xs text-gray-500 truncate" title={booking.user?.email}>
+                      <div className="text-xs text-gray-500 break-all" title={booking.user?.email}>
                         {booking.user?.email}
                       </div>
                     </td>

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { buildNotificationData, sendBookingConfirmedNotification, sendBookingCancelledNotification, sendCancellationRequestedNotification } from '@/lib/bookingNotifications';
+import { getApiUser } from '@/lib/apiAuth';
 export const dynamic = "force-dynamic";
 
 
@@ -28,35 +29,14 @@ export async function PATCH(
       );
     }
 
-    // Decode user from auth-token cookie
-    let userId: string | undefined = undefined;
-    let userRole: string | undefined = undefined;
-    let userCountryId: string | undefined = undefined;
-    let userLocationIds: string[] = [];
+    // Get authenticated user using the unified auth helper
+    const authUser = await getApiUser(request);
+    const userId = authUser?.userId;
+    const userRole = authUser?.role;
+    const userCountryId = authUser?.locationCountryId;
+    const userLocationIds = authUser?.locationIds || [];
 
-    try {
-      const cookieHeader = request.headers.get('cookie') || '';
-      const token = cookieHeader
-        .split(';')
-        .map((c) => c.trim())
-        .find((c) => c.startsWith('auth-token='))
-        ?.split('=')[1];
-      if (token) {
-        const jwt = await import('jsonwebtoken');
-        const decoded: any = jwt.verify(token, process.env.JWT_SECRET!);
-        userId = decoded?.userId;
-      }
-    } catch { }
-
-    if (userId) {
-      const user = await prisma.user.findUnique({
-        where: { id: userId },
-        include: { role: { select: { name: true } } },
-      });
-      userRole = user?.role?.name;
-      userCountryId = user?.locationCountryId || undefined;
-      userLocationIds = user?.locationIds || [];
-    }
+    console.log('[Booking Update] Auth user:', { userId, userRole, userCountryId, userLocationIds });
 
     // Check if the booking exists
     const existingBooking = await prisma.booking.findUnique({
@@ -121,44 +101,48 @@ export async function PATCH(
     }
 
     // Role-based permission check
-    if (userRole === 'HOST') {
-      // HOST can only update their own bookings
-      const isOwnBooking =
-        (experienceData && experienceData.hostId === userId) ||
-        (eventData && eventData.hostId === userId);
+    // ADMIN and SUPER_ADMIN have full access, skip checks for them
+    const isAdmin = userRole === 'ADMIN' || userRole === 'SUPER_ADMIN';
 
-      if (!isOwnBooking) {
-        return NextResponse.json(
-          { error: 'You do not have permission to update this booking' },
-          { status: 403 }
-        );
-      }
-    } else if (userRole === 'SUBLOCATION_PARTNER') {
-      // SUBLOCATION_PARTNER can only update bookings in their locations
-      const isInLocation =
-        (experienceData && userLocationIds.includes(experienceData.locationId)) ||
-        (eventData && userLocationIds.includes(eventData.locationId));
+    if (!isAdmin) {
+      if (userRole === 'HOST') {
+        // HOST can only update their own bookings
+        const isOwnBooking =
+          (experienceData && experienceData.hostId === userId) ||
+          (eventData && eventData.hostId === userId);
 
-      if (!isInLocation) {
-        return NextResponse.json(
-          { error: 'You do not have permission to update this booking' },
-          { status: 403 }
-        );
-      }
-    } else if (userRole === 'COUNTRY_HEAD') {
-      // COUNTRY_HEAD can only update bookings in their country
-      const isInCountry =
-        (experienceData && experienceData.countryId === userCountryId) ||
-        (eventData && eventData.countryId === userCountryId);
+        if (!isOwnBooking) {
+          return NextResponse.json(
+            { error: 'You do not have permission to update this booking' },
+            { status: 403 }
+          );
+        }
+      } else if (userRole === 'SUBLOCATION_PARTNER') {
+        // SUBLOCATION_PARTNER can only update bookings in their locations
+        const isInLocation =
+          (experienceData && userLocationIds.includes(experienceData.locationId)) ||
+          (eventData && userLocationIds.includes(eventData.locationId));
 
-      if (!isInCountry) {
-        return NextResponse.json(
-          { error: 'You do not have permission to update this booking' },
-          { status: 403 }
-        );
+        if (!isInLocation) {
+          return NextResponse.json(
+            { error: 'You do not have permission to update this booking' },
+            { status: 403 }
+          );
+        }
+      } else if (userRole === 'COUNTRY_HEAD') {
+        // COUNTRY_HEAD can only update bookings in their country
+        const isInCountry =
+          (experienceData && experienceData.countryId === userCountryId) ||
+          (eventData && eventData.countryId === userCountryId);
+
+        if (!isInCountry) {
+          return NextResponse.json(
+            { error: 'You do not have permission to update this booking' },
+            { status: 403 }
+          );
+        }
       }
     }
-    // ADMIN has full access
 
     const { cancellationReason, rejectionReason } = body;
     // ... validation ...

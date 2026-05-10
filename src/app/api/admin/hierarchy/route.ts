@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import { getApiUser } from '@/lib/apiAuth';
+import { requireAuth } from '@/lib/apiAuth';
 
 export const dynamic = "force-dynamic";
 
@@ -8,12 +8,10 @@ const prisma = new PrismaClient();
 
 export async function GET(request: Request) {
     try {
-        const authUser = await getApiUser(request);
-
-        // Check basic permissions (must be logged in)
-        if (!authUser || !authUser.userId) {
-            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        }
+        // Require authentication
+        const authResult = await requireAuth(request, ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER']);
+        if (authResult.error) return authResult.error;
+        const authUser = authResult.user!;
 
         const requesterRole = authUser.role;
 
