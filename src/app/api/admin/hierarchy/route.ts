@@ -12,7 +12,6 @@ export async function GET(request: Request) {
         const authResult = await requireAuth(request, ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER']);
         if (authResult.error) return authResult.error;
         const authUser = authResult.user!;
-        }
 
         const requesterRole = authUser.role;
 
