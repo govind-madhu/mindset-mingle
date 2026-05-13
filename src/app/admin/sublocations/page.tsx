@@ -642,4 +642,5 @@ const lockedCountryId =
   );
 }
 
-export default withAdminAuth(SubLocationsPage);
+// Only ADMIN and COUNTRY_HEAD can access sublocations management
+export default withAuth(SubLocationsPage, { requiredRoles: ['ADMIN', 'COUNTRY_HEAD'] });

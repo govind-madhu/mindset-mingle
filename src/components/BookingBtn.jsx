@@ -257,9 +257,11 @@ export default function BookingBtn({
       toast.showSuccess('Phone number saved', 'Proceeding to payment...');
       setShowPhoneModal(false);
 
-      // Update session/cookie with phone number
+      // Trigger NextAuth session refresh to reload user data from database
       if (session?.user) {
-        session.user.phone = phone;
+        // Use NextAuth's update mechanism to refresh session
+        const event = new Event("visibilitychange");
+        document.dispatchEvent(event);
       }
       
       // Also update cookie for non-NextAuth users
