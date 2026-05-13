@@ -50,6 +50,7 @@ export async function POST(request: NextRequest) {
     const status = formData.get('status') as string;
     const isDeactivatedStr = formData.get('isDeactivated') as string;
     const isDeactivated = isDeactivatedStr === 'true';
+    const paymentMethod = (formData.get('paymentMethod') as string) || 'BOTH';
 
     // Parse JSON fields
     const includes = JSON.parse(formData.get('includes') as string || '[]');
@@ -122,6 +123,7 @@ export async function POST(request: NextRequest) {
         maxParticipants: parseInt(maxParticipants) || 10,
         includes,
         highlights,
+        paymentMethod: paymentMethod as any,
         hostId,
         countryId,
         locationId,
@@ -277,6 +279,7 @@ export async function PUT(request: NextRequest) {
     let isDeactivated = undefined;
     if (isDeactivatedStr === 'true') isDeactivated = true;
     if (isDeactivatedStr === 'false') isDeactivated = false;
+    const paymentMethod = (formData.get('paymentMethod') as string) || undefined;
 
     // Parse JSON fields
     const includes = JSON.parse(formData.get('includes') as string || '[]');
@@ -359,6 +362,7 @@ export async function PUT(request: NextRequest) {
         id: true, 
         hostId: true, 
         createdById: true,
+        locationId: true, // Need location to check Location Head permissions
         status: true, // Need previous status to detect changes
         host: {
           select: {
@@ -372,11 +376,32 @@ export async function PUT(request: NextRequest) {
     if (!existingExperience) {
       return NextResponse.json({ error: 'Experience not found' }, { status: 404 });
     }
-    if (effectiveUserRole !== 'ADMIN') {
-      const creatorId = (existingExperience as any).createdById || existingExperience.hostId || null;
-      if (!creatorId || creatorId !== effectiveUserId) {
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    
+    // Authorization check
+    let isAuthorized = false;
+    if (effectiveUserRole === 'ADMIN') {
+      isAuthorized = true;
+    } else if (effectiveUserRole === 'SUBLOCATION_PARTNER') {
+      // Location Head can approve experiences in their assigned location
+      const location = await prisma.location.findUnique({
+        where: { id: existingExperience.locationId },
+        select: { locationHeadId: true }
+      });
+      if (location?.locationHeadId === effectiveUserId) {
+        isAuthorized = true;
       }
+    }
+    
+    // Check if user is the creator/host
+    if (!isAuthorized) {
+      const creatorId = (existingExperience as any).createdById || existingExperience.hostId || null;
+      if (creatorId && creatorId === effectiveUserId) {
+        isAuthorized = true;
+      }
+    }
+    
+    if (!isAuthorized) {
+      return NextResponse.json({ error: 'Forbidden: You do not have permission to modify this experience' }, { status: 403 });
     }
 
     // Handle image deletions
@@ -448,6 +473,7 @@ export async function PUT(request: NextRequest) {
         maxParticipants: parseInt(maxParticipants) || 10,
         includes,
         highlights,
+        paymentMethod: paymentMethod as any,
         hostId,
         countryId,
         locationId,
@@ -541,8 +567,8 @@ export async function PUT(request: NextRequest) {
       errors: uploadErrors.length
     });
 
-    // Send notification emails if status changed and admin is making the change
-    if (statusChanged && effectiveUserRole === 'ADMIN' && existingExperience.host) {
+    // Send notification emails if status changed and admin/location head is making the change
+    if (statusChanged && (effectiveUserRole === 'ADMIN' || effectiveUserRole === 'SUBLOCATION_PARTNER') && existingExperience.host) {
       const hostName = `${existingExperience.host.firstName || ''} ${existingExperience.host.lastName || ''}`.trim() || 'Host';
       const hostEmail = existingExperience.host.email;
 

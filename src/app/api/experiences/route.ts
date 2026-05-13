@@ -24,6 +24,10 @@ export async function GET(request: NextRequest) {
         });
         if (country) {
           whereClause.countryId = country.id;
+        } else {
+          console.warn(`[experiences] COUNTRY_HEAD ${userId} has no assigned country`);
+          // Return empty results if no country found
+          whereClause.id = '__no_match__';
         }
       } else if (userRole === 'SUBLOCATION_PARTNER') {
         // SUBLOCATION_PARTNER can only see experiences in their location
@@ -33,6 +37,11 @@ export async function GET(request: NextRequest) {
         });
         if (location) {
           whereClause.locationId = location.id;
+          console.log(`[experiences] SUBLOCATION_PARTNER ${userId} assigned to location ${location.id}`);
+        } else {
+          console.warn(`[experiences] SUBLOCATION_PARTNER ${userId} has no assigned location`);
+          // Return empty results if no location found
+          whereClause.id = '__no_match__';
         }
       } else if (userRole === 'HOST') {
         // HOST can only see their own experiences
@@ -142,7 +151,11 @@ export async function GET(request: NextRequest) {
         id: exp.location.id,
         name: exp.location.name,
       },
-      image: exp.media?.find(m => m.type === 'THUMBNAIL')?.url || exp.media?.[0]?.url || '',
+      image: (() => {
+        const thumbnailUrl = exp.media?.find(m => m.type === 'THUMBNAIL')?.url || exp.media?.[0]?.url || exp.thumbnailUrl || exp.imageUrl || '';
+        console.log(`[Experience ${exp.id}] Image URL:`, thumbnailUrl, 'Media count:', exp.media?.length, 'imageUrl:', exp.imageUrl, 'thumbnailUrl:', exp.thumbnailUrl);
+        return thumbnailUrl;
+      })(),
       // Get only IMAGE type media for the images array (with id and url for deletion)
       images: exp.media?.filter(m => m.type === 'IMAGE').map(m => ({ id: m.id, url: m.url })) || [],
       rating: exp.reviews.length > 0

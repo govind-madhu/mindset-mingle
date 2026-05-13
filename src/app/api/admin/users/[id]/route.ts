@@ -22,7 +22,7 @@ const updateUserSchema = z.object({
   lastName: z.preprocess(emptyToUndefined, z.string().min(1)).optional(),
   email: z.preprocess(emptyToUndefined, z.string().email()).optional(),
   role: z.enum(['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST', 'CUSTOMER']).optional(),
-  phone: z.preprocess(emptyToUndefined, z.string()).optional(),
+  phone: z.string().optional(),
   password: z.preprocess(emptyToUndefined, z.string().min(8)).optional(),
   commissionPercentage: z
     .number({ invalid_type_error: 'commissionPercentage must be a number' })

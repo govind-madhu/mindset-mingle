@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
       highlights: Array.isArray(highlights) ? highlights : [],
       status: status || 'ACTIVE',
       isDeactivated: isDeactivated || false,
-      paymentMethod: paymentMethod || null,
+      paymentMethod: paymentMethod || 'BOTH',
       imageUrl: null, // Deprecated field
       // Connect relations using proper Prisma syntax
       host: {
@@ -251,7 +251,7 @@ export async function PUT(request: NextRequest) {
       highlights: Array.isArray(highlights) ? highlights : [],
       status: status || 'ACTIVE',
       isDeactivated: isDeactivated || false,
-      paymentMethod: paymentMethod || null,
+      paymentMethod: paymentMethod || 'BOTH',
       host: {
         connect: { id: hostId }
       },

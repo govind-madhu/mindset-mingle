@@ -23,7 +23,7 @@ model User {
   updatedAt               DateTime             @updatedAt
   address                 String?
   bio                     String?
-  commissionPercentage    Float                @default(0)
+  commissionPercentage    Decimal              @default(0) @db.Decimal(5, 2)
   verificationToken       String?              @unique
   verificationTokenExpiry DateTime?
   createdById             String?

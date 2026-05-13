@@ -221,6 +221,7 @@ export async function GET(request: Request) {
             firstName: true,
             lastName: true,
             email: true,
+            phone: true,
           },
         },
         payment: {
@@ -231,6 +232,14 @@ export async function GET(request: Request) {
             paymentMethod: true,
             razorpayOrderId: true,
             createdAt: true,
+          },
+        },
+        commission: {
+          select: {
+            id: true,
+            userId: true,
+            roleLevel: true,
+            commissionAmount: true,
           },
         },
       },
