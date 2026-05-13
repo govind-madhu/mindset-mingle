@@ -33,6 +33,8 @@ export async function GET(
         includes: true,
         highlights: true,
         paymentMethod: true,
+        imageUrl: true,
+        thumbnailUrl: true,
         // notIncluded: true,
         // experienceDate: true, // Add experienceDate field
         createdAt: true,
@@ -67,9 +69,6 @@ export async function GET(
             id: true,
             url: true,
             type: true,
-          },
-          where: {
-            type: 'IMAGE',
           },
         },
         packages: {
@@ -154,8 +153,8 @@ export async function GET(
       highlights: exp.highlights,
       notIncluded: exp.notIncluded,
       paymentMethod: exp.paymentMethod,
-      imageUrl: exp.media && exp.media[0]?.url,
-      images: exp.media?.map((m: any) => m.url) || [],
+      imageUrl: exp.media?.find((m: any) => m.type === 'THUMBNAIL')?.url || exp.thumbnailUrl || exp.imageUrl || exp.media?.[0]?.url,
+      images: exp.media?.filter((m: any) => m.type === 'IMAGE').map((m: any) => m.url) || [],
       experienceDate: exp.experienceDate,
       locationName: `${exp.location?.name || 'Unknown'}, ${exp.country?.name || 'Unknown'}`,
       host: exp.host ? {
@@ -219,6 +218,7 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
         id: true, 
         hostId: true, 
         createdById: true,
+        locationId: true, // Need location to check Location Head permissions
         status: true, // Need previous status to detect changes
         host: {
           select: {
@@ -232,11 +232,32 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     if (!existingExperience) {
       return NextResponse.json({ error: 'Experience not found' }, { status: 404 });
     }
-    if (effectiveUserRole !== 'ADMIN') {
-      const creatorId = (existingExperience as any).createdById || existingExperience.hostId || null;
-      if (!creatorId || creatorId !== effectiveUserId) {
-        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    
+    // Authorization check
+    let isAuthorized = false;
+    if (effectiveUserRole === 'ADMIN') {
+      isAuthorized = true;
+    } else if (effectiveUserRole === 'SUBLOCATION_PARTNER') {
+      // Location Head can approve experiences in their assigned location
+      const location = await prisma.location.findUnique({
+        where: { id: existingExperience.locationId },
+        select: { locationHeadId: true }
+      });
+      if (location?.locationHeadId === effectiveUserId) {
+        isAuthorized = true;
       }
+    }
+    
+    // Check if user is the creator/host
+    if (!isAuthorized) {
+      const creatorId = (existingExperience as any).createdById || existingExperience.hostId || null;
+      if (creatorId && creatorId === effectiveUserId) {
+        isAuthorized = true;
+      }
+    }
+    
+    if (!isAuthorized) {
+      return NextResponse.json({ error: 'Forbidden: You do not have permission to modify this experience' }, { status: 403 });
     }
 
     const body = await req.json();
@@ -326,8 +347,8 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
       }
     }
 
-    // Send notification emails if status changed and admin is making the change
-    if (statusChanged && effectiveUserRole === 'ADMIN' && existingExperience.host) {
+    // Send notification emails if status changed and admin/location head is making the change
+    if (statusChanged && (effectiveUserRole === 'ADMIN' || effectiveUserRole === 'SUBLOCATION_PARTNER') && existingExperience.host) {
       const hostName = `${existingExperience.host.firstName || ''} ${existingExperience.host.lastName || ''}`.trim() || 'Host';
       const hostEmail = existingExperience.host.email;
 

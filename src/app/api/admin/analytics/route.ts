@@ -148,7 +148,7 @@ export async function GET(request: Request) {
           // Host gets their commission (amount after platform takes advance)
           earnings = exp.bookings.reduce((sum: number, b: any) => {
             const hostCommission = b.commission?.find((c: any) => c.userId === userId && c.roleLevel === 'HOST');
-            return sum + (hostCommission?.netAmount || 0);
+            return sum + (hostCommission?.commissionAmount || 0);
           }, 0);
         } else if (isAdmin) {
           // Admin gets the advance amount from each booking (platform's share)
@@ -159,7 +159,7 @@ export async function GET(request: Request) {
             } else if (payment && payment.paymentType === 'FULL') {
               // For full payments, platform gets commission from commission records
               const adminCommission = b.commission?.find((c: any) => c.roleLevel === 'ADMIN');
-              return sum + (adminCommission?.netAmount || 0);
+              return sum + (adminCommission?.commissionAmount || 0);
             }
             return sum;
           }, 0);

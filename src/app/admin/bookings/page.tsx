@@ -10,6 +10,7 @@ import {
   CreditCard,
   CheckCircle,
   XCircle,
+  Eye,
 } from "lucide-react";
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 
@@ -21,6 +22,7 @@ interface BookingUser {
   firstName: string;
   lastName: string;
   email: string;
+  phone?: string;
 }
 
 interface BookingExperience {
@@ -47,6 +49,13 @@ interface BookingPayment {
   status: string;
 }
 
+interface BookingCommission {
+  id: string;
+  userId: string;
+  roleLevel: string;
+  commissionAmount: number;
+}
+
 interface Booking {
   id: string;
   userId: string;
@@ -66,6 +75,7 @@ interface Booking {
   experience?: BookingExperience;
   event?: BookingEvent;
   payment?: BookingPayment;
+  commission?: BookingCommission[];
 }
 
 function BookingsPage() {
@@ -180,6 +190,36 @@ function BookingsPage() {
     if (booking.event?.thumbnailUrl) return booking.event.thumbnailUrl;
     if (booking.event?.imageUrl) return booking.event.imageUrl;
     return '/images/experiences/placeholder.jpg';
+  };
+
+  const calculateEarnings = (booking: Booking) => {
+    const totalPrice = booking.totalPrice ?? booking.payment?.amount ?? 0;
+    const userRole = currentUser?.role;
+    const userId = currentUser?.id;
+
+    if (!userId || !booking.commission || booking.commission.length === 0) {
+      return 0;
+    }
+
+    if (userRole === 'HOST') {
+      // HOST: booking amount - commission (commission is what platform takes)
+      const hostCommission = booking.commission.find(c => c.userId === userId && c.roleLevel === 'HOST');
+      return hostCommission ? hostCommission.commissionAmount : 0;
+    } else if (userRole === 'ADMIN') {
+      // ADMIN: commission is the earning
+      const adminCommission = booking.commission.find(c => c.roleLevel === 'ADMIN');
+      return adminCommission ? adminCommission.commissionAmount : 0;
+    } else if (userRole === 'COUNTRY_HEAD') {
+      // TODO: Formula to be provided later
+      const countryHeadCommission = booking.commission.find(c => c.userId === userId && c.roleLevel === 'COUNTRY_HEAD');
+      return countryHeadCommission ? countryHeadCommission.commissionAmount : 0;
+    } else if (userRole === 'SUBLOCATION_PARTNER') {
+      // TODO: Formula to be provided later
+      const locationPartnerCommission = booking.commission.find(c => c.userId === userId && c.roleLevel === 'LOCATION_PARTNER');
+      return locationPartnerCommission ? locationPartnerCommission.commissionAmount : 0;
+    }
+
+    return 0;
   };
 
   const filteredBookings = bookings.filter(
@@ -423,6 +463,11 @@ function BookingsPage() {
                               <span className="text-gray-400"> · </span>
                               <span className="text-gray-500">{booking.user?.email}</span>
                             </div>
+                            {booking.user?.phone && (
+                              <div className="mt-0.5 text-xs text-gray-500">
+                                📞 {booking.user.phone}
+                              </div>
+                            )}
                             <div className="mt-1 text-xs text-gray-500">
                               {formatDate(booking.date)} • {booking.time} • {booking.participants} {booking.participants === 1 ? 'guest' : 'guests'}
                             </div>
@@ -430,6 +475,9 @@ function BookingsPage() {
                             <div className="mt-2 flex flex-wrap items-center gap-2">
                               <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
                                 {CURRENCY_SYMBOL}{booking.totalPrice ?? booking.payment?.amount ?? 0}
+                              </span>
+                              <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                Earnings: {CURRENCY_SYMBOL}{calculateEarnings(booking).toFixed(2)}
                               </span>
 
                               {booking.cancellationRequested ? (
@@ -584,8 +632,14 @@ function BookingsPage() {
                 <th className="w-40 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Date & Guests
                 </th>
+                <th className="w-32 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Phone
+                </th>
                 <th className="w-28 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Amount
+                </th>
+                <th className="w-28 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
+                  Earnings
                 </th>
                 <th className="w-40 px-4 py-3.5 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                   Status
@@ -601,7 +655,7 @@ function BookingsPage() {
             <tbody className="bg-white divide-y divide-gray-200">
               {filteredBookings.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center">
+                  <td colSpan={9} className="px-6 py-12 text-center">
                     <div className="flex flex-col items-center justify-center">
                       <Search className="h-12 w-12 text-gray-400 mb-3" />
                       <p className="text-gray-500 text-lg font-medium">No bookings found</p>
@@ -655,13 +709,22 @@ function BookingsPage() {
                         {booking.time} • {booking.participants} {booking.participants === 1 ? 'guest' : 'guests'}
                       </div>
                     </td>
+                    <td className="px-4 py-4">
+                      <div className="text-sm text-gray-900">
+                        {booking.user?.phone || '--'}
+                      </div>
+                    </td>
                     <td className="px-4 py-4 whitespace-nowrap">
                       <div className="text-sm font-bold text-gray-900">
                         {CURRENCY_SYMBOL}{booking.totalPrice ?? booking.payment?.amount ?? 0}
                       </div>
                     </td>
                     <td className="px-4 py-4 whitespace-nowrap">
-                      {booking.cancellationRequested ? (
+                      <div className="text-sm font-semibold text-green-600">
+                        {CURRENCY_SYMBOL}{calculateEarnings(booking).toFixed(2)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 whitespace-nowrap">{booking.cancellationRequested ? (
                         <div className="flex items-center gap-2">
                           {(booking.cancellationReason || booking.userCancellationReason) && (
                             <div className="group relative">
@@ -793,9 +856,10 @@ function BookingsPage() {
                           setSelectedBooking(booking);
                           setIsModalOpen(true);
                         }}
-                        className="inline-flex items-center px-3 py-1.5 text-xs font-medium text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors border border-indigo-200"
+                        className="inline-flex items-center justify-center p-2 text-indigo-600 bg-indigo-50 rounded-lg hover:bg-indigo-100 transition-colors border border-indigo-200"
+                        title="View Details"
                       >
-                        View Details
+                        <Eye className="h-4 w-4" />
                       </button>
                     </td>
                   </tr>
@@ -855,6 +919,11 @@ function BookingsPage() {
                   <p className="text-sm text-gray-500">
                     {selectedBooking.user?.email}
                   </p>
+                  {selectedBooking.user?.phone && (
+                    <p className="text-sm text-gray-500">
+                      📞 {selectedBooking.user.phone}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <h3 className="text-sm font-medium text-gray-500">Participants</h3>
@@ -866,6 +935,12 @@ function BookingsPage() {
                   <h3 className="text-sm font-medium text-gray-500">Amount</h3>
                   <p className="mt-1 text-sm text-gray-900">
                     {CURRENCY_SYMBOL}{selectedBooking.totalPrice ?? selectedBooking.payment?.amount ?? 0}
+                  </p>
+                </div>
+                <div>
+                  <h3 className="text-sm font-medium text-gray-500">Earnings</h3>
+                  <p className="mt-1 text-sm font-semibold text-green-600">
+                    {CURRENCY_SYMBOL}{calculateEarnings(selectedBooking).toFixed(2)}
                   </p>
                 </div>
                 <div>

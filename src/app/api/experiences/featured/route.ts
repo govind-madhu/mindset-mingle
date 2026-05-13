@@ -12,25 +12,32 @@ export async function GET() {
       //   isFeatured: true,
       //   status: 'ACTIVE',
       // },
-      include: {
+      select: {
+        id: true,
+        title: true,
+        locationId: true,
+        price: true,
+        duration: true,
+        category: true,
+        includes: true,
+        imageUrl: true,
+        thumbnailUrl: true,
         host: {
           select: {
             firstName: true,
             lastName: true,
           },
         },
-
         reviews: {
           select: {
             rating: true,
           },
         },
-
         media: {
           select: {
             url: true,
+            type: true,
           },
-          take: 1,
         },
       },
       take: 10,
@@ -40,7 +47,7 @@ export async function GET() {
       id: experience.id,
       title: experience.title,
       location: experience.locationId,
-      imageUrl: experience.media[0]?.url ?? '',
+      imageUrl: experience.media?.find(m => m.type === 'THUMBNAIL')?.url || experience.thumbnailUrl || experience.imageUrl || experience.media?.[0]?.url || '',
       host: {
         name: `${experience.host.firstName} ${experience.host.lastName}`,
         // imageUrl: experience.host.imageUrl,

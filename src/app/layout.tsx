@@ -26,13 +26,13 @@ export const metadata: Metadata = {
   keywords: ["travel", "experiences", "local connections", "tourism", "community"],
   icons: {
     icon: [
-      { url: '/favicon/favicon.ico', sizes: 'any' },
-      { url: '/favicon/favicon.svg', type: 'image/svg+xml' },
-      { url: '/favicon/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
+      { url: '/images/favicon/favicon.ico', sizes: 'any' },
+      { url: '/images/favicon/favicon.svg', type: 'image/svg+xml' },
+      { url: '/images/favicon/favicon-96x96.png', sizes: '96x96', type: 'image/png' },
     ],
-    apple: '/favicon/apple-touch-icon.png',
+    apple: '/images/favicon/apple-touch-icon.png',
   },
-  manifest: '/favicon/site.webmanifest',
+  manifest: '/images/favicon/site.webmanifest',
 };
 
 export default function RootLayout({
