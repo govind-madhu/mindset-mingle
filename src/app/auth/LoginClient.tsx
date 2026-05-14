@@ -79,6 +79,8 @@ export default function LoginClient() {
       const result = await signIn('google', {
         callbackUrl: nextParam || '/',
         redirect: false,
+      }, {
+        prompt: 'select_account',
       });
 
       if (result?.error) {

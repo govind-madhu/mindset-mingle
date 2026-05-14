@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import prisma from '@/lib/prisma';
-import type { Prisma } from '@prisma/client';
+import { calculateBookingFinance, extractPaymentGatewayFee } from '@/lib/bookingFinance';
 export const dynamic = "force-dynamic";
 
 // Schema for creating a booking
@@ -99,22 +99,35 @@ export async function GET(request: Request) {
           { eventId: { in: hostEvents.map(e => e.id) } }
         ]
       };
-    } else if (userRole === 'SUBLOCATION_PARTNER' && userLocationIds.length > 0) {
+    } else if (userRole === 'SUBLOCATION_PARTNER') {
       // SUBLOCATION_PARTNER: See bookings for experiences/events in their locations
-      where = {
-        OR: [
-          {
-            experience: {
-              locationId: { in: userLocationIds }
-            }
-          },
-          {
-            event: {
-              locationId: { in: userLocationIds }
-            }
+      const assignedLocations = await prisma.location.findMany({
+        where: {
+          OR: [
+            { locationHeadId: userId },
+            ...(userLocationIds.length ? [{ id: { in: userLocationIds } }] : []),
+          ],
+        },
+        select: { id: true },
+      });
+      const assignedLocationIds = Array.from(new Set(assignedLocations.map((location) => location.id)));
+
+      where = assignedLocationIds.length
+        ? {
+            OR: [
+              {
+                experience: {
+                  locationId: { in: assignedLocationIds }
+                }
+              },
+              {
+                event: {
+                  locationId: { in: assignedLocationIds }
+                }
+              }
+            ]
           }
-        ]
-      };
+        : { id: '__no_bookings__' };
     } else if (userRole === 'COUNTRY_HEAD' && userCountryId) {
       // COUNTRY_HEAD: See bookings for experiences/events in their country
       where = {
@@ -149,37 +162,7 @@ export async function GET(request: Request) {
     console.log('[bookings] User info:', { userId, userRole, userCountryId, userLocationIds });
     console.log('[bookings] Query where clause:', where);
 
-    type BookingWithRelations = Prisma.BookingGetPayload<{
-      include: {
-        experience: {
-          select: {
-            id: true;
-            title: true;
-            price: true;
-            countryId: true;
-            locationId: true;
-            location: { select: { name: true; countryId: true } };
-            media: { where: { type: 'IMAGE' }; select: { url: true }; take: 1 };
-            reviews: { select: { rating: true } };
-          };
-        };
-        event: {
-          select: {
-            id: true;
-            title: true;
-            price: true;
-            imageUrl: true;
-            thumbnailUrl: true;
-            locationId: true;
-            location: { select: { name: true; countryId: true } };
-          };
-        };
-        user: { select: { id: true; firstName: true; lastName: true; email: true } };
-        payment: { select: { id: true; amount: true; status: true; paymentMethod: true; razorpayOrderId: true; createdAt: true } };
-      };
-    }>;
-
-    const bookings: BookingWithRelations[] = await prisma.booking.findMany({
+    const bookings = await prisma.booking.findMany({
       where,
       include: {
         experience: {
@@ -190,7 +173,20 @@ export async function GET(request: Request) {
             countryId: true,
             locationId: true,
             location: {
-              select: { name: true, countryId: true }
+              select: {
+                name: true,
+                countryId: true,
+                locationHeadId: true,
+                locationHead: {
+                  select: { id: true, commissionPercentage: true }
+                }
+              }
+            },
+            host: {
+              select: {
+                id: true,
+                commissionPercentage: true,
+              }
             },
             media: {
               where: { type: 'IMAGE' },
@@ -210,8 +206,22 @@ export async function GET(request: Request) {
             imageUrl: true,
             thumbnailUrl: true,
             locationId: true,
+            hostId: true,
+            host: {
+              select: {
+                id: true,
+                commissionPercentage: true,
+              }
+            },
             location: {
-              select: { name: true, countryId: true }
+              select: {
+                name: true,
+                countryId: true,
+                locationHeadId: true,
+                locationHead: {
+                  select: { id: true, commissionPercentage: true }
+                }
+              }
             }
           }
         },
@@ -232,6 +242,10 @@ export async function GET(request: Request) {
             paymentMethod: true,
             razorpayOrderId: true,
             createdAt: true,
+            paymentType: true,
+            remainingAmount: true,
+            refunded: true,
+            gatewayResponse: true,
           },
         },
         commission: {
@@ -251,20 +265,38 @@ export async function GET(request: Request) {
 
     console.log('[bookings] Found bookings:', bookings.length, bookings.map(b => ({ id: b.id, userId: b.userId, status: b.status, experienceTitle: b.experience?.title })));
 
-    // Transform for frontend
-    const formatted = bookings.map((b) => ({
-      ...b,
-      experience: b.experience
-        ? {
-        ...b.experience,
-        imageUrl: b.experience.media[0]?.url ?? '',
-        location: b.experience.location?.name ?? '',
-        rating: b.experience.reviews.length
-          ? b.experience.reviews.reduce((a: number, r: { rating: number }) => a + r.rating, 0) / b.experience.reviews.length
-          : 0
-      }
-        : null
-    }));
+    // Transform for frontend, including finance fallback so dashboards do not display the raw commission percentage as earnings.
+    const formatted = bookings.map((b) => {
+      const host = b.experience?.host || b.event?.host || null;
+      const locationHead = b.experience?.location?.locationHead || b.event?.location?.locationHead || null;
+      const grossBookingValue = Number(b.totalPrice ?? b.payment?.amount ?? 0);
+      const finance = calculateBookingFinance({
+        grossBookingValue,
+        hostPlatformCommissionPercent: host?.commissionPercentage,
+        hasLocationHead: Boolean(locationHead?.id),
+        locationHeadCommissionPercent: locationHead?.commissionPercentage,
+        paymentGatewayFee: extractPaymentGatewayFee(b.payment?.gatewayResponse),
+      });
+
+      return {
+        ...b,
+        finance: {
+          ...finance,
+          hostId: host?.id || null,
+          locationHeadId: locationHead?.id || null,
+        },
+        experience: b.experience
+          ? {
+              ...b.experience,
+              imageUrl: b.experience.media[0]?.url ?? '',
+              location: b.experience.location?.name ?? '',
+              rating: b.experience.reviews.length
+                ? b.experience.reviews.reduce((a: number, r: { rating: number }) => a + r.rating, 0) / b.experience.reviews.length
+                : 0
+            }
+          : null
+      };
+    });
 
     return NextResponse.json(formatted);
   } catch (error) {
@@ -359,4 +391,4 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
-} 
+}

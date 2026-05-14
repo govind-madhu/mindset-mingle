@@ -14,6 +14,27 @@ const MAX_FILE_SIZE_MB = 5;
 
 const prisma = new PrismaClient();
 
+function parseExistingImageUrls(raw: string | null): string[] {
+  if (!raw) return [];
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+
+    return parsed
+      .map((item: any) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object' && typeof item.url === 'string') {
+          return item.url;
+        }
+        return '';
+      })
+      .filter((url: string) => url.trim().length > 0);
+  } catch {
+    return [];
+  }
+}
+
 /**
  * POST - Create a new experience with image uploads
  */
@@ -311,14 +332,7 @@ export async function PUT(request: NextRequest) {
 
     // List of existing gallery image URLs to preserve
     const existingImagesRaw = formData.get('existingImages') as string | null;
-    const existingImages: string[] = existingImagesRaw ? (() => {
-      try {
-        const arr = JSON.parse(existingImagesRaw);
-        return Array.isArray(arr) ? arr : [];
-      } catch {
-        return [];
-      }
-    })() : [];
+    const existingImages = parseExistingImageUrls(existingImagesRaw);
 
     // Parse removed image IDs
     const removedImageIds: string[] = (() => {
@@ -404,9 +418,9 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden: You do not have permission to modify this experience' }, { status: 403 });
     }
 
-    // Handle image deletions
-    // Compare existing images in DB with the ones the frontend wants to keep
-    if (existingImages.length >= 0) {
+    // Handle image deletions only when the client explicitly sends a
+    // preservation list. Omitting existingImages should never wipe media.
+    if (existingImagesRaw !== null) {
       try {
         // Get all current media for this experience
         const currentMedia = await prisma.media.findMany({
@@ -414,19 +428,30 @@ export async function PUT(request: NextRequest) {
             experienceId: id,
             url: { not: { equals: '' } }
           },
-          select: { id: true, url: true }
+          select: { id: true, url: true, type: true }
         });
 
-        // Get current thumbnail URL
+        // Get legacy thumbnail fields. Newer records usually keep the
+        // thumbnail as a Media row with type THUMBNAIL.
         const currentExperience = await prisma.experience.findUnique({
           where: { id },
-          select: { imageUrl: true }
+          select: { imageUrl: true, thumbnailUrl: true }
         });
 
-        // Find media to delete: those not in existingImages and not the current thumbnail
-        const mediaThumbnailUrl = currentExperience?.imageUrl || '';
+        const preserveUrls = new Set(existingImages);
+        if (currentExperience?.imageUrl) preserveUrls.add(currentExperience.imageUrl);
+        if (currentExperience?.thumbnailUrl) preserveUrls.add(currentExperience.thumbnailUrl);
+
+        const hasNewThumbnail = thumbnailFile instanceof File && thumbnailFile.size > 0;
+        if (!hasNewThumbnail) {
+          currentMedia
+            .filter(media => media.type === 'THUMBNAIL')
+            .forEach(media => preserveUrls.add(media.url));
+        }
+
+        // Find media to delete: those not in the preserved URLs.
         const mediaToDelete = currentMedia.filter(media => 
-          !existingImages.includes(media.url) && media.url !== mediaThumbnailUrl
+          !preserveUrls.has(media.url)
         );
 
         if (mediaToDelete.length > 0) {

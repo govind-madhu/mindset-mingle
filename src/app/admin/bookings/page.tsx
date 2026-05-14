@@ -56,6 +56,16 @@ interface BookingCommission {
   commissionAmount: number;
 }
 
+interface BookingFinance {
+  hostId?: string | null;
+  locationHeadId?: string | null;
+  grossBookingValue: number;
+  hostPayoutAmount: number;
+  platformGrossCommission: number;
+  locationHeadCommissionAmount: number;
+  mimiRetainedAmount: number;
+}
+
 interface Booking {
   id: string;
   userId: string;
@@ -76,6 +86,7 @@ interface Booking {
   event?: BookingEvent;
   payment?: BookingPayment;
   commission?: BookingCommission[];
+  finance?: BookingFinance;
 }
 
 function BookingsPage() {
@@ -193,29 +204,34 @@ function BookingsPage() {
   };
 
   const calculateEarnings = (booking: Booking) => {
-    const totalPrice = booking.totalPrice ?? booking.payment?.amount ?? 0;
     const userRole = currentUser?.role;
     const userId = currentUser?.id;
 
-    if (!userId || !booking.commission || booking.commission.length === 0) {
+    if (!userId) {
       return 0;
     }
 
     if (userRole === 'HOST') {
-      // HOST: booking amount - commission (commission is what platform takes)
-      const hostCommission = booking.commission.find(c => c.userId === userId && c.roleLevel === 'HOST');
+      if (booking.finance?.hostId === userId) {
+        return booking.finance.hostPayoutAmount || 0;
+      }
+      const hostCommission = booking.commission?.find(c => c.userId === userId && c.roleLevel === 'HOST');
       return hostCommission ? hostCommission.commissionAmount : 0;
     } else if (userRole === 'ADMIN') {
-      // ADMIN: commission is the earning
-      const adminCommission = booking.commission.find(c => c.roleLevel === 'ADMIN');
+      if (booking.finance) {
+        return booking.finance.mimiRetainedAmount || 0;
+      }
+      const adminCommission = booking.commission?.find(c => c.roleLevel === 'ADMIN');
       return adminCommission ? adminCommission.commissionAmount : 0;
     } else if (userRole === 'COUNTRY_HEAD') {
-      // TODO: Formula to be provided later
-      const countryHeadCommission = booking.commission.find(c => c.userId === userId && c.roleLevel === 'COUNTRY_HEAD');
-      return countryHeadCommission ? countryHeadCommission.commissionAmount : 0;
+      return 0;
     } else if (userRole === 'SUBLOCATION_PARTNER') {
-      // TODO: Formula to be provided later
-      const locationPartnerCommission = booking.commission.find(c => c.userId === userId && c.roleLevel === 'LOCATION_PARTNER');
+      if (booking.finance?.locationHeadId === userId) {
+        return booking.finance.locationHeadCommissionAmount || 0;
+      }
+      const locationPartnerCommission = booking.commission?.find(c =>
+        c.userId === userId && ['LOCATION_HEAD', 'SUBLOCATION_PARTNER', 'LOCATION_PARTNER'].includes(c.roleLevel)
+      );
       return locationPartnerCommission ? locationPartnerCommission.commissionAmount : 0;
     }
 

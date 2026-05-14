@@ -28,6 +28,7 @@ export default function ContactPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -35,17 +36,35 @@ export default function ContactPage() {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (submitSuccess) setSubmitSuccess(false);
+    if (submitError) setSubmitError('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     setSubmitSuccess(false);
+    setSubmitError('');
 
-    await new Promise((r) => setTimeout(r, 1200));
-    setIsSubmitting(false);
-    setSubmitSuccess(true);
-    setFormData({ name: '', email: '', subject: '', message: '' });
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setSubmitError(data.error || 'We could not send your message. Please email us directly.');
+        return;
+      }
+
+      setSubmitSuccess(true);
+      setFormData({ name: '', email: '', subject: '', message: '' });
+    } catch (error) {
+      setSubmitError('We could not send your message. Please email us directly.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const contactChannels = [
@@ -53,7 +72,7 @@ export default function ContactPage() {
       icon: Phone,
       title: 'Call',
       detail: '+91 80756 43571',
-      hint: 'Mon–Fri · 8 AM – 6 PM IST',
+      hint: 'Mon-Fri, 8 AM - 6 PM IST',
       href: 'tel:+918075643571',
     },
     {
@@ -96,9 +115,9 @@ export default function ContactPage() {
       question: 'How do I become a partner?',
       answer: (
         <>
-          Use this form or reach out by email—we are always looking for passionate{' '}
+          Use this form or reach out by email. We are always looking for passionate{' '}
           <Link
-            href="/partners"
+            href="/partner"
             className="font-semibold text-teal-700 underline decoration-teal-400 underline-offset-4 hover:decoration-teal-600"
           >
             local hosts
@@ -118,7 +137,7 @@ export default function ContactPage() {
     <>
       <Navigation />
       <div className="flex min-h-screen flex-col bg-white pt-20">
-        {/* Hero — matches landing home_bg treatment */}
+        {/* Hero  -  matches landing home_bg treatment */}
         <section className="relative mx-4 mt-3 mb-12 overflow-hidden rounded-3xl md:mx-6 lg:mx-auto lg:max-w-7xl">
           <div
             className="absolute inset-0 bg-cover bg-center bg-no-repeat"
@@ -139,14 +158,14 @@ export default function ContactPage() {
               Let&apos;s plan your next experience
             </h1>
             <p className="mx-auto max-w-2xl text-sm leading-relaxed text-white/85 md:text-base">
-              Questions about bookings, partnerships, or hosting? Send a message—we&apos;ll get
+              Questions about bookings, partnerships, or hosting? Send a message and we&apos;ll get
               back to you as soon as we can.
             </p>
           </div>
         </section>
 
         <div className="mx-auto w-full max-w-7xl flex-1 px-4 pb-16 sm:px-6 lg:px-8">
-          {/* Quick channels — MiMi-style cards */}
+          {/* Quick channels  -  MiMi-style cards */}
           <section className="mb-16">
             <div className="mb-10 text-center">
               <h2
@@ -157,7 +176,7 @@ export default function ContactPage() {
               </h2>
               <div className="mx-auto mb-4 h-1 w-20 rounded-full bg-teal-400" />
               <p className="mx-auto max-w-2xl text-gray-600">
-                Pick what works for you—phone, email, or social.
+                Pick what works for you: phone, email, or social.
               </p>
             </div>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -206,7 +225,18 @@ export default function ContactPage() {
                     className="mb-6 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900"
                     role="status"
                   >
-                    Thanks—we&apos;ve received your message and will reply soon.
+                    Thanks. We&apos;ve received your message and will reply soon.
+                  </div>
+                )}
+                {submitError && (
+                  <div
+                    className="mb-6 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+                    role="alert"
+                  >
+                    {submitError}{' '}
+                    <a className="font-semibold underline" href="mailto:mindsetmingle@gmail.com">
+                      mindsetmingle@gmail.com
+                    </a>
                   </div>
                 )}
                 <form onSubmit={handleSubmit} className="space-y-5">
@@ -288,7 +318,7 @@ export default function ContactPage() {
                     {isSubmitting ? (
                       <>
                         <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                        Sending…
+                        Sending...
                       </>
                     ) : (
                       <>
@@ -322,7 +352,7 @@ export default function ContactPage() {
                 </a>
                 <div className="mt-4 flex items-start gap-2 text-xs text-gray-500">
                   <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
-                  <span>Monday–Friday · 8 AM – 6 PM IST</span>
+                  <span>Monday-Friday, 8 AM - 6 PM IST</span>
                 </div>
               </div>
 
@@ -384,7 +414,7 @@ export default function ContactPage() {
             </div>
           </section>
 
-          {/* Bottom CTA — aligned with about-style gradient */}
+          {/* Bottom CTA  -  aligned with about-style gradient */}
           <section
             className="overflow-hidden rounded-3xl px-6 py-12 text-center text-white md:px-12 md:py-14"
             style={{
@@ -393,7 +423,7 @@ export default function ContactPage() {
           >
             <h2 className="mb-3 text-2xl font-bold md:text-3xl">Ready when you are</h2>
             <p className="mx-auto mb-8 max-w-xl text-sm text-white/90 md:text-base">
-              Discover experiences worth remembering—curated for curious travelers and local
+              Discover experiences worth remembering - curated for curious travelers and local
               culture.
             </p>
             <div className="flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
@@ -408,7 +438,7 @@ export default function ContactPage() {
                 href="/about"
                 className="inline-flex min-w-[200px] justify-center rounded-xl border-2 border-white px-8 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
               >
-                About MindsetMingle
+                About Mindset Mingle
               </Link>
             </div>
           </section>

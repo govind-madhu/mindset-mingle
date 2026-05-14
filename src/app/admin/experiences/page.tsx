@@ -40,6 +40,20 @@ const CategoryPills = ({ category }: { category: unknown }) => {
   );
 };
 
+const getMediaUrl = (image: unknown): string => {
+  if (typeof image === 'string') return image;
+  if (image && typeof image === 'object' && 'url' in image) {
+    const url = (image as { url?: unknown }).url;
+    return typeof url === 'string' ? url : '';
+  }
+  return '';
+};
+
+const getMediaUrls = (images: unknown): string[] => {
+  if (!Array.isArray(images)) return [];
+  return images.map(getMediaUrl).filter(Boolean);
+};
+
 interface Experience {
   id: string;
   title: string;
@@ -72,7 +86,7 @@ interface Experience {
     name: string;
   };
   image: string;
-  images: string[];
+  images: Array<string | { id?: string; url?: string; type?: string }>;
   rating: number;
   reviewCount: number;
   createdAt: string;
@@ -239,9 +253,13 @@ function ExperiencesPage() {
         form.append('userRole', currentUser.role);
       }
       
-      // Filter out empty entries and the thumbnail to get gallery images to preserve
-      const galleryImages = (expToUpdate.images || []).filter(url => url && url !== expToUpdate.image);
-      form.append('existingImages', JSON.stringify(galleryImages));
+      // Preserve every current media URL during status-only changes. The API
+      // stores thumbnails as Media rows too, so excluding the thumbnail here can
+      // delete it during approval.
+      const mediaUrlsToPreserve = Array.from(
+        new Set([expToUpdate.image, ...getMediaUrls(expToUpdate.images)].filter(Boolean))
+      );
+      form.append('existingImages', JSON.stringify(mediaUrlsToPreserve));
 
       const res = await fetch('/api/experiences/upload', {
         method: 'PUT',
@@ -658,7 +676,7 @@ function ExperiencesPage() {
     // Do not show Thumbnail inside Additional Experience Images
     const galleryImages = Array.isArray(experience.images) ? experience.images.filter(Boolean) : [];
     // Extract URLs from image objects (they come as {id, url} from API)
-    const imageUrls = galleryImages.map((img: any) => typeof img === 'string' ? img : img.url);
+    const imageUrls = getMediaUrls(galleryImages);
     const filteredGallery = experience.image ? imageUrls.filter(url => url !== experience.image) : imageUrls;
     
     setImagePreviews(filteredGallery);
@@ -792,8 +810,7 @@ function ExperiencesPage() {
       // It's an existing server image - find its ID and track for deletion
       const mediaObjects = selectedExperience?.images || [];
       const mediaItem = mediaObjects.find((img: any) => {
-        const imgUrl = typeof img === 'string' ? img : img.url;
-        return imgUrl === imageToRemove;
+        return getMediaUrl(img) === imageToRemove;
       }) as any;
       
       if (mediaItem) {
@@ -873,7 +890,7 @@ function ExperiencesPage() {
 
       // Determine if any gallery deletions occurred (excluding thumbnail)
       const originalGallery = Array.isArray(selectedExperience.images)
-        ? selectedExperience.images.filter((u) => u && u !== selectedExperience.image)
+        ? getMediaUrls(selectedExperience.images).filter((url) => url && url !== selectedExperience.image)
         : [];
       const existingServerImages = imagePreviews.filter((url) => !url.startsWith('blob:'));
       const hadDeletions = originalGallery.some((url) => !existingServerImages.includes(url));
@@ -1920,11 +1937,11 @@ function ExperiencesPage() {
                     </div>
                   )}
 
-                  {viewingPendingExperience.images && viewingPendingExperience.images.length > 0 && (
+                  {getMediaUrls(viewingPendingExperience.images).length > 0 && (
                     <div>
                       <h3 className="text-sm font-medium text-gray-900 uppercase tracking-wide mb-2">Gallery</h3>
                       <div className="grid grid-cols-3 gap-2">
-                        {viewingPendingExperience.images.map((img: string, idx: number) => (
+                        {getMediaUrls(viewingPendingExperience.images).map((img: string, idx: number) => (
                           img && (
                             <img
                               key={idx}

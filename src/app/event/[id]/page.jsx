@@ -273,7 +273,10 @@ export default function EventDetailPage() {
     }
   }
 
-  const advancePercent = event?.host?.commissionPercentage ? (event.host.commissionPercentage / 100) : 0.15;
+  const platformCommissionPercent = Number(event?.host?.commissionPercentage || 20);
+  const advancePercent = Number.isFinite(platformCommissionPercent) && platformCommissionPercent > 0
+    ? platformCommissionPercent / 100
+    : 0.2;
 
   const paymentMethod = 'FULL';
   const today = new Date().toISOString().split("T")[0];

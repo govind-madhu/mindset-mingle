@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Experiences | Mindset Mingle",
+  title: "Experiences",
   description:
     "Explore unique year-round experiences curated by local hosts. From workshops and adventures to cultural activities - find your next memorable experience.",
   alternates: {

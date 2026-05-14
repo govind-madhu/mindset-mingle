@@ -251,19 +251,19 @@ const handleSubmit = (e) => {
           {/* Mobile subtitle: 2 lines, big + small */}
           <div className="flex flex-col items-center gap-0.5 md:hidden px-6">
             <p className="text-sm text-white text-center leading-snug">
-              Join intimate events and year-round experiences
+              Book authentic local experiences hosted by real people.
             </p>
             <p className="text-xs text-white/80 text-center leading-snug">
-              connect with locals, meet travelers &amp; drive social impact.
+              Clear details, simple booking, and no surprises.
             </p>
           </div>
           {/* Desktop subtitle: original layout */}
-          <p style={{fontWeight:"500px"}} className="hidden md:block text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
+          <p style={{ fontWeight: 500 }} className="hidden md:block text-xs sm:text-sm md:text-base text-white max-w-4xl mx-auto px-10 md:px-0">
             <span className="">
-            Join intimate events and year-round experiences to connect with locals, <br />
+            Book authentic local experiences, events, and cultural activities hosted by real people. <br />
             </span>
             <span className="">
-            meet curious travelers, and drive social impact.
+            Clear details, simple booking, and memorable moments without confusion.
             </span>
           </p>
         </div>
@@ -271,6 +271,7 @@ const handleSubmit = (e) => {
         {/* Carousel */}
         <div 
           className="relative w-full max-w-6xl mt-4 md:mt-[26px]" 
+          data-nosnippet
           style={{ 
             perspective: "1000px",
             height: isMobile ? "12rem" : "22rem"

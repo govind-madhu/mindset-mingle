@@ -3,6 +3,21 @@ const nextConfig = {
   reactStrictMode: true,
   swcMinify: true,
   output: 'standalone',
+  async redirects() {
+    return [
+      {
+        source: '/:path*',
+        has: [
+          {
+            type: 'host',
+            value: 'www.mindsetmingle.com',
+          },
+        ],
+        destination: 'https://mindsetmingle.com/:path*',
+        permanent: true,
+      },
+    ];
+  },
   images: {
     domains: [
       'www.creativetravelguide.com',
@@ -34,4 +49,4 @@ const nextConfig = {
   },
 };
 
-module.exports = nextConfig; 
+module.exports = nextConfig;

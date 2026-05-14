@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { buildHdfcGatewayResponseSnapshot } from '@/lib/hdfcOrderStatusLog';
 import prisma from '@/lib/prisma';
 import { buildNotificationData, sendBookingCancelledNotification } from '@/lib/bookingNotifications';
+import { calculateAndDistributeCommissions } from '@/lib/commissionCalculation';
 
 export const dynamic = 'force-dynamic';
 
@@ -120,6 +121,39 @@ function parseWebhookAmount(rawAmount: unknown, bookingAmount?: number | null) {
     bookingAmount,
   });
   return bookingAmount;
+}
+
+async function queueCommissionCalculation(bookingId: string, source: string) {
+  try {
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        id: true,
+        totalPrice: true,
+        experience: { select: { hostId: true } },
+        event: { select: { hostId: true } },
+      },
+    });
+
+    const hostId = booking?.experience?.hostId || booking?.event?.hostId || null;
+    const totalAmount = Number(booking?.totalPrice || 0);
+
+    if (!hostId || !Number.isFinite(totalAmount) || totalAmount <= 0) {
+      console.warn('[HDFC Webhook] Skipping commission calculation - missing host/amount', {
+        bookingId,
+        source,
+        hostId,
+        totalAmount,
+      });
+      return;
+    }
+
+    calculateAndDistributeCommissions(bookingId, totalAmount, hostId).catch((err) => {
+      console.error('[HDFC Webhook] Commission calculation failed:', err);
+    });
+  } catch (error) {
+    console.error('[HDFC Webhook] Failed to queue commission calculation:', error);
+  }
 }
 
 /**
@@ -305,18 +339,14 @@ export async function POST(request: NextRequest) {
           data: {
             userId: bookingData.userId,
             ...(bookingData.experienceId && { experienceId: bookingData.experienceId }),
-            ...(bookingData.eventId && { eventId: bookingData.eventId }),
+            ...(bookingData.eventId && { eventId: Number(bookingData.eventId) }),
             ...(bookingData.packageId && { packageId: bookingData.packageId }),
             date: bookingData.date ? new Date(bookingData.date) : new Date(),
-            time: bookingData.time || null,
+            time: bookingData.time || 'To be confirmed',
             participants: bookingData.participants || 1,
             totalPrice,
             status: 'CONFIRMED',
-            paymentOption: bookingData.paymentOption || 'full',
-            advancePercent: bookingData.advancePercent || null,
             razorpayOrderId: order_id,
-            customerEmail: bookingData.customerEmail || null,
-            customerPhone: bookingData.customerPhone || null,
           },
           include: { payment: true },
         });
@@ -408,6 +438,10 @@ export async function POST(request: NextRequest) {
           bookingId: booking.id,
           orderId: order_id,
         });
+      }
+
+      if (booking?.id) {
+        void queueCommissionCalculation(booking.id, 'webhook');
       }
     }
 
