@@ -1,274 +1,429 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/apiAuth';
-export const dynamic = "force-dynamic";
+import {
+  calculateBookingFinance,
+  extractPaymentGatewayFee,
+  isPaidPaymentStatus,
+  isRefundedPayment,
+} from '@/lib/bookingFinance';
 
+export const dynamic = 'force-dynamic';
 
-const prisma = new PrismaClient();
+const ADMIN_ROLES = ['ADMIN', 'SUPER_ADMIN'];
+const LOCATION_HEAD_LEVELS = ['LOCATION_HEAD', 'SUBLOCATION_PARTNER', 'LOCATION_PARTNER'];
+
+function startOfDay(date: Date) {
+  const next = new Date(date);
+  next.setHours(0, 0, 0, 0);
+  return next;
+}
+
+function endOfDay(date: Date) {
+  const next = new Date(date);
+  next.setHours(23, 59, 59, 999);
+  return next;
+}
+
+function addMonths(date: Date, months: number) {
+  const next = new Date(date);
+  next.setMonth(next.getMonth() + months);
+  return next;
+}
+
+function getDateRange(request: Request) {
+  const { searchParams } = new URL(request.url);
+  const range = searchParams.get('timeRange') || searchParams.get('range') || 'month';
+  const now = new Date();
+
+  if (range === 'week') {
+    const start = startOfDay(new Date(now));
+    start.setDate(start.getDate() - 6);
+    return { range, start, end: endOfDay(now), label: 'Last 7 days' };
+  }
+
+  if (range === 'quarter') {
+    const quarterStartMonth = Math.floor(now.getMonth() / 3) * 3;
+    const start = new Date(now.getFullYear(), quarterStartMonth, 1);
+    const end = new Date(now.getFullYear(), quarterStartMonth + 3, 0);
+    return { range, start: startOfDay(start), end: endOfDay(end), label: 'Current quarter' };
+  }
+
+  if (range === 'six_months') {
+    const start = startOfDay(addMonths(now, -5));
+    start.setDate(1);
+    return { range, start, end: endOfDay(now), label: 'Last 6 months' };
+  }
+
+  if (range === 'year') {
+    const start = new Date(now.getFullYear(), 0, 1);
+    const end = new Date(now.getFullYear(), 11, 31);
+    return { range, start: startOfDay(start), end: endOfDay(end), label: `${now.getFullYear()}` };
+  }
+
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  return { range: 'month', start: startOfDay(start), end: endOfDay(end), label: 'Current month' };
+}
+
+function fullName(user: any) {
+  return `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email || 'Unknown';
+}
+
+async function resolveScope(userId: string, userRole: string, fallbackLocationIds: string[] = [], fallbackCountryId?: string) {
+  if (ADMIN_ROLES.includes(userRole)) {
+    return { isAdmin: true, countryId: null as string | null, locationIds: [] as string[], hostId: null as string | null };
+  }
+
+  if (userRole === 'HOST') {
+    return { isAdmin: false, countryId: null, locationIds: [], hostId: userId };
+  }
+
+  if (userRole === 'SUBLOCATION_PARTNER') {
+    const locations = await prisma.location.findMany({
+      where: {
+        OR: [
+          { locationHeadId: userId },
+          ...(fallbackLocationIds.length ? [{ id: { in: fallbackLocationIds } }] : []),
+        ],
+      },
+      select: { id: true },
+    });
+
+    return {
+      isAdmin: false,
+      countryId: null,
+      locationIds: Array.from(new Set(locations.map((location) => location.id))),
+      hostId: null,
+    };
+  }
+
+  if (userRole === 'COUNTRY_HEAD') {
+    const country = fallbackCountryId
+      ? { id: fallbackCountryId }
+      : await prisma.country.findFirst({
+          where: { countryHeadId: userId },
+          select: { id: true },
+        });
+
+    return {
+      isAdmin: false,
+      countryId: country?.id || null,
+      locationIds: [],
+      hostId: null,
+    };
+  }
+
+  return { isAdmin: false, countryId: null, locationIds: [], hostId: null };
+}
+
+function buildExperienceWhere(scope: Awaited<ReturnType<typeof resolveScope>>) {
+  if (scope.isAdmin) return {};
+  if (scope.hostId) return { hostId: scope.hostId };
+  if (scope.locationIds.length) return { locationId: { in: scope.locationIds } };
+  if (scope.countryId) return { countryId: scope.countryId };
+  return { id: '__no_access__' };
+}
+
+function buildEventWhere(scope: Awaited<ReturnType<typeof resolveScope>>) {
+  if (scope.isAdmin) return {};
+  if (scope.hostId) return { hostId: scope.hostId };
+  if (scope.locationIds.length) return { locationId: { in: scope.locationIds } };
+  if (scope.countryId) return { location: { countryId: scope.countryId } };
+  return { id: -1 };
+}
+
+function roleEarning(row: any, userRole: string, userId: string) {
+  if (userRole === 'HOST') {
+    return row.hostId === userId ? row.hostPayoutAmount : 0;
+  }
+
+  if (userRole === 'SUBLOCATION_PARTNER') {
+    return row.locationHeadId === userId ? row.locationHeadCommissionAmount : 0;
+  }
+
+  if (ADMIN_ROLES.includes(userRole)) {
+    return row.mimiRetainedAmount;
+  }
+
+  return 0;
+}
+
+function rolePaidCommission(booking: any, userRole: string, userId: string) {
+  const rows = Array.isArray(booking.commission) ? booking.commission : [];
+  return rows
+    .filter((commission: any) => {
+      const isPaid = String(commission.status || '').toLowerCase() === 'paid';
+      if (!isPaid) return false;
+      if (userRole === 'HOST') return commission.userId === userId && commission.roleLevel === 'HOST';
+      if (userRole === 'SUBLOCATION_PARTNER') {
+        return commission.userId === userId && LOCATION_HEAD_LEVELS.includes(commission.roleLevel);
+      }
+      if (ADMIN_ROLES.includes(userRole)) return commission.roleLevel === 'ADMIN';
+      return false;
+    })
+    .reduce((sum: number, commission: any) => sum + Number(commission.commissionAmount || 0), 0);
+}
 
 export async function GET(request: Request) {
   try {
-    // Require authentication - only admins and authorized roles
     const authResult = await requireAuth(request, ['ADMIN', 'SUPER_ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST']);
     if (authResult.error) return authResult.error;
+
     const authUser = authResult.user!;
     const userId = authUser.userId;
     const userRole = authUser.role;
+    const isAdmin = ADMIN_ROLES.includes(userRole);
+    const dateRange = getDateRange(request);
+    const scope = await resolveScope(userId, userRole, authUser.locationIds || [], authUser.locationCountryId);
+    const experienceWhere = buildExperienceWhere(scope);
+    const eventWhere = buildEventWhere(scope);
 
-    console.log('[Analytics API] Request received:', { userId, userRole });
+    const bookingWhere = {
+      AND: [
+        { date: { gte: dateRange.start, lte: dateRange.end } },
+        ...(scope.isAdmin
+          ? []
+          : [{
+              OR: [
+                { experience: experienceWhere },
+                { event: eventWhere },
+              ],
+            }]),
+      ],
+    };
 
-    // Role-based filtering
-    let countryFilter: any = {};
-    let locationFilter: any = {};
-    let hostFilter: any = {};
-    let eventHostFilter: any = {};
-
-    const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(userRole!);
-
-    if (!isAdmin) {
-      if (userRole === 'COUNTRY_HEAD' && userId) {
-        const country = await prisma.country.findFirst({
-          where: { countryHeadId: userId },
-          select: { id: true }
-        });
-        if (country) countryFilter = { countryId: country.id };
-      } else if (userRole === 'SUBLOCATION_PARTNER' && userId) {
-        const location = await prisma.location.findFirst({
-          where: { locationHeadId: userId },
-          select: { id: true }
-        });
-        if (location) locationFilter = { locationId: location.id };
-      } else if (userRole === 'HOST' && userId) {
-        hostFilter = { hostId: userId };
-        eventHostFilter = { hostId: userId };
-      }
-    }
-
-    // Determine if we should apply any filters
-    const hasFilters = Object.keys(countryFilter).length > 0 || 
-                      Object.keys(locationFilter).length > 0 || 
-                      Object.keys(hostFilter).length > 0;
-
-    const bookingWhere = hasFilters ? {
-      OR: [
-        { experience: { ...countryFilter, ...locationFilter, ...hostFilter } },
-        { event: { ...countryFilter, ...locationFilter, ...eventHostFilter } }
-      ]
-    } : {};
-
-    // Overview data
     const [
-      totalUsers, 
-      experienceBookings, 
-      eventBookings,
-      totalRevenue, 
-      totalExperiences, 
-      totalEvents,
-      totalLocations, 
-      averageRating
-    ] = await Promise.all([
-      // Total Users (Only for platform admins, hide for Host/Partner)
-      isAdmin || userRole === 'COUNTRY_HEAD' ? prisma.user.count() : 0,
-      
-      // Experience Bookings
-      prisma.booking.count({
-        where: {
-          experienceId: { not: null },
-          experience: hasFilters ? {
-            ...countryFilter,
-            ...locationFilter,
-            ...hostFilter
-          } : {}
-        }
-      }),
-
-      // Event Bookings
-      prisma.booking.count({
-        where: {
-          eventId: { not: null },
-          event: hasFilters ? {
-            ...countryFilter,
-            ...locationFilter,
-            ...eventHostFilter
-          } : {}
-        }
-      }),
-      
-      // Total Revenue
-      prisma.payment.aggregate({
-        where: {
-          booking: bookingWhere
-        },
-        _sum: { amount: true }
-      }).then(r => r._sum?.amount || 0),
-      
-      // Total Experiences
-      prisma.experience.count({ 
-        where: hasFilters ? { ...countryFilter, ...locationFilter, ...hostFilter } : {}
-      }),
-
-      // Total Events
-      prisma.event.count({ 
-        where: hasFilters ? { ...countryFilter, ...locationFilter, ...eventHostFilter } : {}
-      }),
-      
-      // Total Locations (Capped for specific roles)
-      ['HOST', 'SUBLOCATION_PARTNER'].includes(userRole!) ? 1 :
-      prisma.location.count({ where: countryFilter }),
-      
-      // Average Rating (Experience)
-      prisma.review.aggregate({
-        where: {
-          experience: hasFilters ? { ...countryFilter, ...locationFilter, ...hostFilter } : {}
-        },
-        _avg: { rating: true }
-      }).then(r => Number(r._avg?.rating?.toFixed(1)) || 0)
-    ]);
-
-    // Fetch top experiences
-    const topExperiencesRaw = await prisma.experience.findMany({
-      where: hasFilters ? { ...countryFilter, ...locationFilter, ...hostFilter } : {},
-      include: {
-        bookings: {
-          include: {
-            payment: true,
-            commission: true,
-          }
-        },
-        reviews: true,
-      }
-    });
-
-    const topExperiences = topExperiencesRaw
-      .map(exp => {
-        let earnings = 0;
-        
-        // Calculate earnings based on user role
-        if (userRole === 'HOST' && userId) {
-          // Host gets their commission (amount after platform takes advance)
-          earnings = exp.bookings.reduce((sum: number, b: any) => {
-            const hostCommission = b.commission?.find((c: any) => c.userId === userId && c.roleLevel === 'HOST');
-            return sum + (hostCommission?.commissionAmount || 0);
-          }, 0);
-        } else if (isAdmin) {
-          // Admin gets the advance amount from each booking (platform's share)
-          earnings = exp.bookings.reduce((sum: number, b: any) => {
-            const payment = b.payment;
-            if (payment && payment.paymentType === 'ADVANCE') {
-              return sum + (payment.amount || 0);
-            } else if (payment && payment.paymentType === 'FULL') {
-              // For full payments, platform gets commission from commission records
-              const adminCommission = b.commission?.find((c: any) => c.roleLevel === 'ADMIN');
-              return sum + (adminCommission?.commissionAmount || 0);
-            }
-            return sum;
-          }, 0);
-        }
-
-        return {
-          id: exp.id,
-          title: exp.title,
-          bookings: exp.bookings.length,
-          revenue: exp.bookings.reduce((sum: number, b: any) => sum + (b.totalPrice || 0), 0),
-          rating: exp.reviews.length ? (exp.reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / exp.reviews.length).toFixed(1) : 0,
-          earnings: earnings
-        };
-      })
-      .sort((a, b) => b.bookings - a.bookings)
-      .slice(0, 5);
-
-    // Fetch top events
-    const topEventsRaw = await prisma.event.findMany({
-      where: hasFilters ? { ...countryFilter, ...locationFilter, ...eventHostFilter } : {},
-      include: {
-        bookings: true,
-        reviews: true,
-      }
-    });
-
-    const topEvents = topEventsRaw
-      .map(ev => ({
-        id: ev.id,
-        title: ev.title,
-        bookings: ev.bookings.length,
-        revenue: ev.bookings.reduce((sum: number, b: any) => sum + (b.totalPrice || 0), 0),
-        rating: ev.reviews.length ? (ev.reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / ev.reviews.length).toFixed(1) : 0
-      }))
-      .sort((a, b) => b.bookings - a.bookings)
-      .slice(0, 5);
-
-    // Recent Bookings - filter by host, country, or location
-    const recentBookings = await prisma.booking.findMany({
-      where: bookingWhere,
-      orderBy: { createdAt: 'desc' },
-      take: 5,
-      include: {
-        experience: { 
-          select: { title: true } 
-        },
-        event: {
-          select: { title: true }
-        },
-        user: { select: { firstName: true, lastName: true } },
-        payment: { select: { amount: true } }
-      }
-    });
-    
-    const formattedRecentBookings = recentBookings.map(b => ({
-      id: b.id,
-      experience: b.experience?.title || b.event?.title || 'Unknown',
-      user: `${b.user.firstName} ${b.user.lastName}`,
-      date: b.date.toISOString().split('T')[0],
-      amount: b.payment?.amount || 0,
-      type: b.eventId ? 'EVENT' : 'EXPERIENCE'
-    }));
- 
-    console.log('[Analytics API] Success:', {
       totalUsers,
-      experienceBookings,
-      eventBookings,
-      totalRevenue,
+      totalLocations,
       totalExperiences,
       totalEvents,
-      recentBookingsCount: formattedRecentBookings.length,
-      topExperiencesCount: topExperiences.length,
-      topEventsCount: topEvents.length
+      scopedExperiences,
+      scopedEvents,
+      bookings,
+    ] = await Promise.all([
+      isAdmin || userRole === 'COUNTRY_HEAD' ? prisma.user.count() : Promise.resolve(0),
+      prisma.location.count({ where: scope.countryId ? { countryId: scope.countryId } : scope.locationIds.length ? { id: { in: scope.locationIds } } : {} }),
+      prisma.experience.count({ where: experienceWhere }),
+      prisma.event.count({ where: eventWhere }),
+      prisma.experience.findMany({
+        where: experienceWhere,
+        select: { id: true, hostId: true },
+      }),
+      prisma.event.findMany({
+        where: eventWhere,
+        select: { id: true, hostId: true },
+      }),
+      prisma.booking.findMany({
+        where: bookingWhere,
+        orderBy: { date: 'desc' },
+        include: {
+          user: { select: { firstName: true, lastName: true, email: true } },
+          payment: {
+            select: {
+              amount: true,
+              status: true,
+              refunded: true,
+              paymentType: true,
+              remainingAmount: true,
+              gatewayResponse: true,
+            },
+          },
+          commission: {
+            select: {
+              userId: true,
+              roleLevel: true,
+              status: true,
+              commissionAmount: true,
+            },
+          },
+          experience: {
+            select: {
+              id: true,
+              title: true,
+              hostId: true,
+              host: { select: { id: true, firstName: true, lastName: true, email: true, commissionPercentage: true } },
+              country: { select: { name: true } },
+              location: {
+                select: {
+                  id: true,
+                  name: true,
+                  locationHeadId: true,
+                  locationHead: { select: { id: true, firstName: true, lastName: true, email: true, commissionPercentage: true } },
+                },
+              },
+              reviews: { select: { rating: true } },
+            },
+          },
+          event: {
+            select: {
+              id: true,
+              title: true,
+              hostId: true,
+              host: { select: { id: true, firstName: true, lastName: true, email: true, commissionPercentage: true } },
+              location: {
+                select: {
+                  id: true,
+                  name: true,
+                  country: { select: { name: true } },
+                  locationHeadId: true,
+                  locationHead: { select: { id: true, firstName: true, lastName: true, email: true, commissionPercentage: true } },
+                },
+              },
+              reviews: { select: { rating: true } },
+            },
+          },
+        },
+      }),
+    ]);
+
+    const activeHostIds = new Set([
+      ...scopedExperiences.map((experience) => experience.hostId),
+      ...scopedEvents.map((event) => event.hostId),
+    ].filter(Boolean));
+
+    const bookingFinance = bookings.map((booking: any) => {
+      const listing = booking.experience || booking.event;
+      const listingType = booking.experience ? 'EXPERIENCE' : 'EVENT';
+      const host = listing?.host || null;
+      const location = booking.experience?.location || booking.event?.location || null;
+      const countryName = booking.experience?.country?.name || booking.event?.location?.country?.name || '';
+      const locationHead = location?.locationHead || null;
+      const grossBookingValue = Number(booking.totalPrice ?? booking.payment?.amount ?? 0);
+      const finance = calculateBookingFinance({
+        grossBookingValue,
+        hostPlatformCommissionPercent: host?.commissionPercentage,
+        hasLocationHead: Boolean(locationHead?.id),
+        locationHeadCommissionPercent: locationHead?.commissionPercentage,
+        paymentGatewayFee: extractPaymentGatewayFee(booking.payment?.gatewayResponse),
+      });
+      const paymentStatus = booking.payment?.status || 'NO_PAYMENT';
+      const revenueEligible =
+        booking.status !== 'CANCELLED' &&
+        isPaidPaymentStatus(paymentStatus) &&
+        !isRefundedPayment(paymentStatus, booking.payment?.refunded);
+
+      return {
+        id: booking.id,
+        bookingId: booking.id,
+        bookingDate: booking.date.toISOString().split('T')[0],
+        listingId: listing?.id,
+        listingType,
+        listingTitle: listing?.title || 'Unknown listing',
+        customerName: fullName(booking.user),
+        hostId: host?.id || null,
+        hostName: fullName(host),
+        locationId: location?.id || null,
+        locationName: location?.name || '',
+        countryName,
+        locationHeadId: locationHead?.id || null,
+        locationHeadName: fullName(locationHead),
+        bookingStatus: booking.status,
+        paymentStatus,
+        commissionStatus: !revenueEligible
+          ? 'not_eligible'
+          : booking.status === 'COMPLETED'
+            ? 'pending_review'
+            : 'estimated',
+        paidCommissionAmount: rolePaidCommission(booking, userRole, userId),
+        revenueEligible,
+        ...finance,
+      };
     });
 
+    const revenueRows = bookingFinance.filter((row) => row.revenueEligible);
+    const completedRows = revenueRows.filter((row) => row.bookingStatus === 'COMPLETED');
+    const scopedLocationCount = scope.hostId
+      ? new Set(bookingFinance.map((row) => row.locationId).filter(Boolean)).size
+      : totalLocations;
+    const myEarnings = revenueRows.reduce((sum, row) => sum + roleEarning(row, userRole, userId), 0);
+    const paidPayout = revenueRows.reduce((sum, row) => sum + Number(row.paidCommissionAmount || 0), 0);
+    const grossBookingValue = revenueRows.reduce((sum, row) => sum + row.grossBookingValue, 0);
+    const hostPayouts = revenueRows.reduce((sum, row) => sum + row.hostPayoutAmount, 0);
+    const platformGrossCommission = revenueRows.reduce((sum, row) => sum + row.platformGrossCommission, 0);
+    const commissionableNetRevenue = revenueRows.reduce((sum, row) => sum + row.commissionableNetRevenue, 0);
+    const locationHeadCommissionPayable = revenueRows.reduce((sum, row) => sum + row.locationHeadCommissionAmount, 0);
+    const mimiRetainedAmount = revenueRows.reduce((sum, row) => sum + row.mimiRetainedAmount, 0);
+
+    const groupedListings = Array.from(
+      bookingFinance.reduce((map, row) => {
+        const key = `${row.listingType}:${row.listingId}`;
+        const current = map.get(key) || {
+          id: key,
+          title: row.listingTitle,
+          type: row.listingType,
+          country: row.countryName,
+          location: row.locationName,
+          bookings: 0,
+          revenue: 0,
+          earnings: 0,
+          rating: 0,
+        };
+        current.bookings += 1;
+        current.revenue += row.revenueEligible ? row.grossBookingValue : 0;
+        current.earnings += row.revenueEligible ? roleEarning(row, userRole, userId) : 0;
+        map.set(key, current);
+        return map;
+      }, new Map<string, any>()).values()
+    )
+      .sort((a, b) => b.bookings - a.bookings)
+      .slice(0, 5);
+
+    const recentBookings = bookingFinance.slice(0, 5).map((row) => ({
+      id: row.bookingId,
+      experience: row.listingTitle,
+      user: row.customerName,
+      date: row.bookingDate,
+      amount: row.grossBookingValue,
+      type: row.listingType,
+      country: row.countryName,
+      location: row.locationName,
+      earnings: roleEarning(row, userRole, userId),
+    }));
+
     return NextResponse.json({
+      scope: {
+        role: userRole,
+        userId,
+        period: dateRange.label,
+        range: dateRange.range,
+        startDate: dateRange.start.toISOString(),
+        endDate: dateRange.end.toISOString(),
+        locationIds: scope.locationIds,
+        countryId: scope.countryId,
+      },
       overview: {
         totalUsers,
-        experienceBookings,
-        eventBookings,
-        totalRevenue,
+        totalBookings: bookingFinance.length,
+        experienceBookings: bookingFinance.filter((row) => row.listingType === 'EXPERIENCE').length,
+        eventBookings: bookingFinance.filter((row) => row.listingType === 'EVENT').length,
+        completedBookings: completedRows.length,
+        confirmedBookings: revenueRows.filter((row) => row.bookingStatus === 'CONFIRMED').length,
+        totalRevenue: grossBookingValue,
+        grossBookingValue,
+        hostPayouts,
+        platformGrossCommission,
+        commissionableNetRevenue,
+        locationHeadCommissionPayable,
+        mimiRetainedAmount,
+        myEarnings,
+        pendingPayout: Math.max(0, myEarnings - paidPayout),
+        paidPayout,
+        cancelledRefundedBookings: bookingFinance.filter((row) => !row.revenueEligible).length,
+        activeHosts: activeHostIds.size,
+        activeListings: totalExperiences + totalEvents,
         totalExperiences,
         totalEvents,
-        totalLocations,
-        averageRating
+        totalLocations: scopedLocationCount,
+        averageRating: 0,
       },
-      recentBookings: formattedRecentBookings,
-      topExperiences,
-      topEvents
+      bookingFinance: bookingFinance.slice(0, 100),
+      recentBookings,
+      topExperiences: groupedListings.filter((listing) => listing.type === 'EXPERIENCE'),
+      topEvents: groupedListings.filter((listing) => listing.type === 'EVENT'),
     });
   } catch (error) {
     console.error('[Analytics API] Error fetching analytics:', error);
-    console.error('[Analytics API] Error stack:', error instanceof Error ? error.stack : 'No stack trace');
-    
-    return NextResponse.json({
-      error: error instanceof Error ? error.message : 'Unknown error',
-      overview: {
-        totalUsers: 0,
-        experienceBookings: 0,
-        eventBookings: 0,
-        totalRevenue: 0,
-        totalExperiences: 0,
-        totalEvents: 0,
-        totalLocations: 0,
-        averageRating: 0
-      },
-      recentBookings: [],
-      topExperiences: [],
-      topEvents: []
-    }, { status: 500 });
+    return NextResponse.json({ error: 'Failed to fetch analytics' }, { status: 500 });
   }
 }

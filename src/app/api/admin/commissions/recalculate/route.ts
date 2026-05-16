@@ -12,6 +12,7 @@ export const dynamic = "force-dynamic";
  * Optional query params:
  * - limit: number (default 200, max 2000)
  * - bookingId: string (process only one booking)
+ * - force: true (delete existing commission rows for matched bookings before recalculating)
  */
 export async function POST(req: NextRequest) {
   try {
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const bookingId = searchParams.get("bookingId");
+    const force = searchParams.get("force") === "true";
     const limitRaw = Number(searchParams.get("limit") || 200);
     const limit = Math.max(1, Math.min(2000, Number.isFinite(limitRaw) ? limitRaw : 200));
 
@@ -43,9 +45,9 @@ export async function POST(req: NextRequest) {
         })
       : await prisma.booking.findMany({
           where: {
-            status: "CONFIRMED",
+            status: { in: ["CONFIRMED", "COMPLETED"] },
             totalPrice: { gt: 0 },
-            commission: { none: {} },
+            ...(force ? {} : { commission: { none: {} } }),
           },
           orderBy: { createdAt: "desc" },
           take: limit,
@@ -71,6 +73,25 @@ export async function POST(req: NextRequest) {
       }
 
       try {
+        if (force) {
+          const paidRows = await prisma.commission.count({
+            where: {
+              bookingId: b.id,
+              status: { in: ["paid", "PAID"] },
+            },
+          });
+
+          if (paidRows > 0) {
+            skipped++;
+            errors.push({
+              bookingId: b.id,
+              message: "Skipped force recalculation because paid commission rows already exist",
+            });
+            continue;
+          }
+
+          await prisma.commission.deleteMany({ where: { bookingId: b.id } });
+        }
         await calculateAndDistributeCommissions(b.id, totalAmount, hostId);
         processed++;
       } catch (e: any) {
@@ -85,7 +106,7 @@ export async function POST(req: NextRequest) {
       attempted: bookings.length,
       errors,
       note:
-        "If processed remains 0, check bookings have a host, totalPrice > 0, and an ADMIN user exists when the upline pot is > 0. Host share uses Host.commissionPercentage as % of gross booking.",
+        "Host commissionPercentage is treated as MiMi's platform commission rate. Host payout is gross booking value minus that platform commission. Use force=true to rebuild existing rows after formula changes.",
     });
   } catch (e: any) {
     console.error("Commission backfill error:", e);

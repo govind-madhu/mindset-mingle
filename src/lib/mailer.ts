@@ -15,7 +15,7 @@ if (!smtpHost || !smtpUser || !smtpPass) {
   console.warn('[mailer] SMTP env vars missing. Emails will not be sent.');
 }
 
-export async function sendMail(options: { to: string; subject: string; html: string; text?: string }) {
+export async function sendMail(options: { to: string; subject: string; html: string; text?: string; replyTo?: string }) {
   if (!smtpHost || !smtpUser || !smtpPass) {
     // eslint-disable-next-line no-console
     console.warn('[mailer] Skipping sendMail: missing SMTP config');
@@ -54,6 +54,7 @@ export async function sendMail(options: { to: string; subject: string; html: str
       subject: options.subject,
       text: options.text,
       html: options.html,
+      replyTo: options.replyTo,
     });
 
     const timeoutPromise = new Promise((_, reject) => {

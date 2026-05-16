@@ -68,6 +68,13 @@ const journey = [
   }
 ];
 
+const brandNotes = [
+  'Real experiences, hosted by real people.',
+  'Simple, warm, and intentional - never cluttered.',
+  'Human, honest, and welcoming.',
+  'Easy booking. No confusion. No surprises.',
+];
+
 export default function AboutPage() {
   return (
     <>
@@ -87,7 +94,7 @@ export default function AboutPage() {
                   </h1>
                   <p className="mt-5 max-w-xl text-lg leading-8 text-gray-600 sm:text-xl">
                     From hidden beaches to local stories, Mindset Mingle connects you with real people, real culture,
-                    and moments you won&apos;t find on Google.
+                    and moments that feel grounded in real life.
                   </p>
                   <div className="mt-8 flex flex-wrap gap-3">
                     <Link
@@ -125,15 +132,10 @@ export default function AboutPage() {
           </section>
 
           <section className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              { label: 'Focus', value: 'Real experiences, hosted by real people.' },
-              { label: 'Style', value: 'Simple, warm, and intentional - never cluttered.' },
-              { label: 'Tone', value: 'Human, honest, and welcoming.' },
-              { label: 'Promise', value: 'Easy booking. No confusion. No surprises.' },
-            ].map((item) => (
-              <div key={item.label} className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-gray-400">{item.label}</p>
-                <p className="mt-2 text-base font-semibold text-[#13294b]">{item.value}</p>
+            {brandNotes.map((note) => (
+              <div key={note} className="relative overflow-hidden rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+                <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#13294b] via-[#327d81] to-[#8fd1c7]" />
+                <p className="text-lg font-semibold leading-8 text-[#13294b]">{note}</p>
               </div>
             ))}
           </section>
@@ -196,7 +198,7 @@ export default function AboutPage() {
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#327d81]">How it works</p>
               <h2 className="mt-3 text-3xl font-bold text-[#13294b]">A clear flow from discovery to experience</h2>
               <p className="mt-4 text-gray-600">
-                Short, simple, and built to read well on mobile without dragging the page down.
+                Each step is designed to feel clear, calm, and easy to follow on desktop or mobile.
               </p>
             </div>
             <div className="mt-8 hidden gap-4 md:grid md:grid-cols-2 xl:grid-cols-4">

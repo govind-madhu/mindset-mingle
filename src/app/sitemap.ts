@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = "https://www.mindsetmingle.com";
+  const base = "https://mindsetmingle.com";
   const now = new Date();
 
   return [

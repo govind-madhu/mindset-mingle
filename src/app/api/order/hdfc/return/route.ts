@@ -4,6 +4,7 @@ import { buildHdfcGatewayResponseSnapshot } from '@/lib/hdfcOrderStatusLog';
 import prisma from '@/lib/prisma';
 import { getAppBaseUrl, getHdfcClient, getHdfcOrderStatus } from '@/lib/paymentGateway';
 import { buildNotificationData, sendBookingCancelledNotification, sendBookingConfirmedNotification } from '@/lib/bookingNotifications';
+import { calculateAndDistributeCommissions } from '@/lib/commissionCalculation';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,39 @@ function summarize(value: unknown) {
     return `${text.slice(0, 4000)}... [truncated ${text.length - 4000} chars]`;
   } catch {
     return '[unserializable]';
+  }
+}
+
+async function queueCommissionCalculation(bookingId: string, source: string) {
+  try {
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        id: true,
+        totalPrice: true,
+        experience: { select: { hostId: true } },
+        event: { select: { hostId: true } },
+      },
+    });
+
+    const hostId = booking?.experience?.hostId || booking?.event?.hostId || null;
+    const totalAmount = Number(booking?.totalPrice || 0);
+
+    if (!hostId || !Number.isFinite(totalAmount) || totalAmount <= 0) {
+      console.warn('[hdfc-return] Skipping commission calculation - missing host/amount', {
+        bookingId,
+        source,
+        hostId,
+        totalAmount,
+      });
+      return;
+    }
+
+    calculateAndDistributeCommissions(bookingId, totalAmount, hostId).catch((err) => {
+      console.error('[hdfc-return] Commission calculation failed:', err);
+    });
+  } catch (error) {
+    console.error('[hdfc-return] Failed to queue commission calculation:', error);
   }
 }
 
@@ -605,6 +639,8 @@ async function processHdfcReturn(request: NextRequest) {
         ...(txnId && { razorpayPaymentId: txnId }),
       } as any,
     });
+
+    void queueCommissionCalculation(booking.id, 'return_callback');
   }
 
   // Send notification for confirmed bookings

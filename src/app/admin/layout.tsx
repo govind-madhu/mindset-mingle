@@ -40,7 +40,7 @@ const navigationItems = [
   { name: 'Packages', href: '/admin/packages', icon: Package, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
   { name: 'Bookings', href: '/admin/bookings', icon: ShoppingCart, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
   { name: 'Commissions', href: '/admin/commissions', icon: CreditCard, roles: ['ADMIN', 'SUPER_ADMIN'] },
-  { name: 'Analytics', href: '/admin/analytics', icon: TrendingUp, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER'] },
+  { name: 'Analytics', href: '/admin/analytics', icon: TrendingUp, roles: ['ADMIN', 'COUNTRY_HEAD', 'SUBLOCATION_PARTNER', 'HOST'] },
 ];
 
 function AdminLayout({

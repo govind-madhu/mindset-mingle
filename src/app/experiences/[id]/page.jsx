@@ -194,7 +194,10 @@ export default function ExperienceDetailPage() {
   const [showImageModal, setShowImageModal] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
 
-  const advancePercent = experience?.host?.commissionPercentage ? (experience.host.commissionPercentage / 100) : 0.15;
+  const platformCommissionPercent = Number(experience?.host?.commissionPercentage || 20);
+  const advancePercent = Number.isFinite(platformCommissionPercent) && platformCommissionPercent > 0
+    ? platformCommissionPercent / 100
+    : 0.2;
   const paymentMethod = experience?.paymentMethod || 'BOTH';
   const today = new Date().toISOString().split("T")[0];
   const advancePayNow = totalPrice > 0 ? Math.ceil(totalPrice * Number(advancePercent || 0)) : 0;
