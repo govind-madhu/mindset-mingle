@@ -5,7 +5,7 @@ import Navigation from "@/components/Navigation";
 import Location from "../../../assets/icons/location.png"
 import Image from "next/image";
 import { FaCalendarAlt, FaUserFriends, FaChevronDown, FaTimes } from "react-icons/fa";
-import { Heart, MapPin, CheckCircle2, X, Clock, Info, Check } from "lucide-react";
+import { Heart, MapPin, CheckCircle2, X, Clock, Info, Check, Star } from "lucide-react";
 import Footer from "@/components/Footer";
 import BookingBtn from "@/components/BookingBtn";
 import { motion, AnimatePresence } from "framer-motion";
@@ -509,12 +509,37 @@ export default function ExperienceDetailPage() {
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm font-bold text-gray-900">
-                {experience.host?.name?.trim() && (
-                  <div className="flex items-center gap-2">
-                    <FaUserFriends className="w-5 h-5 text-gray-900" />
-                    <span>Hosted by {experience.host.name.trim()}</span>
-                  </div>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm font-bold text-gray-900">
+                {experience.host?.id && (
+                  <a
+                    href={`/hosts/${experience.host.id}`}
+                    className="group inline-flex max-w-full items-center gap-2 rounded-full border border-gray-200 bg-white py-1.5 pl-1.5 pr-3 shadow-sm transition hover:-translate-y-0.5 hover:border-[#327D81]/40 hover:bg-[#EDFBFB]"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#327D81] text-xs font-black text-white ring-2 ring-white">
+                      {experience.host.profilePicture ? (
+                        <img
+                          src={experience.host.profilePicture}
+                          alt={experience.host.name || "Host"}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        (experience.host.name || "MM")
+                          .split(" ")
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((part) => part[0]?.toUpperCase())
+                          .join("") || "MM"
+                      )}
+                    </span>
+                    <span className="min-w-0 leading-tight">
+                      <span className="block text-[9px] font-black uppercase tracking-[0.16em] text-[#327D81]">
+                        Meet your host
+                      </span>
+                      <span className="block max-w-[11rem] truncate text-sm font-extrabold text-gray-950 group-hover:text-[#327D81]">
+                        {experience.host.name || "Mindset Mingle Host"}
+                      </span>
+                    </span>
+                  </a>
                 )}
                 <div className="flex items-center gap-2">
                   <Clock className="w-5 h-5 text-gray-900" />
@@ -562,6 +587,39 @@ export default function ExperienceDetailPage() {
                   {experience.description}
                 </div>
               </section>
+
+              {experience.reviews?.length > 0 && (
+                <section className="mb-10">
+                  <div className="mb-5 flex items-end justify-between gap-4">
+                    <div>
+                      <h3 className="text-xl font-extrabold text-gray-900">Guest Reviews</h3>
+                      <p className="mt-1 text-sm text-gray-500">
+                        {Number(experience.avgRating || 0).toFixed(1)} average from {experience.reviewCount || experience.reviews.length} review{(experience.reviewCount || experience.reviews.length) === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {experience.reviews.slice(0, 4).map((review) => {
+                      const reviewName = `${review.user?.firstName || ""} ${review.user?.lastName || ""}`.trim() || "Guest";
+                      return (
+                        <div key={review.id} className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                          <div className="mb-3 flex items-center justify-between gap-3">
+                            <p className="font-bold text-gray-900">{reviewName}</p>
+                            <div className="flex items-center gap-0.5 text-amber-400">
+                              {Array.from({ length: Number(review.rating || 0) }).map((_, index) => (
+                                <Star key={index} className="h-4 w-4 fill-current" />
+                              ))}
+                            </div>
+                          </div>
+                          {review.comment && (
+                            <p className="text-sm leading-6 text-gray-600">{review.comment}</p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
 
               {/* Venue Link Section */}
               {experience.venueLink && (

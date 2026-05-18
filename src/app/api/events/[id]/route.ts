@@ -129,6 +129,24 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
             type: true,
           },
         },
+        reviews: {
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+            createdAt: true,
+            user: {
+              select: {
+                firstName: true,
+                lastName: true,
+                profilePicture: true,
+              },
+            },
+          },
+          orderBy: {
+            createdAt: 'desc',
+          },
+        },
       },
     }) as EventWithRelations | null;
 
@@ -185,6 +203,10 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
           profilePicture: review.user?.profilePicture,
         },
       })),
+      avgRating: event.reviews?.length
+        ? event.reviews.reduce((sum, review) => sum + review.rating, 0) / event.reviews.length
+        : 0,
+      reviewCount: event.reviews?.length || 0,
       createdAt: event.createdAt,
       updatedAt: event.updatedAt,
       dateRanges: (event as any).dateRanges || null,

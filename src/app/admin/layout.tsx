@@ -5,17 +5,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import { useLogout } from '@/hooks/useLogout';
-import withAuth, { withAdminAuth, withHostOrAdminAuth } from '@/components/withAuth';
 import Navigation from '@/components/Navigation';
 
-import { CURRENCY_SYMBOL } from "@/lib/constants";
 import {
   Users,
   Globe,
   MapPin,
-  Calendar,
   CreditCard,
-  BarChart,
   Menu,
   X,
   ExternalLink,
@@ -150,8 +146,16 @@ function AdminLayout({
 
   const filteredNavigation = getFilteredNavigation();
 
+  const consoleSubtitle = userRole === 'HOST'
+    ? 'Listings, bookings, and earnings'
+    : userRole === 'COUNTRY_HEAD'
+      ? 'Country operations'
+      : userRole === 'SUBLOCATION_PARTNER'
+        ? 'Location operations'
+        : 'Platform operations';
+
   return (
-    <div className="min-h-screen bg-gray-100">
+    <div className="min-h-screen bg-[#f6f1e9]">
       {/* Main site header */}
       <Navigation />
 
@@ -162,59 +166,62 @@ function AdminLayout({
           {sidebarOpen && (
             <button
               type="button"
-              className="lg:hidden fixed inset-0 z-20 bg-black/30"
+              className="lg:hidden fixed inset-0 z-20 bg-slate-950/45 backdrop-blur-sm"
               onClick={() => setSidebarOpen(false)}
               aria-label="Close sidebar backdrop"
             />
           )}
 
           <div
-            className={`fixed top-12 bottom-0 left-0 z-30 w-64 bg-white shadow-lg transform md:top-16 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-              } lg:top-0 lg:inset-y-0 lg:translate-x-0 transition-transform duration-200 ease-in-out`}
+            className={`fixed top-12 bottom-0 left-0 z-30 flex w-72 transform flex-col overflow-hidden border-r border-white/70 bg-white/95 shadow-2xl shadow-slate-900/10 backdrop-blur md:top-16 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+              } lg:top-16 lg:translate-x-0 transition-transform duration-200 ease-in-out`}
           >
-          <div className="flex items-center justify-between h-16 px-4 border-b">
-            <div>
-              <h1 className="text-xl font-semibold text-gray-900">Admin Dashboard</h1>
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-4">
+            <div className="min-w-0">
+              <p className="text-[11px] font-black uppercase tracking-[0.22em] text-[#327d81]">
+                {userRole === 'HOST' ? 'Host tools' : 'Operations'}
+              </p>
               {userRole && (
-                <p className="text-xs text-gray-500 capitalize">
-                  {userRole.replace('_', ' ').toLowerCase()}
+                <p className="mt-1 truncate text-sm font-semibold text-slate-500">
+                  {consoleSubtitle}
                 </p>
               )}
             </div>
             <button
               type="button"
-              className="lg:hidden p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100"
+              className="lg:hidden rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
               onClick={() => setSidebarOpen(false)}
             >
               <X className="h-6 w-6" />
             </button>
           </div>
 
-          <nav className="mt-5 px-2 flex flex-col h-[calc(100vh-4rem)]">
-            <div className="flex-1">
+          <nav className="flex min-h-0 flex-1 flex-col px-3 py-4">
+            <div className="flex-1 space-y-1 overflow-y-auto pr-1">
               {filteredNavigation.map((item) => {
                 const isActive = pathname === item.href;
                 return (
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={`group flex items-center px-2 py-2 text-base font-medium rounded-md ${isActive
-                      ? 'bg-gray-100 text-gray-900'
-                      : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                    onClick={() => setSidebarOpen(false)}
+                    className={`group flex items-center rounded-2xl px-3 py-3 text-sm font-bold transition ${isActive
+                      ? 'bg-[#327d81] text-white shadow-lg shadow-[#327d81]/20'
+                      : 'text-slate-600 hover:bg-[#EDFBFB] hover:text-[#327d81]'
                       }`}
                   >
                     <item.icon
-                      className={`mr-4 h-6 w-6 ${isActive ? 'text-gray-500' : 'text-gray-400 group-hover:text-gray-500'
+                      className={`mr-3 h-5 w-5 ${isActive ? 'text-white' : 'text-slate-400 group-hover:text-[#327d81]'
                         }`}
                     />
                     {item.name}
                     {item.name === 'Experiences' && pendingCounts.experiences > 0 && (
-                      <span className="ml-auto bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs font-medium">
+                      <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-black ${isActive ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
                         {pendingCounts.experiences}
                       </span>
                     )}
                     {item.name === 'Users' && pendingCounts.hostApprovals > 0 && (
-                      <span className="ml-auto bg-indigo-100 text-indigo-600 py-0.5 px-2 rounded-full text-xs font-medium">
+                      <span className={`ml-auto rounded-full px-2 py-0.5 text-xs font-black ${isActive ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-700'}`}>
                         {pendingCounts.hostApprovals}
                       </span>
                     )}
@@ -227,20 +234,20 @@ function AdminLayout({
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-4 flex items-center px-2 py-2 text-base font-medium rounded-md text-blue-600 hover:bg-blue-50 hover:text-blue-700"
+                className="mt-4 flex items-center rounded-2xl border border-slate-200 bg-white px-3 py-3 text-sm font-bold text-slate-700 transition hover:border-[#327d81]/40 hover:bg-[#EDFBFB] hover:text-[#327d81]"
               >
-                <ExternalLink className="mr-4 h-6 w-6 text-blue-500" />
+                <ExternalLink className="mr-3 h-5 w-5 text-[#327d81]" />
                 Access App
               </a>
             </div>
 
             {/* Bottom section with sign out */}
-            <div className="border-t border-gray-200 pt-4 pb-4">
+            <div className="border-t border-slate-100 pb-4 pt-4">
               <button
                 onClick={handleSignOut}
-                className="w-full flex items-center px-2 py-2 text-base font-medium rounded-md text-red-600 hover:bg-red-50 hover:text-red-700"
+                className="flex w-full items-center rounded-2xl px-3 py-3 text-sm font-bold text-red-600 transition hover:bg-red-50 hover:text-red-700"
               >
-                <LogOut className="mr-4 h-6 w-6 text-red-500" />
+                <LogOut className="mr-3 h-5 w-5 text-red-500" />
                 Sign Out
               </button>
             </div>
@@ -251,17 +258,17 @@ function AdminLayout({
 
       {/* Main content */}
       {/* Keep content below the main site header on all breakpoints */}
-      <div className={isClient && showSidebar ? "lg:pl-64 pt-12 md:pt-16" : "pt-12 md:pt-16"}>
+      <div className={isClient && showSidebar ? "lg:pl-72 pt-12 md:pt-16" : "pt-12 md:pt-16"}>
         {/* Top header bar */}
         {isClient && showSidebar && (
-          <div className="sticky top-12 z-20 border-b border-gray-200 bg-white/80 backdrop-blur md:top-16">
+          <div className="sticky top-12 z-20 border-b border-white/70 bg-white/90 shadow-sm shadow-slate-200/40 backdrop-blur md:top-16 lg:hidden">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex items-center justify-between h-14">
                 <div className="flex items-center gap-3 min-w-0">
                   {/* Mobile sidebar toggle (never overlays content) */}
                   <button
                     type="button"
-                    className="lg:hidden inline-flex items-center justify-center rounded-md p-2 text-gray-700 hover:bg-white hover:text-gray-900 ring-1 ring-inset ring-gray-200 bg-white/70"
+                    className="lg:hidden inline-flex items-center justify-center rounded-full bg-white p-2 text-slate-700 shadow-sm ring-1 ring-inset ring-slate-200 hover:bg-[#EDFBFB] hover:text-[#327d81]"
                     onClick={() => setSidebarOpen((v) => !v)}
                     aria-label={sidebarOpen ? 'Close admin menu' : 'Open admin menu'}
                   >
@@ -269,11 +276,9 @@ function AdminLayout({
                   </button>
 
                   <div className="min-w-0">
-                  <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide">
-                    Admin Panel
-                  </div>
-                  <div className="text-base font-semibold text-gray-900 leading-tight truncate">
+                  <div className="text-base font-black text-slate-950 leading-tight truncate">
                     {userRole === 'ADMIN' && 'System Administration'}
+                    {userRole === 'SUPER_ADMIN' && 'System Administration'}
                     {userRole === 'COUNTRY_HEAD' && 'Country Management'}
                     {userRole === 'SUBLOCATION_PARTNER' && 'Location Management'}
                     {userRole === 'HOST' && 'Host Dashboard'}
@@ -281,19 +286,16 @@ function AdminLayout({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="hidden sm:inline-block h-5 w-px bg-gray-200" />
-                  <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 ring-1 ring-inset ring-blue-200">
-                    {userRole?.replaceAll('_', ' ')}
-                  </span>
+                <div className="flex items-center gap-3 text-xs font-semibold text-slate-500">
+                  Menu
                 </div>
               </div>
             </div>
           </div>
         )}
 
-        <main className="py-6">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <main className="py-4 sm:py-6">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
             {children}
           </div>
         </main>

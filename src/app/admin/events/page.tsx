@@ -29,6 +29,7 @@ interface Event {
   thumbnailUrl?: string;
   images?: string[];
   gallery?: { id: string; url: string }[];
+  dateRanges?: { start: string; end?: string; recurring?: boolean; frequency?: string; recurrenceIndex?: number; recurrenceCount?: number }[];
   venue?: string;
   duration?: string;
   ageLimit?: number;
@@ -162,10 +163,12 @@ const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | nu
     locationLink: '',
     includes: [] as string[],
     dateMode: 'single', // 'single' or 'multiple'
+    recurringFrequency: 'weekly',
+    recurringOccurrences: '6',
     paymentMethod: 'BOTH',
     status: 'ACTIVE',
   });
-  // Duration calculation for multiple days
+  // Duration calculation for date-based events
   useEffect(() => {
     if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
       const start = new Date(formData.startDate);
@@ -176,11 +179,16 @@ const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | nu
     } else if (formData.dateMode === 'single' && formData.dateTime) {
       setDateRangeDays(1);
       setFormData(prev => ({ ...prev, duration: '1 day' }));
+    } else if (formData.dateMode === 'recurring' && formData.dateTime) {
+      const occurrences = Math.max(2, Math.min(52, parseInt(formData.recurringOccurrences || '2', 10) || 2));
+      setDateRangeDays(occurrences);
     } else {
       setDateRangeDays(null);
-      setFormData(prev => ({ ...prev, duration: '' }));
+      if (formData.dateMode !== 'recurring') {
+        setFormData(prev => ({ ...prev, duration: '' }));
+      }
     }
-  }, [formData.dateMode, formData.startDate, formData.endDate, formData.dateTime]);
+  }, [formData.dateMode, formData.startDate, formData.endDate, formData.dateTime, formData.recurringOccurrences]);
 
   const [dateRangeDays, setDateRangeDays] = useState<number | null>(null);
   useEffect(() => {
@@ -193,6 +201,48 @@ const [cookieUser, setCookieUser] = useState<{ id?: string; role?: string } | nu
       setDateRangeDays(null);
     }
   }, [formData.startDate, formData.endDate]);
+
+  const buildEventDatePayload = () => {
+    if (formData.dateMode === 'multiple' && formData.startDate && formData.endDate) {
+      return {
+        dateTime: formData.startDate,
+        dateRanges: [{ start: formData.startDate, end: formData.endDate }],
+      };
+    }
+
+    if (formData.dateMode === 'recurring' && formData.dateTime) {
+      const firstDate = new Date(formData.dateTime);
+      const occurrences = Math.max(2, Math.min(52, parseInt(formData.recurringOccurrences || '2', 10) || 2));
+      const frequency = formData.recurringFrequency || 'weekly';
+      const dateRanges = Array.from({ length: occurrences }, (_, index) => {
+        const occurrenceDate = new Date(firstDate);
+
+        if (frequency === 'daily') {
+          occurrenceDate.setDate(firstDate.getDate() + index);
+        } else if (frequency === 'monthly') {
+          occurrenceDate.setMonth(firstDate.getMonth() + index);
+        } else {
+          occurrenceDate.setDate(firstDate.getDate() + index * 7);
+        }
+
+        return {
+          start: occurrenceDate.toISOString(),
+          end: occurrenceDate.toISOString(),
+          recurring: true,
+          frequency,
+          recurrenceIndex: index + 1,
+          recurrenceCount: occurrences,
+        };
+      });
+
+      return {
+        dateTime: dateRanges[0].start,
+        dateRanges,
+      };
+    }
+
+    return { dateTime: formData.dateTime };
+  };
 
   useEffect(() => {
     try {
@@ -518,6 +568,8 @@ useEffect(() => {
       includes: [],
       locationLink: '',
       dateMode: 'single',
+      recurringFrequency: 'weekly',
+      recurringOccurrences: '6',
       paymentMethod: 'BOTH',
       status: 'ACTIVE',
     });
@@ -539,16 +591,27 @@ useEffect(() => {
     let dateMode = 'single';
     let startDate = '';
     let endDate = '';
+    let recurringFrequency = 'weekly';
+    let recurringOccurrences = '6';
     const eventWithRanges = event as Event & { dateRanges?: { start: string; end: string }[] };
     if (Array.isArray(eventWithRanges.dateRanges) && eventWithRanges.dateRanges.length > 0) {
-      dateMode = 'multiple';
-      startDate = eventWithRanges.dateRanges[0].start || '';
-      endDate = eventWithRanges.dateRanges[0].end || '';
+      const firstRange = eventWithRanges.dateRanges[0];
+      const isRecurring = eventWithRanges.dateRanges.length > 1 && Boolean((firstRange as any).recurring || (firstRange as any).frequency);
+      if (isRecurring) {
+        dateMode = 'recurring';
+        formattedDateTime = firstRange.start || formattedDateTime;
+        recurringFrequency = (firstRange as any).frequency || 'weekly';
+        recurringOccurrences = String((firstRange as any).recurrenceCount || eventWithRanges.dateRanges.length);
+      } else {
+        dateMode = 'multiple';
+        startDate = firstRange.start || '';
+        endDate = firstRange.end || '';
+      }
     }
     setFormData({
       title: event.title,
       description: event.description,
-      dateTime: dateMode === 'single' ? formattedDateTime : '',
+      dateTime: dateMode === 'single' || dateMode === 'recurring' ? formattedDateTime : '',
       startDate,
       endDate,
       price: event.price?.toString() ?? '',
@@ -570,6 +633,8 @@ locationId: singlePartnerLocationId || event.location?.id || '',
       ageLimit: event.ageLimit !== undefined && event.ageLimit !== null ? String(event.ageLimit) : '',
       includes: Array.isArray(event.includes) ? event.includes : [],
       dateMode,
+      recurringFrequency,
+      recurringOccurrences,
       paymentMethod: (event as any).paymentMethod || 'BOTH',
       status: event.status || 'ACTIVE',
     });
@@ -819,6 +884,15 @@ locationId: singlePartnerLocationId || event.location?.id || '',
       if (!formData.dateTime) {
         newErrors.dateTime = 'Event date and time is required';
       }
+    } else if (formData.dateMode === 'recurring') {
+      const occurrences = parseInt(formData.recurringOccurrences || '0', 10);
+      if (!formData.dateTime) {
+        newErrors.dateTime = 'First event date and time is required';
+      } else if (!formData.recurringFrequency) {
+        newErrors.dateTime = 'Recurring frequency is required';
+      } else if (!occurrences || occurrences < 2 || occurrences > 52) {
+        newErrors.dateTime = 'Recurring events need 2 to 52 occurrences';
+      }
     } else {
       if (!formData.startDate || !formData.endDate) {
         newErrors.dateTime = 'Start and end dates are required';
@@ -978,7 +1052,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
                 id: selectedEvent.id,
                 title: formData.title,
                 description: formData.description,
-                dateTime: formData.dateTime,
+                ...buildEventDatePayload(),
                 price: formData.isPaid ? parseFloat(formData.price) : 0,
                 type: formData.types.join(', '),
                 maxParticipants: parseInt(formData.maxParticipants),
@@ -995,9 +1069,6 @@ locationId: singlePartnerLocationId || event.location?.id || '',
                 status: formData.status,
                 newImages: uploadedImages,
                 deleteMediaIds: removedImageIds,
-                ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
-                  ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
-                  : {}),
               }),
             });
 
@@ -1049,7 +1120,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
                 id: selectedEvent.id,
                 title: formData.title,
                 description: formData.description,
-                dateTime: formData.dateTime,
+                ...buildEventDatePayload(),
                 price: formData.isPaid ? parseFloat(formData.price) : 0,
                 type: formData.types.join(', '),
                 maxParticipants: parseInt(formData.maxParticipants),
@@ -1066,9 +1137,6 @@ locationId: singlePartnerLocationId || event.location?.id || '',
                 status: formData.status,
                 newImages: [],
                 deleteMediaIds: removedImageIds,
-                ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
-                  ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
-                  : {}),
               }),
             });
 
@@ -1225,7 +1293,7 @@ locationId: singlePartnerLocationId || event.location?.id || '',
             body: JSON.stringify({
               title: formData.title,
               description: formData.description,
-              dateTime: formData.dateTime,
+              ...buildEventDatePayload(),
               price: formData.isPaid ? parseFloat(formData.price) : 0,
               type: formData.types.join(', '),
               maxParticipants: parseInt(formData.maxParticipants),
@@ -1243,9 +1311,6 @@ locationId: singlePartnerLocationId || event.location?.id || '',
               userId: uid,
               userRole: urole,
               images: uploadedImages,
-              ...(formData.dateMode === 'multiple' && formData.startDate && formData.endDate
-                ? { dateRanges: [{ start: formData.startDate, end: formData.endDate }] }
-                : {}),
             }),
           });
           
@@ -1900,6 +1965,17 @@ locationId: singlePartnerLocationId || event.location?.id || '',
                           />
                           Multiple Days
                         </label>
+                        <label className="flex items-center text-sm font-medium text-gray-700">
+                          <input
+                            type="radio"
+                            name="dateMode"
+                            value="recurring"
+                            checked={formData.dateMode === 'recurring'}
+                            onChange={() => setFormData({ ...formData, dateMode: 'recurring', startDate: '', endDate: '' })}
+                            className="mr-2"
+                          />
+                          Recurring
+                        </label>
                       </div>
                       {formData.dateMode === 'single' ? (
                         <div className="grid grid-cols-2 gap-4 items-end">
@@ -1934,6 +2010,67 @@ locationId: singlePartnerLocationId || event.location?.id || '',
                               }
                             />
                           </div>
+                        </div>
+                      ) : formData.dateMode === 'recurring' ? (
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                          <div className="relative md:col-span-1">
+                            <label className="mb-1 block text-xs font-semibold text-gray-500">First date & time</label>
+                            <DatePicker
+                              selected={formData.dateTime ? new Date(formData.dateTime) : null}
+                              onChange={(date: Date | null) => {
+                                setFormData({ ...formData, dateTime: date ? date.toISOString() : '', startDate: '', endDate: '' });
+                                if (errors.dateTime) {
+                                  setErrors({ ...errors, dateTime: undefined });
+                                }
+                              }}
+                              minDate={new Date()}
+                              showTimeSelect
+                              timeFormat="HH:mm"
+                              timeIntervals={15}
+                              dateFormat="yyyy-MM-dd HH:mm"
+                              placeholderText="First occurrence"
+                              customInput={
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    value={formData.dateTime ? new Date(formData.dateTime).toLocaleString() : ''}
+                                    readOnly
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm pr-10"
+                                    placeholder="First occurrence"
+                                  />
+                                  <CalendarIcon className="absolute right-3 top-2.5 text-gray-400 pointer-events-none" size={18} />
+                                </div>
+                              }
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-gray-500">Frequency</label>
+                            <select
+                              value={formData.recurringFrequency}
+                              onChange={(e) => setFormData({ ...formData, recurringFrequency: e.target.value })}
+                              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            >
+                              <option value="daily">Daily</option>
+                              <option value="weekly">Weekly</option>
+                              <option value="monthly">Monthly</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-semibold text-gray-500">Occurrences</label>
+                            <input
+                              type="number"
+                              min={2}
+                              max={52}
+                              value={formData.recurringOccurrences}
+                              onChange={(e) => setFormData({ ...formData, recurringOccurrences: e.target.value })}
+                              className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                          </div>
+                          {dateRangeDays !== null && (
+                            <div className="md:col-span-3 rounded-lg bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-700">
+                              This will create {dateRangeDays} bookable occurrence{dateRangeDays > 1 ? 's' : ''} under one event.
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <div className="grid grid-cols-2 gap-4 items-end">

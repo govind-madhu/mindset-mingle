@@ -173,9 +173,6 @@ export default function EventDetailPage() {
     : (typeof event?.maxParticipants === 'number' ? event.maxParticipants : 0);
   const isSoldOut = Number(remainingSpots) <= 0;
   
-  // Check if event date is in the past
-  const isPastDate = event?.dateTime ? new Date(event.dateTime) < new Date() : false;
-  
   const totalPrice = participants ? price * Number(participants) : 0;
   
   const getAllImages = () => {
@@ -190,6 +187,18 @@ export default function EventDetailPage() {
     return images.length > 0 ? images : ["/images/placeholders/Rectangle_1.png"];
   };
   const galleryImages = getAllImages();
+  const eventOccurrences = event
+    ? (
+        Array.isArray(event.dateRanges) && event.dateRanges.length > 0
+          ? event.dateRanges.map((range) => (typeof range === "string" ? range : range?.start)).filter(Boolean)
+          : [event.dateTime].filter(Boolean)
+      )
+    : [];
+  const selectedOccurrenceDate = selectedDate || eventOccurrences[0] || "";
+  const selectedOccurrence = selectedOccurrenceDate ? new Date(selectedOccurrenceDate) : null;
+  const hasUpcomingOccurrence = eventOccurrences.some((date) => new Date(date) >= new Date());
+  const isPastDate = eventOccurrences.length > 0 ? !hasUpcomingOccurrence : false;
+  const isSelectedDatePast = selectedOccurrence ? selectedOccurrence < new Date() : isPastDate;
 
 
   const scrollImages = (direction) => {
@@ -253,8 +262,8 @@ export default function EventDetailPage() {
       locationString = event.country.name;
     }
 
-    let startD = event.dateTime, endD = null;
-    if (event.dateRanges && Array.isArray(event.dateRanges) && event.dateRanges.length > 0) {
+    let startD = selectedOccurrenceDate || event.dateTime, endD = null;
+    if (event.dateRanges && Array.isArray(event.dateRanges) && event.dateRanges.length === 1) {
       if (event.dateRanges[0].start) startD = event.dateRanges[0].start;
       if (event.dateRanges[0].end) endD = event.dateRanges[0].end;
     }
@@ -316,6 +325,11 @@ export default function EventDetailPage() {
       .then(res => res.json())
       .then(data => {
         setEvent(data);
+        const occurrences = Array.isArray(data?.dateRanges) && data.dateRanges.length > 0
+          ? data.dateRanges.map((range) => (typeof range === "string" ? range : range?.start)).filter(Boolean)
+          : [data?.dateTime].filter(Boolean);
+        const firstUpcoming = occurrences.find((date) => new Date(date) >= new Date());
+        setSelectedDate(firstUpcoming || occurrences[0] || "");
         setLoading(false);
       })
       .catch(() => setLoading(false));
@@ -566,9 +580,40 @@ export default function EventDetailPage() {
                       </button>
                     )}
                   </div>
-                  
+
                   {/* Location & Time Pills */}
                   <div className="flex flex-wrap items-center gap-2">
+                    {event.host?.id && (
+                      <a
+                        href={`/hosts/${event.host.id}`}
+                        className="group inline-flex max-w-full items-center gap-2 rounded-full border border-gray-200 bg-white py-1.5 pl-1.5 pr-3 shadow-sm transition hover:-translate-y-0.5 hover:border-[#327D81]/40 hover:bg-[#EDFBFB]"
+                      >
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#327D81] text-xs font-black text-white ring-2 ring-white">
+                          {event.host.profilePicture ? (
+                            <img
+                              src={event.host.profilePicture}
+                              alt={event.host.name || "Host"}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            (event.host.name || "MM")
+                              .split(" ")
+                              .filter(Boolean)
+                              .slice(0, 2)
+                              .map((part) => part[0]?.toUpperCase())
+                              .join("") || "MM"
+                          )}
+                        </span>
+                        <span className="min-w-0 leading-tight">
+                          <span className="block text-[9px] font-black uppercase tracking-[0.16em] text-[#327D81]">
+                            Meet your host
+                          </span>
+                          <span className="block max-w-[11rem] truncate text-sm font-extrabold text-gray-950 group-hover:text-[#327D81]">
+                            {event.host.name || "Mindset Mingle Host"}
+                          </span>
+                        </span>
+                      </a>
+                    )}
                     {locationString && (
                       <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 text-gray-700 px-3 py-1.5 rounded-full text-[13px] font-semibold tracking-wide">
                         <MapPin className="w-3.5 h-3.5 text-teal-600 shrink-0" />
@@ -596,6 +641,32 @@ export default function EventDetailPage() {
                     <h2 className="text-lg font-bold text-gray-900 mb-3">About</h2>
                     <div className="text-gray-800 leading-relaxed text-[15px] font-semibold whitespace-pre-line">
                       {event.description}
+                    </div>
+                  </section>
+                )}
+
+                {event.reviews?.length > 0 && (
+                  <section className="mb-8">
+                    <h3 className="text-lg font-bold text-gray-900 mb-1">Guest Reviews</h3>
+                    <p className="mb-4 text-sm text-gray-500">
+                      {Number(event.avgRating || 0).toFixed(1)} average from {event.reviewCount || event.reviews.length} review{(event.reviewCount || event.reviews.length) === 1 ? "" : "s"}
+                    </p>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      {event.reviews.slice(0, 4).map((review) => (
+                        <div key={review.id} className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+                          <div className="mb-3 flex items-center justify-between gap-3">
+                            <p className="font-bold text-gray-900">{review.user?.name || "Guest"}</p>
+                            <div className="flex items-center gap-0.5 text-amber-400">
+                              {Array.from({ length: Number(review.rating || 0) }).map((_, index) => (
+                                <Star key={index} className="h-4 w-4 fill-current" />
+                              ))}
+                            </div>
+                          </div>
+                          {review.comment && (
+                            <p className="text-sm leading-6 text-gray-600">{review.comment}</p>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   </section>
                 )}
@@ -773,6 +844,31 @@ export default function EventDetailPage() {
 
                 {/* Booking Section */}
                 <div className="w-full">
+                  {eventOccurrences.length > 1 && (
+                    <div className="mb-4">
+                      <label className="mb-1 block text-[10px] font-extrabold uppercase tracking-widest text-[#111827]/60">
+                        Choose Date
+                      </label>
+                      <select
+                        value={selectedOccurrenceDate}
+                        onChange={(e) => setSelectedDate(e.target.value)}
+                        className="w-full h-11 rounded-xl border border-gray-200 bg-gray-50 px-3 text-xs font-bold text-[#111827] outline-none transition-all focus:border-[#13294B]"
+                      >
+                        {eventOccurrences.map((date, index) => {
+                          const occurrence = new Date(date);
+                          const isPastOccurrence = occurrence < new Date();
+                          return (
+                            <option key={`${date}-${index}`} value={date} disabled={isPastOccurrence}>
+                              {occurrence.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+                              {", "}
+                              {occurrence.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                              {isPastOccurrence ? " (passed)" : ""}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
                   <div className="mb-4">
                     <div className="relative">
                       <FaUserFriends className="absolute left-4 top-1/2 -translate-y-1/2 text-[#13294B]/50 w-4 h-4" />
@@ -815,7 +911,7 @@ export default function EventDetailPage() {
                       }
                     `}</style>
                     <BookingBtn
-                      isDisabled={isPastDate || isSoldOut || !!participantsError || !participants || !user}
+                      isDisabled={isSelectedDatePast || isSoldOut || !!participantsError || !participants || !user}
                       amount={totalPrice}
                       advancePercent={advancePercent}
                       paymentMethod={paymentMethod}
@@ -824,7 +920,7 @@ export default function EventDetailPage() {
                         experienceName: event?.title,
                         packageName: "Event Ticket",
                         participants,
-                        date: selectedDate,
+                        date: selectedOccurrenceDate,
                       }}
                     />
                   </div>
@@ -895,6 +991,29 @@ export default function EventDetailPage() {
               </div>
 
               {/* Date & Guests (Mobile) - Moved to top for better visibility */}
+              {eventOccurrences.length > 1 && (
+                <div className="mb-5">
+                  <label className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 block">Choose Date</label>
+                  <select
+                    value={selectedOccurrenceDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="w-full h-14 rounded-2xl border-2 border-transparent bg-gray-50 px-4 text-sm font-bold text-gray-900 outline-none transition-all focus:border-[#327D81] focus:bg-white"
+                  >
+                    {eventOccurrences.map((date, index) => {
+                      const occurrence = new Date(date);
+                      const isPastOccurrence = occurrence < new Date();
+                      return (
+                        <option key={`${date}-${index}`} value={date} disabled={isPastOccurrence}>
+                          {occurrence.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+                          {", "}
+                          {occurrence.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+                          {isPastOccurrence ? " (passed)" : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-4 mb-6">
                 <div>
                   <label className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 block">Date & Time</label>
@@ -946,7 +1065,7 @@ export default function EventDetailPage() {
               )}
 
               <BookingBtn
-                isDisabled={!!participantsError || !participants || !user}
+                isDisabled={isSelectedDatePast || !!participantsError || !participants || !user}
                 amount={totalPrice}
                 advancePercent={advancePercent}
                 paymentMethod={paymentMethod}
@@ -955,7 +1074,7 @@ export default function EventDetailPage() {
                   experienceName: event?.title,
                   packageName: "Event Ticket",
                   participants,
-                  date: selectedDate,
+                  date: selectedOccurrenceDate,
                 }}
               />
               <p className="text-center text-xs font-bold text-emerald-600 mt-4 flex items-center justify-center gap-1.5">

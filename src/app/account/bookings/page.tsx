@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
-import { Calendar, MapPin, Clock, Users, ChevronDown, ChevronUp } from 'lucide-react';
+import { Calendar, MapPin, Clock, Users, ChevronDown, ChevronUp, Star } from 'lucide-react';
 import { CURRENCY_SYMBOL } from "@/lib/constants";
 import { useToast } from '@/components/ToastContainer';
 
@@ -56,6 +56,10 @@ export default function BookingsPage() {
   const [cancellationModalOpen, setCancellationModalOpen] = useState(false);
   const [selectedBookingForCancel, setSelectedBookingForCancel] = useState<any>(null);
   const [cancellationReason, setCancellationReason] = useState('');
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
+  const [selectedBookingForReview, setSelectedBookingForReview] = useState<any>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
 
   const toggleBookingExpansion = (bookingId: string) => {
     const newExpanded = new Set(expandedBookings);
@@ -201,6 +205,47 @@ export default function BookingsPage() {
     setSelectedBookingForCancel(booking);
     setCancellationReason('');
     setCancellationModalOpen(true);
+  };
+
+  const handleReviewBooking = (booking: any) => {
+    const existingReview = booking.experience?.userReview || booking.event?.userReview || null;
+    setSelectedBookingForReview(booking);
+    setReviewRating(existingReview?.rating || 5);
+    setReviewComment(existingReview?.comment || '');
+    setReviewModalOpen(true);
+  };
+
+  const submitReview = async () => {
+    if (!selectedBookingForReview) return;
+
+    try {
+      setProcessing(true);
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookingId: selectedBookingForReview.id,
+          rating: reviewRating,
+          comment: reviewComment,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to submit review');
+      }
+
+      toast.showSuccess('Review saved', 'Thank you for sharing your experience.');
+      setReviewModalOpen(false);
+      setSelectedBookingForReview(null);
+      setReviewComment('');
+      setReviewRating(5);
+      await fetchBookings();
+    } catch (err: any) {
+      toast.showError('Review failed', err.message || 'Failed to submit review');
+    } finally {
+      setProcessing(false);
+    }
   };
 
   const submitCancellation = async () => {
@@ -559,6 +604,7 @@ export default function BookingsPage() {
                                           processing={processing} 
                                           payingBookingId={payingBookingId}
                                           onCancel={handleCancelBooking}
+                                          onReview={handleReviewBooking}
                                           toast={toast}
                                         />
                                       </div>
@@ -720,6 +766,7 @@ export default function BookingsPage() {
                           payingBookingId={payingBookingId}
 
                           onCancel={handleCancelBooking}
+                          onReview={handleReviewBooking}
                           isMobile={true}
                           toast={toast}
                         />
@@ -813,11 +860,82 @@ export default function BookingsPage() {
           </div>
         </div>
       )}
+
+      {reviewModalOpen && selectedBookingForReview && (
+        <div className="fixed inset-0 z-50 overflow-y-auto">
+          <div className="flex min-h-screen items-center justify-center px-4 py-10 text-center">
+            <div className="fixed inset-0 bg-gray-900/60" onClick={() => setReviewModalOpen(false)} />
+
+            <div className="relative w-full max-w-lg rounded-2xl border border-amber-100 bg-white text-left shadow-2xl">
+              <div className="px-8 pt-8 pb-6">
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-600">Share your review</p>
+                <h3 className="mt-2 text-2xl font-bold text-gray-900">
+                  {selectedBookingForReview.experience?.title || selectedBookingForReview.event?.title || 'Your booking'}
+                </h3>
+                <p className="mt-2 text-sm text-gray-500">
+                  Your review helps future guests choose confidently and helps hosts improve their experiences.
+                </p>
+
+                <div className="mt-6">
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-gray-500">Rating</label>
+                  <div className="flex gap-2">
+                    {[1, 2, 3, 4, 5].map((rating) => (
+                      <button
+                        key={rating}
+                        type="button"
+                        onClick={() => setReviewRating(rating)}
+                        className="rounded-full p-1 transition hover:scale-110"
+                        aria-label={`${rating} star${rating > 1 ? 's' : ''}`}
+                      >
+                        <Star
+                          className={`h-8 w-8 ${rating <= reviewRating ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-6">
+                  <label htmlFor="reviewComment" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-gray-500">
+                    Comment
+                  </label>
+                  <textarea
+                    id="reviewComment"
+                    rows={4}
+                    className="block w-full resize-none rounded-xl border-gray-300 bg-gray-50 px-4 py-3 text-sm shadow-sm transition-all focus:border-amber-500 focus:bg-white focus:ring-amber-500"
+                    placeholder="What did you enjoy? What should future guests know?"
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="border-t border-gray-100 bg-gray-50 px-8 py-5 sm:flex sm:flex-row-reverse">
+                <button
+                  type="button"
+                  onClick={submitReview}
+                  disabled={processing}
+                  className="inline-flex w-full justify-center rounded-xl border border-transparent bg-amber-500 px-6 py-3 text-base font-semibold text-white shadow-lg shadow-amber-100 transition-all hover:-translate-y-0.5 hover:bg-amber-600 focus:outline-none disabled:opacity-50 sm:ml-3 sm:w-auto sm:text-sm"
+                >
+                  {processing ? 'Saving...' : 'Submit Review'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReviewModalOpen(false)}
+                  className="mt-3 inline-flex w-full justify-center rounded-xl border border-gray-200 bg-white px-6 py-3 text-base font-medium text-gray-700 shadow-sm transition-all hover:bg-gray-50 focus:outline-none sm:mt-0 sm:w-auto sm:text-sm"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onCancel, onPayFullAmount, isMobile = false, toast }: any) => {
+const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onCancel, onReview, onPayFullAmount, isMobile = false, toast }: any) => {
   // Check if 24 hours have passed before the booking date
   const isWithin24Hours = () => {
     const bookingDate = new Date(booking.date);
@@ -863,13 +981,15 @@ const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onCanc
   }
 
   // Past Tab
+  const existingReview = booking.experience?.userReview || booking.event?.userReview || null;
   return (
     <div className={`flex ${isMobile ? 'flex-row gap-3' : 'flex-col space-y-2'}`}>
       <button
         type="button"
-        className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-gray-200 shadow-sm text-sm font-semibold rounded-xl text-gray-700 bg-white hover:bg-gray-50 focus:outline-none transition-colors`}
+        onClick={() => onReview(booking)}
+        className={`${isMobile ? 'flex-1' : 'w-full'} inline-flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-semibold rounded-xl text-white bg-amber-500 hover:bg-amber-600 focus:outline-none transition-colors`}
       >
-        Details
+        {existingReview ? 'Edit Review' : 'Review'}
       </button>
       <button
         type="button"
@@ -879,4 +999,4 @@ const ActionButtons = ({ activeTab, booking, processing, payingBookingId, onCanc
       </button>
     </div>
   );
-}; 
+};

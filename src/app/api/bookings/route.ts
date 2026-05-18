@@ -194,7 +194,7 @@ export async function GET(request: Request) {
               take: 1
             },
             reviews: {
-              select: { rating: true }
+              select: { id: true, userId: true, rating: true, comment: true, createdAt: true }
             },
           },
         },
@@ -222,7 +222,10 @@ export async function GET(request: Request) {
                   select: { id: true, commissionPercentage: true }
                 }
               }
-            }
+            },
+            reviews: {
+              select: { id: true, userId: true, rating: true, comment: true, createdAt: true }
+            },
           }
         },
         user: {
@@ -292,9 +295,21 @@ export async function GET(request: Request) {
               location: b.experience.location?.name ?? '',
               rating: b.experience.reviews.length
                 ? b.experience.reviews.reduce((a: number, r: { rating: number }) => a + r.rating, 0) / b.experience.reviews.length
-                : 0
+                : 0,
+              reviewCount: b.experience.reviews.length,
+              userReview: b.experience.reviews.find((review: any) => review.userId === userId) || null,
             }
-          : null
+          : null,
+        event: b.event
+          ? {
+              ...b.event,
+              rating: b.event.reviews.length
+                ? b.event.reviews.reduce((a: number, r: { rating: number }) => a + r.rating, 0) / b.event.reviews.length
+                : 0,
+              reviewCount: b.event.reviews.length,
+              userReview: b.event.reviews.find((review: any) => review.userId === userId) || null,
+            }
+          : null,
       };
     });
 

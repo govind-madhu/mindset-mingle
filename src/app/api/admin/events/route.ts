@@ -159,6 +159,7 @@ export async function POST(request: NextRequest) {
       title,
       description,
       dateTime,
+      dateRanges,
       locationId,
       hostId,
       price,
@@ -170,7 +171,7 @@ export async function POST(request: NextRequest) {
     } = body;
 
     // Validate required fields
-    if (!title || !description || !dateTime || !locationId || !hostId || !price || !type || !maxParticipants) {
+    if (!title || !description || (!dateTime && !dateRanges) || !locationId || !hostId || !price || !type || !maxParticipants) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
@@ -236,7 +237,8 @@ export async function POST(request: NextRequest) {
       data: {
         title,
         description,
-        dateTime: new Date(dateTime),
+        dateTime: dateTime ? new Date(dateTime) : new Date(dateRanges[0]?.start || dateRanges[0]),
+        ...(Array.isArray(dateRanges) && dateRanges.length > 0 ? { dateRanges } : {}),
         locationId,
         hostId,
         price: parseFloat(price),

@@ -179,6 +179,12 @@ export async function PATCH(
     if (updateData.title) dataToUpdate.title = updateData.title;
     if (updateData.description) dataToUpdate.description = updateData.description;
     if (updateData.dateTime) dataToUpdate.dateTime = new Date(updateData.dateTime);
+    if (Array.isArray(updateData.dateRanges) && updateData.dateRanges.length > 0) {
+      dataToUpdate.dateRanges = updateData.dateRanges;
+      if (!updateData.dateTime && updateData.dateRanges[0]?.start) {
+        dataToUpdate.dateTime = new Date(updateData.dateRanges[0].start);
+      }
+    }
     if (updateData.price !== undefined) dataToUpdate.price = parseFloat(updateData.price);
     if (updateData.type) dataToUpdate.type = updateData.type;
     if (updateData.maxParticipants) dataToUpdate.maxParticipants = parseInt(updateData.maxParticipants);
